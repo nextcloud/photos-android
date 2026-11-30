@@ -1,0 +1,15 @@
+/*
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+package com.nextcloud.photos
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class PlaceholderTest {
+    @Test
+    fun appIdIsSet() {
+        assertEquals("com.nextcloud.photos", BuildConfig.APPLICATION_ID.removeSuffix(".qa"))
+    }
+}
