@@ -1,6 +1,6 @@
 /*
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
- * SPDX-License-Identifier: GPL-3.0-or-later
+ * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 plugins {
     alias(libs.plugins.android.application)
@@ -12,7 +12,7 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.nextcloud.photos"
+        applicationId = "com.nextcloud.android.photos"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
@@ -23,6 +23,10 @@ android {
     productFlavors {
         create("generic") { dimension = "version" }
         create("gplay") { dimension = "version" }
+        create("dev") {
+            dimension = "version"
+            applicationIdSuffix = ".dev"
+        }
         create("qa") {
             dimension = "version"
             applicationIdSuffix = ".qa"

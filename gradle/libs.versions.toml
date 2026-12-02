@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
-# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-License-Identifier: AGPL-3.0-or-later
 [versions]
 agp = "9.5.3"
 kotlin = "2.4.21"
