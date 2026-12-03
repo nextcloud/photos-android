@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<resources>
+    <string name="login_title">Nextcloud Photos</string>
+    <string name="login_subtitle">Your photos, on your Nextcloud</string>
+    <string name="login_confirm_title">Log in?</string>
+    <string name="login_confirm_message">Log in to %1$s as %2$s?</string>
+    <string name="login_confirm_insecure">This server uses an unencrypted connection (http). Your password and photos can be read by others on the network.</string>
+    <string name="login_confirm_action">Log in</string>
+    <string name="login_cancel">Cancel</string>
+    <string name="login_signing_in">Logging in…</string>
+    <string name="login_error_title">Could not log in</string>
+    <string name="login_error_ok">OK</string>
+    <string name="login_error_unreachable">The server could not be reached. Check the address and your connection.</string>
+    <string name="login_error_untrusted_certificate">The server\'s certificate is not trusted.</string>
+    <string name="login_error_unauthorized">The server did not accept the login. Try logging in again.</string>
+    <string name="login_error_maintenance">The server is in maintenance mode. Try again later.</string>
+    <string name="login_error_not_nextcloud">This is not a Nextcloud server.</string>
+    <string name="login_error_unsupported_version">Nextcloud Photos needs Nextcloud 33 or later. Ask your administrator to update the server.</string>
+    <string name="login_error_invalid_link">This is not a valid Nextcloud login code.</string>
+    <string name="login_error_other">Something went wrong. Try again.</string>
+    <string name="qr_scanner_title">Scan login QR code</string>
+    <string name="qr_scanner_hint">In Nextcloud, open Personal settings › Security and create a QR code for a new app password.</string>
+    <string name="qr_scanner_close">Close</string>
+    <string name="qr_scanner_permission">Nextcloud Photos needs the camera to scan the QR code.</string>
+    <string name="qr_scanner_grant">Allow camera</string>
+</resources>

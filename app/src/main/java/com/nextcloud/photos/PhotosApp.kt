@@ -6,30 +6,92 @@
  */
 package com.nextcloud.photos
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import com.nextcloud.photos.core.designsystem.PhotosTheme
-import com.nextcloud.photos.core.designsystem.ThemePreviews
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import com.nextcloud.photos.home.HomeScreen
+import com.nextcloud.photos.navigation.HomeRoute
+import com.nextcloud.photos.navigation.LoginRoute
+import com.nextcloud.photos.feature.login.LoginRoute as LoginScreen
 
-/** Root of the UI. Navigation and the account gate are added with the login feature. */
+/**
+ * Root of the UI: sign-in while there is no account, otherwise the navigation graph (SPEC §4.1, §6.1).
+ *
+ * @param loginLink an nc://login link the app was opened with; [onLoginLinkConsumed] is called once it is shown
+ */
 @Composable
-fun PhotosApp(modifier: Modifier = Modifier) {
+fun PhotosApp(
+    loginLink: String?,
+    onLoginLinkConsumed: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: AppViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
     Surface(modifier = modifier.fillMaxSize()) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(text = stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
+        when (val current = state) {
+            AppUiState.Loading -> Unit
+
+            AppUiState.SignedOut -> {
+                LaunchedEffect(loginLink) { if (loginLink != null) onLoginLinkConsumed() }
+                LoginScreen(onSignedIn = {}, loginLink = loginLink)
+            }
+
+            is AppUiState.SignedIn -> SignedInApp(
+                state = current,
+                loginLink = loginLink,
+                onLoginLinkConsumed = onLoginLinkConsumed,
+                onSwitchAccount = viewModel::switchTo,
+            )
         }
     }
 }
 
-@ThemePreviews
 @Composable
-private fun PhotosAppPreview() {
-    PhotosTheme { PhotosApp() }
+private fun SignedInApp(
+    state: AppUiState.SignedIn,
+    loginLink: String?,
+    onLoginLinkConsumed: () -> Unit,
+    onSwitchAccount: (com.nextcloud.photos.core.model.AccountId) -> Unit,
+) {
+    val backStack = rememberNavBackStack(HomeRoute)
+    LaunchedEffect(loginLink) {
+        if (loginLink != null) {
+            backStack.add(LoginRoute(loginLink))
+            onLoginLinkConsumed()
+        }
+    }
+    NavDisplay(
+        backStack = backStack,
+        onBack = { backStack.removeLastOrNull() },
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+        ),
+        entryProvider = entryProvider {
+            entry<HomeRoute> {
+                HomeScreen(
+                    current = state.current,
+                    accounts = state.accounts,
+                    onSwitchAccount = onSwitchAccount,
+                    onAddAccount = { backStack.add(LoginRoute()) },
+                )
+            }
+            entry<LoginRoute> { route ->
+                LoginScreen(
+                    onSignedIn = { backStack.removeLastOrNull() },
+                    loginLink = route.loginLink,
+                )
+            }
+        },
+    )
 }

@@ -57,6 +57,10 @@ photos.localAndroidLibrary=../android-library
 photos.localAndroidCommon=../android-common
 ```
 
+**Real-server tests:** `scripts/test-server.sh` starts a throw-away Nextcloud 33 in Docker (admin / admin), then
+`./gradlew :core:network:testDebugUnitTest -Pphotos.testServer=http://127.0.0.1:8089` runs `ServerIntegrationTest`
+(skipped without the property).
+
 **Dependency verification** is on (`gradle/verification-metadata.xml`). After adding or updating a dependency, run
 `./gradlew --write-verification-metadata sha256,pgp --export-keys <the build and test tasks>` and commit the changed
 metadata and keyring.

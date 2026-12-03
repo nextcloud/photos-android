@@ -1,0 +1,95 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.login
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.nextcloud.android.common.ui.login.model.LoginFlowCredentials
+import com.nextcloud.android.common.ui.login.qr.LoginQrCodeParser
+import com.nextcloud.photos.core.data.accounts.SignInService
+import com.nextcloud.photos.core.network.NetworkException
+import com.nextcloud.photos.core.network.NetworkFailure
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+/**
+ * Signs in with credentials from Login Flow v2 (the android-common screen), a scanned QR code or an nc://login link.
+ * QR codes and links only fill a confirmation; nothing is sent before the user confirms (SPEC §5.1).
+ */
+@HiltViewModel
+class LoginViewModel @Inject constructor(private val signInService: SignInService) : ViewModel() {
+
+    private val _state = MutableStateFlow(LoginUiState())
+    val state: StateFlow<LoginUiState> = _state.asStateFlow()
+
+    /** Login Flow v2 completed in the browser: the user already confirmed there. */
+    fun onLoginFlowCompleted(credentials: LoginFlowCredentials) {
+        signIn(credentials.server, credentials.loginName, credentials.appPassword)
+    }
+
+    /** Content of a scanned QR code or an nc://login link. */
+    fun onLoginLink(content: String) {
+        val credentials = LoginQrCodeParser.parse(content)
+        _state.update {
+            if (credentials == null) {
+                it.copy(scanning = false, error = SignInError.INVALID_LINK)
+            } else {
+                it.copy(
+                    scanning = false,
+                    confirmation = LoginConfirmation(
+                        credentials.server,
+                        credentials.loginName,
+                        credentials.appPassword,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun onConfirm() {
+        val confirmation = _state.value.confirmation ?: return
+        _state.update { it.copy(confirmation = null) }
+        signIn(confirmation.serverUrl, confirmation.loginName, confirmation.appPassword)
+    }
+
+    fun onDismissConfirmation() = _state.update { it.copy(confirmation = null) }
+
+    fun onDismissError() = _state.update { it.copy(error = null) }
+
+    fun onScanQrCode() = _state.update { it.copy(scanning = true) }
+
+    fun onCloseScanner() = _state.update { it.copy(scanning = false) }
+
+    private fun signIn(serverUrl: String, loginName: String, appPassword: String) {
+        if (_state.value.signingIn) return
+        _state.update { it.copy(signingIn = true, error = null) }
+        viewModelScope.launch {
+            val result = runCatching { signInService.signIn(serverUrl, loginName, appPassword) }
+            _state.update { state ->
+                result.fold(
+                    onSuccess = { state.copy(signingIn = false, signedIn = it) },
+                    onFailure = { state.copy(signingIn = false, error = it.toSignInError()) },
+                )
+            }
+        }
+    }
+
+    private fun Throwable.toSignInError(): SignInError = when ((this as? NetworkException)?.failure) {
+        NetworkFailure.UNREACHABLE -> SignInError.UNREACHABLE
+        NetworkFailure.UNTRUSTED_CERTIFICATE -> SignInError.UNTRUSTED_CERTIFICATE
+        NetworkFailure.UNAUTHORIZED -> SignInError.UNAUTHORIZED
+        NetworkFailure.MAINTENANCE -> SignInError.MAINTENANCE
+        NetworkFailure.NOT_NEXTCLOUD -> SignInError.NOT_NEXTCLOUD
+        NetworkFailure.UNSUPPORTED_VERSION -> SignInError.UNSUPPORTED_VERSION
+        NetworkFailure.OTHER, null -> SignInError.OTHER
+    }
+}
