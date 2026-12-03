@@ -80,11 +80,11 @@ class SignInTest {
         open(TestServer.loginLink(first)).use { scenario ->
             confirmLogin()
             waitForAccount(first)
-            // A second link while the app runs adds a second account (onNewIntent).
+            // A second link while the app runs adds a second account (onNewIntent). The app password is created here,
+            // off the main thread that onActivity runs on.
+            val secondLink = TestServer.loginLink(second)
             scenario.onActivity {
-                it.startActivity(
-                    Intent(Intent.ACTION_VIEW, TestServer.loginLink(second)).setClass(it, MainActivity::class.java),
-                )
+                it.startActivity(Intent(Intent.ACTION_VIEW, secondLink).setClass(it, MainActivity::class.java))
             }
             confirmLogin()
             compose.waitUntilAtLeastOneExists(hasText("Trust this certificate?"), TIMEOUT)
