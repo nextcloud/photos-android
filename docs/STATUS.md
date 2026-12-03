@@ -1,0 +1,101 @@
+<!--
+  - SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  - SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+# Implementation status
+
+State of the app against [SPEC.md](SPEC.md). Update this file in the same PR as the feature: change the marker, link the PR
+and note anything that differs from the spec.
+
+Legend: ✅ implemented and verified against a real server · 🟡 implemented, not verified end to end · ⬜ not implemented yet.
+
+## M0 Foundation
+
+- ✅ Placeholder app (Compose, `generic`/`gplay`/`qa`) on `main`; shared workflows from android-config (#2)
+- 🟡 Application id `com.nextcloud.android.photos`, AGPL-3.0-or-later, `dev` flavor (this PR)
+- ⬜ Multi-module structure with `build-logic` convention plugins, version catalog, `includeBuild` switch for local android-library/android-common (§4.1)
+- ⬜ Hilt, Room (AccountsDatabase), kotlinx.serialization
+- ⬜ detekt, Spotless (ktlint), Android lint with Compose rules; real `scripts/analysis/analysis-wrapper.sh`
+- ⬜ Roborazzi screenshot tests, Compose UI test setup, `core/testing` fakes
+- ⬜ Gradle dependency verification (`gradle/verification-metadata.xml`)
+- ⬜ android-library: Login Flow v2 operations (§15.1)
+- ⬜ android-common: Login Flow v2 UI, account chooser (§15.2)
+- ⬜ Sign-in: SSO account picker, Login Flow v2, QR code / `nc://login`, `http://` confirmation, certificates (§5.1)
+- ⬜ Keystore-encrypted app passwords, several accounts, account switcher (§4.3)
+- ⬜ Feature detection (§5.2)
+- ⬜ Account removal and remote wipe clean-up (§4.3)
+- ⬜ MDM managed configuration (§5.1)
+- ⬜ Settings skeleton, About and licences, diagnostics export (§4.5, §7.25)
+
+## M1 Browse and view
+
+- ⬜ android-library: timeline SEARCH with paging and Photos props (§15.1)
+- ⬜ android-common: Coil 3 support, avatars (§15.2)
+- ⬜ LibraryDatabase per account, FTS, sync engine (initial and incremental), outbox (§5.3, §4.2)
+- ⬜ TL-1 views and filters · TL-2 order and time zones · TL-5 pull to refresh and sync status · TL-6 stacks · TL-7 timeline folders
+- ⬜ Grid: RecyclerView in Compose, zoom levels, date scrubber, drag-to-select, badges (§6.4)
+- ⬜ VW-1 pager and zoom · VW-2 progressive loading, video (Media3), Live/motion photos · VW-3 actions · VW-6 stacks
+- ⬜ Selection actions with undo, delete to trash with Undo snackbar (§7.3)
+- ⬜ Info pane (§7.4)
+- ⬜ Adaptive navigation: bottom bar / rail / drawer, list-detail, predictive back, shared element transitions (§6.1, §6.2)
+- ⬜ Keyboard, mouse and drag and drop (§6.6)
+- ⬜ Empty, loading and error states (§6.3)
+- ⬜ Baseline profile, Macrobenchmark module (§13)
+
+## M2 Albums, sharing, upload, offline
+
+- ⬜ AL-1…AL-8 albums incl. collaborative, public links, album covers (shared file)
+- ⬜ SH-1…SH-9 sharing with the android-common share screen, partner sharing, shared album activity
+- ⬜ Manual upload: photo picker, SAF, chunked upload, share target (§7.17)
+- ⬜ Drag and drop, export to device, "Open with" (§7.24)
+- ⬜ Offline: make available offline, Settings › Storage (§7.19)
+
+## M3 Backup
+
+- ⬜ Setup step and media permissions incl. partial access (§7.18.1)
+- ⬜ Files-compatible remote paths and per-folder settings; detection of existing Files auto upload folders (§7.18.2)
+- ⬜ Ledger with MediaStore generations (§7.18.3)
+- ⬜ Duplicate protection layers 1–5 and the Files coexistence acceptance test (§7.18.4)
+- ⬜ WorkManager runs, chunked resume, foreground progress, Live Update, Quick Settings tile (§7.18.5)
+- ⬜ Backup screen (§7.18.6)
+- ⬜ "Not backed up yet" in the library (§7.18.7, TL-8A)
+- ⬜ Free up space on this device (§7.18.8)
+
+## M4 Discover
+
+- ⬜ android-library: Photos API (places, faces, memories, config) (§15.1)
+- ⬜ android-common: map component (§15.2)
+- ⬜ ME-1…ME-4 memories, On this day, memory slideshow
+- ⬜ MP-1, MP-2 map with clustering and time range, places list
+- ⬜ PE-1…PE-5 people from Recognize; on-device faces (gplay); birthdays from Contacts
+- ⬜ TG-1…TG-3 tags
+- ⬜ FS-1…FS-3 folders, shared with you
+- ⬜ Archive (§7.13) · Recently deleted (§7.14) · App lock (§7.25)
+- ⬜ Push: FCM (gplay), UnifiedPush (generic), notification channels (§7.21)
+- ⬜ Glance widgets (§7.22)
+
+## M5 Advanced
+
+- ⬜ SR-1…SR-7 search with chips, command palette, smart albums (shared file)
+- ⬜ On-device labels and OCR (gplay) (§7.20)
+- ⬜ Editor: recipes (shared format), tools, presets, masks, AGSL rendering and golden tests, Apply edits to the file (§7.16)
+- ⬜ Metadata editing, batch changes
+- ⬜ Clean up: duplicates, similar shots and best shot, large videos, screenshots (§7.15)
+- ⬜ Shortcuts, App Actions, AppSearch (§7.23)
+
+## M6 Delight
+
+- ⬜ Memory films, Year in Review, film styles, export (§8)
+- ⬜ Erase (§7.16) · Imports (§7.18.9) · Then and now, travel globe · Insights, ratings, compare
+- ⬜ Postcards, family library, weekly prompts, guest mode, wallpapers, stickers, collages, photo of the day
+
+## M7 TV and Wear
+
+- ⬜ Android TV app, sign-in from the phone, screensaver, home channel (§9)
+- ⬜ Wear OS tile and complication (§10)
+
+## M8 Release
+
+- ⬜ Performance budgets on devices (§13)
+- ⬜ Accessibility audit, translations (§6.5)
+- ⬜ Store listings, F-Droid metadata, privacy policy, release workflow

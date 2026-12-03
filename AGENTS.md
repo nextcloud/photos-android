@@ -1,0 +1,84 @@
+<!--
+  - SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  - SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+# AGENTS.md
+
+Guidance for AI agents (Claude, Codex, Gemini, …) and human contributors working in this repository.
+
+## Project
+
+Nextcloud Photos for Android: a native app for the photos on a Nextcloud server, on par with the iOS app
+([nextcloud/photos-apple](https://github.com/nextcloud/photos-apple)).
+
+- **What to build:** [docs/SPEC.md](docs/SPEC.md). It often says "as iOS §x"; then read that section of photos-apple
+  `docs/SPEC.md` (and its `docs/reference/*.md`) and implement the same behaviour.
+- **What is built:** [docs/STATUS.md](docs/STATUS.md).
+- **Plan and decisions:** [issue #1](https://github.com/nextcloud/photos-android/issues/1) and SPEC §2. Do not re-decide
+  them in a PR. Propose a spec change first.
+
+## How to work
+
+- **One PR per feature.** Name the spec IDs in the title or description (for example "TL-6 stacks"). Each PR includes
+  tests and updates `docs/STATUS.md`.
+- **Network code belongs in [android-library](https://github.com/nextcloud/android-library), reusable UI in
+  [android-common](https://github.com/nextcloud/android-common)** (SPEC §15). Open the PR there first, then use it here
+  (JitPack commit or release; locally with the `includeBuild` switch in `settings.gradle.kts`).
+- Compare with the Files app ([nextcloud/android](https://github.com/nextcloud/android)) for conventions and for anything
+  that must behave the same (auto upload paths, SSO, push).
+- **Data shared with iOS** (edit recipes, smart albums, album covers, SPEC §11) must use exactly the photos-apple formats,
+  and keep unknown JSON fields when writing.
+- Sign off commits (`git commit -s`, DCO).
+
+## Build and test
+
+```sh
+./gradlew assembleGenericDebug          # F-Droid flavor
+./gradlew assembleGplayDebug            # Google Play flavor
+./gradlew testGenericDebugUnitTest      # unit and Robolectric/Roborazzi tests
+./gradlew lintGenericDebug
+```
+
+The flavors are `generic` (F-Droid, no Play Services), `gplay`, `qa` (CI test builds) and `dev` (nightly). Code that
+needs Play Services (FCM, ML Kit, Cast, Wear Data Layer) lives only in `src/gplay`, behind interfaces with a
+`src/generic` implementation.
+
+CI uses the shared workflows from [android-config](https://github.com/nextcloud/android-config) (do not edit the synced
+files in `.github/workflows/` here; change them in android-config). Every PR gets a QA APK.
+
+## Code conventions
+
+- Kotlin only. Compose for UI, except the photo grid, which is a `RecyclerView` (SPEC §2, §6.4).
+- Hilt for DI, Room for storage (one library DB per account), coroutines and Flow, WorkManager, kotlinx.serialization,
+  Coil 3, Media3, Navigation 3.
+- MVVM with one-way data flow: one `StateFlow<UiState>` per screen, and stateless composables with previews.
+- `core/model` and `core/domain` are pure Kotlin with no Android dependencies. Features don't depend on each other.
+- Tests: hand-written fakes first, MockK only where a fake is impractical, Turbine for Flows, Roborazzi for screenshots.
+- No magic numbers. Use named constants. detekt and Spotless must pass.
+- Strings only in `app/src/main/res/values/strings.xml` (or the module's `values/strings.xml`). Never edit `values-*`
+  translations; they come from Transifex.
+- No analytics, trackers or crash SDKs.
+
+## License headers
+
+Every new file starts with an SPDX header. The year is the year the file is created.
+
+```kotlin
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: <year> Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+```
+
+```xml
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: <year> Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+```
+
+Files that cannot carry a header are listed in `REUSE.toml`.
