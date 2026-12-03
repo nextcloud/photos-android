@@ -6,8 +6,10 @@
  */
 package com.nextcloud.photos.core.network
 
+import com.owncloud.android.lib.common.network.CertificateCombinedException
 import com.owncloud.android.lib.common.operations.RemoteOperationResult
 import com.owncloud.android.lib.common.operations.RemoteOperationResult.ResultCode
+import java.security.cert.X509Certificate
 
 internal fun ResultCode.toFailure(): NetworkFailure = when (this) {
     ResultCode.UNAUTHORIZED -> NetworkFailure.UNAUTHORIZED
@@ -30,6 +32,14 @@ internal fun ResultCode.toFailure(): NetworkFailure = when (this) {
 
 /** The result data, or a [NetworkException] describing the failure. */
 internal fun <T : Any> RemoteOperationResult<T>.dataOrThrow(): T {
-    if (!isSuccess) throw NetworkException(code.toFailure(), "$code (HTTP $httpCode)", exception)
+    if (!isSuccess) throw toNetworkException()
     return resultData ?: throw NetworkException(NetworkFailure.OTHER, "Empty result")
 }
+
+internal fun RemoteOperationResult<*>.toNetworkException(): NetworkException =
+    NetworkException(code.toFailure(), "$code (HTTP $httpCode)", exception, untrustedCertificate(exception))
+
+/** The server certificate the user may choose to trust, from android-library's certificate exception. */
+internal fun untrustedCertificate(error: Throwable?): X509Certificate? = generateSequence(error) {
+    it.cause
+}.filterIsInstance<CertificateCombinedException>().firstOrNull()?.serverCertificate

@@ -19,6 +19,8 @@ import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.ManagedConfiguration
 import com.nextcloud.photos.core.model.ServerFeatures
+import com.nextcloud.photos.core.network.CertificateDetails
+import com.nextcloud.photos.core.network.CertificateTrust
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -57,7 +59,13 @@ class AppViewModel @Inject constructor(
     private val health: AccountHealth,
     settingsRepository: SettingsRepository,
     managed: ManagedConfigurationRepository,
+    private val certificates: CertificateTrust,
 ) : ViewModel() {
+
+    /** A server certificate waiting for "Trust this certificate?" (SPEC §5.1). */
+    val untrustedCertificate: StateFlow<CertificateDetails?> = certificates.pending
+
+    fun answerCertificate(trust: Boolean) = certificates.answer(trust)
 
     /** Managed configuration (MDM); the activity applies disableScreenshots. */
     val managedConfiguration: StateFlow<ManagedConfiguration> =

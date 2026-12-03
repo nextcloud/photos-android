@@ -17,4 +17,12 @@
     <string name="mdm_disable_sharing_description">No public links and no sharing to other apps</string>
     <string name="mdm_disable_screenshots_title">Disable screenshots</string>
     <string name="mdm_disable_screenshots_description">Screenshots are blocked and the app is hidden in recent apps</string>
+    <string name="certificate_title">Trust this certificate?</string>
+    <string name="certificate_message">The server\'s certificate is not trusted by this device. Only trust it if you know it belongs to your server, for example by comparing the fingerprint with your administrator.</string>
+    <string name="certificate_subject">Issued to: %1$s</string>
+    <string name="certificate_issuer">Issued by: %1$s</string>
+    <string name="certificate_validity">Valid from %1$s to %2$s</string>
+    <string name="certificate_fingerprint">SHA-256 fingerprint:\n%1$s</string>
+    <string name="certificate_trust">Trust</string>
+    <string name="certificate_cancel">Cancel</string>
 </resources>

@@ -29,11 +29,16 @@ data class LoginGrant(val serverUrl: String, val loginName: String, val appPassw
 
 /** Login Flow v2 through the android-library operations (no credentials needed yet). */
 @Singleton
-class LoginFlowService @Inject constructor(@param:ApplicationContext private val context: Context) {
+class LoginFlowService @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val certificates: CertificateTrust,
+) {
 
     private val client by lazy { PlainClient(context) }
 
-    suspend fun start(serverUrl: String): LoginFlowSession = withContext(Dispatchers.IO) {
+    suspend fun start(serverUrl: String): LoginFlowSession = certificates.retrying { startOnce(serverUrl) }
+
+    private suspend fun startOnce(serverUrl: String): LoginFlowSession = withContext(Dispatchers.IO) {
         val session = StartLoginFlowV2RemoteOperation(serverUrl).execute(client).dataOrThrow()
         LoginFlowSession(session.loginUrl, session.pollEndpoint, session.pollToken)
     }
