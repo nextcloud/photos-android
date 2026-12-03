@@ -6,13 +6,16 @@
  */
 package com.nextcloud.photos.feature.login
 
+import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.android.common.ui.login.model.LoginFlowCredentials
 import com.nextcloud.android.common.ui.login.qr.LoginQrCodeParser
 import com.nextcloud.photos.core.data.accounts.SignInService
+import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.network.sso.SsoAccounts
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,9 +29,12 @@ import javax.inject.Inject
  * QR codes and links only fill a confirmation; nothing is sent before the user confirms (SPEC §5.1).
  */
 @HiltViewModel
-class LoginViewModel @Inject constructor(private val signInService: SignInService) : ViewModel() {
+class LoginViewModel @Inject constructor(
+    private val signInService: SignInService,
+    private val ssoAccounts: SsoAccounts,
+) : ViewModel() {
 
-    private val _state = MutableStateFlow(LoginUiState())
+    private val _state = MutableStateFlow(LoginUiState(filesAppAvailable = ssoAccounts.isAvailable()))
     val state: StateFlow<LoginUiState> = _state.asStateFlow()
 
     /** Login Flow v2 completed in the browser: the user already confirmed there. */
@@ -55,6 +61,15 @@ class LoginViewModel @Inject constructor(private val signInService: SignInServic
         }
     }
 
+    /** Single sign-on: let the user pick an account of the Files app, then sign in with it. */
+    fun onUseFilesApp(activity: Activity) {
+        if (_state.value.signingIn) return
+        viewModelScope.launch {
+            val account = ssoAccounts.pick(activity) ?: return@launch
+            runSignIn { signInService.signInWithFilesApp(account) }
+        }
+    }
+
     fun onConfirm() {
         val confirmation = _state.value.confirmation ?: return
         _state.update { it.copy(confirmation = null) }
@@ -72,14 +87,17 @@ class LoginViewModel @Inject constructor(private val signInService: SignInServic
     private fun signIn(serverUrl: String, loginName: String, appPassword: String) {
         if (_state.value.signingIn) return
         _state.update { it.copy(signingIn = true, error = null) }
-        viewModelScope.launch {
-            val result = runCatching { signInService.signIn(serverUrl, loginName, appPassword) }
-            _state.update { state ->
-                result.fold(
-                    onSuccess = { state.copy(signingIn = false, signedIn = it) },
-                    onFailure = { state.copy(signingIn = false, error = it.toSignInError()) },
-                )
-            }
+        viewModelScope.launch { runSignIn { signInService.signIn(serverUrl, loginName, appPassword) } }
+    }
+
+    private suspend fun runSignIn(block: suspend () -> Account) {
+        _state.update { it.copy(signingIn = true, error = null) }
+        val result = runCatching { block() }
+        _state.update { state ->
+            result.fold(
+                onSuccess = { state.copy(signingIn = false, signedIn = it) },
+                onFailure = { state.copy(signingIn = false, error = it.toSignInError()) },
+            )
         }
     }
 
@@ -90,6 +108,7 @@ class LoginViewModel @Inject constructor(private val signInService: SignInServic
         NetworkFailure.MAINTENANCE -> SignInError.MAINTENANCE
         NetworkFailure.NOT_NEXTCLOUD -> SignInError.NOT_NEXTCLOUD
         NetworkFailure.UNSUPPORTED_VERSION -> SignInError.UNSUPPORTED_VERSION
+        NetworkFailure.FILES_APP_TOO_OLD -> SignInError.FILES_APP_TOO_OLD
         NetworkFailure.OTHER, null -> SignInError.OTHER
     }
 }

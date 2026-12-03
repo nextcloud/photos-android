@@ -11,7 +11,11 @@ import com.nextcloud.photos.core.data.accounts.SignInService
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.network.sso.SsoAccount
+import com.nextcloud.photos.core.network.sso.SsoAccounts
 import com.nextcloud.photos.core.testing.testAccount
+import io.mockk.every
+import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -33,7 +37,7 @@ class LoginViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
-        viewModel = LoginViewModel(signIn)
+        viewModel = LoginViewModel(signIn, mockk<SsoAccounts> { every { isAvailable() } returns false })
     }
 
     @After
@@ -97,6 +101,10 @@ class LoginViewModelTest {
         val account: Account = testAccount()
         val calls = mutableListOf<Triple<String, String, String>>()
         var failure: Exception? = null
+
+        override suspend fun signInWithFilesApp(account: SsoAccount): Account = account(account.accountName)
+
+        private fun account(name: String) = account.also { calls += Triple(name, "", "") }
 
         override suspend fun signIn(serverUrl: String, loginName: String, appPassword: String): Account {
             calls += Triple(serverUrl, loginName, appPassword)

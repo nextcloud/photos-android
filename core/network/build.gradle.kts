@@ -20,6 +20,8 @@ dependencies {
         exclude(group = "commons-logging", module = "commons-logging")
     }
     implementation(libs.okhttp)
+    implementation(libs.nextcloud.sso)
+    implementation(libs.gson)
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.robolectric)

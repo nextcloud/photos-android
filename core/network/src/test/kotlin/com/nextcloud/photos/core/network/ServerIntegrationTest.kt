@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.model.ServerVersion
 import com.nextcloud.photos.core.network.features.FeatureService
+import com.nextcloud.photos.core.network.sso.SsoAccounts
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -36,7 +37,7 @@ class ServerIntegrationTest {
     fun setUp() {
         assumeTrue("No test server (-Pphotos.testServer)", serverUrl != null)
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        accountService = AccountService(context, NextcloudClientFactory(context))
+        accountService = AccountService(context, NextcloudClientFactory(context, SsoAccounts(context)))
         loginFlowService = LoginFlowService(context)
     }
 
@@ -69,7 +70,9 @@ class ServerIntegrationTest {
     @Test
     fun detectsFeaturesOfStockServer() = runTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        val features = FeatureService(NextcloudClientFactory(context)).detect(credentials("admin", "admin"))
+        val features = FeatureService(
+            NextcloudClientFactory(context, SsoAccounts(context)),
+        ).detect(credentials("admin", "admin"))
         assertTrue(features.version!! >= ServerVersion.MINIMUM)
         assertTrue(features.photosDav)
         assertTrue(features.systemTags)
@@ -81,7 +84,11 @@ class ServerIntegrationTest {
     @Test
     fun noRemoteWipeForNormalLogin() = runTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        assertFalse(RemoteWipeService(NextcloudClientFactory(context)).isWipeRequested(credentials("admin", "admin")))
+        assertFalse(
+            RemoteWipeService(
+                NextcloudClientFactory(context, SsoAccounts(context)),
+            ).isWipeRequested(credentials("admin", "admin")),
+        )
     }
 
     @Test

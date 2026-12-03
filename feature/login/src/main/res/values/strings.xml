@@ -24,6 +24,9 @@
     <string name="login_error_unsupported_version">Nextcloud Photos needs Nextcloud 33 or later. Ask your administrator to update the server.</string>
     <string name="login_error_invalid_link">This is not a valid Nextcloud login code.</string>
     <string name="login_error_other">Something went wrong. Try again.</string>
+    <string name="login_use_files_app">Use an account from the Nextcloud Files app</string>
+    <string name="login_or">or log in with your server address</string>
+    <string name="login_error_files_app_too_old">The installed Nextcloud Files app is too old to share its account with Nextcloud Photos. Update the Files app, or log in with your server address.</string>
     <string name="qr_scanner_title">Scan login QR code</string>
     <string name="qr_scanner_hint">In Nextcloud, open Personal settings › Security and create a QR code for a new app password.</string>
     <string name="qr_scanner_close">Close</string>
