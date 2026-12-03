@@ -31,6 +31,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nextcloud.android.common.ui.login.LoginFlowScreen
+import com.nextcloud.android.common.ui.login.model.LoginFlowEvent
 import com.nextcloud.android.common.ui.login.viewmodel.LoginFlowViewModel
 import com.nextcloud.android.common.ui.login.viewmodel.LoginFlowViewModelFactory
 import com.nextcloud.photos.core.designsystem.PhotosTheme
@@ -63,6 +64,13 @@ fun LoginRoute(
     )
 
     LaunchedEffect(loginLink) { loginLink?.let(viewModel::onLoginLink) }
+    // A managed server (MDM): fill in the address and start the login right away.
+    LaunchedEffect(state.managedServerUrl) {
+        state.managedServerUrl?.let { url ->
+            flowViewModel.onEvent(LoginFlowEvent.ServerAddressChanged(url))
+            flowViewModel.onEvent(LoginFlowEvent.LogIn)
+        }
+    }
     LaunchedEffect(state.signedIn) { state.signedIn?.let(onSignedIn) }
 
     if (state.scanning) {
@@ -182,6 +190,7 @@ private fun SignInError.messageRes(): Int = when (this) {
     SignInError.UNSUPPORTED_VERSION -> R.string.login_error_unsupported_version
     SignInError.INVALID_LINK -> R.string.login_error_invalid_link
     SignInError.FILES_APP_TOO_OLD -> R.string.login_error_files_app_too_old
+    SignInError.SERVER_NOT_ALLOWED -> R.string.login_error_server_not_allowed
     SignInError.OTHER -> R.string.login_error_other
 }
 

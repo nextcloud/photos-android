@@ -27,6 +27,7 @@
     <string name="login_use_files_app">Use an account from the Nextcloud Files app</string>
     <string name="login_or">or log in with your server address</string>
     <string name="login_error_files_app_too_old">The installed Nextcloud Files app is too old to share its account with Nextcloud Photos. Update the Files app, or log in with your server address.</string>
+    <string name="login_error_server_not_allowed">Your organisation only allows its own Nextcloud server in this app.</string>
     <string name="qr_scanner_title">Scan login QR code</string>
     <string name="qr_scanner_hint">In Nextcloud, open Personal settings › Security and create a QR code for a new app password.</string>
     <string name="qr_scanner_close">Close</string>

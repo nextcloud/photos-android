@@ -27,6 +27,7 @@ enum class SignInError {
     UNSUPPORTED_VERSION,
     INVALID_LINK,
     FILES_APP_TOO_OLD,
+    SERVER_NOT_ALLOWED,
     OTHER,
 }
 
@@ -38,4 +39,6 @@ data class LoginUiState(
     val signedIn: Account? = null,
     /** The Files app is installed: offer "Continue with an account from the Files app" (SSO). */
     val filesAppAvailable: Boolean = false,
+    /** Set by the organisation (MDM): the login starts with this server and no other is accepted. */
+    val managedServerUrl: String? = null,
 )

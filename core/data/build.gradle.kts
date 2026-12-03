@@ -15,6 +15,7 @@ dependencies {
     api(projects.core.logging)
     api(projects.core.network)
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(projects.core.testing)
     testImplementation(libs.robolectric)
