@@ -39,7 +39,7 @@ Legend: ✅ implemented and verified against a real server · 🟡 implemented, 
 - 🟡 Grid: RecyclerView in Compose, pinch 3–9 columns with day/month headers, date scrubber, drag-to-select, badges (video, Live, favourite), previews with BlurHash (§6.4); open: Years/Months card levels, video duration badge
 - ✅ VW-1 pager, zoom, swipe down to close · 🟡 VW-2 progressive previews (1024/4096), video (Media3), Live Photos (motion photos and originals open) · 🟡 VW-3 favourite, share, save to device, info, delete (add to album, edit and the rest of the menu with their milestones) · ✅ VW-6 stack strip in the viewer
 - 🟡 Selection actions: favourite, delete to trash with Undo, share (system share sheet with originals), save to device (MediaStore, Pictures/Nextcloud Photos) (add to album in M2) (§7.3)
-- 🟡 Info pane: date, name, folder, size, dimensions, type, place, location, caption (EXIF, map, people, tags, comments open) (§7.4)
+- 🟡 Info pane: date (in the photo's time zone when the camera wrote one), camera, lens, exposure (focal length, aperture, shutter, ISO), flash, name, folder, dimensions, size, type, place, location, caption; EXIF read from the server per photo and cached by ETag (map, people, tags, comments open) (§7.4)
 - 🟡 Adaptive navigation: Library / Collections / Search as bottom bar, rail or drawer by window size (NavigationSuiteScaffold), predictive back (Navigation 3); open: list-detail panes, shared element transition tile ↔ viewer (§6.1, §6.2)
 - 🟡 Search tab on the local index (name, folder, place, country, caption); chips, smart albums and command palette in M5 (§7.7)
 - 🟡 Collections tab: Favourites, Photos, Videos; albums, people, places, shared and utilities with their milestones

@@ -135,6 +135,16 @@ class ServerIntegrationTest {
     }
 
     @Test
+    fun exifOfAPhotoIsRead() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val service =
+            PhotoMetadataService(NextcloudClientFactory(context, SsoAccounts(context)), CertificateTrust(context))
+        val tags = service.exifTags(credentials("admin", "admin"), "/Photos/Frog.jpg")
+        assertEquals("Canon EOS 5D Mark III", tags["Model"])
+        assertEquals("28/5", tags["FNumber"])
+    }
+
+    @Test
     fun unreachableServer() {
         val exception = assertThrows(NetworkException::class.java) {
             runBlocking { accountService.serverVersion("http://127.0.0.1:1") }

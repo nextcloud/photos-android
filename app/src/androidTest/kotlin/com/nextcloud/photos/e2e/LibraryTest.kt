@@ -21,6 +21,8 @@ import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nextcloud.photos.MainActivity
+import org.hamcrest.Matchers.allOf
+import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.startsWith
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -30,7 +32,7 @@ import org.junit.runner.RunWith
 
 /**
  * The library end to end (SPEC §7.1–§7.3): the sync shows the server's photos, the viewer opens, favourite reaches the
- * server, and Delete with Undo leaves the file on the server.
+ * server, Delete with Undo leaves the file on the server, and Info shows the camera details (§7.4).
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -73,6 +75,19 @@ class LibraryTest {
                 newFavorite != null
             }
             newFavorite?.let { TestServer.setFavorite(it, false) }
+        }
+    }
+
+    @Test
+    fun infoShowsTheCameraFromTheServersExif() {
+        // Vineyard.jpg of the sample files, the only one from 2018, taken with a Nikon D610.
+        val vineyard = first(withContentDescription(allOf(startsWith("Photo, "), containsString("2018"))))
+        signedIn().use {
+            waitForView(vineyard).perform(click())
+            compose.waitUntilAtLeastOneExists(hasContentDescription("Info"), TIMEOUT)
+            compose.onNode(hasContentDescription("Info")).performClick()
+            compose.waitUntilAtLeastOneExists(hasText("Nikon D610"), TIMEOUT)
+            compose.waitUntilAtLeastOneExists(hasText("ISO", substring = true), TIMEOUT)
         }
     }
 

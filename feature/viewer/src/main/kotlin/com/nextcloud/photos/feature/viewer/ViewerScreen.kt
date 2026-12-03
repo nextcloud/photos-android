@@ -171,7 +171,12 @@ private fun ViewerContent(
         SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
     if (state.infoVisible) {
-        current?.let { InfoSheet(it, onDismiss = { viewModel.showInfo(false) }) }
+        current?.let { item ->
+            val exif by produceState<ExifState>(ExifState.Loading, item.fileId, item.etag) {
+                value = viewModel.exif(item)
+            }
+            InfoSheet(item, exif, onDismiss = { viewModel.showInfo(false) })
+        }
     }
 }
 
