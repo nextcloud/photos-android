@@ -11,14 +11,18 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.graphics.toColorInt
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.core.designsystem.ColorSource
 import com.nextcloud.photos.core.designsystem.NEXTCLOUD_BLUE
 import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.model.ColorMode
+import com.nextcloud.photos.core.model.ThemeMode
 import com.nextcloud.photos.core.network.sso.SsoAccounts
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -39,8 +43,17 @@ class MainActivity : ComponentActivity() {
         setContent {
             val appViewModel: AppViewModel = hiltViewModel()
             val state by appViewModel.state.collectAsStateWithLifecycle()
+            val settings by appViewModel.settings.collectAsStateWithLifecycle()
             val serverColor = (state as? AppUiState.SignedIn)?.features?.themeColor?.let(::parseColorOrNull)
-            PhotosTheme(serverColor = serverColor ?: NEXTCLOUD_BLUE) {
+            PhotosTheme(
+                darkTheme = when (settings.theme) {
+                    ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                    ThemeMode.LIGHT -> false
+                    ThemeMode.DARK -> true
+                },
+                serverColor = serverColor ?: NEXTCLOUD_BLUE,
+                colorSource = if (settings.colors == ColorMode.DEVICE) ColorSource.DYNAMIC else ColorSource.SERVER,
+            ) {
                 PhotosApp(loginLink = loginLink, onLoginLinkConsumed = { loginLink = null }, viewModel = appViewModel)
             }
         }

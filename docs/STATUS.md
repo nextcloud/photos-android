@@ -28,7 +28,7 @@ Legend: ✅ implemented and verified against a real server · 🟡 implemented, 
 - ✅ Feature detection (§5.2): capabilities, Photos config (config API → initial-state scrape → defaults), probes (Photos DAV, places, Recognize, system tags, timeline days, unified search, task types); at login, at app start (hourly), server theme colour applied; verified against Docker Nextcloud 33. Probes use a small `DavMethod` on android-library's client until the Photos operations land in android-library (§15.1)
 - ✅ Account removal and remote wipe (§4.3): 401 → wipe check → purge (`AccountCleanup` hooks incl. per-account folders, Keystore key, DB row) and wipe confirmation, otherwise "Log in again / Remove" banner. The wipe itself is unit-tested only (the test server cannot request a wipe without the web UI)
 - ⬜ MDM managed configuration (§5.1)
-- ⬜ Settings skeleton, About and licences, diagnostics export (§4.5, §7.25)
+- ✅ Settings skeleton (accounts, theme, colours, server information, diagnostics, about), open source licences (AboutLibraries), app log ring buffer without personal data and "Export diagnostics" zip via the share sheet; only the settings file goes into Android backup (§4.5, §7.25, §12)
 
 ## M1 Browse and view
 

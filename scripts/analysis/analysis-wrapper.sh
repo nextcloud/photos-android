@@ -17,4 +17,5 @@ cd "$(dirname "$0")/../.."
     lintGplayDebug \
     verifyRoborazziGenericDebug \
     verifyRoborazziDebug \
+    testDebugUnitTest \
     :core:model:test

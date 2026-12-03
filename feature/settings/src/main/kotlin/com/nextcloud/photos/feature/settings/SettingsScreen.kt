@@ -1,0 +1,205 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.settings
+
+import android.os.Build
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.designsystem.ThemePreviews
+import com.nextcloud.photos.core.model.AppSettings
+import com.nextcloud.photos.core.model.ColorMode
+import com.nextcloud.photos.core.model.ThemeMode
+
+/** The main settings list (SPEC §7.25); sections are added per milestone. */
+@Composable
+fun SettingsScreen(
+    state: SettingsUiState,
+    onBack: () -> Unit,
+    onOpenAccounts: () -> Unit,
+    onOpenServerInfo: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onThemeSelected: (ThemeMode) -> Unit,
+    onColorsSelected: (ColorMode) -> Unit,
+    onExportDiagnostics: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var themeDialog by rememberSaveable { mutableStateOf(false) }
+    var colorsDialog by rememberSaveable { mutableStateOf(false) }
+    SettingsPage(title = stringResource(R.string.settings_title), onBack = onBack, modifier = modifier) {
+        sectionHeader(R.string.settings_section_accounts)
+        item {
+            ListItem(
+                headlineContent = { Text(state.current?.label.orEmpty()) },
+                supportingContent = {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.settings_accounts_summary,
+                            state.accounts.size,
+                            state.accounts.size,
+                        ),
+                    )
+                },
+                leadingContent = { Icon(Icons.Outlined.AccountCircle, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = onOpenAccounts),
+            )
+        }
+        sectionHeader(R.string.settings_section_appearance)
+        item {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_theme)) },
+                supportingContent = { Text(stringResource(state.settings.theme.label())) },
+                leadingContent = { Icon(Icons.Outlined.DarkMode, contentDescription = null) },
+                modifier = Modifier.clickable { themeDialog = true },
+            )
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_colors)) },
+                    supportingContent = { Text(stringResource(state.settings.colors.label())) },
+                    leadingContent = { Icon(Icons.Outlined.Palette, contentDescription = null) },
+                    modifier = Modifier.clickable { colorsDialog = true },
+                )
+            }
+        }
+        sectionHeader(R.string.settings_section_advanced)
+        item {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_server_info)) },
+                supportingContent = { Text(stringResource(R.string.settings_server_info_summary)) },
+                leadingContent = { Icon(Icons.Outlined.Dns, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = onOpenServerInfo),
+            )
+        }
+        item {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_export_diagnostics)) },
+                supportingContent = { Text(stringResource(R.string.settings_export_diagnostics_summary)) },
+                leadingContent = { Icon(Icons.Outlined.BugReport, contentDescription = null) },
+                trailingContent = { if (state.exporting) CircularProgressIndicator() },
+                modifier = Modifier.clickable(enabled = !state.exporting, onClick = onExportDiagnostics),
+            )
+        }
+        sectionHeader(R.string.settings_section_about)
+        item {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_about)) },
+                leadingContent = { Icon(Icons.Outlined.Info, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = onOpenAbout),
+            )
+        }
+    }
+    if (themeDialog) {
+        ChoiceDialog(
+            title = R.string.settings_theme,
+            options = ThemeMode.entries,
+            selected = state.settings.theme,
+            label = { it.label() },
+            onSelected = {
+                themeDialog = false
+                onThemeSelected(it)
+            },
+            onDismiss = { themeDialog = false },
+        )
+    }
+    if (colorsDialog) {
+        ChoiceDialog(
+            title = R.string.settings_colors,
+            options = ColorMode.entries,
+            selected = state.settings.colors,
+            label = { it.label() },
+            onSelected = {
+                colorsDialog = false
+                onColorsSelected(it)
+            },
+            onDismiss = { colorsDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun <T> ChoiceDialog(
+    title: Int,
+    options: List<T>,
+    selected: T,
+    label: (T) -> Int,
+    onSelected: (T) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(title)) },
+        text = {
+            Column {
+                options.forEach { option ->
+                    ListItem(
+                        headlineContent = { Text(stringResource(label(option))) },
+                        leadingContent = { RadioButton(selected = option == selected, onClick = null) },
+                        modifier = Modifier.selectable(option == selected, role = Role.RadioButton) {
+                            onSelected(option)
+                        },
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
+    )
+}
+
+private fun ThemeMode.label() = when (this) {
+    ThemeMode.SYSTEM -> R.string.settings_theme_system
+    ThemeMode.LIGHT -> R.string.settings_theme_light
+    ThemeMode.DARK -> R.string.settings_theme_dark
+}
+
+private fun ColorMode.label() = when (this) {
+    ColorMode.SERVER -> R.string.settings_colors_server
+    ColorMode.DEVICE -> R.string.settings_colors_device
+}
+
+@ThemePreviews
+@Composable
+private fun SettingsScreenPreview() {
+    PhotosTheme {
+        SettingsScreen(
+            state = SettingsUiState(settings = AppSettings()),
+            onBack = {},
+            onOpenAccounts = {},
+            onOpenServerInfo = {},
+            onOpenAbout = {},
+            onThemeSelected = {},
+            onColorsSelected = {},
+            onExportDiagnostics = {},
+        )
+    }
+}

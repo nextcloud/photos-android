@@ -35,7 +35,7 @@ Nextcloud Photos for Android: a native app for the photos on a Nextcloud server,
 ```sh
 ./gradlew assembleGenericDebug                    # F-Droid flavor
 ./gradlew assembleGplayDebug                      # Google Play flavor
-./gradlew verifyRoborazziGenericDebug verifyRoborazziDebug :core:model:test   # unit, Robolectric and screenshot tests
+./gradlew verifyRoborazziGenericDebug verifyRoborazziDebug testDebugUnitTest :core:model:test   # unit, Robolectric and screenshot tests
 ./gradlew recordRoborazziGenericDebug recordRoborazziDebug                     # re-record reference screenshots after a UI change
 ./gradlew spotlessApply detekt lintGenericDebug    # formatting and static analysis
 scripts/analysis/analysis-wrapper.sh               # everything the CI analysis job runs (checks + tests)

@@ -17,3 +17,18 @@ data class LoginRoute(val loginLink: String? = null) : Route
 
 @Serializable
 data object HomeRoute : Route
+
+@Serializable
+data object SettingsRoute : Route
+
+@Serializable
+data object AccountsRoute : Route
+
+@Serializable
+data object ServerInfoRoute : Route
+
+@Serializable
+data object AboutRoute : Route
+
+@Serializable
+data object LicensesRoute : Route

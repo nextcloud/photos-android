@@ -11,6 +11,7 @@ plugins {
 
 dependencies {
     api(projects.core.model)
+    implementation(projects.core.logging)
     // Only this module talks to android-library; the rest of the app uses its wrappers (SPEC §4.1).
     implementation(libs.nextcloud.android.library) {
         exclude(group = "org.ogce", module = "xpp3") // unused on Android, brings an old JUnit

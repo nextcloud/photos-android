@@ -7,10 +7,10 @@
 package com.nextcloud.photos.core.network.features
 
 import android.net.Uri
-import android.util.Log
 import com.nextcloud.common.NextcloudClient
 import com.nextcloud.common.OkHttpMethodBase
 import com.nextcloud.operations.GetMethod
+import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.PhotosConfig
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.network.ClientCredentials
@@ -119,7 +119,7 @@ class FeatureService @Inject constructor(private val clients: NextcloudClientFac
         status to method.getResponseBodyAsString()
     } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
         // A failed probe means "not available"; the feature stays hidden.
-        Log.d(TAG, "Probe failed: ${e.javaClass.simpleName}", e)
+        PhotosLog.d(TAG, "Probe failed: ${e.javaClass.simpleName}")
         null
     } finally {
         method.releaseConnection()

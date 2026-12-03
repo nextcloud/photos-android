@@ -1,0 +1,99 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.settings
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.AccountKind
+import com.nextcloud.photos.core.model.ServerFeatures
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+class SettingsScreenshotTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val own = Account(AccountId("1"), AccountKind.OWN, "https://cloud.example.com", "alice", "alice", "Alice")
+    private val sso =
+        Account(AccountId("2"), AccountKind.SSO, "https://work.example.com", "bob", "bob", "Bob", "bob@work")
+
+    @Test
+    fun settings() = capture {
+        SettingsScreen(
+            state = SettingsUiState(accounts = listOf(own, sso), current = own),
+            onBack = {},
+            onOpenAccounts = {},
+            onOpenServerInfo = {},
+            onOpenAbout = {},
+            onThemeSelected = {},
+            onColorsSelected = {},
+            onExportDiagnostics = {},
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun settingsDark() = capture(darkTheme = true) {
+        SettingsScreen(
+            state = SettingsUiState(accounts = listOf(own), current = own),
+            onBack = {},
+            onOpenAccounts = {},
+            onOpenServerInfo = {},
+            onOpenAbout = {},
+            onThemeSelected = {},
+            onColorsSelected = {},
+            onExportDiagnostics = {},
+        )
+    }
+
+    @Test
+    fun accounts() = capture {
+        AccountsScreen(listOf(own, sso), own, onBack = {}, onSwitch = {}, onAdd = {}, onRemove = {})
+    }
+
+    @Test
+    @Config(fontScale = 2.0f)
+    fun accountsLargeFont() = capture {
+        AccountsScreen(listOf(own, sso), own, onBack = {}, onSwitch = {}, onAdd = {}, onRemove = {})
+    }
+
+    @Test
+    fun serverInfo() = capture {
+        ServerInfoScreen(
+            features = ServerFeatures(
+                serverVersion = "33.0.11",
+                photosDav = true,
+                places = true,
+                trashbin = true,
+                systemTags = true,
+            ),
+            refreshing = false,
+            onBack = {},
+            onRefresh = {},
+        )
+    }
+
+    @Test
+    fun about() = capture { AboutScreen(appVersion = "0.1.0", onBack = {}, onOpenLicenses = {}) }
+
+    private fun capture(darkTheme: Boolean = false, content: @Composable () -> Unit) {
+        composeRule.setContent { PhotosTheme(darkTheme = darkTheme) { content() } }
+        composeRule.onRoot().captureRoboImage()
+    }
+}

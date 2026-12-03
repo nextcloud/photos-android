@@ -12,6 +12,7 @@ plugins {
 dependencies {
     api(projects.core.model)
     implementation(projects.core.database)
+    api(projects.core.logging)
     api(projects.core.network)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.kotlinx.coroutines.android)
