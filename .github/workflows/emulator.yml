@@ -40,6 +40,21 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
+      - name: Use Google's Maven Central mirror
+        # Maven Central rate-limits GitHub-hosted runners (HTTP 429). The mirror serves the same files, so dependency
+        # verification still applies.
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/maven-central-mirror.init.gradle.kts <<'KTS'
+          val mirror = "https://maven-central.storage-download.googleapis.com/maven2/"
+          beforeSettings {
+              // Builds without own plugin repositories (build-logic) would otherwise lose the plugin portal.
+              pluginManagement.repositories.maven(mirror)
+              pluginManagement.repositories.gradlePluginPortal()
+              dependencyResolutionManagement.repositories.maven(mirror)
+          }
+          KTS
+
       - name: Enable KVM
         run: |
           if [ ! -e /dev/kvm ]; then
