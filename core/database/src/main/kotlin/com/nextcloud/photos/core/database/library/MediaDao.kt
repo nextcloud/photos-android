@@ -25,6 +25,7 @@ data class TimelineRow(
     val favorite: Boolean,
     @ColumnInfo(name = "live_photo_peer") val livePhotoPeer: Long?,
     @ColumnInfo(name = "blur_hash") val blurHash: String?,
+    val path: String,
 )
 
 /** Cheap per-item state for the reconciliation (iOS §5.4.4). */
@@ -44,7 +45,7 @@ interface MediaDao {
      */
     @Query(
         """
-        SELECT file_id, capture_time, kind, mime_type, etag, width, height, favorite, live_photo_peer, blur_hash
+        SELECT file_id, capture_time, kind, mime_type, etag, width, height, favorite, live_photo_peer, blur_hash, path
         FROM media
         WHERE is_live_photo_video = 0
           AND (:kind IS NULL OR kind = :kind)

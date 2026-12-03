@@ -16,6 +16,7 @@ import com.nextcloud.photos.core.data.library.SyncReason
 import com.nextcloud.photos.core.data.library.SyncStatus
 import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.outbox.PendingDelete
+import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.domain.timeline.TimelineSections
 import com.nextcloud.photos.core.model.Account
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
@@ -67,6 +69,7 @@ class LibraryViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val sync: LibrarySync,
     private val outbox: Outbox,
+    settings: SettingsRepository,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
@@ -77,14 +80,18 @@ class LibraryViewModel @Inject constructor(
     private val columns = MutableStateFlow(savedState[KEY_COLUMNS] ?: LibraryUiState.DEFAULT_COLUMNS)
     private val account = accounts.currentAccount
 
-    private val items = combine(account, filter, columns) { account, filter, columns ->
-        Triple(account, filter, columns)
+    private val stackSimilar = settings.settings.map { it.stackSimilar }.distinctUntilChanged()
+
+    private val items = combine(account, filter, columns, stackSimilar) { account, filter, columns, stack ->
+        Query(account, filter, columns, stack)
     }
-        .flatMapLatest { (account, filter, columns) ->
+        .flatMapLatest { query ->
+            val account = query.account
+            val columns = query.columns
             if (account == null) {
                 flowOf(null)
             } else {
-                library.timeline(account.id, filter).map { entries ->
+                library.timeline(account.id, query.filter, query.stack).map { entries ->
                     TimelineSections.flatten(
                         TimelineSections.group(entries, groupingFor(columns), ZoneId.systemDefault()),
                     )
@@ -134,15 +141,24 @@ class LibraryViewModel @Inject constructor(
         val account = current.account ?: return
         val selected = current.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in current.selection }
         val favorite = !selected.all { it.entry.favorite }
-        viewModelScope.launch { outbox.setFavorite(account.id, selected.map { it.entry.fileId }, favorite) }
+        // Actions on a stack apply to all its copies (TL-6).
+        viewModelScope.launch { outbox.setFavorite(account.id, selected.flatMap { it.entry.allFileIds }, favorite) }
         clearSelection()
+    }
+
+    /** How many files a delete of the selection removes; more than selected when stacks are selected (TL-6). */
+    fun selectionFileCount(): Int = state.value.let { current ->
+        current.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in current.selection }
+            .sumOf { it.entry.allFileIds.size }
     }
 
     /** Moves the selection to the server's trash, with Undo (SPEC §2 Deleting). */
     fun deleteSelection() {
         val current = state.value
         val account = current.account ?: return
-        val ids = current.selection.toList()
+        val ids = current.items.filterIsInstance<GridItem.Photo>()
+            .filter { it.entry.fileId in current.selection }
+            .flatMap { it.entry.allFileIds }
         clearSelection()
         viewModelScope.launch {
             val pending = outbox.delete(account.id, ids)
@@ -164,6 +180,8 @@ class LibraryViewModel @Inject constructor(
         val current = state.value.account ?: return
         viewModelScope.launch { sync.sync(current, SyncReason.PULL_TO_REFRESH) }
     }
+
+    private data class Query(val account: Account?, val filter: TimelineFilter, val columns: Int, val stack: Boolean)
 
     private companion object {
         const val KEY_FILTER = "filter"

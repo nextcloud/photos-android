@@ -45,6 +45,8 @@ class LibraryScreenshotTest {
             favorite = i % 5 == 0,
             isLivePhoto = i % 9 == 4,
             blurHash = null,
+            // Every eighth photo is a stack of three copies (TL-6 badge).
+            stackMembers = if (i % 8 == 1) listOf(1000L + i, 2000L + i) else emptyList(),
         )
     }
     private val items = TimelineSections.flatten(TimelineSections.group(entries, Grouping.DAY, ZoneOffset.UTC))

@@ -10,18 +10,21 @@ import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -51,6 +54,7 @@ fun SettingsScreen(
     onColorsSelected: (ColorMode) -> Unit,
     onExportDiagnostics: () -> Unit,
     modifier: Modifier = Modifier,
+    onStackSimilar: (Boolean) -> Unit = {},
 ) {
     var themeDialog by rememberSaveable { mutableStateOf(false) }
     var colorsDialog by rememberSaveable { mutableStateOf(false) }
@@ -70,6 +74,20 @@ fun SettingsScreen(
                 },
                 leadingContent = { Icon(Icons.Outlined.AccountCircle, contentDescription = null) },
                 modifier = Modifier.clickable(onClick = onOpenAccounts),
+            )
+        }
+        sectionHeader(R.string.settings_section_library)
+        item {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_stack_similar)) },
+                supportingContent = { Text(stringResource(R.string.settings_stack_similar_summary)) },
+                leadingContent = { Icon(Icons.Outlined.Layers, contentDescription = null) },
+                trailingContent = { Switch(checked = state.settings.stackSimilar, onCheckedChange = null) },
+                modifier = Modifier.toggleable(
+                    value = state.settings.stackSimilar,
+                    role = Role.Switch,
+                    onValueChange = onStackSimilar,
+                ),
             )
         }
         sectionHeader(R.string.settings_section_appearance)

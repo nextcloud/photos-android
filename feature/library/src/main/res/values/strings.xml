@@ -45,6 +45,12 @@
         <item quantity="other">%d items moved to Recently deleted</item>
     </plurals>
     <string name="library_undo">Undo</string>
+    <string name="library_cancel">Cancel</string>
+    <plurals name="library_delete_stacks_title">
+        <item quantity="one">Delete %d item?</item>
+        <item quantity="other">Delete %d items?</item>
+    </plurals>
+    <string name="library_delete_stacks_message">The selection includes stacks. All copies in them move to Recently deleted.</string>
     <string name="search_hint">Search your photos</string>
     <string name="search_clear">Clear</string>
     <string name="search_intro">Search by file name, folder, place or caption.</string>

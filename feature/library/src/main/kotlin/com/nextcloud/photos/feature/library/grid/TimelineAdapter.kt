@@ -96,6 +96,7 @@ class TimelineAdapter(
                     video = entry.kind == MediaKind.VIDEO,
                     live = entry.isLivePhoto,
                     favorite = entry.favorite,
+                    stackSize = entry.allFileIds.size,
                 )
                 view.contentDescription = describe(item)
                 view.setOnClickListener { onPhotoClick(item, holder.bindingAdapterPosition) }

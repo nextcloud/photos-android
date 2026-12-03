@@ -9,6 +9,7 @@ package com.nextcloud.photos.core.data.settings
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -27,6 +28,8 @@ interface SettingsRepository {
     suspend fun setTheme(theme: ThemeMode)
 
     suspend fun setColors(colors: ColorMode)
+
+    suspend fun setStackSimilar(enabled: Boolean)
 }
 
 /** "settings" preferences: the one file Android backup may keep (data_extraction_rules.xml). */
@@ -40,6 +43,7 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
         AppSettings(
             theme = preferences[THEME].toEnum(ThemeMode.SYSTEM),
             colors = preferences[COLORS].toEnum(ColorMode.SERVER),
+            stackSimilar = preferences[STACK_SIMILAR] ?: true,
         )
     }
 
@@ -51,11 +55,16 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
         context.settingsStore.edit { it[COLORS] = colors.name }
     }
 
+    override suspend fun setStackSimilar(enabled: Boolean) {
+        context.settingsStore.edit { it[STACK_SIMILAR] = enabled }
+    }
+
     private inline fun <reified T : Enum<T>> String?.toEnum(default: T): T =
         enumValues<T>().firstOrNull { it.name == this } ?: default
 
     private companion object {
         val THEME = stringPreferencesKey("theme")
         val COLORS = stringPreferencesKey("colors")
+        val STACK_SIMILAR = booleanPreferencesKey("stack_similar")
     }
 }

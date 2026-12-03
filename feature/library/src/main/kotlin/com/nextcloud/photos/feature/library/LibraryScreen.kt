@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,6 +39,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -104,6 +106,7 @@ fun LibraryRoute(
             onClear = viewModel::clearSelection,
             onFavorite = viewModel::toggleFavoriteSelection,
             onDelete = viewModel::deleteSelection,
+            fileCount = viewModel::selectionFileCount,
             onUndoDelete = viewModel::undoDelete,
             onDeletedDismissed = viewModel::dismissDeleted,
         ),
@@ -116,6 +119,8 @@ data class SelectionActions(
     val onClear: () -> Unit = {},
     val onFavorite: () -> Unit = {},
     val onDelete: () -> Unit = {},
+    /** Files a delete removes, stacks included; more than selected asks first (TL-6). */
+    val fileCount: () -> Int = { 0 },
     val onUndoDelete: () -> Unit = {},
     val onDeletedDismissed: () -> Unit = {},
 )
@@ -225,6 +230,24 @@ private fun LibraryTopBar(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SelectionBar(state: LibraryUiState, actions: SelectionActions) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) {
+        val count = actions.fileCount()
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(pluralStringResource(R.plurals.library_delete_stacks_title, count, count)) },
+            text = { Text(stringResource(R.string.library_delete_stacks_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    actions.onDelete()
+                }) { Text(stringResource(R.string.library_delete)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.library_cancel)) }
+            },
+        )
+    }
     val selectedPhotos = state.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in state.selection }
     val allFavorite = selectedPhotos.isNotEmpty() && selectedPhotos.all { it.entry.favorite }
     TopAppBar(
@@ -243,7 +266,15 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions) {
                     ),
                 )
             }
-            IconButton(onClick = actions.onDelete) {
+            IconButton(onClick = {
+                if (actions.fileCount() >
+                    state.selection.size
+                ) {
+                    confirmDelete = true
+                } else {
+                    actions.onDelete()
+                }
+            }) {
                 Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.library_delete))
             }
         },
