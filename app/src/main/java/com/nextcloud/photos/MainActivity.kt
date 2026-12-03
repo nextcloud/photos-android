@@ -14,6 +14,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.graphics.toColorInt
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.core.designsystem.NEXTCLOUD_BLUE
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -28,8 +32,11 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
-            PhotosTheme {
-                PhotosApp(loginLink = loginLink, onLoginLinkConsumed = { loginLink = null })
+            val appViewModel: AppViewModel = hiltViewModel()
+            val state by appViewModel.state.collectAsStateWithLifecycle()
+            val serverColor = (state as? AppUiState.SignedIn)?.features?.themeColor?.let(::parseColorOrNull)
+            PhotosTheme(serverColor = serverColor ?: NEXTCLOUD_BLUE) {
+                PhotosApp(loginLink = loginLink, onLoginLinkConsumed = { loginLink = null }, viewModel = appViewModel)
             }
         }
     }
@@ -45,6 +52,8 @@ class MainActivity : ComponentActivity() {
             loginLink = data.toString()
         }
     }
+
+    private fun parseColorOrNull(value: String): Int? = runCatching { value.toColorInt() }.getOrNull()
 
     private companion object {
         const val LOGIN_SCHEME = "nc"

@@ -25,7 +25,7 @@ Legend: ✅ implemented and verified against a real server · 🟡 implemented, 
 - ⬜ Sign-in: SSO account picker — needs [android#18196](https://github.com/nextcloud/android/pull/18196) (SEARCH/PROPPATCH/REPORT/COPY over SSO)
 - ⬜ Sign-in: untrusted certificates ("Trust this certificate?")
 - ✅ Keystore-encrypted app passwords (AES-GCM), several accounts, account switcher (android-common chooser), backup exclusion (§4.3, §12)
-- ⬜ Feature detection (§5.2)
+- ✅ Feature detection (§5.2): capabilities, Photos config (config API → initial-state scrape → defaults), probes (Photos DAV, places, Recognize, system tags, timeline days, unified search, task types); at login, at app start (hourly), server theme colour applied; verified against Docker Nextcloud 33. Probes use a small `DavMethod` on android-library's client until the Photos operations land in android-library (§15.1)
 - ⬜ Account removal and remote wipe clean-up (§4.3)
 - ⬜ MDM managed configuration (§5.1)
 - ⬜ Settings skeleton, About and licences, diagnostics export (§4.5, §7.25)

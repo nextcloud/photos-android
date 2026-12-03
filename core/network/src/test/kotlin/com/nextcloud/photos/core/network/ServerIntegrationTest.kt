@@ -8,7 +8,9 @@ package com.nextcloud.photos.core.network
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.model.ServerVersion
+import com.nextcloud.photos.core.network.features.FeatureService
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -61,6 +63,18 @@ class ServerIntegrationTest {
         val session = loginFlowService.start(serverUrl!!)
         assertTrue(session.loginUrl.contains("/login/v2/flow"))
         assertNull(loginFlowService.poll(session))
+    }
+
+    @Test
+    fun detectsFeaturesOfStockServer() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val features = FeatureService(NextcloudClientFactory(context)).detect(credentials("admin", "admin"))
+        assertTrue(features.version!! >= ServerVersion.MINIMUM)
+        assertTrue(features.photosDav)
+        assertTrue(features.systemTags)
+        assertTrue(features.trashbin)
+        assertEquals(listOf("/Photos"), features.photos.sourceFolders)
+        assertEquals(ServerFeatures.ConfigSource.INITIAL_STATE, features.configSource)
     }
 
     @Test
