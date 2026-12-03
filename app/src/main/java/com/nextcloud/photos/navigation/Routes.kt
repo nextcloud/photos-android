@@ -30,6 +30,9 @@ data object SettingsRoute : Route
 data object AccountsRoute : Route
 
 @Serializable
+data object TimelineFoldersRoute : Route
+
+@Serializable
 data object ServerInfoRoute : Route
 
 @Serializable

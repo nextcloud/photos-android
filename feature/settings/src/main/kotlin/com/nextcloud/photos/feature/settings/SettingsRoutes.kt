@@ -25,6 +25,7 @@ fun SettingsRoute(
     onOpenServerInfo: () -> Unit,
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenTimelineFolders: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -45,6 +46,7 @@ fun SettingsRoute(
         onColorsSelected = viewModel::setColors,
         onExportDiagnostics = { viewModel.exportDiagnostics(context.appVersion()) },
         onStackSimilar = viewModel::setStackSimilar,
+        onOpenTimelineFolders = onOpenTimelineFolders,
         modifier = modifier,
     )
 }

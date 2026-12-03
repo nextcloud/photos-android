@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Palette
@@ -55,6 +56,7 @@ fun SettingsScreen(
     onExportDiagnostics: () -> Unit,
     modifier: Modifier = Modifier,
     onStackSimilar: (Boolean) -> Unit = {},
+    onOpenTimelineFolders: () -> Unit = {},
 ) {
     var themeDialog by rememberSaveable { mutableStateOf(false) }
     var colorsDialog by rememberSaveable { mutableStateOf(false) }
@@ -77,6 +79,14 @@ fun SettingsScreen(
             )
         }
         sectionHeader(R.string.settings_section_library)
+        item {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_timeline_folders)) },
+                supportingContent = { Text(state.features?.photos?.sourceFolders.orEmpty().joinToString(", ")) },
+                leadingContent = { Icon(Icons.Outlined.Folder, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = onOpenTimelineFolders),
+            )
+        }
         item {
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_stack_similar)) },
