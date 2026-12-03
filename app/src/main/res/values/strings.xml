@@ -9,4 +9,12 @@
     <string name="needs_login_message">Nextcloud no longer accepts the login for %1$s.</string>
     <string name="needs_login_log_in">Log in again</string>
     <string name="needs_login_remove">Remove account</string>
+    <string name="mdm_server_url_title">Server address</string>
+    <string name="mdm_server_url_description">Only this Nextcloud server can be used, for example https://cloud.example.com</string>
+    <string name="mdm_disable_backup_title">Disable backup</string>
+    <string name="mdm_disable_backup_description">Photos on the device are not backed up automatically</string>
+    <string name="mdm_disable_sharing_title">Disable external sharing</string>
+    <string name="mdm_disable_sharing_description">No public links and no sharing to other apps</string>
+    <string name="mdm_disable_screenshots_title">Disable screenshots</string>
+    <string name="mdm_disable_screenshots_description">Screenshots are blocked and the app is hidden in recent apps</string>
 </resources>

@@ -12,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import com.nextcloud.android.common.ui.login.model.LoginFlowCredentials
 import com.nextcloud.android.common.ui.login.qr.LoginQrCodeParser
 import com.nextcloud.photos.core.data.accounts.SignInService
+import com.nextcloud.photos.core.data.managed.ManagedConfigurationRepository
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
@@ -32,9 +33,12 @@ import javax.inject.Inject
 class LoginViewModel @Inject constructor(
     private val signInService: SignInService,
     private val ssoAccounts: SsoAccounts,
+    managed: ManagedConfigurationRepository,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(LoginUiState(filesAppAvailable = ssoAccounts.isAvailable()))
+    private val _state = MutableStateFlow(
+        LoginUiState(filesAppAvailable = ssoAccounts.isAvailable(), managedServerUrl = managed.current().serverUrl),
+    )
     val state: StateFlow<LoginUiState> = _state.asStateFlow()
 
     /** Login Flow v2 completed in the browser: the user already confirmed there. */
@@ -109,6 +113,7 @@ class LoginViewModel @Inject constructor(
         NetworkFailure.NOT_NEXTCLOUD -> SignInError.NOT_NEXTCLOUD
         NetworkFailure.UNSUPPORTED_VERSION -> SignInError.UNSUPPORTED_VERSION
         NetworkFailure.FILES_APP_TOO_OLD -> SignInError.FILES_APP_TOO_OLD
+        NetworkFailure.SERVER_NOT_ALLOWED -> SignInError.SERVER_NOT_ALLOWED
         NetworkFailure.OTHER, null -> SignInError.OTHER
     }
 }

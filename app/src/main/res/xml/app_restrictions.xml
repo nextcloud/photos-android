@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<!-- Managed configuration for MDM (SPEC §5.1) -->
+<restrictions xmlns:android="http://schemas.android.com/apk/res/android">
+    <restriction
+        android:key="serverUrl"
+        android:title="@string/mdm_server_url_title"
+        android:description="@string/mdm_server_url_description"
+        android:restrictionType="string" />
+    <restriction
+        android:key="disableBackup"
+        android:title="@string/mdm_disable_backup_title"
+        android:description="@string/mdm_disable_backup_description"
+        android:restrictionType="bool"
+        android:defaultValue="false" />
+    <restriction
+        android:key="disableExternalSharing"
+        android:title="@string/mdm_disable_sharing_title"
+        android:description="@string/mdm_disable_sharing_description"
+        android:restrictionType="bool"
+        android:defaultValue="false" />
+    <restriction
+        android:key="disableScreenshots"
+        android:title="@string/mdm_disable_screenshots_title"
+        android:description="@string/mdm_disable_screenshots_description"
+        android:restrictionType="bool"
+        android:defaultValue="false" />
+</restrictions>

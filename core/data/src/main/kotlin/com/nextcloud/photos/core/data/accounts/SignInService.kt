@@ -7,6 +7,7 @@
 package com.nextcloud.photos.core.data.accounts
 
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
+import com.nextcloud.photos.core.data.managed.ManagedConfigurationRepository
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.ServerVersion
 import com.nextcloud.photos.core.network.AccountService
@@ -34,6 +35,7 @@ class DefaultSignInService @Inject constructor(
     private val repository: AccountRepository,
     private val features: ServerFeaturesRepository,
     private val ssoAccounts: SsoAccounts,
+    private val managed: ManagedConfigurationRepository,
 ) : SignInService {
     override suspend fun signIn(serverUrl: String, loginName: String, appPassword: String): Account {
         val url = serverUrl.trimEnd('/')
@@ -80,6 +82,9 @@ class DefaultSignInService @Inject constructor(
     }
 
     private suspend fun checkVersion(serverUrl: String) {
+        if (!managed.current().allowsServer(serverUrl)) {
+            throw NetworkException(NetworkFailure.SERVER_NOT_ALLOWED)
+        }
         val version = accountService.serverVersion(serverUrl)
         if (version < ServerVersion.MINIMUM) {
             throw NetworkException(NetworkFailure.UNSUPPORTED_VERSION, "Nextcloud $version")

@@ -8,7 +8,9 @@ package com.nextcloud.photos.feature.login
 
 import com.nextcloud.android.common.ui.login.model.LoginFlowCredentials
 import com.nextcloud.photos.core.data.accounts.SignInService
+import com.nextcloud.photos.core.data.managed.ManagedConfigurationRepository
 import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.ManagedConfiguration
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.core.network.sso.SsoAccount
@@ -37,7 +39,11 @@ class LoginViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
-        viewModel = LoginViewModel(signIn, mockk<SsoAccounts> { every { isAvailable() } returns false })
+        viewModel = LoginViewModel(
+            signIn,
+            mockk<SsoAccounts> { every { isAvailable() } returns false },
+            mockk<ManagedConfigurationRepository> { every { current() } returns ManagedConfiguration() },
+        )
     }
 
     @After

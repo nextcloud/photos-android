@@ -16,6 +16,8 @@ import com.nextcloud.photos.core.data.accounts.DefaultSignInService
 import com.nextcloud.photos.core.data.accounts.SignInService
 import com.nextcloud.photos.core.data.features.DefaultServerFeaturesRepository
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
+import com.nextcloud.photos.core.data.managed.ManagedConfigurationRepository
+import com.nextcloud.photos.core.data.managed.RestrictionsManagedConfigurationRepository
 import com.nextcloud.photos.core.data.security.KeystoreSecretCipher
 import com.nextcloud.photos.core.data.security.SecretCipher
 import com.nextcloud.photos.core.data.settings.DataStoreSettingsRepository
@@ -46,6 +48,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun settingsRepository(impl: DataStoreSettingsRepository): SettingsRepository
+
+    @Binds
+    abstract fun managedConfiguration(impl: RestrictionsManagedConfigurationRepository): ManagedConfigurationRepository
 
     @Binds
     abstract fun secretCipher(impl: KeystoreSecretCipher): SecretCipher

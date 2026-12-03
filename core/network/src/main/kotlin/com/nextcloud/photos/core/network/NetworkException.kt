@@ -29,6 +29,9 @@ enum class NetworkFailure {
     /** The installed Files app cannot forward the requests Photos needs (single sign-on). */
     FILES_APP_TOO_OLD,
 
+    /** The organisation allows only another server (managed configuration). */
+    SERVER_NOT_ALLOWED,
+
     /** Anything else, including unexpected responses. */
     OTHER,
 }
