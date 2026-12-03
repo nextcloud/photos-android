@@ -30,7 +30,8 @@ dependencies {
     testImplementation(libs.androidx.test.ext.junit)
 }
 
-// Real-server tests (ServerIntegrationTest) run only with -Pphotos.testServer=<url> (scripts/test-server.sh).
+// Real-server tests run only with -Pphotos.testServer=<url> and -Pphotos.testServerTls=<url> (scripts/test-server.sh).
 tasks.withType<Test>().configureEach {
     systemProperty("photos.testServer", providers.gradleProperty("photos.testServer").getOrElse(""))
+    systemProperty("photos.testServerTls", providers.gradleProperty("photos.testServerTls").getOrElse(""))
 }

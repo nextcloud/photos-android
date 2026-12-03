@@ -37,8 +37,9 @@ class ServerIntegrationTest {
     fun setUp() {
         assumeTrue("No test server (-Pphotos.testServer)", serverUrl != null)
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
-        accountService = AccountService(context, NextcloudClientFactory(context, SsoAccounts(context)))
-        loginFlowService = LoginFlowService(context)
+        accountService =
+            AccountService(context, NextcloudClientFactory(context, SsoAccounts(context)), CertificateTrust(context))
+        loginFlowService = LoginFlowService(context, CertificateTrust(context))
     }
 
     @Test
@@ -72,6 +73,7 @@ class ServerIntegrationTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val features = FeatureService(
             NextcloudClientFactory(context, SsoAccounts(context)),
+            CertificateTrust(context),
         ).detect(credentials("admin", "admin"))
         assertTrue(features.version!! >= ServerVersion.MINIMUM)
         assertTrue(features.photosDav)

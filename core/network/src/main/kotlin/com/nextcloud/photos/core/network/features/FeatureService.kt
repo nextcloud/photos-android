@@ -13,6 +13,7 @@ import com.nextcloud.operations.GetMethod
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.PhotosConfig
 import com.nextcloud.photos.core.model.ServerFeatures
+import com.nextcloud.photos.core.network.CertificateTrust
 import com.nextcloud.photos.core.network.ClientCredentials
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
@@ -41,9 +42,16 @@ import javax.inject.Singleton
  * the web app's initial state, else defaults), then one probe per optional feature, run in parallel.
  */
 @Singleton
-class FeatureService @Inject constructor(private val clients: NextcloudClientFactory) {
+class FeatureService @Inject constructor(
+    private val clients: NextcloudClientFactory,
+    private val certificates: CertificateTrust,
+) {
 
-    suspend fun detect(credentials: ClientCredentials): ServerFeatures = withContext(Dispatchers.IO) {
+    suspend fun detect(credentials: ClientCredentials): ServerFeatures = certificates.retrying {
+        detectOnce(credentials)
+    }
+
+    private suspend fun detectOnce(credentials: ClientCredentials): ServerFeatures = withContext(Dispatchers.IO) {
         val client = clients.nextcloudClient(credentials)
         val capability = GetCapabilitiesRemoteOperation().execute(client).dataOrThrow()
         val (configSource, config) = photosConfig(client)

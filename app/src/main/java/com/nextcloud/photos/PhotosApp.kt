@@ -63,6 +63,10 @@ fun PhotosApp(
             },
         )
     }
+    val certificate by viewModel.untrustedCertificate.collectAsStateWithLifecycle()
+    certificate?.let { details ->
+        CertificateDialog(details, onAnswer = viewModel::answerCertificate)
+    }
     Surface(modifier = modifier.fillMaxSize()) {
         when (val current = state) {
             AppUiState.Loading -> Unit

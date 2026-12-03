@@ -7,6 +7,8 @@
 #
 #   scripts/test-server.sh [start|stop] [port]
 #
+# Also starts an HTTPS proxy with a self-signed certificate (Caddy) on port 8443, for the certificate trust tests.
+#
 # Environment: NEXTCLOUD_IMAGE (default nextcloud:33-apache).
 # Then run: ./gradlew :core:network:testDebugUnitTest -Pphotos.testServer=http://127.0.0.1:<port>
 set -eu
@@ -15,21 +17,30 @@ ACTION=${1:-start}
 PORT=${2:-8089}
 IMAGE=${NEXTCLOUD_IMAGE:-nextcloud:33-apache}
 NAME=photos-android-test-server
+PROXY=photos-android-test-proxy
+NETWORK=photos-android-test
+TLS_PORT=${TLS_PORT:-8443}
 
 if [ "$ACTION" = "stop" ]; then
-    docker rm -f "$NAME" >/dev/null 2>&1 || true
+    docker rm -f "$NAME" "$PROXY" >/dev/null 2>&1 || true
+    docker network rm "$NETWORK" >/dev/null 2>&1 || true
     exit 0
 fi
 
+docker network inspect "$NETWORK" >/dev/null 2>&1 || docker network create "$NETWORK" >/dev/null
+
 if ! docker ps --format '{{.Names}}' | grep -qx "$NAME"; then
     docker rm -f "$NAME" >/dev/null 2>&1 || true
-    docker run -d --name "$NAME" -p "127.0.0.1:$PORT:80" \
+    docker run -d --name "$NAME" --network "$NETWORK" -p "127.0.0.1:$PORT:80" \
         -e SQLITE_DATABASE=nextcloud \
         -e NEXTCLOUD_ADMIN_USER=admin \
         -e NEXTCLOUD_ADMIN_PASSWORD=admin \
         -e NEXTCLOUD_TRUSTED_DOMAINS="127.0.0.1 localhost 10.0.2.2" \
         "$IMAGE" >/dev/null
 fi
+
+# Containers from older runs may not be on the network yet.
+docker network connect "$NETWORK" "$NAME" >/dev/null 2>&1 || true
 
 URL="http://127.0.0.1:$PORT"
 TRIES=0
@@ -48,4 +59,22 @@ occ app:enable photos >/dev/null
 # The first request of a user copies the sample files (among them the folder "Photos") into the account.
 curl -fsS -o /dev/null -u admin:admin -X PROPFIND -H "Depth: 0" "$URL/remote.php/dav/files/admin/"
 
-echo "Ready: $URL (admin / admin). Stop with: scripts/test-server.sh stop"
+if ! docker ps --format '{{.Names}}' | grep -qx "$PROXY"; then
+    docker rm -f "$PROXY" >/dev/null 2>&1 || true
+    # tls internal: a certificate from Caddy's own CA, which Android does not trust
+    docker run -d --name "$PROXY" --network "$NETWORK" -p "127.0.0.1:$TLS_PORT:$TLS_PORT" caddy:2 sh -c "
+        printf '{\\n default_sni 127.0.0.1\\n}\\nhttps://127.0.0.1:$TLS_PORT, https://localhost:$TLS_PORT {\\n bind 0.0.0.0\\n tls internal\\n reverse_proxy $NAME:80\\n}\\n' > /etc/caddy/Caddyfile &&
+        caddy run --config /etc/caddy/Caddyfile --adapter caddyfile" >/dev/null
+fi
+TRIES=0
+until curl -fsk "https://127.0.0.1:$TLS_PORT/status.php" >/dev/null 2>&1; do
+    TRIES=$((TRIES + 1))
+    if [ "$TRIES" -gt 30 ]; then
+        echo "The HTTPS proxy did not start." >&2
+        docker logs --tail 20 "$PROXY" >&2
+        exit 1
+    fi
+    sleep 1
+done
+
+echo "Ready: $URL and https://127.0.0.1:$TLS_PORT (self-signed) (admin / admin). Stop with: scripts/test-server.sh stop"

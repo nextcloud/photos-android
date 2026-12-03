@@ -6,6 +6,8 @@
  */
 package com.nextcloud.photos.core.network
 
+import java.security.cert.X509Certificate
+
 /** Why a server call failed, in terms the UI can explain (SPEC §6.3). */
 enum class NetworkFailure {
     /** No network, DNS failure, connection refused or timed out. */
@@ -36,6 +38,14 @@ enum class NetworkFailure {
     OTHER,
 }
 
-/** Thrown by the core/network wrappers instead of exposing android-library result types. */
-class NetworkException(val failure: NetworkFailure, message: String? = null, cause: Throwable? = null) :
-    Exception(message ?: failure.name, cause)
+/**
+ * Thrown by the core/network wrappers instead of exposing android-library result types.
+ *
+ * @param certificate the server certificate for [NetworkFailure.UNTRUSTED_CERTIFICATE]
+ */
+class NetworkException(
+    val failure: NetworkFailure,
+    message: String? = null,
+    cause: Throwable? = null,
+    val certificate: X509Certificate? = null,
+) : Exception(message ?: failure.name, cause)
