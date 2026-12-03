@@ -8,6 +8,7 @@ package com.nextcloud.photos.core.data.di
 
 import com.nextcloud.photos.core.data.accounts.AccountCleanup
 import com.nextcloud.photos.core.data.accounts.AccountRepository
+import com.nextcloud.photos.core.data.accounts.AccountStorage
 import com.nextcloud.photos.core.data.accounts.CurrentAccountStore
 import com.nextcloud.photos.core.data.accounts.DataStoreCurrentAccountStore
 import com.nextcloud.photos.core.data.accounts.DefaultAccountRepository
@@ -22,6 +23,7 @@ import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import dagger.multibindings.Multibinds
 import java.time.Clock
 
@@ -43,9 +45,13 @@ abstract class DataModule {
     @Binds
     abstract fun secretCipher(impl: KeystoreSecretCipher): SecretCipher
 
-    /** Modules add their per-account clean-up with @IntoSet; the set may be empty. */
+    /** Modules add their per-account clean-up with @IntoSet. */
     @Multibinds
     abstract fun accountCleanups(): Set<AccountCleanup>
+
+    @Binds
+    @IntoSet
+    abstract fun accountStorageCleanup(impl: AccountStorage): AccountCleanup
 
     companion object {
         @Provides

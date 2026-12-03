@@ -7,11 +7,15 @@
 package com.nextcloud.photos
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -19,6 +23,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.home.HomeScreen
 import com.nextcloud.photos.navigation.HomeRoute
 import com.nextcloud.photos.navigation.LoginRoute
@@ -37,6 +42,17 @@ fun PhotosApp(
     viewModel: AppViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val wipedAccount by viewModel.wipedAccount.collectAsStateWithLifecycle()
+    wipedAccount?.let { label ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissWipeNotice,
+            title = { Text(stringResource(R.string.remote_wipe_title)) },
+            text = { Text(stringResource(R.string.remote_wipe_message, label)) },
+            confirmButton = {
+                TextButton(onClick = viewModel::dismissWipeNotice) { Text(stringResource(R.string.ok)) }
+            },
+        )
+    }
     Surface(modifier = modifier.fillMaxSize()) {
         when (val current = state) {
             AppUiState.Loading -> Unit
@@ -51,6 +67,7 @@ fun PhotosApp(
                 loginLink = loginLink,
                 onLoginLinkConsumed = onLoginLinkConsumed,
                 onSwitchAccount = viewModel::switchTo,
+                onRemoveAccount = viewModel::remove,
             )
         }
     }
@@ -61,7 +78,8 @@ private fun SignedInApp(
     state: AppUiState.SignedIn,
     loginLink: String?,
     onLoginLinkConsumed: () -> Unit,
-    onSwitchAccount: (com.nextcloud.photos.core.model.AccountId) -> Unit,
+    onSwitchAccount: (AccountId) -> Unit,
+    onRemoveAccount: (AccountId) -> Unit,
 ) {
     val backStack = rememberNavBackStack(HomeRoute)
     LaunchedEffect(loginLink) {
@@ -82,8 +100,10 @@ private fun SignedInApp(
                 HomeScreen(
                     current = state.current,
                     accounts = state.accounts,
+                    needsLogin = state.needsLogin,
                     onSwitchAccount = onSwitchAccount,
                     onAddAccount = { backStack.add(LoginRoute()) },
+                    onRemoveAccount = onRemoveAccount,
                 )
             }
             entry<LoginRoute> { route ->

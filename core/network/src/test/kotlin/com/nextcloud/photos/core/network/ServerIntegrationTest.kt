@@ -14,6 +14,7 @@ import com.nextcloud.photos.core.network.features.FeatureService
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -75,6 +76,12 @@ class ServerIntegrationTest {
         assertTrue(features.trashbin)
         assertEquals(listOf("/Photos"), features.photos.sourceFolders)
         assertEquals(ServerFeatures.ConfigSource.INITIAL_STATE, features.configSource)
+    }
+
+    @Test
+    fun noRemoteWipeForNormalLogin() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        assertFalse(RemoteWipeService(NextcloudClientFactory(context)).isWipeRequested(credentials("admin", "admin")))
     }
 
     @Test

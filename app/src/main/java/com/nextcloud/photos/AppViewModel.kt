@@ -8,14 +8,20 @@ package com.nextcloud.photos
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nextcloud.photos.core.data.accounts.AccountHealth
 import com.nextcloud.photos.core.data.accounts.AccountRepository
+import com.nextcloud.photos.core.data.accounts.UnauthorizedOutcome
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.ServerFeatures
+import com.nextcloud.photos.core.network.NetworkException
+import com.nextcloud.photos.core.network.NetworkFailure
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
@@ -30,7 +36,13 @@ sealed interface AppUiState {
 
     data object SignedOut : AppUiState
 
-    data class SignedIn(val current: Account, val accounts: List<Account>, val features: ServerFeatures?) : AppUiState
+    data class SignedIn(
+        val current: Account,
+        val accounts: List<Account>,
+        val features: ServerFeatures?,
+        /** The server rejected the current account's login (SPEC §4.3): offer "Log in again" and "Remove". */
+        val needsLogin: Boolean = false,
+    ) : AppUiState
 }
 
 /** Decides between sign-in and the library, and switches accounts (SPEC §4.3). */
@@ -38,28 +50,61 @@ sealed interface AppUiState {
 class AppViewModel @Inject constructor(
     private val accounts: AccountRepository,
     private val features: ServerFeaturesRepository,
+    private val health: AccountHealth,
 ) : ViewModel() {
+
+    private val _wipedAccount = MutableStateFlow<String?>(null)
+
+    /** Label of an account the server removed with a remote wipe, until the user dismissed the notice. */
+    val wipedAccount: StateFlow<String?> = _wipedAccount.asStateFlow()
 
     private val currentFeatures = accounts.currentAccount.flatMapLatest { account ->
         if (account == null) flowOf(null) else features.observe(account.id)
     }
 
     val state: StateFlow<AppUiState> =
-        combine(accounts.currentAccount, accounts.accounts, currentFeatures) { current, all, serverFeatures ->
-            if (current == null) AppUiState.SignedOut else AppUiState.SignedIn(current, all, serverFeatures)
+        combine(accounts.currentAccount, accounts.accounts, currentFeatures, health.needsLogin) {
+                current,
+                all,
+                serverFeatures,
+                rejected,
+            ->
+            if (current == null) {
+                AppUiState.SignedOut
+            } else {
+                AppUiState.SignedIn(current, all, serverFeatures, needsLogin = current.id in rejected)
+            }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), AppUiState.Loading)
 
     init {
         // Feature detection at app start and on account switch, at most hourly (SPEC §5.2).
         viewModelScope.launch {
             accounts.currentAccount.filterNotNull().distinctUntilChangedBy { it.id }.collect { account ->
-                features.refresh(account)
+                features.refresh(account).onFailure { error ->
+                    // A 401 may mean a remote wipe (SPEC §4.3); otherwise the user has to log in again.
+                    if ((error as? NetworkException)?.failure == NetworkFailure.UNAUTHORIZED &&
+                        health.onUnauthorized(account) == UnauthorizedOutcome.WIPED
+                    ) {
+                        _wipedAccount.value = account.label
+                    }
+                }
             }
         }
     }
 
     fun switchTo(id: AccountId) {
         viewModelScope.launch { accounts.setCurrent(id) }
+    }
+
+    fun remove(id: AccountId) {
+        viewModelScope.launch {
+            accounts.remove(id)
+            health.clear(id)
+        }
+    }
+
+    fun dismissWipeNotice() {
+        _wipedAccount.value = null
     }
 
     private companion object {

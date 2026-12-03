@@ -38,10 +38,13 @@ class HomeScreenScreenshotTest {
     @Config(fontScale = 2.0f)
     fun largeFont() = capture(darkTheme = false)
 
-    private fun capture(darkTheme: Boolean) {
+    @Test
+    fun needsLogin() = capture(darkTheme = false, needsLogin = true)
+
+    private fun capture(darkTheme: Boolean, needsLogin: Boolean = false) {
         composeRule.setContent {
             PhotosTheme(darkTheme = darkTheme) {
-                HomeScreen(account, listOf(account), onSwitchAccount = {}, onAddAccount = {})
+                HomeScreen(account, listOf(account), onSwitchAccount = {}, onAddAccount = {}, needsLogin = needsLogin)
             }
         }
         composeRule.onRoot().captureRoboImage()
