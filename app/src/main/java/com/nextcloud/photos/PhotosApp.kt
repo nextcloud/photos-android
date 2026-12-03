@@ -27,12 +27,17 @@ import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.feature.library.LibraryRoute
+import com.nextcloud.photos.feature.library.search.SearchRoute
 import com.nextcloud.photos.feature.settings.LicensesScreen
+import com.nextcloud.photos.home.CollectionsScreen
 import com.nextcloud.photos.home.HomeScreen
+import com.nextcloud.photos.home.MainTab
+import com.nextcloud.photos.home.MainTabs
 import com.nextcloud.photos.images.rememberTileImageLoader
 import com.nextcloud.photos.images.rememberViewerImage
 import com.nextcloud.photos.navigation.AboutRoute
 import com.nextcloud.photos.navigation.AccountsRoute
+import com.nextcloud.photos.navigation.CollectionRoute
 import com.nextcloud.photos.navigation.HomeRoute
 import com.nextcloud.photos.navigation.LicensesRoute
 import com.nextcloud.photos.navigation.LoginRoute
@@ -131,10 +136,33 @@ private fun SignedInApp(
                     onOpenSettings = { backStack.add(SettingsRoute) },
                     onManageAccounts = { backStack.add(AccountsRoute) },
                 ) { actions ->
-                    LibraryRoute(images = tileImages, onOpenPhoto = {
-                        backStack.add(ViewerRoute(it))
-                    }, actions = actions)
+                    MainTabs { tab ->
+                        when (tab) {
+                            MainTab.LIBRARY -> LibraryRoute(
+                                images = tileImages,
+                                onOpenPhoto = { backStack.add(ViewerRoute(it)) },
+                                actions = actions,
+                            )
+
+                            MainTab.COLLECTIONS -> CollectionsScreen(
+                                onOpen = { backStack.add(CollectionRoute(it)) },
+                                actions = actions,
+                            )
+
+                            MainTab.SEARCH -> SearchRoute(images = tileImages, onOpenPhoto = {
+                                backStack.add(ViewerRoute(it))
+                            })
+                        }
+                    }
                 }
+            }
+            entry<CollectionRoute> { route ->
+                LibraryRoute(
+                    images = tileImages,
+                    onOpenPhoto = { backStack.add(ViewerRoute(it)) },
+                    fixedFilter = route.filter,
+                    onBack = { backStack.removeLastOrNull() },
+                )
             }
             entry<ViewerRoute> { route ->
                 ViewerScreenRoute(fileId = route.fileId, image = viewerImage, onClose = {

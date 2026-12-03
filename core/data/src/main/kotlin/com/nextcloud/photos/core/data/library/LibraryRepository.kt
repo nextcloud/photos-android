@@ -40,7 +40,35 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
     suspend fun items(account: AccountId, fileIds: List<Long>): List<MediaItem> =
         databases.get(account).mediaDao().getAll(fileIds).map { it.toMediaItem() }
 
+    /**
+     * Local search over name, folder, place, country and caption (SPEC §7.7, basic part): every word must match the
+     * start of a word, for example "lisb 2024" finds "Lisbon/2024/IMG_1.jpg". Newest first.
+     */
+    suspend fun search(account: AccountId, query: String, limit: Int = SEARCH_LIMIT): List<TimelineEntry> {
+        val words = query.split(Regex("\\s+")).map { it.filter(Char::isLetterOrDigit) }.filter { it.isNotEmpty() }
+        if (words.isEmpty()) return emptyList()
+        val match = words.joinToString(" ") { "$it*" }
+        return databases.get(account).mediaDao().search(match, limit).map { it.toMediaItem().toEntry() }
+    }
+
     fun count(account: AccountId): Flow<Int> = databases.get(account).mediaDao().observeCount()
+
+    private fun MediaItem.toEntry() = TimelineEntry(
+        fileId = fileId,
+        captureTime = captureTime,
+        kind = kind,
+        mimeType = mimeType,
+        etag = etag,
+        width = width,
+        height = height,
+        favorite = favorite,
+        isLivePhoto = isLivePhoto,
+        blurHash = blurHash,
+    )
+
+    private companion object {
+        const val SEARCH_LIMIT = 500
+    }
 
     private fun TimelineRow.toEntry() = TimelineEntry(
         fileId = fileId,

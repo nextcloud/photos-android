@@ -26,4 +26,10 @@
     <string name="certificate_fingerprint">SHA-256 fingerprint:\n%1$s</string>
     <string name="certificate_trust">Trust</string>
     <string name="certificate_cancel">Cancel</string>
+    <string name="tab_library">Library</string>
+    <string name="tab_collections">Collections</string>
+    <string name="tab_search">Search</string>
+    <string name="collection_favorites">Favourites</string>
+    <string name="collection_photos">Photos</string>
+    <string name="collection_videos">Videos</string>
 </resources>
