@@ -40,7 +40,9 @@ Legend: ✅ implemented and verified against a real server · 🟡 implemented, 
 - ✅ VW-1 pager, zoom, swipe down to close · 🟡 VW-2 progressive previews (1024/4096), video (Media3), Live Photos (motion photos and originals open) · 🟡 VW-3 favourite, info, delete (share, export, add to album open) · ⬜ VW-6 stacks
 - 🟡 Selection actions: favourite, delete to trash with Undo (share, export, add to album open) (§7.3)
 - 🟡 Info pane: date, name, folder, size, dimensions, type, place, location, caption (EXIF, map, people, tags, comments open) (§7.4)
-- ⬜ Adaptive navigation: bottom bar / rail / drawer, list-detail, predictive back, shared element transitions (§6.1, §6.2)
+- 🟡 Adaptive navigation: Library / Collections / Search as bottom bar, rail or drawer by window size (NavigationSuiteScaffold), predictive back (Navigation 3); open: list-detail panes, shared element transition tile ↔ viewer (§6.1, §6.2)
+- 🟡 Search tab on the local index (name, folder, place, country, caption); chips, smart albums and command palette in M5 (§7.7)
+- 🟡 Collections tab: Favourites, Photos, Videos; albums, people, places, shared and utilities with their milestones
 - ⬜ Keyboard, mouse and drag and drop (§6.6)
 - ⬜ Empty, loading and error states (§6.3)
 - ⬜ Baseline profile, Macrobenchmark module (§13)

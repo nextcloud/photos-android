@@ -7,6 +7,7 @@
 package com.nextcloud.photos.navigation
 
 import androidx.navigation3.runtime.NavKey
+import com.nextcloud.photos.core.model.TimelineFilter
 import kotlinx.serialization.Serializable
 
 /** Navigation 3 routes of the app (SPEC §4.6). Features don't know each other; they navigate through these. */
@@ -17,6 +18,10 @@ data class LoginRoute(val loginLink: String? = null) : Route
 
 @Serializable
 data object HomeRoute : Route
+
+/** A collection from the library, for example Favourites. */
+@Serializable
+data class CollectionRoute(val filter: TimelineFilter) : Route
 
 @Serializable
 data object SettingsRoute : Route

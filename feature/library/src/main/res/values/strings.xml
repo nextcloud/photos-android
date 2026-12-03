@@ -7,6 +7,7 @@
   -->
 <resources>
     <string name="library_title">Library</string>
+    <string name="library_back">Back</string>
     <string name="library_today">Today</string>
     <string name="library_yesterday">Yesterday</string>
     <string name="library_filter">Show</string>
@@ -44,4 +45,8 @@
         <item quantity="other">%d items moved to Recently deleted</item>
     </plurals>
     <string name="library_undo">Undo</string>
+    <string name="search_hint">Search your photos</string>
+    <string name="search_clear">Clear</string>
+    <string name="search_intro">Search by file name, folder, place or caption.</string>
+    <string name="search_no_results">No photos found for “%1$s”</string>
 </resources>

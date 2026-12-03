@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -80,9 +81,13 @@ fun LibraryRoute(
     onOpenPhoto: (fileId: Long) -> Unit,
     modifier: Modifier = Modifier,
     actions: @Composable () -> Unit = {},
+    fixedFilter: TimelineFilter? = null,
+    onBack: (() -> Unit)? = null,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // A collection such as Favourites: the library with a fixed filter (SPEC §6.1 Collections).
+    LaunchedEffect(fixedFilter) { fixedFilter?.let(viewModel::setFilter) }
     LibraryScreen(
         state = state,
         images = images,
@@ -92,6 +97,8 @@ fun LibraryRoute(
         onOpenPhoto = onOpenPhoto,
         actions = actions,
         modifier = modifier,
+        fixedFilter = fixedFilter,
+        onBack = onBack,
         selection = SelectionActions(
             onChange = viewModel::setSelection,
             onClear = viewModel::clearSelection,
@@ -125,6 +132,8 @@ fun LibraryScreen(
     modifier: Modifier = Modifier,
     actions: @Composable () -> Unit = {},
     selection: SelectionActions = SelectionActions(),
+    fixedFilter: TimelineFilter? = null,
+    onBack: (() -> Unit)? = null,
 ) {
     val snackbar = remember { SnackbarHostState() }
     val deletedText = state.deleted?.let { pluralStringResource(R.plurals.library_deleted, it.count, it.count) }
@@ -144,18 +153,7 @@ fun LibraryScreen(
             if (state.selection.isNotEmpty()) {
                 SelectionBar(state, selection)
             } else {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(stringResource(R.string.library_title))
-                            SyncLine(state.sync)
-                        }
-                    },
-                    actions = {
-                        FilterMenu(state.filter, onFilter)
-                        actions()
-                    },
-                )
+                LibraryTopBar(state, fixedFilter, onBack, onFilter, actions)
             }
         },
     ) { padding ->
@@ -196,6 +194,36 @@ fun LibraryScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+private fun LibraryTopBar(
+    state: LibraryUiState,
+    fixedFilter: TimelineFilter?,
+    onBack: (() -> Unit)?,
+    onFilter: (TimelineFilter) -> Unit,
+    actions: @Composable () -> Unit,
+) {
+    TopAppBar(
+        title = {
+            Column {
+                Text(stringResource(fixedFilter?.label() ?: R.string.library_title))
+                SyncLine(state.sync)
+            }
+        },
+        navigationIcon = {
+            onBack?.let {
+                IconButton(onClick = it) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.library_back))
+                }
+            }
+        },
+        actions = {
+            if (fixedFilter == null) FilterMenu(state.filter, onFilter)
+            actions()
+        },
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 private fun SelectionBar(state: LibraryUiState, actions: SelectionActions) {
     val selectedPhotos = state.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in state.selection }
     val allFavorite = selectedPhotos.isNotEmpty() && selectedPhotos.all { it.entry.favorite }
@@ -223,7 +251,7 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions) {
 }
 
 /** TalkBack label of a tile: "Photo, 3 March 2026, favourite" (SPEC §6.5). */
-private fun describe(
+internal fun describe(
     photo: GridItem.Photo,
     resources: android.content.res.Resources,
     dates: DateTimeFormatter,
@@ -292,7 +320,7 @@ private fun FilterMenu(filter: TimelineFilter, onFilter: (TimelineFilter) -> Uni
     }
 }
 
-private fun TimelineFilter.label() = when (this) {
+internal fun TimelineFilter.label() = when (this) {
     TimelineFilter.ALL -> R.string.library_filter_all
     TimelineFilter.PHOTOS -> R.string.library_filter_photos
     TimelineFilter.VIDEOS -> R.string.library_filter_videos
