@@ -1,0 +1,76 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.viewer
+
+import androidx.annotation.OptIn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.PlayerView
+import okhttp3.OkHttpClient
+import androidx.media3.common.MediaItem as Media3Item
+
+/**
+ * Plays a video from the server with the account's OkHttp client, so trusted certificates and SSO apply (SPEC §5.4).
+ * Only the visible page holds a player; it is released when the page leaves.
+ *
+ * @param controls Material controls for videos; off for the motion part of a Live Photo
+ */
+@OptIn(UnstableApi::class)
+@Composable
+fun VideoPlayer(
+    url: String,
+    client: OkHttpClient,
+    playing: Boolean,
+    modifier: Modifier = Modifier,
+    controls: Boolean = true,
+    muted: Boolean = false,
+    loop: Boolean = false,
+    onEnded: () -> Unit = {},
+) {
+    val context = LocalContext.current
+    var player by remember { mutableStateOf<ExoPlayer?>(null) }
+    DisposableEffect(url, client) {
+        val exo = ExoPlayer.Builder(context)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(OkHttpDataSource.Factory(client)))
+            .build()
+            .apply {
+                setMediaItem(Media3Item.fromUri(url))
+                volume = if (muted) 0f else 1f
+                repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+                addListener(object : Player.Listener {
+                    override fun onPlaybackStateChanged(state: Int) {
+                        if (state == Player.STATE_ENDED) onEnded()
+                    }
+                })
+                prepare()
+            }
+        player = exo
+        onDispose {
+            exo.release()
+            player = null
+        }
+    }
+    LaunchedEffect(player, playing) { player?.playWhenReady = playing }
+    AndroidView(
+        modifier = modifier,
+        factory = { PlayerView(it).apply { useController = controls } },
+        update = { it.player = player },
+    )
+}

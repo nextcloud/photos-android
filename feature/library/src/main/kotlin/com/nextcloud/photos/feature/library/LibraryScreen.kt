@@ -1,0 +1,362 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.library
+
+import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.core.data.library.SyncStatus
+import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.designsystem.ThemePreviews
+import com.nextcloud.photos.core.domain.timeline.GridItem
+import com.nextcloud.photos.core.model.MediaKind
+import com.nextcloud.photos.core.model.TimelineFilter
+import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.feature.library.grid.TileImageLoader
+import com.nextcloud.photos.feature.library.grid.TimelineGrid
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+/**
+ * The Library tab (SPEC §6.1, §7.1).
+ *
+ * @param actions the account avatar and other top bar actions, provided by the app
+ */
+@Composable
+fun LibraryRoute(
+    images: TileImageLoader,
+    onOpenPhoto: (fileId: Long) -> Unit,
+    modifier: Modifier = Modifier,
+    actions: @Composable () -> Unit = {},
+    viewModel: LibraryViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LibraryScreen(
+        state = state,
+        images = images,
+        onFilter = viewModel::setFilter,
+        onColumns = viewModel::setColumns,
+        onRefresh = viewModel::refresh,
+        onOpenPhoto = onOpenPhoto,
+        actions = actions,
+        modifier = modifier,
+        selection = SelectionActions(
+            onChange = viewModel::setSelection,
+            onClear = viewModel::clearSelection,
+            onFavorite = viewModel::toggleFavoriteSelection,
+            onDelete = viewModel::deleteSelection,
+            onUndoDelete = viewModel::undoDelete,
+            onDeletedDismissed = viewModel::dismissDeleted,
+        ),
+    )
+}
+
+/** Callbacks of selection mode (SPEC §7.3). */
+data class SelectionActions(
+    val onChange: (Set<Long>) -> Unit = {},
+    val onClear: () -> Unit = {},
+    val onFavorite: () -> Unit = {},
+    val onDelete: () -> Unit = {},
+    val onUndoDelete: () -> Unit = {},
+    val onDeletedDismissed: () -> Unit = {},
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LibraryScreen(
+    state: LibraryUiState,
+    images: TileImageLoader,
+    onFilter: (TimelineFilter) -> Unit,
+    onColumns: (Int) -> Unit,
+    onRefresh: () -> Unit,
+    onOpenPhoto: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    actions: @Composable () -> Unit = {},
+    selection: SelectionActions = SelectionActions(),
+) {
+    val snackbar = remember { SnackbarHostState() }
+    val deletedText = state.deleted?.let { pluralStringResource(R.plurals.library_deleted, it.count, it.count) }
+    val undoText = stringResource(R.string.library_undo)
+    LaunchedEffect(state.deleted) {
+        val text = deletedText ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar(text, actionLabel = undoText, duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) selection.onUndoDelete() else selection.onDeletedDismissed()
+    }
+    BackHandler(enabled = state.selection.isNotEmpty()) { selection.onClear() }
+    var refreshRequested by rememberSaveable { mutableStateOf(false) }
+    if (!state.sync.running) refreshRequested = false
+    Scaffold(
+        modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            if (state.selection.isNotEmpty()) {
+                SelectionBar(state, selection)
+            } else {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(stringResource(R.string.library_title))
+                            SyncLine(state.sync)
+                        }
+                    },
+                    actions = {
+                        FilterMenu(state.filter, onFilter)
+                        actions()
+                    },
+                )
+            }
+        },
+    ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = refreshRequested && state.sync.running,
+            onRefresh = {
+                refreshRequested = true
+                onRefresh()
+            },
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
+            when {
+                !state.loaded -> Unit
+
+                state.items.isEmpty() && state.sync.initial -> InitialSync(state.sync)
+
+                state.items.isEmpty() -> EmptyState(filtered = state.filter != TimelineFilter.ALL)
+
+                else -> {
+                    val resources = LocalResources.current
+                    val dates = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG) }
+                    TimelineGrid(
+                        items = state.items,
+                        columns = state.columns,
+                        images = images,
+                        onColumnsChange = onColumns,
+                        onPhotoClick = { onOpenPhoto(it.entry.fileId) },
+                        describe = { photo -> describe(photo, resources, dates) },
+                        modifier = Modifier.fillMaxSize(),
+                        selection = state.selection,
+                        onSelectionChange = selection.onChange,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectionBar(state: LibraryUiState, actions: SelectionActions) {
+    val selectedPhotos = state.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in state.selection }
+    val allFavorite = selectedPhotos.isNotEmpty() && selectedPhotos.all { it.entry.favorite }
+    TopAppBar(
+        navigationIcon = {
+            IconButton(onClick = actions.onClear) {
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.library_selection_cancel))
+            }
+        },
+        title = { Text(pluralStringResource(R.plurals.library_selected, state.selection.size, state.selection.size)) },
+        actions = {
+            IconButton(onClick = actions.onFavorite) {
+                Icon(
+                    if (allFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                    contentDescription = stringResource(
+                        if (allFavorite) R.string.library_unfavorite else R.string.library_favorite,
+                    ),
+                )
+            }
+            IconButton(onClick = actions.onDelete) {
+                Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.library_delete))
+            }
+        },
+    )
+}
+
+/** TalkBack label of a tile: "Photo, 3 March 2026, favourite" (SPEC §6.5). */
+private fun describe(
+    photo: GridItem.Photo,
+    resources: android.content.res.Resources,
+    dates: DateTimeFormatter,
+): String {
+    val entry = photo.entry
+    val date = dates.format(Instant.ofEpochSecond(entry.captureTime).atZone(ZoneId.systemDefault()))
+    val kind = when {
+        entry.kind == MediaKind.VIDEO -> R.string.library_tile_video
+        entry.isLivePhoto -> R.string.library_tile_live
+        else -> R.string.library_tile_photo
+    }
+    val text = resources.getString(kind, date)
+    return if (entry.favorite) text + ", " + resources.getString(R.string.library_tile_favorite) else text
+}
+
+@Composable
+private fun SyncLine(sync: SyncStatus) {
+    val text = when {
+        sync.running && sync.initial && sync.indexed > 0 ->
+            pluralStringResource(R.plurals.library_loading_count, sync.indexed, sync.indexed)
+
+        sync.running && sync.initial -> stringResource(R.string.library_loading)
+
+        sync.running -> stringResource(R.string.library_syncing)
+
+        sync.failure == NetworkFailure.UNREACHABLE -> stringResource(R.string.library_offline)
+
+        sync.failure != null -> stringResource(R.string.library_sync_failed)
+
+        else -> sync.lastSuccess?.let { updatedText(it) } ?: return
+    }
+    Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun updatedText(epochSecond: Long): String {
+    val millis = epochSecond * MILLIS
+    val now = System.currentTimeMillis()
+    return if (now - millis < JUST_NOW_MS) {
+        stringResource(R.string.library_updated_just_now)
+    } else {
+        stringResource(
+            R.string.library_updated_at,
+            DateUtils.getRelativeTimeSpanString(millis, now, DateUtils.MINUTE_IN_MILLIS),
+        )
+    }
+}
+
+@Composable
+private fun FilterMenu(filter: TimelineFilter, onFilter: (TimelineFilter) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) {
+        Icon(Icons.Outlined.FilterList, contentDescription = stringResource(R.string.library_filter))
+    }
+    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        TimelineFilter.entries.forEach { option ->
+            DropdownMenuItem(
+                text = { Text(stringResource(option.label())) },
+                leadingIcon = { RadioButton(selected = option == filter, onClick = null) },
+                onClick = {
+                    open = false
+                    onFilter(option)
+                },
+            )
+        }
+    }
+}
+
+private fun TimelineFilter.label() = when (this) {
+    TimelineFilter.ALL -> R.string.library_filter_all
+    TimelineFilter.PHOTOS -> R.string.library_filter_photos
+    TimelineFilter.VIDEOS -> R.string.library_filter_videos
+    TimelineFilter.FAVORITES -> R.string.library_filter_favorites
+}
+
+@Composable
+private fun InitialSync(sync: SyncStatus) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        Text(
+            if (sync.indexed > 0) {
+                pluralStringResource(R.plurals.library_loading_count, sync.indexed, sync.indexed)
+            } else {
+                stringResource(R.string.library_loading)
+            },
+            modifier = Modifier.padding(top = 16.dp),
+        )
+    }
+}
+
+/** Scrollable so that pull to refresh also works on an empty library. */
+@Composable
+private fun EmptyState(filtered: Boolean) {
+    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
+        Column(
+            modifier = Modifier.padding(32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                Icons.Outlined.PhotoLibrary,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                stringResource(if (filtered) R.string.library_empty_filter else R.string.library_empty_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            if (!filtered) {
+                Text(stringResource(R.string.library_empty_message), textAlign = TextAlign.Center)
+            }
+        }
+    }
+}
+
+private const val MILLIS = 1000L
+private const val JUST_NOW_MS = 60_000L
+
+@ThemePreviews
+@Composable
+private fun EmptyPreview() {
+    PhotosTheme {
+        LibraryScreen(
+            state = LibraryUiState(loaded = true),
+            images = TileImageLoader.None,
+            onFilter = {},
+            onColumns = {},
+            onRefresh = {},
+            onOpenPhoto = {},
+        )
+    }
+}

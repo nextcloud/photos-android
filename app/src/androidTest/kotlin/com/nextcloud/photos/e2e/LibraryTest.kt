@@ -1,0 +1,97 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.e2e
+
+import android.content.Intent
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nextcloud.photos.MainActivity
+import org.hamcrest.Matchers.allOf
+import org.hamcrest.Matchers.startsWith
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The library end to end (SPEC §7.1–§7.3): the sync shows the server's photos, the viewer opens, favourite reaches the
+ * server, and Delete with Undo leaves the file on the server.
+ */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class LibraryTest {
+    @get:Rule
+    val compose = createEmptyComposeRule()
+
+    private fun signedIn(): ActivityScenario<MainActivity> {
+        val server = TestServer.url
+        val scenario = ActivityScenario.launch<MainActivity>(
+            Intent(Intent.ACTION_VIEW, TestServer.loginLink(server))
+                .setClass(ApplicationProvider.getApplicationContext(), MainActivity::class.java),
+        )
+        compose.waitUntilAtLeastOneExists(hasText("Log in?"), TIMEOUT)
+        compose.onNode(hasText("Log in") and hasAnyAncestor(isDialog())).performClick()
+        return scenario
+    }
+
+    private val anyPhotoTile = allOf(withContentDescription(startsWith("Photo, ")))
+
+    @Test
+    fun syncShowsTheServersPhotos() {
+        signedIn().use {
+            waitForView(anyPhotoTile)
+        }
+    }
+
+    @Test
+    fun favouriteInTheViewerReachesTheServer() {
+        val before = TestServer.photosFolder()
+        signedIn().use {
+            waitForView(anyPhotoTile).perform(click())
+            compose.waitUntilAtLeastOneExists(hasContentDescription("Add to favourites"), TIMEOUT)
+            compose.onNode(hasContentDescription("Add to favourites")).performClick()
+            compose.waitUntilAtLeastOneExists(hasContentDescription("Remove from favourites"), TIMEOUT)
+            var newFavorite: String? = null
+            eventually {
+                val now = TestServer.photosFolder()
+                newFavorite = now.entries.firstOrNull { it.value && before[it.key] == false }?.key
+                newFavorite != null
+            }
+            newFavorite?.let { TestServer.setFavorite(it, false) }
+        }
+    }
+
+    @Test
+    fun deleteWithUndoKeepsTheFileOnTheServer() {
+        val before = TestServer.photosFolder().keys
+        signedIn().use {
+            waitForView(anyPhotoTile).perform(click())
+            compose.waitUntilAtLeastOneExists(hasContentDescription("Delete"), TIMEOUT)
+            compose.onNode(hasContentDescription("Delete")).performClick()
+            compose.waitUntilAtLeastOneExists(hasText("Undo"), TIMEOUT)
+            compose.onNode(hasText("Undo")).performClick()
+            // Longer than the undo window: nothing may have been sent.
+            Thread.sleep(UNDO_WINDOW_PLUS_MS)
+            assertEquals(before, TestServer.photosFolder().keys)
+        }
+    }
+
+    private companion object {
+        const val TIMEOUT = 60_000L
+        const val UNDO_WINDOW_PLUS_MS = 12_000L
+    }
+}

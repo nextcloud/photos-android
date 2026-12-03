@@ -1,0 +1,134 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.library.grid
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Color
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.nextcloud.photos.feature.library.R
+
+/** Colours from the Compose theme, handed to the Views of the grid. */
+data class GridColors(val placeholder: Int, val headerText: Int, val background: Int, val selection: Int)
+
+/** A square tile: the photo plus badges for video, Live/motion photo and favourite (SPEC §6.4). */
+@SuppressLint("ViewConstructor")
+class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
+    val image = ImageView(context).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        setBackgroundColor(colors.placeholder)
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    private val selectionOverlay = View(context).apply {
+        setBackgroundColor(colors.selection and SELECTION_ALPHA_MASK)
+        visibility = GONE
+    }
+    private val check = ImageView(context).apply {
+        setImageResource(R.drawable.ic_tile_check)
+        val size = dp(CHECK_DP)
+        layoutParams =
+            LayoutParams(size, size, Gravity.TOP or Gravity.START).apply {
+                setMargins(dp(BADGE_MARGIN_DP), dp(BADGE_MARGIN_DP), 0, 0)
+            }
+        visibility = GONE
+    }
+    private val kindBadge = badge(Gravity.BOTTOM or Gravity.START)
+    private val favoriteBadge = badge(Gravity.BOTTOM or Gravity.END).apply {
+        setImageResource(R.drawable.ic_tile_favorite)
+    }
+
+    init {
+        addView(image, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(selectionOverlay, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        addView(kindBadge)
+        addView(favoriteBadge)
+        addView(check)
+        isFocusable = true
+    }
+
+    /** Selection mode shows an empty or filled check on every tile; selected tiles are tinted and shrink a little. */
+    fun bindSelection(selectionMode: Boolean, selected: Boolean) {
+        check.visibility = if (selectionMode) VISIBLE else GONE
+        check.alpha = if (selected) 1f else UNSELECTED_CHECK_ALPHA
+        selectionOverlay.visibility = if (selected) VISIBLE else GONE
+        val scale = if (selected) SELECTED_SCALE else 1f
+        image.scaleX = scale
+        image.scaleY = scale
+        isSelected = selected
+    }
+
+    fun bindBadges(video: Boolean, live: Boolean, favorite: Boolean) {
+        kindBadge.visibility = if (video || live) VISIBLE else GONE
+        kindBadge.setImageResource(if (video) R.drawable.ic_tile_video else R.drawable.ic_tile_live)
+        favoriteBadge.visibility = if (favorite) VISIBLE else GONE
+    }
+
+    private fun badge(gravity: Int) = ImageView(context).apply {
+        val size = dp(BADGE_DP)
+        layoutParams =
+            LayoutParams(size, size, gravity).apply {
+                setMargins(dp(BADGE_MARGIN_DP), 0, dp(BADGE_MARGIN_DP), dp(BADGE_MARGIN_DP))
+            }
+        setShadowLayer()
+        visibility = GONE
+    }
+
+    private fun ImageView.setShadowLayer() {
+        elevation = dp(1).toFloat()
+        setColorFilter(Color.WHITE)
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        super.onMeasure(widthMeasureSpec, widthMeasureSpec)
+    }
+
+    private companion object {
+        const val BADGE_DP = 16
+        const val CHECK_DP = 22
+        const val BADGE_MARGIN_DP = 4
+        const val SELECTED_SCALE = 0.88f
+        const val UNSELECTED_CHECK_ALPHA = 0.6f
+        const val SELECTION_ALPHA_MASK = 0x40FFFFFF
+    }
+}
+
+/** A day, month or year header across the full width. */
+@SuppressLint("ViewConstructor")
+class HeaderView(context: Context, colors: GridColors) : LinearLayout(context) {
+    val title = TextView(context).apply {
+        setTextColor(colors.headerText)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, TITLE_SP)
+        paint.isFakeBoldText = true
+    }
+
+    init {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(dp(PADDING_DP), dp(TOP_PADDING_DP), dp(PADDING_DP), dp(BOTTOM_PADDING_DP))
+        addView(title)
+        accessibilityHeading()
+    }
+
+    private fun accessibilityHeading() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) isAccessibilityHeading = true
+    }
+
+    private companion object {
+        const val TITLE_SP = 16f
+        const val PADDING_DP = 16
+        const val TOP_PADDING_DP = 20
+        const val BOTTOM_PADDING_DP = 8
+    }
+}
+
+internal fun View.dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

@@ -23,9 +23,14 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import coil3.SingletonImageLoader
+import coil3.compose.LocalPlatformContext
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.settings.LicensesScreen
 import com.nextcloud.photos.home.HomeScreen
+import com.nextcloud.photos.images.rememberTileImageLoader
+import com.nextcloud.photos.images.rememberViewerImage
 import com.nextcloud.photos.navigation.AboutRoute
 import com.nextcloud.photos.navigation.AccountsRoute
 import com.nextcloud.photos.navigation.HomeRoute
@@ -33,11 +38,13 @@ import com.nextcloud.photos.navigation.LicensesRoute
 import com.nextcloud.photos.navigation.LoginRoute
 import com.nextcloud.photos.navigation.ServerInfoRoute
 import com.nextcloud.photos.navigation.SettingsRoute
+import com.nextcloud.photos.navigation.ViewerRoute
 import com.nextcloud.photos.feature.login.LoginRoute as LoginScreen
 import com.nextcloud.photos.feature.settings.AboutRoute as AboutScreenRoute
 import com.nextcloud.photos.feature.settings.AccountsRoute as AccountsScreenRoute
 import com.nextcloud.photos.feature.settings.ServerInfoRoute as ServerInfoScreenRoute
 import com.nextcloud.photos.feature.settings.SettingsRoute as SettingsScreenRoute
+import com.nextcloud.photos.feature.viewer.ViewerRoute as ViewerScreenRoute
 
 /**
  * Root of the UI: sign-in while there is no account, otherwise the navigation graph (SPEC §4.1, §6.1).
@@ -96,6 +103,9 @@ private fun SignedInApp(
     onRemoveAccount: (AccountId) -> Unit,
 ) {
     val backStack = rememberNavBackStack(HomeRoute)
+    val imageLoader = SingletonImageLoader.get(LocalPlatformContext.current)
+    val tileImages = rememberTileImageLoader(state.current, imageLoader)
+    val viewerImage = rememberViewerImage(state.current, imageLoader)
     LaunchedEffect(loginLink) {
         if (loginLink != null) {
             backStack.add(LoginRoute(loginLink))
@@ -120,7 +130,16 @@ private fun SignedInApp(
                     onRemoveAccount = onRemoveAccount,
                     onOpenSettings = { backStack.add(SettingsRoute) },
                     onManageAccounts = { backStack.add(AccountsRoute) },
-                )
+                ) { actions ->
+                    LibraryRoute(images = tileImages, onOpenPhoto = {
+                        backStack.add(ViewerRoute(it))
+                    }, actions = actions)
+                }
+            }
+            entry<ViewerRoute> { route ->
+                ViewerScreenRoute(fileId = route.fileId, image = viewerImage, onClose = {
+                    backStack.removeLastOrNull()
+                })
             }
             entry<SettingsRoute> {
                 SettingsScreenRoute(

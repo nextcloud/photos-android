@@ -36,8 +36,13 @@ internal fun <T : Any> RemoteOperationResult<T>.dataOrThrow(): T {
     return resultData ?: throw NetworkException(NetworkFailure.OTHER, "Empty result")
 }
 
-internal fun RemoteOperationResult<*>.toNetworkException(): NetworkException =
-    NetworkException(code.toFailure(), "$code (HTTP $httpCode)", exception, untrustedCertificate(exception))
+internal fun RemoteOperationResult<*>.toNetworkException(): NetworkException = NetworkException(
+    failure = code.toFailure(),
+    message = "$code (HTTP $httpCode)",
+    cause = exception,
+    certificate = untrustedCertificate(exception),
+    httpStatus = httpCode.takeIf { it > 0 },
+)
 
 /** The server certificate the user may choose to trust, from android-library's certificate exception. */
 internal fun untrustedCertificate(error: Throwable?): X509Certificate? = generateSequence(error) {

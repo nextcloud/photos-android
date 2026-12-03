@@ -7,15 +7,23 @@
 plugins {
     alias(libs.plugins.photos.android.library)
     alias(libs.plugins.photos.hilt)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 dependencies {
     api(projects.core.model)
     implementation(projects.core.database)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
     api(projects.core.logging)
     api(projects.core.network)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.core.ktx)
+    api(projects.core.domain)
+    api(libs.okhttp)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(projects.core.testing)
     testImplementation(libs.robolectric)

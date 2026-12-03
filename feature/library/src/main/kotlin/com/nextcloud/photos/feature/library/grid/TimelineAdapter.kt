@@ -1,0 +1,136 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.library.grid
+
+import android.view.ViewGroup
+import androidx.recyclerview.widget.AsyncDifferConfig
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
+import com.nextcloud.photos.core.domain.timeline.GridItem
+import com.nextcloud.photos.core.domain.timeline.Grouping
+import com.nextcloud.photos.core.model.MediaKind
+import java.util.concurrent.Executors
+
+/**
+ * Headers and tiles of the timeline. Diffs run on a background thread and ids are stable (file ids), so updates from
+ * the sync do not jank the grid (SPEC §6.4, §13).
+ */
+class TimelineAdapter(
+    private val images: TileImageLoader,
+    private val labels: HeaderLabels,
+    private val colors: GridColors,
+    private val describe: (GridItem.Photo) -> String,
+    private val onPhotoClick: (GridItem.Photo, position: Int) -> Unit,
+    private val onPhotoLongClick: (GridItem.Photo, position: Int) -> Unit = { _, _ -> },
+    private val onHeaderClick: (GridItem.Header) -> Unit = {},
+) : ListAdapter<GridItem, RecyclerView.ViewHolder>(
+    AsyncDifferConfig.Builder(Diff).setBackgroundThreadExecutor(diffExecutor).build(),
+) {
+    var grouping: Grouping = Grouping.DAY
+    var tileSizePx: Int = 0
+
+    /** Selected file ids; non-empty means selection mode. */
+    var selection: Set<Long> = emptySet()
+        private set
+
+    var selectionMode: Boolean = false
+        private set
+
+    fun updateSelection(mode: Boolean, selected: Set<Long>) {
+        if (mode == selectionMode && selected == selection) return
+        val changedIds = (selection - selected) + (selected - selection)
+        val modeChanged = mode != selectionMode
+        selectionMode = mode
+        selection = selected
+        if (modeChanged) {
+            notifyItemRangeChanged(0, itemCount, PAYLOAD_SELECTION)
+        } else {
+            currentList.forEachIndexed { index, item ->
+                if (item.stableId in changedIds) notifyItemChanged(index, PAYLOAD_SELECTION)
+            }
+        }
+    }
+
+    init {
+        setHasStableIds(true)
+    }
+
+    override fun getItemId(position: Int): Long = getItem(position).stableId
+
+    override fun getItemViewType(position: Int): Int = if (getItem(position) is GridItem.Header) HEADER else TILE
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder = if (viewType ==
+        HEADER
+    ) {
+        HeaderHolder(HeaderView(parent.context, colors))
+    } else {
+        TileHolder(TileView(parent.context, colors))
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
+        if (payloads.isNotEmpty() && payloads.all { it == PAYLOAD_SELECTION } && holder is TileHolder) {
+            holder.view.bindSelection(selectionMode, getItem(position).stableId in selection)
+            return
+        }
+        super.onBindViewHolder(holder, position, payloads)
+    }
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        when (val item = getItem(position)) {
+            is GridItem.Header -> {
+                val view = (holder as HeaderHolder).view
+                view.title.text = labels.label(item.section, grouping)
+                view.setOnClickListener { onHeaderClick(item) }
+                view.isClickable = selectionMode
+            }
+
+            is GridItem.Photo -> {
+                val view = (holder as TileHolder).view
+                val entry = item.entry
+                view.bindBadges(
+                    video = entry.kind == MediaKind.VIDEO,
+                    live = entry.isLivePhoto,
+                    favorite = entry.favorite,
+                )
+                view.contentDescription = describe(item)
+                view.setOnClickListener { onPhotoClick(item, holder.bindingAdapterPosition) }
+                view.setOnLongClickListener {
+                    onPhotoLongClick(item, holder.bindingAdapterPosition)
+                    true
+                }
+                view.bindSelection(selectionMode, entry.fileId in selection)
+                images.load(view.image, entry, tileSizePx)
+            }
+        }
+    }
+
+    override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
+        if (holder is TileHolder) images.clear(holder.view.image)
+    }
+
+    class TileHolder(val view: TileView) : RecyclerView.ViewHolder(view)
+
+    class HeaderHolder(val view: HeaderView) : RecyclerView.ViewHolder(view)
+
+    private object Diff : DiffUtil.ItemCallback<GridItem>() {
+        override fun areItemsTheSame(oldItem: GridItem, newItem: GridItem) = oldItem.stableId == newItem.stableId
+
+        override fun areContentsTheSame(oldItem: GridItem, newItem: GridItem): Boolean = when {
+            oldItem is GridItem.Photo && newItem is GridItem.Photo -> oldItem.entry == newItem.entry
+            oldItem is GridItem.Header && newItem is GridItem.Header -> oldItem.section.key == newItem.section.key
+            else -> false
+        }
+    }
+
+    companion object {
+        const val HEADER = 0
+        const val TILE = 1
+        private const val PAYLOAD_SELECTION = "selection"
+        private val diffExecutor = Executors.newSingleThreadExecutor()
+    }
+}

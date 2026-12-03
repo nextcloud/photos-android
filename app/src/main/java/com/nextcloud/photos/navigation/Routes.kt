@@ -32,3 +32,6 @@ data object AboutRoute : Route
 
 @Serializable
 data object LicensesRoute : Route
+
+@Serializable
+data class ViewerRoute(val fileId: Long) : Route

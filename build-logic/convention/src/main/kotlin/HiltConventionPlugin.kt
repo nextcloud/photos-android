@@ -19,8 +19,10 @@ class HiltConventionPlugin : Plugin<Project> {
             dependencies {
                 add("implementation", libs.lib("hilt-android"))
                 add("ksp", libs.lib("hilt-compiler"))
+                add("ksp", libs.lib("kotlin-metadata-jvm"))
                 add("testImplementation", libs.lib("hilt-android-testing"))
                 add("kspTest", libs.lib("hilt-compiler"))
+                add("kspTest", libs.lib("kotlin-metadata-jvm"))
             }
         }
     }
