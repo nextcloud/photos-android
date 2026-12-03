@@ -10,13 +10,23 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
@@ -38,16 +48,21 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,18 +90,29 @@ fun ViewerRoute(
         LaunchedEffect(Unit) { onClose() }
         return
     }
+    ViewerContent(state, startPage, image, onClose, viewModel, modifier)
+}
+
+@Composable
+private fun ViewerContent(
+    state: ViewerUiState,
+    startPage: Int,
+    image: ViewerImage,
+    onClose: () -> Unit,
+    viewModel: ViewerViewModel,
+    modifier: Modifier = Modifier,
+) {
+    val ids = state.fileIds
     val pager = rememberPagerState(initialPage = startPage) { ids.size }
+    // The copy each stack page shows (VW-6); a page without stack shows its own file.
+    val shown = remember { mutableStateMapOf<Long, Long>() }
     val currentId = ids.getOrNull(pager.currentPage.coerceIn(0, ids.lastIndex))
-    val current by remember(currentId) { currentId?.let { viewModel.item(it) } ?: kotlinx.coroutines.flow.flowOf(null) }
-        .collectAsState(initial = null)
+    val currentShownId = currentId?.let { shown[it] ?: it }
+    val current by remember(currentShownId) {
+        currentShownId?.let { viewModel.item(it) } ?: kotlinx.coroutines.flow.flowOf(null)
+    }.collectAsState(initial = null)
     val snackbar = remember { SnackbarHostState() }
-    val deletedText = stringResource(R.string.viewer_deleted)
-    val undoText = stringResource(R.string.viewer_undo)
-    LaunchedEffect(state.deleted) {
-        if (state.deleted == null) return@LaunchedEffect
-        val result = snackbar.showSnackbar(deletedText, actionLabel = undoText)
-        if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete() else viewModel.dismissDeleted()
-    }
+    DeletedSnackbar(snackbar, state.deleted != null, viewModel)
     // Swipe down to close (VW-1): the page follows the finger and fades the background.
     var dragY by remember { mutableFloatStateOf(0f) }
     var anyZoomed by remember { mutableStateOf(false) }
@@ -94,36 +120,37 @@ fun ViewerRoute(
         modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = (1f - kotlin.math.abs(dragY) / CLOSE_DISTANCE).coerceIn(0f, 1f)))
-            .pointerInput(anyZoomed) {
-                if (anyZoomed) return@pointerInput
-                detectVerticalDragGestures(
-                    onDragEnd = { if (kotlin.math.abs(dragY) > CLOSE_THRESHOLD) onClose() else dragY = 0f },
-                    onDragCancel = { dragY = 0f },
-                ) { _, amount -> dragY += amount }
-            },
+            .swipeDownToClose(
+                enabled = !anyZoomed,
+                offset = { dragY },
+                onOffset = { dragY = it },
+                onClose = onClose,
+            ),
     ) {
-        HorizontalPager(
-            state = pager,
-            key = { ids[it] },
-            beyondViewportPageCount = 1,
-            userScrollEnabled = !anyZoomed,
-            modifier = Modifier.fillMaxSize().graphicsLayer { translationY = dragY },
-        ) { page ->
-            val fileId = ids[page]
-            val item by remember(fileId) { viewModel.item(fileId) }.collectAsState(initial = null)
-            item?.let {
-                Page(
-                    item = it,
-                    isCurrent = page == pager.currentPage,
-                    image = image,
-                    viewModel = viewModel,
-                    onTap = viewModel::toggleChrome,
-                    onZoomChanged = { zoomed -> if (page == pager.currentPage) anyZoomed = zoomed },
-                )
-            }
+        ViewerPager(
+            ids = ids,
+            pager = pager,
+            shown = shown,
+            dragY = dragY,
+            anyZoomed = anyZoomed,
+            image = image,
+            viewModel = viewModel,
+            onZoomChanged = { anyZoomed = it },
+        )
+        val chrome = state.chromeVisible && dragY == 0f
+        val members = currentId?.let { state.stacks[it] }
+        if (chrome && currentId != null && members != null) {
+            StackStrip(
+                members = members,
+                shownId = currentShownId ?: currentId,
+                image = image,
+                viewModel = viewModel,
+                onShow = { shown[currentId] = it },
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
         AnimatedVisibility(state.chromeVisible && dragY == 0f, enter = fadeIn(), exit = fadeOut()) {
-            ViewerTopBar(current, onClose, viewModel)
+            ViewerTopBar(current, currentId, onClose, viewModel)
         }
         SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
@@ -132,10 +159,71 @@ fun ViewerRoute(
     }
 }
 
+/** The pages; each stack page shows the copy chosen in the strip. */
+@Composable
+private fun ViewerPager(
+    ids: List<Long>,
+    pager: PagerState,
+    shown: Map<Long, Long>,
+    dragY: Float,
+    anyZoomed: Boolean,
+    image: ViewerImage,
+    viewModel: ViewerViewModel,
+    onZoomChanged: (Boolean) -> Unit,
+) {
+    HorizontalPager(
+        state = pager,
+        key = { ids[it] },
+        beyondViewportPageCount = 1,
+        userScrollEnabled = !anyZoomed,
+        modifier = Modifier.fillMaxSize().graphicsLayer { translationY = dragY },
+    ) { page ->
+        val leaderId = ids[page]
+        val shownId = shown[leaderId] ?: leaderId
+        val item by remember(shownId) { viewModel.item(shownId) }.collectAsState(initial = null)
+        item?.let {
+            Page(
+                item = it,
+                isCurrent = page == pager.currentPage,
+                image = image,
+                viewModel = viewModel,
+                onTap = viewModel::toggleChrome,
+                onZoomChanged = { zoomed -> if (page == pager.currentPage) onZoomChanged(zoomed) },
+            )
+        }
+    }
+}
+
+/** Swipe down (or up) to close (VW-1): the page follows the finger; past a threshold the viewer closes. */
+private fun Modifier.swipeDownToClose(
+    enabled: Boolean,
+    offset: () -> Float,
+    onOffset: (Float) -> Unit,
+    onClose: () -> Unit,
+): Modifier = pointerInput(enabled) {
+    if (!enabled) return@pointerInput
+    detectVerticalDragGestures(
+        onDragEnd = { if (kotlin.math.abs(offset()) > CLOSE_THRESHOLD) onClose() else onOffset(0f) },
+        onDragCancel = { onOffset(0f) },
+    ) { _, amount -> onOffset(offset() + amount) }
+}
+
+/** "Moved to Recently deleted" with Undo after a delete. */
+@Composable
+private fun DeletedSnackbar(snackbar: SnackbarHostState, deleted: Boolean, viewModel: ViewerViewModel) {
+    val deletedText = stringResource(R.string.viewer_deleted)
+    val undoText = stringResource(R.string.viewer_undo)
+    LaunchedEffect(deleted) {
+        if (!deleted) return@LaunchedEffect
+        val result = snackbar.showSnackbar(deletedText, actionLabel = undoText)
+        if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete() else viewModel.dismissDeleted()
+    }
+}
+
 /** Close, favourite, info and delete over the photo (VW-3). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ViewerTopBar(current: MediaItem?, onClose: () -> Unit, viewModel: ViewerViewModel) {
+private fun ViewerTopBar(current: MediaItem?, leaderId: Long?, onClose: () -> Unit, viewModel: ViewerViewModel) {
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = Color.Black.copy(alpha = CHROME_ALPHA),
@@ -150,7 +238,7 @@ private fun ViewerTopBar(current: MediaItem?, onClose: () -> Unit, viewModel: Vi
         },
         actions = {
             current?.let { item ->
-                IconButton(onClick = { viewModel.toggleFavorite(item) }) {
+                IconButton(onClick = { viewModel.toggleFavorite(item, leaderId ?: item.fileId) }) {
                     Icon(
                         if (item.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                         contentDescription = stringResource(
@@ -161,12 +249,50 @@ private fun ViewerTopBar(current: MediaItem?, onClose: () -> Unit, viewModel: Vi
                 IconButton(onClick = { viewModel.showInfo(true) }) {
                     Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.viewer_info))
                 }
-                IconButton(onClick = { viewModel.delete(item) }) {
+                IconButton(onClick = { viewModel.delete(leaderId ?: item.fileId) }) {
                     Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.viewer_delete))
                 }
             }
         },
     )
+}
+
+/** The copies of a stack (VW-6): picture of each; the chosen one is shown and used for info. */
+@Composable
+private fun StackStrip(
+    members: List<Long>,
+    shownId: Long,
+    image: ViewerImage,
+    viewModel: ViewerViewModel,
+    onShow: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyRow(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Color.Black.copy(alpha = CHROME_ALPHA))
+            .navigationBarsPadding()
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        items(members, key = { it }) { id ->
+            val member by remember(id) { viewModel.item(id) }.collectAsState(initial = null)
+            val label = member?.let { "${it.name}, ${it.mimeType.substringAfter('/').uppercase()}" }.orEmpty()
+            Box(
+                Modifier
+                    .size(STRIP_TILE)
+                    .border(if (id == shownId) 2.dp else 0.dp, Color.White, RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(onClickLabel = label) { onShow(id) }
+                    .semantics {
+                        contentDescription = label
+                        selected = id == shownId
+                    },
+            ) {
+                member?.let { image.Content(it, zoomed = false, modifier = Modifier.fillMaxSize()) }
+            }
+        }
+    }
 }
 
 @Composable
@@ -236,5 +362,6 @@ private fun LivePhoto(item: MediaItem, viewModel: ViewerViewModel, playing: Bool
 }
 
 private const val CLOSE_DISTANCE = 1200f
+private val STRIP_TILE = 56.dp
 private const val CLOSE_THRESHOLD = 250f
 private const val CHROME_ALPHA = 0.4f

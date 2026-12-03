@@ -43,6 +43,17 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         visibility = GONE
     }
     private val kindBadge = badge(Gravity.BOTTOM or Gravity.START)
+
+    /** Number of copies in a stack (TL-6). */
+    private val stackBadge = TextView(context).apply {
+        setTextColor(Color.WHITE)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, STACK_SP)
+        paint.isFakeBoldText = true
+        setShadowLayer(STACK_SHADOW_RADIUS, 0f, 0f, Color.BLACK)
+        layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END)
+            .apply { setMargins(0, dp(BADGE_MARGIN_DP), dp(BADGE_MARGIN_DP), 0) }
+        visibility = GONE
+    }
     private val favoriteBadge = badge(Gravity.BOTTOM or Gravity.END).apply {
         setImageResource(R.drawable.ic_tile_favorite)
     }
@@ -52,6 +63,7 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         addView(selectionOverlay, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(kindBadge)
         addView(favoriteBadge)
+        addView(stackBadge)
         addView(check)
         isFocusable = true
     }
@@ -67,7 +79,9 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         isSelected = selected
     }
 
-    fun bindBadges(video: Boolean, live: Boolean, favorite: Boolean) {
+    fun bindBadges(video: Boolean, live: Boolean, favorite: Boolean, stackSize: Int = 1) {
+        stackBadge.visibility = if (stackSize > 1) VISIBLE else GONE
+        stackBadge.text = stackSize.toString()
         kindBadge.visibility = if (video || live) VISIBLE else GONE
         kindBadge.setImageResource(if (video) R.drawable.ic_tile_video else R.drawable.ic_tile_live)
         favoriteBadge.visibility = if (favorite) VISIBLE else GONE
@@ -94,6 +108,8 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
 
     private companion object {
         const val BADGE_DP = 16
+        const val STACK_SP = 12f
+        const val STACK_SHADOW_RADIUS = 4f
         const val CHECK_DP = 22
         const val BADGE_MARGIN_DP = 4
         const val SELECTED_SCALE = 0.88f

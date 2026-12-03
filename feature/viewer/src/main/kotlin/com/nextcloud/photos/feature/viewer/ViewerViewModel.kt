@@ -13,6 +13,7 @@ import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.media.AccountHttp
 import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.outbox.PendingDelete
+import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.TimelineFilter
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -34,8 +36,10 @@ import okhttp3.OkHttpClient
 
 data class ViewerUiState(
     val account: Account? = null,
-    /** The pager's context (VW-1): the timeline, newest first. */
+    /** The pager's context (VW-1): the timeline, newest first; stacks are one page (VW-6). */
     val fileIds: List<Long> = emptyList(),
+    /** Copies of each stack leader, leader first (VW-6). */
+    val stacks: Map<Long, List<Long>> = emptyMap(),
     val loaded: Boolean = false,
     val chromeVisible: Boolean = true,
     val infoVisible: Boolean = false,
@@ -50,6 +54,7 @@ class ViewerViewModel @AssistedInject constructor(
     private val library: LibraryRepository,
     private val outbox: Outbox,
     private val http: AccountHttp,
+    settings: SettingsRepository,
 ) : ViewModel() {
 
     /** Creates the viewer for the photo it opens with; the pager starts there. */
@@ -61,18 +66,20 @@ class ViewerViewModel @AssistedInject constructor(
     private val ui = MutableStateFlow(ViewerUiState())
     private val account = accounts.currentAccount
 
-    private val ids = account.flatMapLatest { account ->
-        if (account ==
-            null
-        ) {
-            flowOf(null)
-        } else {
-            library.timeline(account.id, TimelineFilter.ALL).map { list -> list.map { it.fileId } }
-        }
-    }
+    private val stackSimilar = settings.settings.map { it.stackSimilar }.distinctUntilChanged()
 
-    val state: StateFlow<ViewerUiState> = combine(ui, account, ids) { ui, account, ids ->
-        ui.copy(account = account, fileIds = ids.orEmpty(), loaded = ids != null)
+    private val entries = combine(account, stackSimilar) { account, stack -> account to stack }
+        .flatMapLatest { (account, stack) ->
+            if (account == null) flowOf(null) else library.timeline(account.id, TimelineFilter.ALL, stack)
+        }
+
+    val state: StateFlow<ViewerUiState> = combine(ui, account, entries) { ui, account, entries ->
+        ui.copy(
+            account = account,
+            fileIds = entries.orEmpty().map { it.fileId },
+            stacks = entries.orEmpty().filter { it.stackMembers.isNotEmpty() }.associate { it.fileId to it.allFileIds },
+            loaded = entries != null,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ViewerUiState())
 
     fun item(fileId: Long): kotlinx.coroutines.flow.Flow<MediaItem?> =
@@ -95,15 +102,18 @@ class ViewerViewModel @AssistedInject constructor(
         ui.value = ui.value.copy(infoVisible = visible)
     }
 
-    fun toggleFavorite(item: MediaItem) {
+    /** All copies of the stack [leaderId] heads, or just it. Favourite and delete act on all of them (TL-6). */
+    private fun stackOf(leaderId: Long): List<Long> = state.value.stacks[leaderId] ?: listOf(leaderId)
+
+    fun toggleFavorite(item: MediaItem, leaderId: Long = item.fileId) {
         val account = state.value.account ?: return
-        viewModelScope.launch { outbox.setFavorite(account.id, listOf(item.fileId), !item.favorite) }
+        viewModelScope.launch { outbox.setFavorite(account.id, stackOf(leaderId), !item.favorite) }
     }
 
-    fun delete(item: MediaItem) {
+    fun delete(leaderId: Long) {
         val account = state.value.account ?: return
         viewModelScope.launch {
-            val pending = outbox.delete(account.id, listOf(item.fileId))
+            val pending = outbox.delete(account.id, stackOf(leaderId))
             ui.value = ui.value.copy(deleted = pending)
         }
     }

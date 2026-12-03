@@ -7,6 +7,7 @@
 package com.nextcloud.photos.core.data.library
 
 import com.nextcloud.photos.core.database.library.TimelineRow
+import com.nextcloud.photos.core.domain.stacks.Stacks
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
@@ -22,7 +23,8 @@ import javax.inject.Singleton
 @Singleton
 class LibraryRepository @Inject constructor(private val databases: LibraryDatabases) {
 
-    fun timeline(account: AccountId, filter: TimelineFilter): Flow<List<TimelineEntry>> {
+    /** The timeline, newest first; with [stack], copies of one shot and camera bursts are stacked (TL-6). */
+    fun timeline(account: AccountId, filter: TimelineFilter, stack: Boolean = false): Flow<List<TimelineEntry>> {
         val kind = when (filter) {
             TimelineFilter.PHOTOS -> MediaKind.IMAGE.name
             TimelineFilter.VIDEOS -> MediaKind.VIDEO.name
@@ -31,7 +33,7 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
         return databases.get(account).mediaDao()
             .observeTimeline(kind, favoritesOnly = filter == TimelineFilter.FAVORITES)
             .distinctUntilChanged()
-            .map { rows -> rows.map { it.toEntry() } }
+            .map { rows -> rows.map { it.toEntry() }.let { if (stack) Stacks.build(it) else it } }
     }
 
     fun item(account: AccountId, fileId: Long): Flow<MediaItem?> =
@@ -64,6 +66,7 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
         favorite = favorite,
         isLivePhoto = isLivePhoto,
         blurHash = blurHash,
+        path = path,
     )
 
     private companion object {
@@ -81,5 +84,6 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
         favorite = favorite,
         isLivePhoto = livePhotoPeer != null,
         blurHash = blurHash,
+        path = path,
     )
 }

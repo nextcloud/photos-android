@@ -18,4 +18,11 @@ data class TimelineEntry(
     val favorite: Boolean,
     val isLivePhoto: Boolean,
     val blurHash: String?,
-)
+    /** Below the user's files root; stacks group by folder and shot name (TL-6). */
+    val path: String = "",
+    /** Other copies of the same shot shown under this one (TL-6); empty when the entry is not a stack. */
+    val stackMembers: List<Long> = emptyList(),
+) {
+    /** This entry and the copies stacked under it. */
+    val allFileIds: List<Long> get() = listOf(fileId) + stackMembers
+}

@@ -44,6 +44,7 @@ fun SettingsRoute(
         onThemeSelected = viewModel::setTheme,
         onColorsSelected = viewModel::setColors,
         onExportDiagnostics = { viewModel.exportDiagnostics(context.appVersion()) },
+        onStackSimilar = viewModel::setStackSimilar,
         modifier = modifier,
     )
 }

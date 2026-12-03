@@ -76,6 +76,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setColors(colors) }
     }
 
+    fun setStackSimilar(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setStackSimilar(enabled) }
+    }
+
     fun switchTo(id: AccountId) {
         viewModelScope.launch { accounts.setCurrent(id) }
     }
