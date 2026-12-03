@@ -20,6 +20,12 @@ android {
         applicationId = "com.nextcloud.android.photos"
         versionCode = 1
         versionName = "0.1.0"
+        // Every instrumented test starts with a fresh app (no accounts), see androidTest/README
+        testInstrumentationRunnerArguments["clearPackageData"] = "true"
+    }
+
+    testOptions {
+        execution = "ANDROIDX_TEST_ORCHESTRATOR"
     }
 
     flavorDimensions += "version"
@@ -68,4 +74,14 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(projects.core.testing)
+
+    // End-to-end tests on an emulator against scripts/test-server.sh (.github/workflows/emulator.yml)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.okhttp)
+    androidTestUtil(libs.androidx.test.orchestrator)
+    androidTestUtil(libs.androidx.test.services)
 }
