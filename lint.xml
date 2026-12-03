@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<lint>
+    <!-- Translations come from Transifex -->
+    <issue id="MissingTranslation" severity="ignore" />
+    <issue id="ExtraTranslation">
+        <ignore path="**/values-**/strings.xml" />
+    </issue>
+    <issue id="MissingQuantity">
+        <ignore path="**/values-**/strings.xml" />
+    </issue>
+    <issue id="ImpliedQuantity">
+        <ignore path="**/values-**/strings.xml" />
+    </issue>
+    <issue id="Typos">
+        <ignore path="**/values-**/strings.xml" />
+    </issue>
+    <!-- Version updates are handled by Renovate -->
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <issue id="OldTargetApi" severity="ignore" />
+</lint>

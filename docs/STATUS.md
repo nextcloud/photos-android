@@ -12,12 +12,13 @@ Legend: ✅ implemented and verified against a real server · 🟡 implemented, 
 ## M0 Foundation
 
 - ✅ Placeholder app (Compose, `generic`/`gplay`/`qa`) on `main`; shared workflows from android-config (#2)
-- 🟡 Application id `com.nextcloud.android.photos`, AGPL-3.0-or-later, `dev` flavor (this PR)
-- ⬜ Multi-module structure with `build-logic` convention plugins, version catalog, `includeBuild` switch for local android-library/android-common (§4.1)
-- ⬜ Hilt, Room (AccountsDatabase), kotlinx.serialization
-- ⬜ detekt, Spotless (ktlint), Android lint with Compose rules; real `scripts/analysis/analysis-wrapper.sh`
-- ⬜ Roborazzi screenshot tests, Compose UI test setup, `core/testing` fakes
-- ⬜ Gradle dependency verification (`gradle/verification-metadata.xml`)
+- ✅ Application id `com.nextcloud.android.photos`, AGPL-3.0-or-later, `dev` flavor (#3)
+- ✅ Multi-module structure with `build-logic` convention plugins, version catalog, `includeBuild` switch for local android-library/android-common (§4.1)
+- ✅ Hilt in the app; Room and kotlinx.serialization conventions (`photos.room`) — used from the accounts PR
+- ✅ detekt, Spotless (ktlint), Android lint with Compose rules; real `scripts/analysis/analysis-wrapper.sh`
+- ✅ Roborazzi screenshot tests, Compose UI test setup, `core/testing` module; the analysis job runs them via `scripts/analysis/analysis-wrapper.sh`
+- ✅ Theme: Material 3 Expressive (material3 1.5.0), server colour via android-common `MaterialSchemes`, dynamic colour option (`core/designsystem`)
+- ✅ Gradle dependency verification (`gradle/verification-metadata.xml`)
 - ⬜ android-library: Login Flow v2 operations (§15.1)
 - ⬜ android-common: Login Flow v2 UI, account chooser (§15.2)
 - ⬜ Sign-in: SSO account picker, Login Flow v2, QR code / `nc://login`, `http://` confirmation, certificates (§5.1)

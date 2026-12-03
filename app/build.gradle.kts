@@ -1,32 +1,37 @@
 /*
+ * Nextcloud Photos - Android Client
+ *
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.photos.android.application)
+    alias(libs.plugins.photos.android.compose)
+    alias(libs.plugins.photos.hilt)
+    alias(libs.plugins.photos.screenshots)
 }
 
 android {
     namespace = "com.nextcloud.photos"
-    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.nextcloud.android.photos"
-        minSdk = 26
-        targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
     }
 
     flavorDimensions += "version"
     productFlavors {
+        // F-Droid: no Play Services, UnifiedPush, no on-device ML
         create("generic") { dimension = "version" }
+        // Google Play: FCM, ML Kit
         create("gplay") { dimension = "version" }
+        // Nightly builds
         create("dev") {
             dimension = "version"
             applicationIdSuffix = ".dev"
         }
+        // CI test builds for every PR
         create("qa") {
             dimension = "version"
             applicationIdSuffix = ".qa"
@@ -38,34 +43,15 @@ android {
             isMinifyEnabled = false
         }
     }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
-    buildFeatures {
-        compose = true
-        buildConfig = true
-    }
-
-    lint {
-        disable += "MissingTranslation"
-    }
-}
-
-kotlin {
-    jvmToolchain(17)
 }
 
 dependencies {
+    implementation(projects.core.model)
+    implementation(projects.core.designsystem)
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.compose.material3)
-    debugImplementation(libs.androidx.compose.ui.tooling)
+    implementation(libs.androidx.lifecycle.runtime.compose)
 
-    testImplementation(libs.junit)
+    testImplementation(projects.core.testing)
 }

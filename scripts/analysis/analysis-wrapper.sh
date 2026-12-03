@@ -3,5 +3,18 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# Placeholder for the shared analysis workflow; real checks (lint, detekt, spotless) come later.
-exit 0
+# Called by the shared analysis workflow (android-config) with:
+#   <branch> <log username> <log password> <run number> <pr number>
+# Runs the static checks and the unit and Roborazzi screenshot tests. The arguments are accepted for compatibility; results are reported through the job status.
+set -euo pipefail
+
+cd "$(dirname "$0")/../.."
+
+./gradlew --console=plain --no-configuration-cache \
+    spotlessCheck \
+    detekt \
+    lintGenericDebug \
+    lintGplayDebug \
+    verifyRoborazziGenericDebug \
+    verifyRoborazziDebug \
+    :core:model:test
