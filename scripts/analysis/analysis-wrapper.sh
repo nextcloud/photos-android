@@ -10,6 +10,11 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
+# detekt 1.23 cannot run on JDK 25 (the CI default); GitHub runners also provide JDK 21.
+if [ -n "${JAVA_HOME_21_X64:-}" ]; then
+    export JAVA_HOME="$JAVA_HOME_21_X64"
+fi
+
 ./gradlew --console=plain --no-configuration-cache \
     spotlessCheck \
     detekt \

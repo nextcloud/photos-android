@@ -7,9 +7,11 @@
 package com.nextcloud.photos.buildlogic
 
 import com.diffplug.gradle.spotless.SpotlessExtension
+import io.gitlab.arturbosch.detekt.Detekt
 import io.gitlab.arturbosch.detekt.extensions.DetektExtension
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
+import org.gradle.kotlin.dsl.withType
 
 /** detekt and Spotless (ktlint) for every module. */
 internal fun Project.configureQuality() {
@@ -21,6 +23,10 @@ internal fun Project.configureQuality() {
         config.setFrom(rootProject.file("detekt.yml"))
         parallel = true
         source.setFrom("src/main/java", "src/main/kotlin", "src/test/java", "src/test/kotlin")
+    }
+    // detekt 1.23 knows JVM targets up to 22; CI runs Gradle on a newer JDK.
+    tasks.withType<Detekt>().configureEach {
+        jvmTarget = JVM_TARGET.target
     }
 
     extensions.configure<SpotlessExtension> {
