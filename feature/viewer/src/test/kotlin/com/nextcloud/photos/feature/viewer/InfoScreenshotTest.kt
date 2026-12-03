@@ -59,8 +59,15 @@ class InfoScreenshotTest {
 
     @Test
     fun loading() {
+        // The indeterminate progress bar animates; a stopped clock keeps the screenshot stable.
+        compose.mainClock.autoAdvance = false
         compose.setContent { PhotosTheme { Surface { InfoContent(item, ExifState.Loading) } } }
+        compose.mainClock.advanceTimeBy(FRAME_MS)
         compose.onNodeWithText("Camera").assertDoesNotExist()
         compose.onRoot().captureRoboImage()
+    }
+
+    private companion object {
+        const val FRAME_MS = 16L
     }
 }
