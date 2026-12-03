@@ -21,7 +21,8 @@ concurrency:
 
 jobs:
   emulator:
-    runs-on: ubuntu-latest
+    # Not ubuntu-latest: in the Nextcloud organisation that label is mostly served by self-hosted runners without KVM.
+    runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
       API_LEVEL: 35
@@ -41,6 +42,10 @@ jobs:
 
       - name: Enable KVM
         run: |
+          if [ ! -e /dev/kvm ]; then
+            echo "::error::This runner ($RUNNER_NAME) has no /dev/kvm; the emulator needs a GitHub-hosted runner."
+            exit 1
+          fi
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
