@@ -9,7 +9,8 @@
 #
 # Also starts an HTTPS proxy with a self-signed certificate (Caddy) on port 8443, for the certificate trust tests.
 #
-# Environment: NEXTCLOUD_IMAGE (default nextcloud:33-apache).
+# Environment: NEXTCLOUD_IMAGE (default nextcloud:33-apache), TLS_HOST (address the HTTPS proxy's certificate is for,
+# default 127.0.0.1; 10.0.2.2 for the Android emulator, which reaches the host there).
 # Then run: ./gradlew :core:network:testDebugUnitTest -Pphotos.testServer=http://127.0.0.1:<port>
 set -eu
 
@@ -20,6 +21,7 @@ NAME=photos-android-test-server
 PROXY=photos-android-test-proxy
 NETWORK=photos-android-test
 TLS_PORT=${TLS_PORT:-8443}
+TLS_HOST=${TLS_HOST:-127.0.0.1}
 
 if [ "$ACTION" = "stop" ]; then
     docker rm -f "$NAME" "$PROXY" >/dev/null 2>&1 || true
@@ -63,7 +65,7 @@ if ! docker ps --format '{{.Names}}' | grep -qx "$PROXY"; then
     docker rm -f "$PROXY" >/dev/null 2>&1 || true
     # tls internal: a certificate from Caddy's own CA, which Android does not trust
     docker run -d --name "$PROXY" --network "$NETWORK" -p "127.0.0.1:$TLS_PORT:$TLS_PORT" caddy:2 sh -c "
-        printf '{\\n default_sni 127.0.0.1\\n}\\nhttps://127.0.0.1:$TLS_PORT, https://localhost:$TLS_PORT {\\n bind 0.0.0.0\\n tls internal\\n reverse_proxy $NAME:80\\n}\\n' > /etc/caddy/Caddyfile &&
+        printf '{\\n default_sni $TLS_HOST\\n}\\nhttps://$TLS_HOST:$TLS_PORT, https://127.0.0.1:$TLS_PORT, https://localhost:$TLS_PORT {\\n bind 0.0.0.0\\n tls internal\\n reverse_proxy $NAME:80\\n}\\n' > /etc/caddy/Caddyfile &&
         caddy run --config /etc/caddy/Caddyfile --adapter caddyfile" >/dev/null
 fi
 TRIES=0

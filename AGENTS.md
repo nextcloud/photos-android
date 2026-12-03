@@ -61,6 +61,12 @@ photos.localAndroidCommon=../android-common
 `./gradlew :core:network:testDebugUnitTest -Pphotos.testServer=http://127.0.0.1:8089 -Pphotos.testServerTls=https://127.0.0.1:8443`
 runs `ServerIntegrationTest` and `CertificateTrustIntegrationTest` (skipped without the properties).
 
+**Emulator tests:** `app/src/androidTest` holds end-to-end tests that run on an Android emulator against the same
+Docker server, in `.github/workflows/emulator.yml` (GitHub-hosted runner with KVM; the emulator reaches the host at
+`10.0.2.2`). Local development machines without KVM rely on that workflow. Locally with a device or emulator:
+`TLS_HOST=10.0.2.2 scripts/test-server.sh` and
+`./gradlew connectedQaDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.testServer=http://10.0.2.2:8089 -Pandroid.testInstrumentationRunnerArguments.testServerTls=https://10.0.2.2:8443`.
+
 **Dependency verification** is on (`gradle/verification-metadata.xml`). After adding or updating a dependency, run
 `./gradlew --write-verification-metadata sha256,pgp --export-keys <the build and test tasks>` and commit the changed
 metadata and keyring.
