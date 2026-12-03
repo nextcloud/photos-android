@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<resources>
+    <string name="media_share">Share</string>
+    <string name="media_save">Save to device</string>
+    <string name="media_share_title">Share photos</string>
+    <plurals name="media_preparing">
+        <item quantity="one">Preparing %d item…</item>
+        <item quantity="other">Preparing %d items…</item>
+    </plurals>
+    <string name="media_progress">%1$d of %2$d</string>
+    <string name="media_cancel">Cancel</string>
+    <plurals name="media_saved">
+        <item quantity="one">%d item saved to Pictures/Nextcloud Photos</item>
+        <item quantity="other">%d items saved to Pictures/Nextcloud Photos</item>
+    </plurals>
+    <string name="media_failed">Could not download the original. Try again.</string>
+</resources>

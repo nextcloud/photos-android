@@ -146,6 +146,12 @@ class LibraryViewModel @Inject constructor(
         clearSelection()
     }
 
+    /** The selected files, stacks with all their copies (TL-6). */
+    fun selectedFileIds(): List<Long> = state.value.let { current ->
+        current.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in current.selection }
+            .flatMap { it.entry.allFileIds }
+    }
+
     /** How many files a delete of the selection removes; more than selected when stacks are selected (TL-6). */
     fun selectionFileCount(): Int = state.value.let { current ->
         current.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in current.selection }

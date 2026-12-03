@@ -31,9 +31,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,6 +56,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +73,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
+import com.nextcloud.photos.core.ui.rememberMediaActions
+import kotlinx.coroutines.launch
 
 /**
  * The full-screen viewer (SPEC §7.2): pager over the timeline (VW-1), zoom, swipe down to close, videos and Live
@@ -112,6 +119,8 @@ private fun ViewerContent(
         currentShownId?.let { viewModel.item(it) } ?: kotlinx.coroutines.flow.flowOf(null)
     }.collectAsState(initial = null)
     val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val media = rememberMediaActions(onMessage = { scope.launch { snackbar.showSnackbar(it) } })
     DeletedSnackbar(snackbar, state.deleted != null, viewModel)
     // Swipe down to close (VW-1): the page follows the finger and fades the background.
     var dragY by remember { mutableFloatStateOf(0f) }
@@ -150,7 +159,14 @@ private fun ViewerContent(
             )
         }
         AnimatedVisibility(state.chromeVisible && dragY == 0f, enter = fadeIn(), exit = fadeOut()) {
-            ViewerTopBar(current, currentId, onClose, viewModel)
+            ViewerTopBar(
+                current = current,
+                leaderId = currentId,
+                onClose = onClose,
+                viewModel = viewModel,
+                onShare = { item -> media.share(listOf(item.fileId)) },
+                onSave = { item -> media.save(listOf(item.fileId)) },
+            )
         }
         SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
@@ -223,7 +239,15 @@ private fun DeletedSnackbar(snackbar: SnackbarHostState, deleted: Boolean, viewM
 /** Close, favourite, info and delete over the photo (VW-3). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ViewerTopBar(current: MediaItem?, leaderId: Long?, onClose: () -> Unit, viewModel: ViewerViewModel) {
+private fun ViewerTopBar(
+    current: MediaItem?,
+    leaderId: Long?,
+    onClose: () -> Unit,
+    viewModel: ViewerViewModel,
+    onShare: (MediaItem) -> Unit,
+    onSave: (MediaItem) -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = Color.Black.copy(alpha = CHROME_ALPHA),
@@ -246,11 +270,26 @@ private fun ViewerTopBar(current: MediaItem?, leaderId: Long?, onClose: () -> Un
                         ),
                     )
                 }
+                IconButton(onClick = { onShare(item) }) {
+                    Icon(Icons.Default.Share, contentDescription = stringResource(R.string.viewer_share))
+                }
                 IconButton(onClick = { viewModel.showInfo(true) }) {
                     Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.viewer_info))
                 }
                 IconButton(onClick = { viewModel.delete(leaderId ?: item.fileId) }) {
                     Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.viewer_delete))
+                }
+                IconButton(onClick = { menu = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.viewer_more))
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.viewer_save)) },
+                        onClick = {
+                            menu = false
+                            onSave(item)
+                        },
+                    )
                 }
             }
         },

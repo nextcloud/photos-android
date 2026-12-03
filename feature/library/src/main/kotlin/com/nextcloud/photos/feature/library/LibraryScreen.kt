@@ -21,7 +21,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.AlertDialog
@@ -47,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,8 +68,10 @@ import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.ui.rememberMediaActions
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import com.nextcloud.photos.feature.library.grid.TimelineGrid
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -88,6 +93,9 @@ fun LibraryRoute(
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val media = rememberMediaActions(onMessage = { scope.launch { snackbar.showSnackbar(it) } })
     // A collection such as Favourites: the library with a fixed filter (SPEC §6.1 Collections).
     LaunchedEffect(fixedFilter) { fixedFilter?.let(viewModel::setFilter) }
     LibraryScreen(
@@ -109,7 +117,16 @@ fun LibraryRoute(
             fileCount = viewModel::selectionFileCount,
             onUndoDelete = viewModel::undoDelete,
             onDeletedDismissed = viewModel::dismissDeleted,
+            onShare = {
+                media.share(viewModel.selectedFileIds())
+                viewModel.clearSelection()
+            },
+            onSave = {
+                media.save(viewModel.selectedFileIds())
+                viewModel.clearSelection()
+            },
         ),
+        snackbar = snackbar,
     )
 }
 
@@ -123,6 +140,8 @@ data class SelectionActions(
     val fileCount: () -> Int = { 0 },
     val onUndoDelete: () -> Unit = {},
     val onDeletedDismissed: () -> Unit = {},
+    val onShare: () -> Unit = {},
+    val onSave: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -139,8 +158,8 @@ fun LibraryScreen(
     selection: SelectionActions = SelectionActions(),
     fixedFilter: TimelineFilter? = null,
     onBack: (() -> Unit)? = null,
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    val snackbar = remember { SnackbarHostState() }
     val deletedText = state.deleted?.let { pluralStringResource(R.plurals.library_deleted, it.count, it.count) }
     val undoText = stringResource(R.string.library_undo)
     LaunchedEffect(state.deleted) {
@@ -266,10 +285,14 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions) {
                     ),
                 )
             }
+            IconButton(onClick = actions.onShare) {
+                Icon(Icons.Default.Share, contentDescription = stringResource(R.string.library_share))
+            }
+            IconButton(onClick = actions.onSave) {
+                Icon(Icons.Outlined.Download, contentDescription = stringResource(R.string.library_save))
+            }
             IconButton(onClick = {
-                if (actions.fileCount() >
-                    state.selection.size
-                ) {
+                if (actions.fileCount() > state.selection.size) {
                     confirmDelete = true
                 } else {
                     actions.onDelete()

@@ -11,6 +11,9 @@
     <string name="viewer_unfavorite">Remove from favourites</string>
     <string name="viewer_info">Info</string>
     <string name="viewer_delete">Delete</string>
+    <string name="viewer_share">Share</string>
+    <string name="viewer_save">Save to device</string>
+    <string name="viewer_more">More</string>
     <string name="viewer_deleted">Moved to Recently deleted</string>
     <string name="viewer_undo">Undo</string>
     <string name="viewer_live">Live</string>

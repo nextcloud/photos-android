@@ -40,6 +40,8 @@
     <string name="library_favorite">Add to favourites</string>
     <string name="library_unfavorite">Remove from favourites</string>
     <string name="library_delete">Delete</string>
+    <string name="library_share">Share</string>
+    <string name="library_save">Save to device</string>
     <plurals name="library_deleted">
         <item quantity="one">%d item moved to Recently deleted</item>
         <item quantity="other">%d items moved to Recently deleted</item>
