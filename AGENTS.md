@@ -33,15 +33,33 @@ Nextcloud Photos for Android: a native app for the photos on a Nextcloud server,
 ## Build and test
 
 ```sh
-./gradlew assembleGenericDebug          # F-Droid flavor
-./gradlew assembleGplayDebug            # Google Play flavor
-./gradlew testGenericDebugUnitTest      # unit and Robolectric/Roborazzi tests
-./gradlew lintGenericDebug
+./gradlew assembleGenericDebug                    # F-Droid flavor
+./gradlew assembleGplayDebug                      # Google Play flavor
+./gradlew verifyRoborazziGenericDebug verifyRoborazziDebug :core:model:test   # unit, Robolectric and screenshot tests
+./gradlew recordRoborazziGenericDebug recordRoborazziDebug                     # re-record reference screenshots after a UI change
+./gradlew spotlessApply detekt lintGenericDebug    # formatting and static analysis
+scripts/analysis/analysis-wrapper.sh               # everything the CI analysis job runs (checks + tests)
 ```
 
 The flavors are `generic` (F-Droid, no Play Services), `gplay`, `qa` (CI test builds) and `dev` (nightly). Code that
 needs Play Services (FCM, ML Kit, Cast, Wear Data Layer) lives only in `src/gplay`, behind interfaces with a
 `src/generic` implementation.
+
+Modules use the convention plugins in `build-logic/` (`photos.android.application`, `photos.android.library`,
+`photos.android.compose`, `photos.android.feature`, `photos.hilt`, `photos.room`, `photos.jvm.library`,
+`photos.screenshots`); a library module's namespace comes from its path (`:core:network` →
+`com.nextcloud.photos.core.network`). All versions are in `gradle/libs.versions.toml`.
+
+To build against local checkouts of android-library or android-common, add to `local.properties`:
+
+```properties
+photos.localAndroidLibrary=../android-library
+photos.localAndroidCommon=../android-common
+```
+
+**Dependency verification** is on (`gradle/verification-metadata.xml`). After adding or updating a dependency, run
+`./gradlew --write-verification-metadata sha256,pgp --export-keys <the build and test tasks>` and commit the changed
+metadata and keyring.
 
 CI uses the shared workflows from [android-config](https://github.com/nextcloud/android-config) (do not edit the synced
 files in `.github/workflows/` here; change them in android-config). Every PR gets a QA APK.

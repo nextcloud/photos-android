@@ -1,0 +1,29 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+import com.android.build.api.dsl.ApplicationExtension
+import com.nextcloud.photos.buildlogic.configureAndroid
+import com.nextcloud.photos.buildlogic.configureQuality
+import com.nextcloud.photos.buildlogic.libs
+import com.nextcloud.photos.buildlogic.pluginId
+import com.nextcloud.photos.buildlogic.version
+import org.gradle.api.Plugin
+import org.gradle.api.Project
+import org.gradle.kotlin.dsl.configure
+
+class AndroidApplicationConventionPlugin : Plugin<Project> {
+    override fun apply(target: Project) {
+        with(target) {
+            pluginManager.apply(libs.pluginId("android-application"))
+            extensions.configure<ApplicationExtension> {
+                configureAndroid(this)
+                defaultConfig.targetSdk = libs.version("targetSdk").toInt()
+                buildFeatures.buildConfig = true
+            }
+            configureQuality()
+        }
+    }
+}

@@ -4,7 +4,7 @@
 -->
 # Nextcloud Photos for Android
 
-Native Android app for Nextcloud Photos. Work in progress: this is a placeholder app; the plan is in
+Native Android app for Nextcloud Photos. Work in progress; the plan is in
 [#1](https://github.com/nextcloud/photos-android/issues/1).
 
 ## Build
@@ -12,6 +12,9 @@ Native Android app for Nextcloud Photos. Work in progress: this is a placeholder
 ```sh
 ./gradlew assembleGenericDebug
 ```
+
+Requires JDK 21 and the Android SDK. See [AGENTS.md](AGENTS.md#build-and-test) for tests, checks and local builds
+against android-library and android-common.
 
 Flavors: `generic` (F-Droid, no Google services), `gplay` (Google Play), `qa` (CI test builds), `dev` (nightly).
 

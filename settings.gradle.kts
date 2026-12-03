@@ -1,10 +1,21 @@
 /*
+ * Nextcloud Photos - Android Client
+ *
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
+import java.util.Properties
+
 pluginManagement {
+    includeBuild("build-logic")
     repositories {
-        google()
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
         mavenCentral()
         gradlePluginPortal()
     }
@@ -13,11 +24,52 @@ pluginManagement {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        google()
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
         mavenCentral()
-        maven("https://jitpack.io")
+        maven("https://jitpack.io") {
+            content { includeGroupByRegex("com\\.github\\..*") }
+        }
     }
 }
 
 rootProject.name = "photos-android"
+
+/*
+ * Local development against checkouts of android-library and android-common (SPEC §4.1).
+ * Set the paths in local.properties, for example:
+ *   photos.localAndroidLibrary=../android-library
+ *   photos.localAndroidCommon=../android-common
+ */
+val localProperties = Properties().apply {
+    val file = file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+localProperties.getProperty("photos.localAndroidLibrary")?.let { path ->
+    includeBuild(path) {
+        dependencySubstitution {
+            substitute(module("com.github.nextcloud:android-library")).using(project(":library"))
+        }
+    }
+}
+
+localProperties.getProperty("photos.localAndroidCommon")?.let { path ->
+    includeBuild(path) {
+        dependencySubstitution {
+            substitute(module("com.github.nextcloud.android-common:core")).using(project(":core"))
+            substitute(module("com.github.nextcloud.android-common:ui")).using(project(":ui"))
+        }
+    }
+}
+
 include(":app")
+include(":core:model")
+include(":core:designsystem")
+include(":core:testing")
+enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
