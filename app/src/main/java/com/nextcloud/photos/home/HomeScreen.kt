@@ -9,11 +9,17 @@ package com.nextcloud.photos.home
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -49,6 +55,8 @@ fun HomeScreen(
     onSwitchAccount: (AccountId) -> Unit,
     onAddAccount: () -> Unit,
     modifier: Modifier = Modifier,
+    needsLogin: Boolean = false,
+    onRemoveAccount: (AccountId) -> Unit = {},
 ) {
     var showAccounts by rememberSaveable { mutableStateOf(false) }
     val items = accounts.map { it.toChooserItem(isCurrent = it.id == current.id) }
@@ -65,6 +73,14 @@ fun HomeScreen(
             )
         },
     ) { padding ->
+        if (needsLogin) {
+            NeedsLoginBanner(
+                label = current.label,
+                onLogIn = onAddAccount,
+                onRemove = { onRemoveAccount(current.id) },
+                modifier = Modifier.padding(padding),
+            )
+        }
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -97,6 +113,26 @@ fun HomeScreen(
     }
 }
 
+/** The server rejected this account's login (revoked app password, changed password). */
+@Composable
+private fun NeedsLoginBanner(label: String, onLogIn: () -> Unit, onRemove: () -> Unit, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier.fillMaxWidth().padding(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(R.string.needs_login_message, label),
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onLogIn) { Text(stringResource(R.string.needs_login_log_in)) }
+                OutlinedButton(onClick = onRemove) { Text(stringResource(R.string.needs_login_remove)) }
+            }
+        }
+    }
+}
+
 internal fun Account.toChooserItem(isCurrent: Boolean) = AccountChooserItem(
     id = id.value,
     displayName = displayName,
@@ -110,5 +146,5 @@ internal fun Account.toChooserItem(isCurrent: Boolean) = AccountChooserItem(
 @Composable
 private fun HomeScreenPreview() {
     val account = Account(AccountId("1"), AccountKind.OWN, "https://cloud.example.com", "alice", "alice", "Alice")
-    PhotosTheme { HomeScreen(account, listOf(account), onSwitchAccount = {}, onAddAccount = {}) }
+    PhotosTheme { HomeScreen(account, listOf(account), onSwitchAccount = {}, onAddAccount = {}, needsLogin = true) }
 }
