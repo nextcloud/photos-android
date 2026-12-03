@@ -9,6 +9,7 @@ plugins {
     alias(libs.plugins.photos.android.compose)
     alias(libs.plugins.photos.hilt)
     alias(libs.plugins.photos.screenshots)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -48,10 +49,19 @@ android {
 dependencies {
     implementation(projects.core.model)
     implementation(projects.core.designsystem)
+    implementation(projects.core.data)
+    implementation(projects.feature.login)
+    implementation(libs.nextcloud.android.common.ui)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.navigation3.ui)
+    implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(projects.core.testing)
 }

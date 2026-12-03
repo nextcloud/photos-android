@@ -10,6 +10,7 @@ plugins {
 
 dependencies {
     api(projects.core.model)
+    implementation(projects.core.data)
     api(libs.junit)
     api(libs.kotlinx.coroutines.test)
     api(libs.turbine)

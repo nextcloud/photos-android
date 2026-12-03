@@ -14,15 +14,17 @@ Legend: ✅ implemented and verified against a real server · 🟡 implemented, 
 - ✅ Placeholder app (Compose, `generic`/`gplay`/`qa`) on `main`; shared workflows from android-config (#2)
 - ✅ Application id `com.nextcloud.android.photos`, AGPL-3.0-or-later, `dev` flavor (#3)
 - ✅ Multi-module structure with `build-logic` convention plugins, version catalog, `includeBuild` switch for local android-library/android-common (§4.1)
-- ✅ Hilt in the app; Room and kotlinx.serialization conventions (`photos.room`) — used from the accounts PR
+- ✅ Hilt, Room (`AccountsDatabase`, exported schema), DataStore, kotlinx.serialization
 - ✅ detekt, Spotless (ktlint), Android lint with Compose rules; real `scripts/analysis/analysis-wrapper.sh`
 - ✅ Roborazzi screenshot tests, Compose UI test setup, `core/testing` module; the analysis job runs them via `scripts/analysis/analysis-wrapper.sh`
 - ✅ Theme: Material 3 Expressive (material3 1.5.0), server colour via android-common `MaterialSchemes`, dynamic colour option (`core/designsystem`)
 - ✅ Gradle dependency verification (`gradle/verification-metadata.xml`)
-- ⬜ android-library: Login Flow v2 operations (§15.1)
-- ⬜ android-common: Login Flow v2 UI, account chooser (§15.2)
-- ⬜ Sign-in: SSO account picker, Login Flow v2, QR code / `nc://login`, `http://` confirmation, certificates (§5.1)
-- ⬜ Keystore-encrypted app passwords, several accounts, account switcher (§4.3)
+- 🟡 android-library: Login Flow v2 operations (§15.1) — [android-library#2227](https://github.com/nextcloud/android-library/pull/2227), used via JitPack commit
+- 🟡 android-common: Login Flow v2 UI, account chooser (§15.2) — [android-common#1143](https://github.com/nextcloud/android-common/pull/1143), used via JitPack commit
+- 🟡 Sign-in: Login Flow v2, QR code (CameraX + zxing) / `nc://login` with confirmation, `http://` confirmation, Nextcloud 33+ check (§5.1) — verified against Docker Nextcloud 33 (`scripts/test-server.sh`, `ServerIntegrationTest`); browser hand-off not yet tested on a device
+- ⬜ Sign-in: SSO account picker — needs [android#18196](https://github.com/nextcloud/android/pull/18196) (SEARCH/PROPPATCH/REPORT/COPY over SSO)
+- ⬜ Sign-in: untrusted certificates ("Trust this certificate?")
+- ✅ Keystore-encrypted app passwords (AES-GCM), several accounts, account switcher (android-common chooser), backup exclusion (§4.3, §12)
 - ⬜ Feature detection (§5.2)
 - ⬜ Account removal and remote wipe clean-up (§4.3)
 - ⬜ MDM managed configuration (§5.1)
