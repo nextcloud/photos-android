@@ -124,6 +124,17 @@ class ServerIntegrationTest {
     }
 
     @Test
+    fun timelineFoldersCanBeListedAndWritten() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val clients = NextcloudClientFactory(context, SsoAccounts(context))
+        val service = PhotosConfigService(clients, CertificateTrust(context))
+        val credentials = credentials("admin", "admin")
+        assertTrue("/Photos" in service.listFolders(credentials, "/"))
+        // Writing the default keeps the test server as it was.
+        service.setSourceFolders(credentials, listOf("/Photos"))
+    }
+
+    @Test
     fun unreachableServer() {
         val exception = assertThrows(NetworkException::class.java) {
             runBlocking { accountService.serverVersion("http://127.0.0.1:1") }

@@ -43,12 +43,14 @@ import com.nextcloud.photos.navigation.LicensesRoute
 import com.nextcloud.photos.navigation.LoginRoute
 import com.nextcloud.photos.navigation.ServerInfoRoute
 import com.nextcloud.photos.navigation.SettingsRoute
+import com.nextcloud.photos.navigation.TimelineFoldersRoute
 import com.nextcloud.photos.navigation.ViewerRoute
 import com.nextcloud.photos.feature.login.LoginRoute as LoginScreen
 import com.nextcloud.photos.feature.settings.AboutRoute as AboutScreenRoute
 import com.nextcloud.photos.feature.settings.AccountsRoute as AccountsScreenRoute
 import com.nextcloud.photos.feature.settings.ServerInfoRoute as ServerInfoScreenRoute
 import com.nextcloud.photos.feature.settings.SettingsRoute as SettingsScreenRoute
+import com.nextcloud.photos.feature.settings.TimelineFoldersRoute as TimelineFoldersScreenRoute
 import com.nextcloud.photos.feature.viewer.ViewerRoute as ViewerScreenRoute
 
 /**
@@ -175,8 +177,10 @@ private fun SignedInApp(
                     onOpenAccounts = { backStack.add(AccountsRoute) },
                     onOpenServerInfo = { backStack.add(ServerInfoRoute) },
                     onOpenAbout = { backStack.add(AboutRoute) },
+                    onOpenTimelineFolders = { backStack.add(TimelineFoldersRoute) },
                 )
             }
+            entry<TimelineFoldersRoute> { TimelineFoldersScreenRoute(onBack = { backStack.removeLastOrNull() }) }
             entry<AccountsRoute> {
                 AccountsScreenRoute(onBack = {
                     backStack.removeLastOrNull()

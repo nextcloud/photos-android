@@ -90,6 +90,20 @@ class SettingsScreenshotTest {
     }
 
     @Test
+    fun timelineFolders() = capture {
+        TimelineFoldersScreen(
+            state = TimelineFoldersUiState(folders = listOf("/Photos", "/InstantUpload/Camera")),
+            onBack = {},
+            onRemove = {},
+            onAdd = {},
+            onBrowse = {},
+            onBrowseUp = {},
+            onUseBrowsed = {},
+            onCloseBrowser = {},
+        )
+    }
+
+    @Test
     fun about() = capture { AboutScreen(appVersion = "0.1.0", onBack = {}, onOpenLicenses = {}) }
 
     private fun capture(darkTheme: Boolean = false, content: @Composable () -> Unit) {
