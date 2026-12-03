@@ -7,6 +7,7 @@
 package com.nextcloud.photos.e2e
 
 import android.content.Intent
+import android.provider.MediaStore
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -22,6 +23,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nextcloud.photos.MainActivity
 import org.hamcrest.Matchers.startsWith
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -86,6 +88,28 @@ class LibraryTest {
             // Longer than the undo window: nothing may have been sent.
             Thread.sleep(UNDO_WINDOW_PLUS_MS)
             assertEquals(before, TestServer.photosFolder().keys)
+        }
+    }
+
+    @Test
+    fun saveToDeviceDownloadsTheOriginalIntoMediaStore() {
+        signedIn().use {
+            waitForView(anyPhotoTile).perform(click())
+            compose.waitUntilAtLeastOneExists(hasContentDescription("More"), TIMEOUT)
+            compose.onNode(hasContentDescription("More")).performClick()
+            compose.onNode(hasText("Save to device")).performClick()
+            compose.waitUntilAtLeastOneExists(hasText("saved to Pictures/Nextcloud Photos", substring = true), TIMEOUT)
+            val resolver = ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver
+            val projection = arrayOf(MediaStore.MediaColumns.DISPLAY_NAME)
+            val selection = "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?"
+            resolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                selection,
+                arrayOf("%Nextcloud Photos%"),
+                null,
+            )
+                .use { cursor -> assertTrue("Saved photo not in MediaStore", (cursor?.count ?: 0) > 0) }
         }
     }
 

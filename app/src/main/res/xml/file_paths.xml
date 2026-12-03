@@ -8,4 +8,6 @@
 <paths>
     <!-- Diagnostics export (SPEC §4.5) -->
     <cache-path name="diagnostics" path="diagnostics/" />
+    <!-- Originals for sharing (SPEC §7.3): cache/accounts/<id>/originals -->
+    <cache-path name="originals" path="accounts/" />
 </paths>
