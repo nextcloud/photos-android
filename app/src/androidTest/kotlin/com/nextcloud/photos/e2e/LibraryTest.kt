@@ -20,7 +20,6 @@ import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nextcloud.photos.MainActivity
-import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.startsWith
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -48,7 +47,7 @@ class LibraryTest {
         return scenario
     }
 
-    private val anyPhotoTile = allOf(withContentDescription(startsWith("Photo, ")))
+    private val anyPhotoTile get() = first(withContentDescription(startsWith("Photo, ")))
 
     @Test
     fun syncShowsTheServersPhotos() {
