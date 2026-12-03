@@ -9,8 +9,10 @@ package com.nextcloud.photos.e2e
 import android.net.Uri
 import androidx.test.platform.app.InstrumentationRegistry
 import okhttp3.Credentials
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import org.junit.Assume.assumeTrue
 
@@ -50,6 +52,43 @@ object TestServer {
     /** nc://login link with the app password (SPEC §5.1), the same content as the web's QR code. */
     fun loginLink(server: String, password: String = createAppPassword()): Uri =
         Uri.parse("nc://login/server:$server&user:$USER&password:$password")
+
+    private val client = OkHttpClient()
+
+    /** File names and favourite flags below /Photos, read with PROPFIND as the server sees them. */
+    fun photosFolder(): Map<String, Boolean> {
+        val body = """<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">""" +
+            """<d:prop><oc:favorite/></d:prop></d:propfind>"""
+        val request = Request.Builder()
+            .url("$url/remote.php/dav/files/$USER/Photos/")
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .header("Depth", "1")
+            .method("PROPFIND", body.toRequestBody("application/xml".toMediaType()))
+            .build()
+        client.newCall(request).execute().use { response ->
+            val xml = response.body.string()
+            return Regex(
+                """<d:response>.*?<d:href>([^<]+)</d:href>.*?<oc:favorite>(\d)</oc:favorite>.*?</d:response>""",
+                RegexOption.DOT_MATCHES_ALL,
+            )
+                .findAll(xml)
+                .map { Uri.decode(it.groupValues[1].substringAfterLast('/')) to (it.groupValues[2] == "1") }
+                .filter { it.first.isNotEmpty() }
+                .toMap()
+        }
+    }
+
+    /** Sets or clears the favourite flag of a file in /Photos (to leave the server as the tests found it). */
+    fun setFavorite(name: String, favorite: Boolean) {
+        val body = """<?xml version="1.0"?><d:propertyupdate xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">""" +
+            """<d:set><d:prop><oc:favorite>${if (favorite) 1 else 0}</oc:favorite></d:prop></d:set></d:propertyupdate>"""
+        val request = Request.Builder()
+            .url("$url/remote.php/dav/files/$USER/Photos/" + Uri.encode(name))
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .method("PROPPATCH", body.toRequestBody("application/xml".toMediaType()))
+            .build()
+        client.newCall(request).execute().close()
+    }
 
     /** "admin@10.0.2.2:8089", as the app labels the account. */
     fun label(server: String) = "$USER@" + server.substringAfter("://")

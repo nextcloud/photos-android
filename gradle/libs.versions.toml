@@ -2,16 +2,20 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 [versions]
 # Nextcloud libraries (JitPack commits until a release contains the needed changes)
-# android-common PR #1143 (Login Flow v2 UI, account chooser)
-androidCommon = "ac5bb890ea5fe1de8f43539501970a7acc4693e4"
-# android-library PR #2227 (Login Flow v2 operations)
-androidLibrary = "e2ae12e184d499c7f3ee6aaa50e7cf373fc0bc3e"
+# android-common PRs #1143 (Login Flow v2 UI, account chooser) and #1144 (Coil 3 previews, avatars, BlurHash),
+# combined on the branch integration/photos-android for JitPack until they are merged (issue #12)
+androidCommon = "d31a3ab7d9468adca5a8cbe9bf4ab3fee4448edd"
+# android-library PRs #2227 (Login Flow v2), #2228 (photos SEARCH), #2229 (file operations on NextcloudClient),
+# combined on the branch integration/photos-android for JitPack until they are merged (issue #12)
+androidLibrary = "73fd92f06e5a7bf5dba38395b3fd83dce402ec3a"
 singleSignOn = "1.3.5"
 
 # Build
 agp = "9.5.3"
 kotlin = "2.4.21"
 ksp = "2.3.14"
+# Reads Kotlin metadata of libraries built with newer Kotlin (android-common is on 2.5) in Hilt's processor
+kotlinMetadataJvm = "2.5.0"
 detekt = "1.23.8"
 spotless = "8.12.0"
 roborazzi = "1.81.0"
@@ -34,8 +38,10 @@ coreKtx = "1.19.1"
 datastore = "1.3.0"
 hiltAndroidx = "1.4.0"
 lifecycle = "2.11.1"
+media3 = "1.11.1"
 navigation3 = "1.2.2"
 adaptiveNavigation3 = "1.3.0"
+recyclerview = "1.4.0"
 room = "2.8.5"
 work = "2.12.0"
 
@@ -43,6 +49,7 @@ work = "2.12.0"
 # Still needed on the classpath by android-library's OwnCloudClient (as in the Files app)
 commonsHttpclient = "3.1"
 gson = "2.13.2"
+coil = "3.6.3"
 coroutines = "1.11.0"
 desugarJdkLibs = "2.1.5"
 dagger = "2.60.1"
@@ -55,6 +62,7 @@ androidxTest = "1.7.0"
 androidxTestJunit = "1.3.0"
 androidxTestOrchestrator = "1.6.1"
 androidxTestServices = "1.6.0"
+espresso = "3.7.0"
 junit = "4.13.2"
 mockk = "1.14.12"
 robolectric = "4.18.1"
@@ -92,14 +100,22 @@ androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-ru
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel-navigation3 = { module = "androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "lifecycle" }
 androidx-material3-adaptive-navigation3 = { module = "androidx.compose.material3.adaptive:adaptive-navigation3", version.ref = "adaptiveNavigation3" }
+androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
+androidx-media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3" }
+androidx-media3-datasource-okhttp = { module = "androidx.media3:media3-datasource-okhttp", version.ref = "media3" }
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "navigation3" }
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
+androidx-recyclerview = { module = "androidx.recyclerview:recyclerview", version.ref = "recyclerview" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 androidx-room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 androidx-room-testing = { module = "androidx.room:room-testing", version.ref = "room" }
 androidx-work-runtime = { module = "androidx.work:work-runtime", version.ref = "work" }
 androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "work" }
+
+# Images
+coil = { module = "io.coil-kt.coil3:coil", version.ref = "coil" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 
 # Kotlin
 desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugarJdkLibs" }
@@ -111,6 +127,7 @@ kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serializa
 # DI
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "dagger" }
 hilt-android-testing = { module = "com.google.dagger:hilt-android-testing", version.ref = "dagger" }
+kotlin-metadata-jvm = { module = "org.jetbrains.kotlin:kotlin-metadata-jvm", version.ref = "kotlinMetadataJvm" }
 hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "dagger" }
 
 # Network
@@ -129,6 +146,7 @@ androidx-test-runner = { module = "androidx.test:runner", version.ref = "android
 androidx-test-rules = { module = "androidx.test:rules", version.ref = "androidxTest" }
 androidx-test-orchestrator = { module = "androidx.test:orchestrator", version.ref = "androidxTestOrchestrator" }
 androidx-test-services = { module = "androidx.test.services:test-services", version.ref = "androidxTestServices" }
+androidx-test-espresso-core = { module = "androidx.test.espresso:espresso-core", version.ref = "espresso" }
 androidx-test-ext-junit = { module = "androidx.test.ext:junit", version.ref = "androidxTestJunit" }
 junit = { module = "junit:junit", version.ref = "junit" }
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }

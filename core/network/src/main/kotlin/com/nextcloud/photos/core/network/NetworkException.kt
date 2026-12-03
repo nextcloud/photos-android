@@ -48,4 +48,6 @@ class NetworkException(
     message: String? = null,
     cause: Throwable? = null,
     val certificate: X509Certificate? = null,
+    /** HTTP status of the answer, when there was one (for example 412 for a changed file). */
+    val httpStatus: Int? = null,
 ) : Exception(message ?: failure.name, cause)

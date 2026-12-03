@@ -8,9 +8,13 @@ package com.nextcloud.photos.core.network
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nextcloud.photos.core.model.PhotosConfig
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.model.ServerVersion
 import com.nextcloud.photos.core.network.features.FeatureService
+import com.nextcloud.photos.core.network.index.IndexCursor
+import com.nextcloud.photos.core.network.index.IndexQuery
+import com.nextcloud.photos.core.network.index.LibraryPhotoIndexService
 import com.nextcloud.photos.core.network.sso.SsoAccounts
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -91,6 +95,32 @@ class ServerIntegrationTest {
                 NextcloudClientFactory(context, SsoAccounts(context)),
             ).isWipeRequested(credentials("admin", "admin")),
         )
+    }
+
+    @Test
+    fun indexesThePhotosFolderInPages() = runTest {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val service =
+            LibraryPhotoIndexService(NextcloudClientFactory(context, SsoAccounts(context)), CertificateTrust(context))
+        val credentials = credentials("admin", "admin")
+        assertTrue(service.folderEtag(credentials, "/Photos")!!.isNotEmpty())
+        assertNull(service.folderEtag(credentials, "/does-not-exist"))
+
+        val mimes = PhotosConfig.DEFAULT_IMAGE_MIMES + PhotosConfig.DEFAULT_VIDEO_MIMES
+        val all = service.page(credentials, "/Photos", mimes, IndexQuery.All, null, 1000).items
+        assertTrue(all.isNotEmpty())
+        assertTrue(all.all { it.path.startsWith("/Photos/") && it.etag.isNotEmpty() })
+
+        // Small pages return every item exactly once.
+        val paged = mutableListOf<Long>()
+        var cursor: IndexCursor? = null
+        do {
+            val page = service.page(credentials, "/Photos", mimes, IndexQuery.All, cursor, 2)
+            paged += page.items.map { it.fileId }
+            cursor = page.next
+        } while (cursor != null)
+        assertEquals(all.map { it.fileId }.sorted(), paged.sorted())
+        assertEquals(paged.size, paged.toSet().size)
     }
 
     @Test

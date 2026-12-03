@@ -32,14 +32,14 @@ Legend: ✅ implemented and verified against a real server · 🟡 implemented, 
 
 ## M1 Browse and view
 
-- ⬜ android-library: timeline SEARCH with paging and Photos props (§15.1)
-- ⬜ android-common: Coil 3 support, avatars (§15.2)
-- ⬜ LibraryDatabase per account, FTS, sync engine (initial and incremental), outbox (§5.3, §4.2)
-- ⬜ TL-1 views and filters · TL-2 order and time zones · TL-5 pull to refresh and sync status · TL-6 stacks · TL-7 timeline folders
-- ⬜ Grid: RecyclerView in Compose, zoom levels, date scrubber, drag-to-select, badges (§6.4)
-- ⬜ VW-1 pager and zoom · VW-2 progressive loading, video (Media3), Live/motion photos · VW-3 actions · VW-6 stacks
-- ⬜ Selection actions with undo, delete to trash with Undo snackbar (§7.3)
-- ⬜ Info pane (§7.4)
+- 🟡 android-library: timeline SEARCH with keyset paging and Photos props, folder ETag ([#2228](https://github.com/nextcloud/android-library/pull/2228)); favourite, delete, move, restore on `NextcloudClient` ([#2229](https://github.com/nextcloud/android-library/pull/2229)) (§15.1)
+- 🟡 android-common: Coil 3 support, avatars, BlurHash ([#1144](https://github.com/nextcloud/android-common/pull/1144)) (§15.2)
+- ✅ LibraryDatabase per account, FTS, sync engine (initial resumable, favourites check, delta, reconciliation with mass-delete guard), periodic sync worker, outbox with backoff (§5.3, §4.2); verified against Docker Nextcloud 33
+- ✅ TL-1 views and filters · 🟡 TL-2 order (EXIF time zones open) · ✅ TL-5 pull to refresh and sync status · ⬜ TL-6 stacks · ⬜ TL-7 timeline folders
+- 🟡 Grid: RecyclerView in Compose, pinch 3–9 columns with day/month headers, date scrubber, drag-to-select, badges (video, Live, favourite), previews with BlurHash (§6.4); open: Years/Months card levels, video duration badge
+- ✅ VW-1 pager, zoom, swipe down to close · 🟡 VW-2 progressive previews (1024/4096), video (Media3), Live Photos (motion photos and originals open) · 🟡 VW-3 favourite, info, delete (share, export, add to album open) · ⬜ VW-6 stacks
+- 🟡 Selection actions: favourite, delete to trash with Undo (share, export, add to album open) (§7.3)
+- 🟡 Info pane: date, name, folder, size, dimensions, type, place, location, caption (EXIF, map, people, tags, comments open) (§7.4)
 - ⬜ Adaptive navigation: bottom bar / rail / drawer, list-detail, predictive back, shared element transitions (§6.1, §6.2)
 - ⬜ Keyboard, mouse and drag and drop (§6.6)
 - ⬜ Empty, loading and error states (§6.3)

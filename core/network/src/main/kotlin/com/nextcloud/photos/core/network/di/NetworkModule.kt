@@ -1,0 +1,26 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.core.network.di
+
+import com.nextcloud.photos.core.network.FileOperations
+import com.nextcloud.photos.core.network.LibraryFileOperations
+import com.nextcloud.photos.core.network.index.LibraryPhotoIndexService
+import com.nextcloud.photos.core.network.index.PhotoIndexService
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class NetworkModule {
+    @Binds
+    abstract fun photoIndexService(impl: LibraryPhotoIndexService): PhotoIndexService
+
+    @Binds
+    abstract fun fileOperations(impl: LibraryFileOperations): FileOperations
+}

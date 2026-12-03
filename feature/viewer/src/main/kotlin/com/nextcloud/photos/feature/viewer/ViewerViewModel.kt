@@ -1,0 +1,124 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.viewer
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.nextcloud.photos.core.data.accounts.AccountRepository
+import com.nextcloud.photos.core.data.library.LibraryRepository
+import com.nextcloud.photos.core.data.media.AccountHttp
+import com.nextcloud.photos.core.data.outbox.Outbox
+import com.nextcloud.photos.core.data.outbox.PendingDelete
+import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.MediaItem
+import com.nextcloud.photos.core.model.TimelineFilter
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import okhttp3.OkHttpClient
+
+data class ViewerUiState(
+    val account: Account? = null,
+    /** The pager's context (VW-1): the timeline, newest first. */
+    val fileIds: List<Long> = emptyList(),
+    val loaded: Boolean = false,
+    val chromeVisible: Boolean = true,
+    val infoVisible: Boolean = false,
+    val deleted: PendingDelete? = null,
+)
+
+/** The full-screen viewer (SPEC §7.2) over the timeline. */
+@HiltViewModel(assistedFactory = ViewerViewModel.Factory::class)
+class ViewerViewModel @AssistedInject constructor(
+    @Assisted val initialFileId: Long,
+    accounts: AccountRepository,
+    private val library: LibraryRepository,
+    private val outbox: Outbox,
+    private val http: AccountHttp,
+) : ViewModel() {
+
+    /** Creates the viewer for the photo it opens with; the pager starts there. */
+    @AssistedFactory
+    interface Factory {
+        fun create(initialFileId: Long): ViewerViewModel
+    }
+
+    private val ui = MutableStateFlow(ViewerUiState())
+    private val account = accounts.currentAccount
+
+    private val ids = account.flatMapLatest { account ->
+        if (account ==
+            null
+        ) {
+            flowOf(null)
+        } else {
+            library.timeline(account.id, TimelineFilter.ALL).map { list -> list.map { it.fileId } }
+        }
+    }
+
+    val state: StateFlow<ViewerUiState> = combine(ui, account, ids) { ui, account, ids ->
+        ui.copy(account = account, fileIds = ids.orEmpty(), loaded = ids != null)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ViewerUiState())
+
+    fun item(fileId: Long): kotlinx.coroutines.flow.Flow<MediaItem?> =
+        account.flatMapLatest { if (it == null) flowOf(null) else library.item(it.id, fileId) }
+
+    suspend fun httpClient(): OkHttpClient? = account.first()?.let { http.client(it) }
+
+    suspend fun davUrl(item: MediaItem): String? = account.first()?.let { http.davUrl(it, item.path) }
+
+    /** The video half of a Live Photo, for playback on long press (SPEC §5.4). */
+    suspend fun livePhotoVideo(item: MediaItem): MediaItem? {
+        val peer = item.livePhotoPeer ?: return null
+        val account = account.first() ?: return null
+        return library.items(account.id, listOf(peer)).firstOrNull()
+    }
+
+    fun toggleChrome() = ui.value.let { ui.value = it.copy(chromeVisible = !it.chromeVisible) }
+
+    fun showInfo(visible: Boolean) {
+        ui.value = ui.value.copy(infoVisible = visible)
+    }
+
+    fun toggleFavorite(item: MediaItem) {
+        val account = state.value.account ?: return
+        viewModelScope.launch { outbox.setFavorite(account.id, listOf(item.fileId), !item.favorite) }
+    }
+
+    fun delete(item: MediaItem) {
+        val account = state.value.account ?: return
+        viewModelScope.launch {
+            val pending = outbox.delete(account.id, listOf(item.fileId))
+            ui.value = ui.value.copy(deleted = pending)
+        }
+    }
+
+    fun undoDelete() {
+        val pending = ui.value.deleted ?: return
+        ui.value = ui.value.copy(deleted = null)
+        viewModelScope.launch { outbox.undo(pending) }
+    }
+
+    fun dismissDeleted() {
+        ui.value = ui.value.copy(deleted = null)
+    }
+
+    private companion object {
+        const val STOP_TIMEOUT_MS = 5_000L
+    }
+}

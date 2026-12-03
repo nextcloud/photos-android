@@ -49,15 +49,22 @@ class SignInTest {
         compose.onNode(inDialog("Log in")).performClick()
     }
 
-    private fun waitForAccount(server: String) =
+    /** Signed in: the Library tab shows. */
+    private fun waitForLibrary() = compose.waitUntilAtLeastOneExists(hasText("Library"), TIMEOUT)
+
+    /** The current account, as Settings shows it. */
+    private fun assertCurrentAccount(server: String) {
+        compose.onNode(hasContentDescription("Settings")).performClick()
         compose.waitUntilAtLeastOneExists(hasText(TestServer.label(server), substring = true), TIMEOUT)
+    }
 
     @Test
     fun loginLinkAsksFirstThenSignsIn() {
         val server = TestServer.url
         open(TestServer.loginLink(server)).use {
             confirmLogin()
-            waitForAccount(server)
+            waitForLibrary()
+            assertCurrentAccount(server)
         }
     }
 
@@ -69,7 +76,8 @@ class SignInTest {
             compose.waitUntilAtLeastOneExists(hasText("Trust this certificate?"), TIMEOUT)
             compose.waitUntilAtLeastOneExists(hasText("SHA-256", substring = true), TIMEOUT)
             compose.onNode(inDialog("Trust")).performClick()
-            waitForAccount(server)
+            waitForLibrary()
+            assertCurrentAccount(server)
         }
     }
 
@@ -79,7 +87,7 @@ class SignInTest {
         val second = TestServer.tlsUrl
         open(TestServer.loginLink(first)).use { scenario ->
             confirmLogin()
-            waitForAccount(first)
+            waitForLibrary()
             // A second link while the app runs adds a second account (onNewIntent). The app password is created here,
             // off the main thread that onActivity runs on.
             val secondLink = TestServer.loginLink(second)
@@ -89,9 +97,9 @@ class SignInTest {
             confirmLogin()
             compose.waitUntilAtLeastOneExists(hasText("Trust this certificate?"), TIMEOUT)
             compose.onNode(inDialog("Trust")).performClick()
-            waitForAccount(second)
+            waitForLibrary()
 
-            compose.onNode(hasContentDescription("Settings")).performClick()
+            assertCurrentAccount(second)
             compose.waitUntilAtLeastOneExists(hasText("2 accounts"), TIMEOUT)
             compose.onNode(hasText("2 accounts")).performClick()
             compose.waitUntilAtLeastOneExists(hasText(TestServer.label(first), substring = true), TIMEOUT)

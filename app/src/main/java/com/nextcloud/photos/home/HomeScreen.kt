@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
@@ -37,8 +38,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nextcloud.android.common.ui.account.AccountChooserBottomSheet
-import com.nextcloud.android.common.ui.account.component.AccountAvatar
 import com.nextcloud.android.common.ui.account.model.AccountChooserItem
+import com.nextcloud.android.common.ui.image.compose.NextcloudAvatar
+import com.nextcloud.android.common.ui.image.model.AvatarSize
+import com.nextcloud.android.common.ui.image.model.NextcloudAvatarRequest
 import com.nextcloud.photos.R
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.designsystem.ThemePreviews
@@ -62,48 +65,32 @@ fun HomeScreen(
     onRemoveAccount: (AccountId) -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onManageAccounts: () -> Unit = {},
+    content: @Composable (actions: @Composable () -> Unit) -> Unit = { actions -> Placeholder(current, actions) },
 ) {
     var showAccounts by rememberSaveable { mutableStateOf(false) }
     val items = accounts.map { it.toChooserItem(isCurrent = it.id == current.id) }
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
-                actions = {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
-                    }
-                    IconButton(onClick = { showAccounts = true }) {
-                        AccountAvatar(current.toChooserItem(isCurrent = true))
-                    }
-                },
+    val actions: @Composable () -> Unit = {
+        IconButton(onClick = onOpenSettings) {
+            Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
+        }
+        IconButton(onClick = { showAccounts = true }) {
+            NextcloudAvatar(
+                request = NextcloudAvatarRequest(current.id.value, current.serverUrl, current.userId, AvatarSize.SMALL),
+                displayName = current.displayName,
+                contentDescription = stringResource(R.string.accounts),
             )
-        },
-    ) { padding ->
+        }
+    }
+    Column(modifier.fillMaxSize()) {
         if (needsLogin) {
             NeedsLoginBanner(
                 label = current.label,
                 onLogIn = onAddAccount,
                 onRemove = { onRemoveAccount(current.id) },
-                modifier = Modifier.padding(padding),
+                modifier = Modifier.statusBarsPadding(),
             )
         }
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(24.dp),
-            ) {
-                Text(current.displayName, style = MaterialTheme.typography.headlineSmall)
-                Text(current.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    stringResource(R.string.home_placeholder),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-        }
+        Box(Modifier.weight(1f)) { content(actions) }
     }
     if (showAccounts) {
         AccountChooserBottomSheet(
@@ -121,7 +108,39 @@ fun HomeScreen(
                 showAccounts = false
                 onManageAccounts()
             },
+            avatar = { item ->
+                NextcloudAvatar(
+                    request = NextcloudAvatarRequest(item.id, item.serverUrl, item.userId, AvatarSize.SMALL),
+                    displayName = item.displayName,
+                    contentDescription = null,
+                )
+            },
         )
+    }
+}
+
+/** Shown in previews and screenshot tests instead of the library. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Placeholder(current: Account, actions: @Composable () -> Unit) {
+    Scaffold(
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }, actions = { actions() }) },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(24.dp),
+            ) {
+                Text(current.displayName, style = MaterialTheme.typography.headlineSmall)
+                Text(current.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stringResource(R.string.home_placeholder),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
     }
 }
 

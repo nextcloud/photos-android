@@ -1,0 +1,89 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.library
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.nextcloud.photos.core.data.library.SyncStatus
+import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.domain.timeline.Grouping
+import com.nextcloud.photos.core.domain.timeline.TimelineSections
+import com.nextcloud.photos.core.model.MediaKind
+import com.nextcloud.photos.core.model.TimelineEntry
+import com.nextcloud.photos.feature.library.grid.TileImageLoader
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+class LibraryScreenshotTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val entries = (0 until 23).map { i ->
+        TimelineEntry(
+            fileId = 100L - i,
+            captureTime = ZonedDateTime.of(2025, 6, 20 - i / 6, 12, 0, 0, 0, ZoneOffset.UTC).toEpochSecond(),
+            kind = if (i % 7 == 3) MediaKind.VIDEO else MediaKind.IMAGE,
+            mimeType = "image/jpeg",
+            etag = "e$i",
+            width = 4000,
+            height = 3000,
+            favorite = i % 5 == 0,
+            isLivePhoto = i % 9 == 4,
+            blurHash = null,
+        )
+    }
+    private val items = TimelineSections.flatten(TimelineSections.group(entries, Grouping.DAY, ZoneOffset.UTC))
+
+    private val synced = SyncStatus(lastSuccess = System.currentTimeMillis() / 1000)
+
+    @Test
+    fun grid() = capture(LibraryUiState(items = items, loaded = true, sync = synced))
+
+    @Test
+    fun selection() = capture(LibraryUiState(items = items, loaded = true, selection = setOf(100L, 99L, 98L)))
+
+    @Test
+    fun empty() = capture(LibraryUiState(loaded = true, sync = synced))
+
+    @Test
+    fun firstSync() =
+        capture(LibraryUiState(loaded = true, sync = SyncStatus(running = true, initial = true, indexed = 1200)))
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun gridDark() = capture(LibraryUiState(items = items, loaded = true, sync = synced), darkTheme = true)
+
+    private fun capture(state: LibraryUiState, darkTheme: Boolean = false) {
+        compose.setContent { Screen(state, darkTheme) }
+        compose.onRoot().captureRoboImage()
+    }
+
+    @Composable
+    private fun Screen(state: LibraryUiState, darkTheme: Boolean) {
+        PhotosTheme(darkTheme = darkTheme) {
+            LibraryScreen(
+                state = state,
+                images = TileImageLoader.None,
+                onFilter = {},
+                onColumns = {},
+                onRefresh = {},
+                onOpenPhoto = {},
+            )
+        }
+    }
+}

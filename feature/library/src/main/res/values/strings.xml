@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<resources>
+    <string name="library_title">Library</string>
+    <string name="library_today">Today</string>
+    <string name="library_yesterday">Yesterday</string>
+    <string name="library_filter">Show</string>
+    <string name="library_filter_all">All items</string>
+    <string name="library_filter_photos">Photos</string>
+    <string name="library_filter_videos">Videos</string>
+    <string name="library_filter_favorites">Favourites</string>
+    <string name="library_loading">Loading your library…</string>
+    <plurals name="library_loading_count">
+        <item quantity="one">Loading your library — %d item</item>
+        <item quantity="other">Loading your library — %d items</item>
+    </plurals>
+    <string name="library_syncing">Updating…</string>
+    <string name="library_updated_just_now">Updated just now</string>
+    <string name="library_updated_at">Updated %1$s</string>
+    <string name="library_offline">Offline — showing your library from this device</string>
+    <string name="library_sync_failed">Could not update the library</string>
+    <string name="library_empty_title">No photos yet</string>
+    <string name="library_empty_message">Photos and videos in your timeline folders on Nextcloud appear here.</string>
+    <string name="library_empty_filter">Nothing matches this filter</string>
+    <string name="library_tile_photo">Photo, %1$s</string>
+    <string name="library_tile_video">Video, %1$s</string>
+    <string name="library_tile_live">Live photo, %1$s</string>
+    <string name="library_tile_favorite">favourite</string>
+    <plurals name="library_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="library_selection_cancel">Cancel selection</string>
+    <string name="library_favorite">Add to favourites</string>
+    <string name="library_unfavorite">Remove from favourites</string>
+    <string name="library_delete">Delete</string>
+    <plurals name="library_deleted">
+        <item quantity="one">%d item moved to Recently deleted</item>
+        <item quantity="other">%d items moved to Recently deleted</item>
+    </plurals>
+    <string name="library_undo">Undo</string>
+</resources>

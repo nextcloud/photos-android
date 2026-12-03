@@ -15,6 +15,7 @@ import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.network.features.FeatureService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import java.time.Clock
@@ -28,6 +29,9 @@ interface ServerFeaturesRepository {
 
     /** Detects again when [force] or when the stored result is older than an hour; failures keep the old result. */
     suspend fun refresh(account: Account, force: Boolean = false): Result<ServerFeatures>
+
+    /** The stored features, without network. */
+    suspend fun observeCurrent(account: Account): ServerFeatures? = observe(account.id).first()
 }
 
 @Singleton

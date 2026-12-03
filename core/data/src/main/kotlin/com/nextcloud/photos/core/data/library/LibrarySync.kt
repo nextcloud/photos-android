@@ -1,0 +1,251 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.core.data.library
+
+import androidx.room.withTransaction
+import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
+import com.nextcloud.photos.core.data.accounts.AccountHealth
+import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
+import com.nextcloud.photos.core.database.library.LibraryDatabase
+import com.nextcloud.photos.core.database.library.SyncStateEntity
+import com.nextcloud.photos.core.logging.PhotosLog
+import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.PhotosConfig
+import com.nextcloud.photos.core.network.ClientCredentials
+import com.nextcloud.photos.core.network.NetworkException
+import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.network.index.IndexCursor
+import com.nextcloud.photos.core.network.index.IndexQuery
+import com.nextcloud.photos.core.network.index.PhotoIndexService
+import com.nextcloud.photos.core.network.index.RemotePhoto
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.Clock
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Why a sync runs; it decides whether a reconciliation is due (iOS §5.4.4). */
+enum class SyncReason { LAUNCH, PERIODIC, PULL_TO_REFRESH, SYNC_NOW }
+
+/** Shown in the toolbar (TL-5): running, how far the first indexing got, last success, last failure. */
+data class SyncStatus(
+    val running: Boolean = false,
+    val indexed: Int = 0,
+    val initial: Boolean = false,
+    val lastSuccess: Long? = null,
+    val failure: NetworkFailure? = null,
+)
+
+/**
+ * Keeps an account's library index in step with the server (SPEC §5.3, as iOS §5.4.3–§5.4.5):
+ * - initial sync: keyset pages, newest first, resumable after a restart;
+ * - unchanged folder ETag: only the favourites are compared (the favourite flag does not change the ETag);
+ * - changed ETag: items modified or uploaded since the last delta (minus 10 min), then a reconciliation that removes
+ *   what is gone, at most every 10 minutes unless the user asked;
+ * - rows of files with queued operations (outbox) are never overwritten.
+ */
+@Singleton
+class LibrarySync @Inject constructor(
+    private val databases: LibraryDatabases,
+    private val features: ServerFeaturesRepository,
+    private val credentialsProvider: AccountCredentialsProvider,
+    private val remote: PhotoIndexService,
+    private val health: AccountHealth,
+    private val clock: Clock,
+) {
+    private val statuses = MutableStateFlow<Map<AccountId, SyncStatus>>(emptyMap())
+    private val locks = ConcurrentHashMap<AccountId, Mutex>()
+
+    fun status(id: AccountId): Flow<SyncStatus> = statuses.map { it[id] ?: SyncStatus() }
+
+    /** Runs one sync; a second call while one runs waits for it. Failures are reported in [status], not thrown. */
+    suspend fun sync(account: Account, reason: SyncReason): Result<Unit> =
+        locks.getOrPut(account.id) { Mutex() }.withLock {
+            update(account.id) { it.copy(running = true, failure = null) }
+            val result = runCatching { health.guard(account) { syncAll(account, reason) } }
+            val failure = result.exceptionOrNull()?.let { (it as? NetworkException)?.failure ?: NetworkFailure.OTHER }
+            result.exceptionOrNull()?.let { PhotosLog.w(TAG, "Sync failed: $failure", it) }
+            update(account.id) {
+                it.copy(
+                    running = false,
+                    initial = false,
+                    failure = failure,
+                    lastSuccess = if (result.isSuccess) clock.instant().epochSecond else it.lastSuccess,
+                )
+            }
+            result
+        }
+
+    private suspend fun syncAll(account: Account, reason: SyncReason) {
+        val config = features.observeCurrent(account)?.photos ?: PhotosConfig()
+        val credentials = credentialsProvider.credentials(account)
+        val db = databases.get(account.id)
+        db.syncStateDao().deleteOtherRoots(config.sourceFolders)
+        val context = SyncContext(account.id, db, credentials, config, reason)
+        config.sourceFolders.forEach { root -> syncRoot(context, root) }
+    }
+
+    private suspend fun syncRoot(context: SyncContext, root: String) {
+        val stateDao = context.db.syncStateDao()
+        val state = stateDao.get(root) ?: SyncStateEntity(root, null, null, null, null, null, null)
+        // Read the folder ETag before fetching: a change made during the sync is then seen by the next one.
+        val etagBefore = remote.folderEtag(context.credentials, root)
+        val now = clock.instant().epochSecond
+        if (state.lastFullSync == null) {
+            initialSync(context, root, state)
+            stateDao.upsert(
+                state.copy(
+                    rootEtag = etagBefore,
+                    lastFullSync = now,
+                    lastDeltaSync = now,
+                    lastReconciliation = now,
+                    cursorTime = null,
+                    cursorFileIds = null,
+                ),
+            )
+            return
+        }
+        val changed = etagBefore != state.rootEtag
+        if (changed) {
+            deltaSync(context, root, since = (state.lastDeltaSync ?: 0) - DELTA_OVERLAP_SECONDS)
+        } else {
+            favoritesCheck(context, root)
+        }
+        val reconcile = reconciliationDue(context.reason, changed, now, state.lastReconciliation)
+        if (reconcile) reconcile(context, root)
+        stateDao.upsert(
+            state.copy(
+                rootEtag = etagBefore,
+                lastDeltaSync = now,
+                lastReconciliation = if (reconcile) now else state.lastReconciliation,
+            ),
+        )
+    }
+
+    private fun reconciliationDue(reason: SyncReason, changed: Boolean, now: Long, last: Long?): Boolean {
+        val age = now - (last ?: 0)
+        return when {
+            reason == SyncReason.SYNC_NOW -> true
+            age >= DAILY_SECONDS -> true
+            !changed -> reason == SyncReason.PULL_TO_REFRESH && age >= RECONCILE_INTERVAL_SECONDS
+            reason == SyncReason.PERIODIC -> age >= RECONCILE_INTERVAL_SECONDS
+            else -> true // launch or pull to refresh after a change
+        }
+    }
+
+    private suspend fun initialSync(context: SyncContext, root: String, state: SyncStateEntity) {
+        update(context.accountId) { it.copy(initial = true) }
+        var cursor = state.cursorTime?.let { time -> IndexCursor(time, state.cursorFileIds.orEmpty()) }
+        val generation = clock.millis()
+        while (true) {
+            val page = fetch(context, root, IndexQuery.All, cursor)
+            if (page.items.isNotEmpty()) {
+                store(context, root, page.items, generation)
+                update(context.accountId) { it.copy(indexed = it.indexed + page.items.size) }
+            }
+            cursor = page.next ?: break
+            context.db.syncStateDao().upsert(state.copy(cursorTime = cursor.time, cursorFileIds = cursor.fileIdsAtTime))
+        }
+    }
+
+    private suspend fun deltaSync(context: SyncContext, root: String, since: Long) {
+        val generation = clock.millis()
+        pages(context, root, IndexQuery.ChangedSince(since)) { store(context, root, it, generation) }
+    }
+
+    private suspend fun favoritesCheck(context: SyncContext, root: String) {
+        val remoteFavorites = mutableSetOf<Long>()
+        pages(context, root, IndexQuery.Favorites) { page -> page.forEach { remoteFavorites += it.fileId } }
+        val dao = context.db.mediaDao()
+        val pending = context.db.outboxDao().pendingFileIds().toSet()
+        val local = dao.favoriteIds(root).toSet()
+        val known = dao.reconcileRows(root).map { it.fileId }.toSet()
+        val added = (remoteFavorites - local - pending).filter { it in known }
+        val removed = local - remoteFavorites - pending
+        if (added.isNotEmpty()) dao.setFavorite(added, true)
+        if (removed.isNotEmpty()) dao.setFavorite(removed.toList(), false)
+    }
+
+    /**
+     * Lists everything again and removes what is gone. A listing that lacks more than half of an index of more than
+     * 20 items is not applied (an unmounted storage looks like a mass delete, iOS §5.4.4).
+     */
+    private suspend fun reconcile(context: SyncContext, root: String) {
+        val generation = clock.millis()
+        var listed = 0
+        pages(context, root, IndexQuery.All) { page -> listed += store(context, root, page, generation) }
+        val dao = context.db.mediaDao()
+        val known = dao.reconcileRows(root).size
+        val missing = known - listed
+        if (known > MASS_DELETE_MIN_ITEMS && missing * 2 > known) {
+            PhotosLog.w(TAG, "Reconciliation skipped: $missing of $known items missing")
+            return
+        }
+        val removed = dao.deleteNotSeenSince(root, generation)
+        if (removed > 0) PhotosLog.i(TAG, "Reconciliation removed $removed items")
+    }
+
+    private suspend fun pages(
+        context: SyncContext,
+        root: String,
+        query: IndexQuery,
+        onPage: suspend (List<RemotePhoto>) -> Unit,
+    ) {
+        var cursor: IndexCursor? = null
+        while (true) {
+            val page = fetch(context, root, query, cursor)
+            if (page.items.isNotEmpty()) onPage(page.items)
+            cursor = page.next ?: return
+        }
+    }
+
+    private suspend fun fetch(context: SyncContext, root: String, query: IndexQuery, cursor: IndexCursor?) =
+        remote.page(context.credentials, root, context.mimeTypes, query, cursor, PAGE_SIZE)
+
+    /** Stores a page and returns how many of its items belong to the timeline. */
+    private suspend fun store(context: SyncContext, root: String, page: List<RemotePhoto>, generation: Long): Int {
+        val visible = page.filterNot { item -> context.excluded(item.path) }
+        context.db.withTransaction {
+            val pending = context.db.outboxDao().pendingFileIds().toSet()
+            context.db.mediaDao().upsertExceptPending(visible.map { it.toEntity(root, generation) }, pending)
+            context.db.mediaDao().markSeen(visible.map { it.fileId }, generation)
+        }
+        return visible.size
+    }
+
+    private fun update(id: AccountId, change: (SyncStatus) -> SyncStatus) =
+        statuses.update { it + (id to change(it[id] ?: SyncStatus())) }
+
+    private class SyncContext(
+        val accountId: AccountId,
+        val db: LibraryDatabase,
+        val credentials: ClientCredentials,
+        config: PhotosConfig,
+        val reason: SyncReason,
+    ) {
+        val mimeTypes = config.imageMimes + config.videoMimes
+        private val nomedia = config.nomediaPaths.map { it.trimEnd('/') + "/" }
+
+        /** Files below .nomedia folders are not part of the timeline (§7.11). */
+        fun excluded(path: String) = nomedia.any { path.startsWith(it) }
+    }
+
+    private companion object {
+        const val TAG = "LibrarySync"
+        const val PAGE_SIZE = 1000
+        const val DELTA_OVERLAP_SECONDS = 10 * 60L
+        const val RECONCILE_INTERVAL_SECONDS = 10 * 60L
+        const val DAILY_SECONDS = 24 * 60 * 60L
+        const val MASS_DELETE_MIN_ITEMS = 20
+    }
+}

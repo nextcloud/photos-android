@@ -7,15 +7,54 @@
 package com.nextcloud.photos
 
 import android.app.Application
+import androidx.hilt.work.HiltWorkerFactory
+import androidx.work.Configuration
+import androidx.work.WorkManager
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import com.nextcloud.photos.core.data.accounts.AccountRepository
+import com.nextcloud.photos.core.data.library.LibrarySyncWorker
 import com.nextcloud.photos.core.logging.PhotosLog
+import com.nextcloud.photos.images.AccountCallFactories
 import dagger.hilt.android.HiltAndroidApp
+import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.launch
 import java.io.File
+import javax.inject.Inject
 
 @HiltAndroidApp
-class PhotosApplication : Application() {
+class PhotosApplication :
+    Application(),
+    Configuration.Provider,
+    SingletonImageLoader.Factory {
+
+    @Inject
+    lateinit var imageLoader: dagger.Lazy<ImageLoader>
+
+    @Inject
+    lateinit var accounts: AccountRepository
+
+    @Inject
+    lateinit var callFactories: AccountCallFactories
+
+    /** Coil's app-wide loader is the one with the Nextcloud components (android-common). */
+    override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader.get()
+
+    @Inject
+    lateinit var workerFactory: HiltWorkerFactory
+
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
+
     override fun onCreate() {
         super.onCreate()
         PhotosLog.init(File(filesDir, "logs"))
         PhotosLog.i("App", "Started ${BuildConfig.VERSION_NAME} (${BuildConfig.FLAVOR})")
+        LibrarySyncWorker.schedule(WorkManager.getInstance(this))
+        // New app passwords and removed accounts need new HTTP clients for images.
+        @OptIn(DelicateCoroutinesApi::class)
+        GlobalScope.launch { accounts.accounts.collect { callFactories.forget() } }
     }
 }
