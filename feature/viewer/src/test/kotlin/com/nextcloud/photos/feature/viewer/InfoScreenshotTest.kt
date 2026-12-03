@@ -16,11 +16,14 @@ import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.PhotoExif
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.util.TimeZone
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -28,6 +31,15 @@ import org.robolectric.annotation.GraphicsMode
 class InfoScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
+
+    private val zone = TimeZone.getDefault()
+
+    /** Without the camera's offset the date is shown in the device's zone; the same on every machine. */
+    @Before
+    fun fixedZone() = TimeZone.setDefault(TimeZone.getTimeZone("Europe/Berlin"))
+
+    @After
+    fun restoreZone() = TimeZone.setDefault(zone)
 
     private val item = MediaItem(
         fileId = 1, path = "/Photos/Frog.jpg", name = "Frog.jpg", mimeType = "image/jpeg", kind = MediaKind.IMAGE,
