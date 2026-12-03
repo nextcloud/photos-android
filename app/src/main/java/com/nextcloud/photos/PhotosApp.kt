@@ -24,10 +24,20 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.feature.settings.LicensesScreen
 import com.nextcloud.photos.home.HomeScreen
+import com.nextcloud.photos.navigation.AboutRoute
+import com.nextcloud.photos.navigation.AccountsRoute
 import com.nextcloud.photos.navigation.HomeRoute
+import com.nextcloud.photos.navigation.LicensesRoute
 import com.nextcloud.photos.navigation.LoginRoute
+import com.nextcloud.photos.navigation.ServerInfoRoute
+import com.nextcloud.photos.navigation.SettingsRoute
 import com.nextcloud.photos.feature.login.LoginRoute as LoginScreen
+import com.nextcloud.photos.feature.settings.AboutRoute as AboutScreenRoute
+import com.nextcloud.photos.feature.settings.AccountsRoute as AccountsScreenRoute
+import com.nextcloud.photos.feature.settings.ServerInfoRoute as ServerInfoScreenRoute
+import com.nextcloud.photos.feature.settings.SettingsRoute as SettingsScreenRoute
 
 /**
  * Root of the UI: sign-in while there is no account, otherwise the navigation graph (SPEC §4.1, §6.1).
@@ -104,7 +114,31 @@ private fun SignedInApp(
                     onSwitchAccount = onSwitchAccount,
                     onAddAccount = { backStack.add(LoginRoute()) },
                     onRemoveAccount = onRemoveAccount,
+                    onOpenSettings = { backStack.add(SettingsRoute) },
+                    onManageAccounts = { backStack.add(AccountsRoute) },
                 )
+            }
+            entry<SettingsRoute> {
+                SettingsScreenRoute(
+                    onBack = { backStack.removeLastOrNull() },
+                    onOpenAccounts = { backStack.add(AccountsRoute) },
+                    onOpenServerInfo = { backStack.add(ServerInfoRoute) },
+                    onOpenAbout = { backStack.add(AboutRoute) },
+                )
+            }
+            entry<AccountsRoute> {
+                AccountsScreenRoute(onBack = {
+                    backStack.removeLastOrNull()
+                }, onAddAccount = { backStack.add(LoginRoute()) })
+            }
+            entry<ServerInfoRoute> { ServerInfoScreenRoute(onBack = { backStack.removeLastOrNull() }) }
+            entry<AboutRoute> {
+                AboutScreenRoute(onBack = {
+                    backStack.removeLastOrNull()
+                }, onOpenLicenses = { backStack.add(LicensesRoute) })
+            }
+            entry<LicensesRoute> {
+                LicensesScreen(librariesResource = R.raw.aboutlibraries, onBack = { backStack.removeLastOrNull() })
             }
             entry<LoginRoute> { route ->
                 LoginScreen(

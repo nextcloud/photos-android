@@ -12,8 +12,10 @@ import com.nextcloud.photos.core.data.accounts.AccountHealth
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.accounts.UnauthorizedOutcome
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
+import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
@@ -51,7 +53,12 @@ class AppViewModel @Inject constructor(
     private val accounts: AccountRepository,
     private val features: ServerFeaturesRepository,
     private val health: AccountHealth,
+    settingsRepository: SettingsRepository,
 ) : ViewModel() {
+
+    /** Theme and colour settings for the whole app. */
+    val settings: StateFlow<AppSettings> =
+        settingsRepository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
     private val _wipedAccount = MutableStateFlow<String?>(null)
 

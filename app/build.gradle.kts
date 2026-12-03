@@ -10,6 +10,7 @@ plugins {
     alias(libs.plugins.photos.hilt)
     alias(libs.plugins.photos.screenshots)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.aboutlibraries)
 }
 
 android {
@@ -48,10 +49,12 @@ android {
 
 dependencies {
     implementation(projects.core.model)
+    implementation(projects.core.logging)
     implementation(projects.core.designsystem)
     implementation(projects.core.data)
     implementation(projects.core.network)
     implementation(projects.feature.login)
+    implementation(projects.feature.settings)
     implementation(libs.nextcloud.android.common.ui)
 
     implementation(libs.androidx.core.ktx)

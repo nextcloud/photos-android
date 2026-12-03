@@ -18,6 +18,8 @@ import com.nextcloud.photos.core.data.features.DefaultServerFeaturesRepository
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.security.KeystoreSecretCipher
 import com.nextcloud.photos.core.data.security.SecretCipher
+import com.nextcloud.photos.core.data.settings.DataStoreSettingsRepository
+import com.nextcloud.photos.core.data.settings.SettingsRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -41,6 +43,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun serverFeaturesRepository(impl: DefaultServerFeaturesRepository): ServerFeaturesRepository
+
+    @Binds
+    abstract fun settingsRepository(impl: DataStoreSettingsRepository): SettingsRepository
 
     @Binds
     abstract fun secretCipher(impl: KeystoreSecretCipher): SecretCipher
