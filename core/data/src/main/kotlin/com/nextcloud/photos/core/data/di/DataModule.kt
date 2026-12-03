@@ -13,6 +13,8 @@ import com.nextcloud.photos.core.data.accounts.DataStoreCurrentAccountStore
 import com.nextcloud.photos.core.data.accounts.DefaultAccountRepository
 import com.nextcloud.photos.core.data.accounts.DefaultSignInService
 import com.nextcloud.photos.core.data.accounts.SignInService
+import com.nextcloud.photos.core.data.features.DefaultServerFeaturesRepository
+import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.security.KeystoreSecretCipher
 import com.nextcloud.photos.core.data.security.SecretCipher
 import dagger.Binds
@@ -34,6 +36,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun currentAccountStore(impl: DataStoreCurrentAccountStore): CurrentAccountStore
+
+    @Binds
+    abstract fun serverFeaturesRepository(impl: DefaultServerFeaturesRepository): ServerFeaturesRepository
 
     @Binds
     abstract fun secretCipher(impl: KeystoreSecretCipher): SecretCipher
