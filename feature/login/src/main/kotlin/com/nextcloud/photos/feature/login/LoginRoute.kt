@@ -6,12 +6,14 @@
  */
 package com.nextcloud.photos.feature.login
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -73,7 +75,20 @@ fun LoginRoute(
             viewModel = flowViewModel,
             onLoginCompleted = viewModel::onLoginFlowCompleted,
             onScanQrCode = viewModel::onScanQrCode,
-            header = { LoginHeader() },
+            header = {
+                LoginHeader()
+                if (state.filesAppAvailable) {
+                    val activity = LocalActivity.current
+                    FilledTonalButton(onClick = { activity?.let(viewModel::onUseFilesApp) }) {
+                        Text(stringResource(R.string.login_use_files_app))
+                    }
+                    Text(
+                        stringResource(R.string.login_or),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
         )
     }
     LoginDialogs(
@@ -166,6 +181,7 @@ private fun SignInError.messageRes(): Int = when (this) {
     SignInError.NOT_NEXTCLOUD -> R.string.login_error_not_nextcloud
     SignInError.UNSUPPORTED_VERSION -> R.string.login_error_unsupported_version
     SignInError.INVALID_LINK -> R.string.login_error_invalid_link
+    SignInError.FILES_APP_TOO_OLD -> R.string.login_error_files_app_too_old
     SignInError.OTHER -> R.string.login_error_other
 }
 

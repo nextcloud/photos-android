@@ -6,7 +6,7 @@
  */
 package com.nextcloud.photos.core.network
 
-/** What a client for one account needs. SSO accounts get their transport from the Files app (later PR). */
+/** What a client for one account needs. */
 sealed interface ClientCredentials {
     val serverUrl: String
     val userId: String
@@ -19,4 +19,8 @@ sealed interface ClientCredentials {
     ) : ClientCredentials {
         override fun toString(): String = "Basic(serverUrl=$serverUrl, userId=$userId, loginName=$loginName)"
     }
+
+    /** Single sign-on: requests go through the Files app account [ssoAccountName], no password is known. */
+    data class Sso(override val serverUrl: String, override val userId: String, val ssoAccountName: String) :
+        ClientCredentials
 }

@@ -19,10 +19,15 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.designsystem.NEXTCLOUD_BLUE
 import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.network.sso.SsoAccounts
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var ssoAccounts: SsoAccounts
 
     /** An nc://login link from the intent, until the UI has shown it. */
     private var loginLink by mutableStateOf<String?>(null)
@@ -38,6 +43,14 @@ class MainActivity : ComponentActivity() {
             PhotosTheme(serverColor = serverColor ?: NEXTCLOUD_BLUE) {
                 PhotosApp(loginLink = loginLink, onLoginLinkConsumed = { loginLink = null }, viewModel = appViewModel)
             }
+        }
+    }
+
+    @Deprecated("Android-SingleSignOn still returns its results through onActivityResult")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!ssoAccounts.onActivityResult(requestCode, resultCode, data, this)) {
+            super.onActivityResult(requestCode, resultCode, data)
         }
     }
 

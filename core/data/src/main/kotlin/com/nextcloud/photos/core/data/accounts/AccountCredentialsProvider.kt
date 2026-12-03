@@ -13,7 +13,7 @@ import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
 import javax.inject.Inject
 
-/** Credentials for network calls of an account. SSO accounts get theirs from the Files app (separate PR). */
+/** Credentials for network calls of an account: the stored app password, or the Files app account for SSO. */
 class AccountCredentialsProvider @Inject constructor(private val repository: AccountRepository) {
 
     /** @throws NetworkException with [NetworkFailure.UNAUTHORIZED] when the account has no usable credentials */
@@ -29,6 +29,11 @@ class AccountCredentialsProvider @Inject constructor(private val repository: Acc
             )
         }
 
-        AccountKind.SSO -> throw NetworkException(NetworkFailure.UNAUTHORIZED, "SSO not supported yet")
+        AccountKind.SSO -> ClientCredentials.Sso(
+            serverUrl = account.serverUrl,
+            userId = account.userId,
+            ssoAccountName = account.ssoAccountName
+                ?: throw NetworkException(NetworkFailure.UNAUTHORIZED, "No Files app account"),
+        )
     }
 }

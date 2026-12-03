@@ -26,6 +26,7 @@ enum class SignInError {
     NOT_NEXTCLOUD,
     UNSUPPORTED_VERSION,
     INVALID_LINK,
+    FILES_APP_TOO_OLD,
     OTHER,
 }
 
@@ -35,4 +36,6 @@ data class LoginUiState(
     val error: SignInError? = null,
     val scanning: Boolean = false,
     val signedIn: Account? = null,
+    /** The Files app is installed: offer "Continue with an account from the Files app" (SSO). */
+    val filesAppAvailable: Boolean = false,
 )

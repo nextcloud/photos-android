@@ -26,6 +26,9 @@ enum class NetworkFailure {
     /** Older than the minimum supported Nextcloud version. */
     UNSUPPORTED_VERSION,
 
+    /** The installed Files app cannot forward the requests Photos needs (single sign-on). */
+    FILES_APP_TOO_OLD,
+
     /** Anything else, including unexpected responses. */
     OTHER,
 }
