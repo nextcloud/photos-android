@@ -60,6 +60,8 @@ occ() { docker exec -u www-data "$NAME" php occ "$@"; }
 occ app:enable photos >/dev/null
 # The first request of a user copies the sample files (among them the folder "Photos") into the account.
 curl -fsS -o /dev/null -u admin:admin -X PROPFIND -H "Depth: 0" "$URL/remote.php/dav/files/admin/"
+# EXIF and sizes of the sample photos, for the info pane tests (usually already read while copying).
+occ files:scan admin --generate-metadata >/dev/null
 
 if ! docker ps --format '{{.Names}}' | grep -qx "$PROXY"; then
     docker rm -f "$PROXY" >/dev/null 2>&1 || true

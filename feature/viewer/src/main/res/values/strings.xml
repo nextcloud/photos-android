@@ -24,8 +24,15 @@
     <string name="info_folder">Folder</string>
     <string name="info_dimensions">%1$d × %2$d (%3$s MP)</string>
     <string name="info_size">Size</string>
+    <string name="info_resolution">Dimensions</string>
     <string name="info_type">Type</string>
     <string name="info_place">Place</string>
     <string name="info_location">Location</string>
     <string name="info_caption">Caption</string>
+    <string name="info_camera">Camera</string>
+    <string name="info_lens">Lens</string>
+    <string name="info_exposure">Exposure</string>
+    <string name="info_flash">Flash</string>
+    <string name="info_flash_fired">Fired</string>
+    <string name="info_flash_off">Did not fire</string>
 </resources>

@@ -9,6 +9,7 @@ package com.nextcloud.photos.feature.viewer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
+import com.nextcloud.photos.core.data.exif.ExifRepository
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.media.AccountHttp
 import com.nextcloud.photos.core.data.outbox.Outbox
@@ -16,6 +17,7 @@ import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.MediaItem
+import com.nextcloud.photos.core.model.PhotoExif
 import com.nextcloud.photos.core.model.TimelineFilter
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -46,6 +48,16 @@ data class ViewerUiState(
     val deleted: PendingDelete? = null,
 )
 
+/** The info pane's camera details while they load from the server. */
+sealed interface ExifState {
+    data object Loading : ExifState
+
+    data class Loaded(val exif: PhotoExif) : ExifState
+
+    /** Offline or a server error: the pane shows what the index knows. */
+    data object Failed : ExifState
+}
+
 /** The full-screen viewer (SPEC §7.2) over the timeline. */
 @HiltViewModel(assistedFactory = ViewerViewModel.Factory::class)
 class ViewerViewModel @AssistedInject constructor(
@@ -54,6 +66,7 @@ class ViewerViewModel @AssistedInject constructor(
     private val library: LibraryRepository,
     private val outbox: Outbox,
     private val http: AccountHttp,
+    private val exifRepository: ExifRepository,
     settings: SettingsRepository,
 ) : ViewModel() {
 
@@ -88,6 +101,14 @@ class ViewerViewModel @AssistedInject constructor(
     suspend fun httpClient(): OkHttpClient? = account.first()?.let { http.client(it) }
 
     suspend fun davUrl(item: MediaItem): String? = account.first()?.let { http.davUrl(it, item.path) }
+
+    /** Camera details for the info pane, read from the server once per photo version (SPEC §7.4). */
+    suspend fun exif(item: MediaItem): ExifState {
+        val account = account.first() ?: return ExifState.Failed
+        val result = runCatching { exifRepository.exif(account, item) }
+        result.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
+        return result.fold(onSuccess = { ExifState.Loaded(it) }, onFailure = { ExifState.Failed })
+    }
 
     /** The video half of a Live Photo, for playback on long press (SPEC §5.4). */
     suspend fun livePhotoVideo(item: MediaItem): MediaItem? {
