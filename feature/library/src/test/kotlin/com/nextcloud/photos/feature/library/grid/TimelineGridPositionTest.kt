@@ -8,9 +8,13 @@ package com.nextcloud.photos.feature.library.grid
 
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -29,6 +33,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -62,6 +67,47 @@ class TimelineGridPositionTest {
         )
     }
     private val items = TimelineSections.flatten(TimelineSections.group(entries, Grouping.DAY, ZoneOffset.UTC))
+
+    @Test
+    fun tilesReloadWithANewImageLoader() {
+        // Another account brings another loader; file ids repeat across servers, so every tile must load again.
+        val first = RecordingLoader()
+        val second = RecordingLoader()
+        var images: TileImageLoader by mutableStateOf(first)
+        compose.setContent {
+            PhotosTheme {
+                TimelineGrid(
+                    items = items,
+                    columns = COLUMNS,
+                    images = images,
+                    onColumnsChange = {},
+                    onPhotoClick = {},
+                    describe = { "" },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        compose.waitForIdle()
+        assertTrue(first.loaded.isNotEmpty())
+
+        images = second
+        compose.waitForIdle()
+        assertTrue(second.loaded.isNotEmpty())
+        val firstAfterSwitch = first.loaded.size
+        compose.runOnUiThread { recycler().scrollBy(0, SCROLL_PX) }
+        compose.waitForIdle()
+        assertEquals(firstAfterSwitch, first.loaded.size)
+    }
+
+    private class RecordingLoader : TileImageLoader {
+        val loaded = mutableListOf<Long>()
+
+        override fun load(view: ImageView, entry: TimelineEntry, sizePx: Int) {
+            loaded += entry.fileId
+        }
+
+        override fun clear(view: ImageView) = Unit
+    }
 
     @Test
     fun keepsScrollPositionWhenRecreated() {

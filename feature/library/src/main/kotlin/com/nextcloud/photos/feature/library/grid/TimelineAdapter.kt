@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.feature.library.grid
 
+import android.annotation.SuppressLint
 import android.view.ViewGroup
 import androidx.recyclerview.widget.AsyncDifferConfig
 import androidx.recyclerview.widget.DiffUtil
@@ -22,7 +23,7 @@ import java.util.concurrent.Executors
  * the sync do not jank the grid (SPEC §6.4, §13).
  */
 class TimelineAdapter(
-    private val images: TileImageLoader,
+    images: TileImageLoader,
     private val labels: HeaderLabels,
     private val colors: GridColors,
     private val describe: (GridItem.Photo) -> String,
@@ -33,6 +34,18 @@ class TimelineAdapter(
 ) : ListAdapter<GridItem, RecyclerView.ViewHolder>(
     AsyncDifferConfig.Builder(Diff).setBackgroundThreadExecutor(diffExecutor).build(),
 ) {
+    /**
+     * Loads the tiles' previews; a new one (another account) reloads every tile, since file ids repeat across servers
+     * and the old one would load the other account's photos.
+     */
+    var images: TileImageLoader = images
+        @SuppressLint("NotifyDataSetChanged")
+        set(value) {
+            if (value === field) return
+            field = value
+            notifyDataSetChanged()
+        }
+
     var grouping: Grouping = Grouping.DAY
     var tileSizePx: Int = 0
 

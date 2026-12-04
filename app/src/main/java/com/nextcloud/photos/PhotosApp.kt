@@ -22,6 +22,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
@@ -169,39 +170,43 @@ private fun SignedInApp(
                         onManageAccounts = { backStack.add(AccountsRoute) },
                     ) { actions ->
                         MainTabs { tab ->
-                            // Each tab keeps its state (scroll position, open collection) while another one shows.
-                            tabStates.SaveableStateProvider(tab.name) {
-                                when (tab) {
-                                    MainTab.LIBRARY -> LibraryRoute(
-                                        images = tileImages,
-                                        onOpenPhoto = { backStack.add(ViewerRoute(it)) },
-                                        actions = actions,
-                                        onLogIn = { backStack.add(LoginRoute()) },
-                                    )
+                            // Each tab keeps its state (scroll position, open collection) while another one shows,
+                            // per account: after switching, nothing of the other account's screens is reused (grids,
+                            // scroll positions keyed by file ids, which repeat across servers).
+                            key(state.current.id) {
+                                tabStates.SaveableStateProvider("${state.current.id.value}/${tab.name}") {
+                                    when (tab) {
+                                        MainTab.LIBRARY -> LibraryRoute(
+                                            images = tileImages,
+                                            onOpenPhoto = { backStack.add(ViewerRoute(it)) },
+                                            actions = actions,
+                                            onLogIn = { backStack.add(LoginRoute()) },
+                                        )
 
-                                    MainTab.COLLECTIONS -> CollectionsPane(
-                                        list = { selected, onOpen ->
-                                            CollectionsScreen(
-                                                onOpen = onOpen,
-                                                online = state.online,
-                                                actions = actions,
-                                                selected = selected,
-                                            )
-                                        },
-                                        detail = { filter, onBack ->
-                                            LibraryRoute(
-                                                images = tileImages,
-                                                onOpenPhoto = { backStack.add(ViewerRoute(it)) },
-                                                fixedFilter = filter,
-                                                onBack = onBack,
-                                                onLogIn = { backStack.add(LoginRoute()) },
-                                            )
-                                        },
-                                    )
+                                        MainTab.COLLECTIONS -> CollectionsPane(
+                                            list = { selected, onOpen ->
+                                                CollectionsScreen(
+                                                    onOpen = onOpen,
+                                                    online = state.online,
+                                                    actions = actions,
+                                                    selected = selected,
+                                                )
+                                            },
+                                            detail = { filter, onBack ->
+                                                LibraryRoute(
+                                                    images = tileImages,
+                                                    onOpenPhoto = { backStack.add(ViewerRoute(it)) },
+                                                    fixedFilter = filter,
+                                                    onBack = onBack,
+                                                    onLogIn = { backStack.add(LoginRoute()) },
+                                                )
+                                            },
+                                        )
 
-                                    MainTab.SEARCH -> SearchRoute(images = tileImages, onOpenPhoto = {
-                                        backStack.add(ViewerRoute(it))
-                                    })
+                                        MainTab.SEARCH -> SearchRoute(images = tileImages, onOpenPhoto = {
+                                            backStack.add(ViewerRoute(it))
+                                        })
+                                    }
                                 }
                             }
                         }

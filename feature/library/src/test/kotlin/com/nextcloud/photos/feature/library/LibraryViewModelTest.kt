@@ -30,6 +30,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -101,6 +102,29 @@ class LibraryViewModelTest {
             // Videos and photos named like motion photos are read, once; other photos are not.
             photos.forEach { viewModel.tileProbes.shown(it.entry) }
             assertEquals(listOf(1L, 2L), env.probed.sorted())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun switchingTheAccountShowsOnlyTheOtherAccountsPhotos() = runTest {
+        env.server.put(remotePhoto(1), remotePhoto(2))
+        val viewModel = viewModel()
+        viewModel.state.test {
+            awaitUntil { it.photoCount == 2 && !it.sync.running }
+
+            // The second account (another server, where file ids repeat) has one photo, which its first sync reads.
+            env.server.remove(1, 2)
+            env.server.put(remotePhoto(7))
+            val other = env.signIn(userId = "bob", server = "https://other.example.com")
+            env.accounts.setCurrent(other.id)
+
+            // No state of the new account ever carries the previous account's timeline.
+            val switched = awaitUntil { it.account?.id == other.id }
+            assertTrue(switched.items.filterIsInstance<GridItem.Photo>().none { it.entry.fileId in setOf(1L, 2L) })
+            val synced = awaitUntil { it.account?.id == other.id && it.photoCount == 1 && !it.sync.running }
+            assertEquals(listOf(7L), synced.items.filterIsInstance<GridItem.Photo>().map { it.entry.fileId })
+            env.cleanUp(other)
             cancelAndIgnoreRemainingEvents()
         }
     }
