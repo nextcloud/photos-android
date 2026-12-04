@@ -14,6 +14,8 @@ import com.nextcloud.photos.core.data.accounts.DataStoreCurrentAccountStore
 import com.nextcloud.photos.core.data.accounts.DefaultAccountRepository
 import com.nextcloud.photos.core.data.accounts.DefaultSignInService
 import com.nextcloud.photos.core.data.accounts.SignInService
+import com.nextcloud.photos.core.data.connectivity.ConnectivityNetworkMonitor
+import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
 import com.nextcloud.photos.core.data.features.DefaultServerFeaturesRepository
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.library.LibraryDatabases
@@ -57,6 +59,9 @@ abstract class DataModule {
 
     @Binds
     abstract fun outboxScheduler(impl: WorkManagerOutboxScheduler): OutboxScheduler
+
+    @Binds
+    abstract fun networkMonitor(impl: ConnectivityNetworkMonitor): NetworkMonitor
 
     @Binds
     abstract fun secretCipher(impl: KeystoreSecretCipher): SecretCipher

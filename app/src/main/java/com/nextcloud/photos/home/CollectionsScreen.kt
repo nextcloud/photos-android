@@ -28,6 +28,7 @@ import com.nextcloud.photos.R
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.designsystem.ThemePreviews
 import com.nextcloud.photos.core.model.TimelineFilter
+import com.nextcloud.photos.core.ui.OfflineBanner
 
 /**
  * The Collections tab (SPEC §6.1). M1 has the collections that come from the library itself; albums, people, places,
@@ -38,6 +39,7 @@ import com.nextcloud.photos.core.model.TimelineFilter
 fun CollectionsScreen(
     onOpen: (TimelineFilter) -> Unit,
     modifier: Modifier = Modifier,
+    online: Boolean = true,
     actions: @Composable () -> Unit = {},
 ) {
     val rows = listOf(
@@ -50,6 +52,7 @@ fun CollectionsScreen(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_collections)) }, actions = { actions() }) },
     ) { padding ->
         LazyColumn(Modifier.padding(padding)) {
+            if (!online) item { OfflineBanner() }
             items(rows) { row ->
                 ListItem(
                     headlineContent = { Text(stringResource(row.label)) },

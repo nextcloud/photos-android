@@ -76,7 +76,7 @@ class LibraryZoomScreenshotTest {
         override fun clear(view: ImageView) = view.setImageDrawable(null)
     }
 
-    private fun state(zoom: LibraryZoomLevel, collection: TimelineFilter?): LibraryUiState {
+    private fun state(zoom: LibraryZoomLevel, collection: TimelineFilter?, online: Boolean): LibraryUiState {
         val shown = if (collection == TimelineFilter.FAVORITES) entries.filter { it.favorite } else entries
         return LibraryUiState(
             filter = collection ?: TimelineFilter.ALL,
@@ -85,6 +85,7 @@ class LibraryZoomScreenshotTest {
             sync = SyncStatus(lastSuccess = System.currentTimeMillis() / MILLIS),
             zoom = zoom,
             summary = LibrarySummary(shown, ZoneOffset.UTC),
+            online = online,
         )
     }
 
@@ -105,11 +106,20 @@ class LibraryZoomScreenshotTest {
     @Test
     fun favouritesMonths() = capture(LibraryZoomLevel.MONTHS, collection = TimelineFilter.FAVORITES)
 
-    private fun capture(zoom: LibraryZoomLevel, darkTheme: Boolean = false, collection: TimelineFilter? = null) {
+    /** The cards keep showing what is saved on the device, under the offline banner (SPEC §6.3). */
+    @Test
+    fun yearsOffline() = capture(LibraryZoomLevel.YEARS, online = false)
+
+    private fun capture(
+        zoom: LibraryZoomLevel,
+        darkTheme: Boolean = false,
+        collection: TimelineFilter? = null,
+        online: Boolean = true,
+    ) {
         compose.setContent {
             PhotosTheme(darkTheme = darkTheme) {
                 LibraryScreen(
-                    state = state(zoom, collection),
+                    state = state(zoom, collection, online),
                     images = colors,
                     onFilter = {},
                     onColumns = {},

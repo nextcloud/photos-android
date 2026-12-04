@@ -23,11 +23,20 @@
     <string name="library_syncing">Updating…</string>
     <string name="library_updated_just_now">Updated just now</string>
     <string name="library_updated_at">Updated %1$s</string>
-    <string name="library_offline">Offline — showing your library from this device</string>
+    <string name="library_offline">Offline</string>
+    <string name="library_unreachable">Server not reachable</string>
     <string name="library_sync_failed">Could not update the library</string>
+    <string name="library_loading_skeleton">Loading your photos</string>
     <string name="library_empty_title">No photos yet</string>
     <string name="library_empty_message">Photos and videos in your timeline folders on Nextcloud appear here.</string>
-    <string name="library_empty_filter">Nothing matches this filter</string>
+    <string name="library_empty_photos_title">No photos</string>
+    <string name="library_empty_photos_message">Photos in your timeline folders on Nextcloud appear here.</string>
+    <string name="library_empty_videos_title">No videos yet</string>
+    <string name="library_empty_videos_message">Videos in your timeline folders on Nextcloud appear here.</string>
+    <string name="library_empty_favorites_title">No favourites yet</string>
+    <string name="library_empty_favorites_message">Tap the heart on a photo or video to find it here.</string>
+    <string name="library_sync_now">Sync now</string>
+    <string name="library_show_all">Show all items</string>
     <string name="library_tile_photo">Photo, %1$s</string>
     <string name="library_tile_video">Video, %1$s</string>
     <string name="library_tile_live">Live photo, %1$s</string>
@@ -68,4 +77,5 @@
     <string name="search_clear">Clear</string>
     <string name="search_intro">Search by file name, folder, place or caption.</string>
     <string name="search_no_results">No photos found for “%1$s”</string>
+    <string name="search_no_results_message">Check the spelling, or search for a place, a folder or a word from a caption.</string>
 </resources>

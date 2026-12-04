@@ -15,4 +15,5 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.activity.compose)
+    testImplementation(libs.mockk)
 }

@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountHealth
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.accounts.UnauthorizedOutcome
+import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.managed.ManagedConfigurationRepository
 import com.nextcloud.photos.core.data.settings.SettingsRepository
@@ -48,6 +49,8 @@ sealed interface AppUiState {
         val features: ServerFeatures?,
         /** The server rejected the current account's login (SPEC §4.3): offer "Log in again" and "Remove". */
         val needsLogin: Boolean = false,
+        /** False while the device has no network (SPEC §6.3 offline banner). */
+        val online: Boolean = true,
     ) : AppUiState
 }
 
@@ -60,6 +63,7 @@ class AppViewModel @Inject constructor(
     settingsRepository: SettingsRepository,
     managed: ManagedConfigurationRepository,
     private val certificates: CertificateTrust,
+    network: NetworkMonitor,
 ) : ViewModel() {
 
     /** A server certificate waiting for "Trust this certificate?" (SPEC §5.1). */
@@ -96,6 +100,8 @@ class AppViewModel @Inject constructor(
             } else {
                 AppUiState.SignedIn(current, all, serverFeatures, needsLogin = current.id in rejected)
             }
+        }.combine(network.online) { state, online ->
+            if (state is AppUiState.SignedIn) state.copy(online = online) else state
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), AppUiState.Loading)
 
     init {

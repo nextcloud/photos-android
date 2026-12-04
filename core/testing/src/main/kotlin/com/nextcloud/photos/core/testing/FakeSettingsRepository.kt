@@ -1,0 +1,29 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.core.testing
+
+import com.nextcloud.photos.core.data.settings.SettingsRepository
+import com.nextcloud.photos.core.model.AppSettings
+import com.nextcloud.photos.core.model.ColorMode
+import com.nextcloud.photos.core.model.LibraryZoomLevel
+import com.nextcloud.photos.core.model.ThemeMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+
+/** Settings in memory. */
+class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRepository {
+    override val settings = MutableStateFlow(initial)
+
+    override suspend fun setTheme(theme: ThemeMode) = settings.update { it.copy(theme = theme) }
+
+    override suspend fun setColors(colors: ColorMode) = settings.update { it.copy(colors = colors) }
+
+    override suspend fun setStackSimilar(enabled: Boolean) = settings.update { it.copy(stackSimilar = enabled) }
+
+    override suspend fun setLibraryZoomLevel(level: LibraryZoomLevel) =
+        settings.update { it.copy(libraryZoomLevel = level) }
+}

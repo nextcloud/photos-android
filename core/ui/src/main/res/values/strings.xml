@@ -20,4 +20,30 @@
         <item quantity="other">%d items saved to Pictures/Nextcloud Photos</item>
     </plurals>
     <string name="media_failed">Could not download the original. Try again.</string>
+    <!-- Empty, loading and error states (SPEC §6.3) -->
+    <string name="state_try_again">Try again</string>
+    <string name="state_log_in">Log in again</string>
+    <string name="state_open_settings">Open settings</string>
+    <string name="state_offline_banner">You\'re offline. Showing what is saved on this device.</string>
+    <string name="state_offline_title">You\'re offline</string>
+    <string name="state_offline_message">Connect to the internet to load your photos for the first time.</string>
+    <string name="state_unreachable_title">Can\'t reach your server</string>
+    <string name="state_unreachable_message">Check that your server is online, or try again in a moment.</string>
+    <string name="state_unreachable_banner">Can\'t reach your server.</string>
+    <string name="state_certificate_title">Certificate not trusted</string>
+    <string name="state_certificate_message">The server\'s certificate could not be verified. Try again to review the certificate.</string>
+    <string name="state_certificate_banner">The server\'s certificate is not trusted.</string>
+    <string name="state_unauthorized_title">Log in again</string>
+    <string name="state_unauthorized_message">Your server no longer accepts this login, for example because the app password was revoked.</string>
+    <string name="state_unauthorized_banner">Your server no longer accepts this login.</string>
+    <string name="state_maintenance_title">Server under maintenance</string>
+    <string name="state_maintenance_message">Your server is being updated. Try again in a few minutes.</string>
+    <string name="state_maintenance_banner">Your server is under maintenance.</string>
+    <string name="state_unsupported_title">Server not supported</string>
+    <string name="state_unsupported_message">Photos needs Nextcloud 33 or newer. Ask your administrator to update the server.</string>
+    <string name="state_files_app_title">Update the Files app</string>
+    <string name="state_files_app_message">This account signs in through the Nextcloud Files app, which needs an update to work with Photos.</string>
+    <string name="state_other_title">Something went wrong</string>
+    <string name="state_other_message">Your server sent an unexpected answer. Try again in a moment.</string>
+    <string name="state_other_banner">Could not update your photos.</string>
 </resources>

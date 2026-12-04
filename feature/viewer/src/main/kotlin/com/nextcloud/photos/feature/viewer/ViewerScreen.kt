@@ -16,6 +16,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.VideocamOff
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -51,7 +53,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -71,8 +75,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.designsystem.StateAction
+import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
+import com.nextcloud.photos.core.ui.OfflineBanner
 import com.nextcloud.photos.core.ui.rememberMediaActions
 import kotlinx.coroutines.launch
 
@@ -166,6 +174,7 @@ private fun ViewerContent(
                 viewModel = viewModel,
                 onShare = { item -> media.share(listOf(item.fileId)) },
                 onSave = { item -> media.save(listOf(item.fileId)) },
+                online = state.online,
             )
         }
         SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp))
@@ -245,6 +254,24 @@ private fun DeletedSnackbar(snackbar: SnackbarHostState, deleted: Boolean, viewM
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ViewerTopBar(
+    current: MediaItem?,
+    leaderId: Long?,
+    onClose: () -> Unit,
+    viewModel: ViewerViewModel,
+    onShare: (MediaItem) -> Unit,
+    onSave: (MediaItem) -> Unit,
+    online: Boolean,
+) {
+    Column {
+        ViewerTopBarActions(current, leaderId, onClose, viewModel, onShare, onSave)
+        // Full-size previews and videos need the server; saved previews still show (SPEC §6.3).
+        if (!online) OfflineBanner()
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ViewerTopBarActions(
     current: MediaItem?,
     leaderId: Long?,
     onClose: () -> Unit,
@@ -357,8 +384,24 @@ private fun Page(
             val url by produceState<String?>(null, item.fileId) { value = viewModel.davUrl(item) }
             val http = client
             val src = url
-            if (http != null && src != null) {
-                VideoPlayer(url = src, client = http, playing = isCurrent, modifier = Modifier.fillMaxSize())
+            // A failed video (offline, server error) offers "Try again", which starts a new player.
+            var attempt by remember(item.fileId) { mutableIntStateOf(0) }
+            var failed by remember(item.fileId) { mutableStateOf(false) }
+            if (failed) {
+                VideoUnavailable(onRetry = {
+                    failed = false
+                    attempt++
+                })
+            } else if (http != null && src != null) {
+                key(attempt) {
+                    VideoPlayer(
+                        url = src,
+                        client = http,
+                        playing = isCurrent,
+                        modifier = Modifier.fillMaxSize(),
+                        onError = { failed = true },
+                    )
+                }
             }
         } else {
             var playingLive by remember { mutableStateOf(false) }
@@ -401,6 +444,20 @@ private fun LivePhoto(item: MediaItem, viewModel: ViewerViewModel, playing: Bool
                         onPlaying(false)
                     })
                 },
+        )
+    }
+}
+
+/** A video that could not be loaded (SPEC §6.3), with "Try again". Light on the viewer's black background. */
+@Composable
+internal fun VideoUnavailable(onRetry: () -> Unit, modifier: Modifier = Modifier) {
+    PhotosTheme(darkTheme = true) {
+        StateMessage(
+            icon = Icons.Outlined.VideocamOff,
+            title = stringResource(R.string.viewer_video_failed_title),
+            message = stringResource(R.string.viewer_video_failed_message),
+            action = StateAction(stringResource(R.string.viewer_try_again), onRetry),
+            modifier = modifier,
         )
     }
 }

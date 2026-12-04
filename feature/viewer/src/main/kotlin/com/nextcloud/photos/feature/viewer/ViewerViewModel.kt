@@ -9,6 +9,7 @@ package com.nextcloud.photos.feature.viewer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
+import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
 import com.nextcloud.photos.core.data.exif.ExifRepository
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.media.AccountHttp
@@ -46,6 +47,8 @@ data class ViewerUiState(
     val chromeVisible: Boolean = true,
     val infoVisible: Boolean = false,
     val deleted: PendingDelete? = null,
+    /** False while the device has no network: only previews saved on the device show (SPEC §6.3). */
+    val online: Boolean = true,
 )
 
 /** The info pane's camera details while they load from the server. */
@@ -68,6 +71,7 @@ class ViewerViewModel @AssistedInject constructor(
     private val http: AccountHttp,
     private val exifRepository: ExifRepository,
     settings: SettingsRepository,
+    network: NetworkMonitor,
 ) : ViewModel() {
 
     /** Creates the viewer for the photo it opens with; the pager starts there. */
@@ -86,8 +90,14 @@ class ViewerViewModel @AssistedInject constructor(
             if (account == null) flowOf(null) else library.timeline(account.id, TimelineFilter.ALL, stack)
         }
 
-    val state: StateFlow<ViewerUiState> = combine(ui, account, entries) { ui, account, entries ->
+    val state: StateFlow<ViewerUiState> = combine(ui, account, entries, network.online) {
+            ui,
+            account,
+            entries,
+            online,
+        ->
         ui.copy(
+            online = online,
             account = account,
             fileIds = entries.orEmpty().map { it.fileId },
             stacks = entries.orEmpty().filter { it.stackMembers.isNotEmpty() }.associate { it.fileId to it.allFileIds },

@@ -144,10 +144,12 @@ private fun SignedInApp(
                                 images = tileImages,
                                 onOpenPhoto = { backStack.add(ViewerRoute(it)) },
                                 actions = actions,
+                                onLogIn = { backStack.add(LoginRoute()) },
                             )
 
                             MainTab.COLLECTIONS -> CollectionsScreen(
                                 onOpen = { backStack.add(CollectionRoute(it)) },
+                                online = state.online,
                                 actions = actions,
                             )
 
@@ -164,6 +166,7 @@ private fun SignedInApp(
                     onOpenPhoto = { backStack.add(ViewerRoute(it)) },
                     fixedFilter = route.filter,
                     onBack = { backStack.removeLastOrNull() },
+                    onLogIn = { backStack.add(LoginRoute()) },
                 )
             }
             entry<ViewerRoute> { route ->

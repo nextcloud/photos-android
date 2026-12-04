@@ -1,0 +1,147 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.library
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.cash.turbine.ReceiveTurbine
+import app.cash.turbine.test
+import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.network.NetworkException
+import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.testing.FakeSettingsRepository
+import com.nextcloud.photos.core.testing.remotePhoto
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The Library's loading, empty, offline and error states (SPEC §6.3) over the real index and sync engine. */
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(AndroidJUnit4::class)
+class LibraryViewModelTest {
+    private val env = LibraryTestEnvironment()
+    private val store = ViewModelStore()
+    private lateinit var account: Account
+
+    @Before
+    fun setUp() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        account = env.signIn()
+    }
+
+    @After
+    fun tearDown() = runTest {
+        store.clear()
+        env.cleanUp(account)
+        Dispatchers.resetMain()
+    }
+
+    private fun viewModel(): LibraryViewModel = ViewModelProvider(
+        store,
+        viewModelFactory {
+            initializer {
+                LibraryViewModel(
+                    env.accounts,
+                    env.repository,
+                    env.sync,
+                    env.outbox,
+                    FakeSettingsRepository(),
+                    SavedStateHandle(),
+                    env.network,
+                )
+            }
+        },
+    )[LibraryViewModel::class.java]
+
+    private suspend fun ReceiveTurbine<LibraryUiState>.awaitUntil(
+        predicate: (LibraryUiState) -> Boolean,
+    ): LibraryUiState {
+        while (true) {
+            val state = awaitItem()
+            if (predicate(state)) return state
+        }
+    }
+
+    @Test
+    fun emptyServerEndsInTheEmptyStateAfterTheFirstSync() = runTest {
+        viewModel().state.test {
+            val state = awaitUntil { it.content == LibraryContent.Empty }
+            assertNull(state.banner)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun failedFirstSyncShowsTheErrorAndTryAgainRecovers() = runTest {
+        env.server.failure = NetworkException(NetworkFailure.MAINTENANCE)
+        val viewModel = viewModel()
+        viewModel.state.test {
+            awaitUntil { it.content == LibraryContent.Failed(NetworkFailure.MAINTENANCE) }
+
+            env.server.failure = null
+            env.server.put(remotePhoto(1), remotePhoto(2))
+            viewModel.refresh()
+
+            val state = awaitUntil { it.content == LibraryContent.Photos && !it.sync.running }
+            assertEquals(2, state.photoCount)
+            assertNull(state.banner)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun offlineWithoutPhotosShowsTheOfflineStateAndSyncsWhenBackOnline() = runTest {
+        env.network.online.value = false
+        env.server.failure = NetworkException(NetworkFailure.UNREACHABLE)
+        viewModel().state.test {
+            awaitUntil { it.content == LibraryContent.Offline && it.sync.failure == NetworkFailure.UNREACHABLE }
+
+            env.server.failure = null
+            env.server.put(remotePhoto(1))
+            env.network.online.value = true
+
+            val state = awaitUntil { it.content == LibraryContent.Photos && !it.sync.running }
+            assertNull(state.sync.failure)
+            assertNull(state.banner)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun cachedPhotosStayWithABannerWhenOfflineOrWhenTheServerFails() = runTest {
+        env.server.put(remotePhoto(1))
+        val viewModel = viewModel()
+        viewModel.state.test {
+            awaitUntil { it.content == LibraryContent.Photos && it.sync.lastSuccess != null }
+
+            env.server.failure = NetworkException(NetworkFailure.UNTRUSTED_CERTIFICATE)
+            viewModel.refresh()
+            val failed = awaitUntil { it.banner != null }
+            assertEquals(LibraryBanner.Failed(NetworkFailure.UNTRUSTED_CERTIFICATE), failed.banner)
+            assertEquals(LibraryContent.Photos, failed.content)
+
+            env.network.online.value = false
+            val offline = awaitUntil { !it.online }
+            assertEquals(LibraryBanner.Offline, offline.banner)
+            assertEquals(LibraryContent.Photos, offline.content)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+}

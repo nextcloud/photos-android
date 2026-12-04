@@ -8,14 +8,15 @@ package com.nextcloud.photos.feature.library
 
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -24,8 +25,11 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -52,23 +56,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.data.library.SyncStatus
 import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.designsystem.StateAction
+import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.designsystem.ThemePreviews
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.ui.FailureBanner
+import com.nextcloud.photos.core.ui.FailureMessage
+import com.nextcloud.photos.core.ui.OfflineBanner
+import com.nextcloud.photos.core.ui.OfflineMessage
 import com.nextcloud.photos.core.ui.rememberMediaActions
 import com.nextcloud.photos.feature.library.grid.GridZoom
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
@@ -94,6 +105,7 @@ fun LibraryRoute(
     actions: @Composable () -> Unit = {},
     fixedFilter: TimelineFilter? = null,
     onBack: (() -> Unit)? = null,
+    onLogIn: () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -114,6 +126,7 @@ fun LibraryRoute(
         modifier = modifier,
         fixedFilter = fixedFilter,
         onBack = onBack,
+        onLogIn = onLogIn,
         selection = SelectionActions(
             onChange = viewModel::setSelection,
             onClear = viewModel::clearSelection,
@@ -164,6 +177,7 @@ fun LibraryScreen(
     selection: SelectionActions = SelectionActions(),
     fixedFilter: TimelineFilter? = null,
     onBack: (() -> Unit)? = null,
+    onLogIn: () -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val deletedText = state.deleted?.let { pluralStringResource(R.plurals.library_deleted, it.count, it.count) }
@@ -187,50 +201,91 @@ fun LibraryScreen(
             }
         },
     ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = refreshRequested && state.sync.running,
-            onRefresh = {
-                refreshRequested = true
-                onRefresh()
-            },
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
-            when {
-                !state.loaded -> Unit
-
-                state.items.isEmpty() && state.sync.initial -> InitialSync(state.sync)
-
-                state.items.isEmpty() -> EmptyState(filtered = state.filter != TimelineFilter.ALL)
-
-                else -> {
-                    val resources = LocalResources.current
-                    val dates = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG) }
-                    val grid = @Composable { zoom: GridZoom ->
-                        TimelineGrid(
-                            items = state.items,
-                            columns = state.columns,
-                            images = images,
-                            onColumnsChange = onColumns,
-                            onPhotoClick = { onOpenPhoto(it.entry.fileId) },
-                            describe = { photo -> describe(photo, resources, dates) },
-                            modifier = Modifier.fillMaxSize(),
-                            selection = state.selection,
-                            onSelectionChange = selection.onChange,
-                            zoom = zoom,
-                        )
-                    }
-                    // The Library and the collections (Favourites, Photos, Videos) share one zoom level, as on iOS.
-                    LibraryZoomContent(
-                        state = state,
-                        images = images,
-                        labels = rememberHeaderLabels(),
-                        onColumns = onColumns,
-                        onZoom = onZoom,
-                        modifier = Modifier.fillMaxSize(),
-                        grid = grid,
-                    )
-                }
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            when (val banner = state.banner) {
+                LibraryBanner.Offline -> OfflineBanner()
+                is LibraryBanner.Failed -> FailureBanner(banner.failure, onRetry = onRefresh, onLogIn = onLogIn)
+                null -> Unit
             }
+            PullToRefreshBox(
+                isRefreshing = refreshRequested && state.sync.running,
+                onRefresh = {
+                    refreshRequested = true
+                    onRefresh()
+                },
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                LibraryBody(
+                    state = state,
+                    images = images,
+                    onColumns = onColumns,
+                    onOpenPhoto = onOpenPhoto,
+                    onZoom = onZoom,
+                    onSelectionChange = selection.onChange,
+                    actions = StateActions(
+                        onRefresh = onRefresh,
+                        onLogIn = onLogIn,
+                        // In the Library tab a filter can be reset; a collection (fixedFilter) cannot.
+                        onShowAll = if (fixedFilter == null) ({ onFilter(TimelineFilter.ALL) }) else null,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+/** What the empty, offline and error states can do (SPEC §6.3). */
+private class StateActions(val onRefresh: () -> Unit, val onLogIn: () -> Unit, val onShowAll: (() -> Unit)?)
+
+@Composable
+private fun LibraryBody(
+    state: LibraryUiState,
+    images: TileImageLoader,
+    onColumns: (Int) -> Unit,
+    onOpenPhoto: (Long) -> Unit,
+    onZoom: (LibraryZoomLevel) -> Unit,
+    onSelectionChange: (Set<Long>) -> Unit,
+    actions: StateActions,
+) {
+    when (val content = state.content) {
+        LibraryContent.Blank -> Unit
+
+        LibraryContent.FirstSync -> LibrarySkeleton(state.sync, state.columns)
+
+        LibraryContent.Offline -> OfflineMessage()
+
+        is LibraryContent.Failed ->
+            FailureMessage(content.failure, onRetry = actions.onRefresh, onLogIn = actions.onLogIn)
+
+        LibraryContent.Empty -> EmptyState(state.filter, actions)
+
+        LibraryContent.Photos -> {
+            val resources = LocalResources.current
+            val dates = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG) }
+            val grid = @Composable { zoom: GridZoom ->
+                TimelineGrid(
+                    items = state.items,
+                    columns = state.columns,
+                    images = images,
+                    onColumnsChange = onColumns,
+                    onPhotoClick = { onOpenPhoto(it.entry.fileId) },
+                    describe = { photo -> describe(photo, resources, dates) },
+                    modifier = Modifier.fillMaxSize(),
+                    selection = state.selection,
+                    onSelectionChange = onSelectionChange,
+                    zoom = zoom,
+                )
+            }
+            // The Library and the collections (Favourites, Photos, Videos) share one zoom level, as on iOS.
+            LibraryZoomContent(
+                state = state,
+                images = images,
+                labels = rememberHeaderLabels(),
+                onColumns = onColumns,
+                onZoom = onZoom,
+                modifier = Modifier.fillMaxSize(),
+                grid = grid,
+            )
         }
     }
 }
@@ -248,7 +303,7 @@ private fun LibraryTopBar(
         title = {
             Column {
                 Text(stringResource(fixedFilter?.label() ?: R.string.library_title))
-                SyncLine(state.sync)
+                SyncLine(state.sync, state.online)
             }
         },
         navigationIcon = {
@@ -341,7 +396,7 @@ internal fun describe(
 }
 
 @Composable
-private fun SyncLine(sync: SyncStatus) {
+private fun SyncLine(sync: SyncStatus, online: Boolean) {
     val text = when {
         sync.running && sync.initial && sync.indexed > 0 ->
             pluralStringResource(R.plurals.library_loading_count, sync.indexed, sync.indexed)
@@ -350,7 +405,9 @@ private fun SyncLine(sync: SyncStatus) {
 
         sync.running -> stringResource(R.string.library_syncing)
 
-        sync.failure == NetworkFailure.UNREACHABLE -> stringResource(R.string.library_offline)
+        !online -> stringResource(R.string.library_offline)
+
+        sync.failure == NetworkFailure.UNREACHABLE -> stringResource(R.string.library_unreachable)
 
         sync.failure != null -> stringResource(R.string.library_sync_failed)
 
@@ -400,13 +457,13 @@ internal fun TimelineFilter.label() = when (this) {
     TimelineFilter.FAVORITES -> R.string.library_filter_favorites
 }
 
+/**
+ * The first sync (SPEC §6.2: skeletons, no spinner where content will be): placeholder tiles under a progress line
+ * with how many items were found so far.
+ */
 @Composable
-private fun InitialSync(sync: SyncStatus) {
-    Column(
-        modifier = Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+private fun LibrarySkeleton(sync: SyncStatus, columns: Int) {
+    Column(Modifier.fillMaxSize()) {
         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         Text(
             if (sync.indexed > 0) {
@@ -414,36 +471,70 @@ private fun InitialSync(sync: SyncStatus) {
             } else {
                 stringResource(R.string.library_loading)
             },
-            modifier = Modifier.padding(top = 16.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )
-    }
-}
-
-/** Scrollable so that pull to refresh also works on an empty library. */
-@Composable
-private fun EmptyState(filtered: Boolean) {
-    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.Center) {
+        val skeleton = stringResource(R.string.library_loading_skeleton)
         Column(
-            modifier = Modifier.padding(32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxSize().clipToBounds().semantics { contentDescription = skeleton },
+            verticalArrangement = Arrangement.spacedBy(SKELETON_GAP),
         ) {
-            Icon(
-                Icons.Outlined.PhotoLibrary,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                stringResource(if (filtered) R.string.library_empty_filter else R.string.library_empty_title),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            if (!filtered) {
-                Text(stringResource(R.string.library_empty_message), textAlign = TextAlign.Center)
+            repeat(SKELETON_ROWS) {
+                Row(horizontalArrangement = Arrangement.spacedBy(SKELETON_GAP)) {
+                    repeat(columns) {
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .aspectRatio(1f)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                        )
+                    }
+                }
             }
         }
     }
 }
 
+/** Nothing in this view yet; each has one action (SPEC §6.3). Scrollable so that pull to refresh works on it. */
+@Composable
+private fun EmptyState(filter: TimelineFilter, actions: StateActions) {
+    val (icon, title, message) = when (filter) {
+        TimelineFilter.ALL -> Triple(
+            Icons.Outlined.PhotoLibrary,
+            R.string.library_empty_title,
+            R.string.library_empty_message,
+        )
+
+        TimelineFilter.PHOTOS -> Triple(
+            Icons.Outlined.Image,
+            R.string.library_empty_photos_title,
+            R.string.library_empty_photos_message,
+        )
+
+        TimelineFilter.VIDEOS -> Triple(
+            Icons.Outlined.Videocam,
+            R.string.library_empty_videos_title,
+            R.string.library_empty_videos_message,
+        )
+
+        TimelineFilter.FAVORITES -> Triple(
+            Icons.Outlined.FavoriteBorder,
+            R.string.library_empty_favorites_title,
+            R.string.library_empty_favorites_message,
+        )
+    }
+    val showAll = actions.onShowAll
+    val action = if (filter != TimelineFilter.ALL && showAll != null) {
+        StateAction(stringResource(R.string.library_show_all), showAll)
+    } else {
+        StateAction(stringResource(R.string.library_sync_now), actions.onRefresh)
+    }
+    StateMessage(icon = icon, title = stringResource(title), message = stringResource(message), action = action)
+}
+
+private val SKELETON_GAP = 2.dp
+private const val SKELETON_ROWS = 12
 private const val MILLIS = 1000L
 private const val JUST_NOW_MS = 60_000L
 

@@ -35,4 +35,7 @@
     <string name="info_flash">Flash</string>
     <string name="info_flash_fired">Fired</string>
     <string name="info_flash_off">Did not fire</string>
+    <string name="viewer_video_failed_title">Can\'t play this video</string>
+    <string name="viewer_video_failed_message">Videos stream from your server. Check your connection and try again.</string>
+    <string name="viewer_try_again">Try again</string>
 </resources>
