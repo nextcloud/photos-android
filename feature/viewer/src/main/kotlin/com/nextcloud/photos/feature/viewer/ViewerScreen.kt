@@ -256,18 +256,7 @@ private fun transitionClose(
     val morph = current?.kind != MediaKind.VIDEO
     val loaded = current != null
     LaunchedEffect(loaded) { if (loaded) currentId?.let { transition.open(it, morph) } }
-    PredictiveBackHandler(enabled = !transition.closing) { events ->
-        val id = currentId ?: return@PredictiveBackHandler onClose()
-        if (!transition.prepareClose(id, morph)) return@PredictiveBackHandler
-        try {
-            events.collect { transition.follow(it.progress) }
-        } catch (cancelled: CancellationException) {
-            scope.launch { transition.cancelClose() }
-            throw cancelled
-        }
-        transition.finishClose()
-        onClose()
-    }
+    ViewerBackHandler(transition, currentId, morph, scope, onClose)
     return {
         scope.launch {
             if (currentId == null) {
@@ -590,3 +579,31 @@ private const val CLOSE_DISTANCE = 1200f
 private val STRIP_TILE = 56.dp
 private const val CLOSE_THRESHOLD = 250f
 private const val CHROME_ALPHA = 0.4f
+
+/**
+ * Back and predictive back close the viewer into the tile (SPEC §6.2). The handler stays enabled while the viewer
+ * closes: a gesture marks the viewer closing as soon as it starts, and a handler that turned itself off then left the
+ * gesture's end to the activity, which closed the app.
+ */
+@Composable
+internal fun ViewerBackHandler(
+    transition: ViewerTransition,
+    currentId: Long?,
+    morph: Boolean,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onClose: () -> Unit,
+) {
+    PredictiveBackHandler { events ->
+        val id = currentId ?: return@PredictiveBackHandler onClose()
+        // Already closing (the close button, or another back): the viewer goes away on its own.
+        if (!transition.prepareClose(id, morph)) return@PredictiveBackHandler events.collect {}
+        try {
+            events.collect { transition.follow(it.progress) }
+        } catch (cancelled: CancellationException) {
+            scope.launch { transition.cancelClose() }
+            throw cancelled
+        }
+        transition.finishClose()
+        onClose()
+    }
+}

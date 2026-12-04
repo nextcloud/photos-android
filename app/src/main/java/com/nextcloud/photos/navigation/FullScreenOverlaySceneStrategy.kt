@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.navigation
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -29,7 +30,7 @@ class FullScreenOverlaySceneStrategy<T : Any> : SceneStrategy<T> {
     override fun SceneStrategyScope<T>.calculateScene(entries: List<NavEntry<T>>): Scene<T>? {
         val last = entries.lastOrNull() ?: return null
         if (last.metadata[OVERLAY_KEY] != true || entries.size < 2) return null
-        return FullScreenOverlayScene(last, entries.dropLast(1))
+        return FullScreenOverlayScene(last, entries.dropLast(1), onBack)
     }
 
     companion object {
@@ -42,13 +43,21 @@ class FullScreenOverlaySceneStrategy<T : Any> : SceneStrategy<T> {
     }
 }
 
-private class FullScreenOverlayScene<T : Any>(private val entry: NavEntry<T>, below: List<NavEntry<T>>) :
-    OverlayScene<T> {
+private class FullScreenOverlayScene<T : Any>(
+    private val entry: NavEntry<T>,
+    below: List<NavEntry<T>>,
+    private val onBack: () -> Unit,
+) : OverlayScene<T> {
     override val key: Any = entry.contentKey
     override val entries: List<NavEntry<T>> = listOf(entry)
     override val previousEntries: List<NavEntry<T>> = below
     override val overlaidEntries: List<NavEntry<T>> = below
-    override val content: @Composable () -> Unit = { entry.Content() }
+    override val content: @Composable () -> Unit = {
+        // NavDisplay leaves back to overlay scenes. The overlay's own handler (the viewer's close animation) comes
+        // first; this one closes it when that one is off, so back never reaches the activity and leaves the app.
+        BackHandler { onBack() }
+        entry.Content()
+    }
 
     override fun equals(other: Any?): Boolean =
         other is FullScreenOverlayScene<*> && other.entry == entry && other.overlaidEntries == overlaidEntries

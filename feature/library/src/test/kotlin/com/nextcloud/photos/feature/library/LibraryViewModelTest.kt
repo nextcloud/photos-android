@@ -42,6 +42,7 @@ class LibraryViewModelTest {
     private val env = LibraryTestEnvironment()
     private val store = ViewModelStore()
     private lateinit var account: Account
+    private val otherAccounts = mutableListOf<Account>()
 
     @Before
     fun setUp() = runTest {
@@ -51,8 +52,10 @@ class LibraryViewModelTest {
 
     @After
     fun tearDown() = runTest {
+        // The ViewModels first: they watch the databases until they are cleared.
         store.clear()
         env.cleanUp(account)
+        otherAccounts.forEach { env.cleanUp(it) }
         Dispatchers.resetMain()
     }
 
@@ -116,7 +119,7 @@ class LibraryViewModelTest {
             // The second account (another server, where file ids repeat) has one photo, which its first sync reads.
             env.server.remove(1, 2)
             env.server.put(remotePhoto(7))
-            val other = env.signIn(userId = "bob", server = "https://other.example.com")
+            val other = env.signIn(userId = "bob", server = "https://other.example.com").also { otherAccounts += it }
             env.accounts.setCurrent(other.id)
 
             // No state of the new account ever carries the previous account's timeline.
@@ -124,7 +127,6 @@ class LibraryViewModelTest {
             assertTrue(switched.items.filterIsInstance<GridItem.Photo>().none { it.entry.fileId in setOf(1L, 2L) })
             val synced = awaitUntil { it.account?.id == other.id && it.photoCount == 1 && !it.sync.running }
             assertEquals(listOf(7L), synced.items.filterIsInstance<GridItem.Photo>().map { it.entry.fileId })
-            env.cleanUp(other)
             cancelAndIgnoreRemainingEvents()
         }
     }
