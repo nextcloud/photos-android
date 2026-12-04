@@ -9,7 +9,6 @@ package com.nextcloud.photos.feature.library.grid
 import android.annotation.SuppressLint
 import android.content.Context
 import android.view.MotionEvent
-import android.view.ScaleGestureDetector
 import android.widget.FrameLayout
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -249,43 +248,41 @@ internal class TimelineGridLayout(
         }
         scrubber.bubbleText = { fraction -> monthAt(fraction) }
 
-        val detector = ScaleGestureDetector(
-            context,
-            object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        val detector = PinchDetector(
+            minSpanPx = resources.displayMetrics.density * MIN_PINCH_SPAN_DP,
+            listener = object : PinchDetector.Listener {
                 private var accumulated = 1f
 
                 /** The pinch went on to the days; the rest of it is theirs. */
                 private var handedOver = false
 
-                override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                override fun onPinchBegin(focusX: Float, focusY: Float) {
                     accumulated = 1f
                     handedOver = false
-                    val child = recycler.findChildViewUnder(detector.focusX, detector.focusY)
+                    val child = recycler.findChildViewUnder(focusX, focusY)
                     pinchAnchor = child?.let { recycler.getChildAdapterPosition(it) }
                         ?: layoutManager.findFirstVisibleItemPosition()
-                    return true
                 }
 
-                override fun onScale(detector: ScaleGestureDetector): Boolean {
-                    if (handedOver) return true
-                    accumulated *= detector.scaleFactor
+                override fun onPinch(scaleFactor: Float, focusY: Float) {
+                    if (handedOver) return
+                    accumulated *= scaleFactor
                     if (accumulated < 1 / ZOOM_STEP && columns >= MAX_COLUMNS) {
                         // Out of the densest step: on to the days (SPEC §6.4, iOS §15.5).
-                        handedOver = onPinchOut(photoIdAt(pinchAnchor), detector.focusY)
+                        handedOver = onPinchOut(photoIdAt(pinchAnchor), focusY)
                         accumulated = 1f
-                        return true
+                        return
                     }
                     val next = when {
                         accumulated > ZOOM_STEP -> columns - 1
                         accumulated < 1 / ZOOM_STEP -> columns + 1
-                        else -> return true
+                        else -> return
                     }.coerceIn(MIN_COLUMNS, MAX_COLUMNS)
                     accumulated = 1f
                     if (next != columns) {
                         performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                         onColumnsChange(next)
                     }
-                    return true
                 }
             },
         )
@@ -459,6 +456,9 @@ internal class TimelineGridLayout(
 
     private companion object {
         const val ZOOM_STEP = 1.25f
+
+        /** Fingers closer than this do not scale; small spans make tiny moves look like big pinches. */
+        const val MIN_PINCH_SPAN_DP = 16f
         const val TILE_GAP_DP = 0.5f
 
         /** The anchor photo lands a third down the screen after a zoom. */
