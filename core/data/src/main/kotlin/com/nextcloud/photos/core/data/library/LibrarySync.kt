@@ -52,7 +52,8 @@ data class SyncStatus(
  * - unchanged folder ETag: only the favourites are compared (the favourite flag does not change the ETag);
  * - changed ETag: items modified or uploaded since the last delta (minus 10 min), then a reconciliation that removes
  *   what is gone, at most every 10 minutes unless the user asked;
- * - rows of files with queued operations (outbox) are never overwritten.
+ * - rows of files with queued operations (outbox) are never overwritten;
+ * - the timeline folders (TL-7) are read from the server before each sync; items of folders that left are removed.
  */
 @Singleton
 class LibrarySync @Inject constructor(
@@ -87,10 +88,23 @@ class LibrarySync @Inject constructor(
         }
 
     private suspend fun syncAll(account: Account, reason: SyncReason) {
-        val config = features.observeCurrent(account)?.photos ?: PhotosConfig()
+        // The timeline folders can change on the server (web app, other devices): read them again, at most hourly
+        // unless the user asked for the sync.
+        features.refresh(account, force = reason == SyncReason.PULL_TO_REFRESH)
+            .onFailure { PhotosLog.w(TAG, "Feature refresh failed; using the stored settings", it) }
+        val known = features.observeCurrent(account)?.photos
+        val config = known ?: PhotosConfig()
         val credentials = credentialsProvider.credentials(account)
         val db = databases.get(account.id)
-        db.syncStateDao().deleteOtherRoots(config.sourceFolders)
+        // Folders that left the timeline: forget their sync state and their items. Not on the defaults, which are
+        // only a guess while the server's settings are unknown.
+        db.withTransaction {
+            db.syncStateDao().deleteOtherRoots(config.sourceFolders)
+            if (known != null) {
+                val removed = db.syncStateDao().deleteItemsOfOtherRoots(config.sourceFolders)
+                if (removed > 0) PhotosLog.i(TAG, "Removed $removed items of former timeline folders")
+            }
+        }
         val context = SyncContext(account.id, db, credentials, config, reason)
         config.sourceFolders.forEach { root -> syncRoot(context, root) }
     }
