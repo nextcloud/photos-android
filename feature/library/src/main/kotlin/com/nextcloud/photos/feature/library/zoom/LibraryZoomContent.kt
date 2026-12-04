@@ -89,11 +89,11 @@ internal fun LibraryZoomContent(
     onColumns: (Int) -> Unit,
     onZoom: (LibraryZoomLevel) -> Unit,
     modifier: Modifier = Modifier,
+    navigator: ZoomNavigator = remember { ZoomNavigator() },
     grid: ZoomGrid,
 ) {
     val level = state.zoom
     val haptics = LocalHapticFeedback.current
-    val navigator = remember { ZoomNavigator() }
     navigator.state = state
     navigator.onColumns = onColumns
     navigator.onZoom = onZoom
@@ -208,15 +208,30 @@ internal class ZoomNavigator : SummaryActions {
     }
 
     /** The picker: the top of the screen is kept. */
-    fun pick(level: LibraryZoomLevel) {
+    fun pick(level: LibraryZoomLevel) = goKeepingTop(LibraryZoomStop.of(level, state.columns))
+
+    /**
+     * Ctrl +/− and Ctrl with the scroll wheel (SPEC §6.6, as iOS ⌘+/⌘−): [steps] along the ladder, positive to larger
+     * photos; out of the densest grid to the days. The top of the screen is kept. Returns whether the level changed.
+     */
+    fun step(steps: Int): Boolean {
+        val now = state
+        val stop = LibraryZoomStop.of(now.zoom, now.columns)
+        val target = ladder.target(stop, steps, now.columns)
+        if (target == stop) return false
+        goKeepingTop(target)
+        return true
+    }
+
+    private fun goKeepingTop(target: LibraryZoomStop) {
         val now = state
         val index = if (now.zoom == LibraryZoomLevel.ALL) {
             controller.topPhotoId()?.let { now.summary.indexOf(it) }
         } else {
             topIndex
         }
-        val focusY = if (level == LibraryZoomLevel.ALL) 0f else null
-        go(LibraryZoomStop.of(level, now.columns), index, focusY, withHeader = true)
+        val focusY = if (target is LibraryZoomStop.Grid) 0f else null
+        go(target, index, focusY, withHeader = true)
     }
 }
 

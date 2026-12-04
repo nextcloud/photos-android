@@ -28,6 +28,7 @@ class TimelineAdapter(
     private val onPhotoClick: (GridItem.Photo, position: Int) -> Unit,
     private val onPhotoLongClick: (GridItem.Photo, position: Int) -> Unit = { _, _ -> },
     private val onHeaderClick: (GridItem.Header) -> Unit = {},
+    private val onPhotoCheck: (GridItem.Photo) -> Unit = {},
 ) : ListAdapter<GridItem, RecyclerView.ViewHolder>(
     AsyncDifferConfig.Builder(Diff).setBackgroundThreadExecutor(diffExecutor).build(),
 ) {
@@ -56,6 +57,22 @@ class TimelineAdapter(
         }
     }
 
+    /** The selection with [id] added, or removed when it is selected. */
+    fun toggled(id: Long): Set<Long> = if (id in selection) selection - id else selection + id
+
+    /** The photo with the keyboard cursor (SPEC §6.6). */
+    var cursor: Long? = null
+        private set
+
+    fun updateCursor(fileId: Long?) {
+        if (fileId == cursor) return
+        val changed = setOfNotNull(cursor, fileId)
+        cursor = fileId
+        currentList.forEachIndexed { index, item ->
+            if (item is GridItem.Photo && item.entry.fileId in changed) notifyItemChanged(index, PAYLOAD_SELECTION)
+        }
+    }
+
     init {
         setHasStableIds(true)
     }
@@ -75,6 +92,7 @@ class TimelineAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
         if (payloads.isNotEmpty() && payloads.all { it == PAYLOAD_SELECTION } && holder is TileHolder) {
             holder.view.bindSelection(selectionMode, getItem(position).stableId in selection)
+            holder.view.hasCursor = (getItem(position) as? GridItem.Photo)?.entry?.fileId == cursor
             return
         }
         super.onBindViewHolder(holder, position, payloads)
@@ -104,14 +122,19 @@ class TimelineAdapter(
                     onPhotoLongClick(item, holder.bindingAdapterPosition)
                     true
                 }
+                view.onCheckClick = { onPhotoCheck(item) }
                 view.bindSelection(selectionMode, entry.fileId in selection)
+                view.hasCursor = entry.fileId == cursor
                 images.load(view.image, entry, tileSizePx)
             }
         }
     }
 
     override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
-        if (holder is TileHolder) images.clear(holder.view.image)
+        if (holder is TileHolder) {
+            images.clear(holder.view.image)
+            holder.view.resetHover()
+        }
     }
 
     class TileHolder(val view: TileView) : RecyclerView.ViewHolder(view)

@@ -214,6 +214,10 @@ class LibraryViewModel @Inject constructor(
         state.copy(zoom = zoom)
     }.combine(online) { state, online ->
         state.copy(online = online)
+    }.combine(selection) { state, selection ->
+        state.copy(selection = selection)
+    }.combine(deleted) { state, deleted ->
+        state.copy(deleted = deleted)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState())
 
     init {
@@ -255,11 +259,15 @@ class LibraryViewModel @Inject constructor(
 
     fun clearSelection() = setSelection(emptySet())
 
+    /** The selected photos. Reads the selection itself, so that a selection just set (a key, a menu) counts. */
+    private fun selectedPhotos(): List<GridItem.Photo> =
+        state.value.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in selection.value }
+
     /** Favourite the selection; if all are favourites already, remove them from favourites. */
     fun toggleFavoriteSelection() {
         val current = state.value
         val account = current.account ?: return
-        val selected = current.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in current.selection }
+        val selected = selectedPhotos()
         val favorite = !selected.all { it.entry.favorite }
         // Actions on a stack apply to all its copies (TL-6).
         viewModelScope.launch { outbox.setFavorite(account.id, selected.flatMap { it.entry.allFileIds }, favorite) }
@@ -267,24 +275,19 @@ class LibraryViewModel @Inject constructor(
     }
 
     /** The selected files, stacks with all their copies (TL-6). */
-    fun selectedFileIds(): List<Long> = state.value.let { current ->
-        current.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in current.selection }
-            .flatMap { it.entry.allFileIds }
-    }
+    fun selectedFileIds(): List<Long> = selectedPhotos().flatMap { it.entry.allFileIds }
 
     /** How many files a delete of the selection removes; more than selected when stacks are selected (TL-6). */
-    fun selectionFileCount(): Int = state.value.let { current ->
-        current.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in current.selection }
-            .sumOf { it.entry.allFileIds.size }
-    }
+    fun selectionFileCount(): Int = selectedPhotos().sumOf { it.entry.allFileIds.size }
+
+    /** A delete of the selection removes more files than are selected (stacks, TL-6), so it asks first. */
+    fun deleteRemovesMore(): Boolean = selectionFileCount() > selectedPhotos().size
 
     /** Moves the selection to the server's trash, with Undo (SPEC §2 Deleting). */
     fun deleteSelection() {
         val current = state.value
         val account = current.account ?: return
-        val ids = current.items.filterIsInstance<GridItem.Photo>()
-            .filter { it.entry.fileId in current.selection }
-            .flatMap { it.entry.allFileIds }
+        val ids = selectedFileIds()
         clearSelection()
         viewModelScope.launch {
             val pending = outbox.delete(account.id, ids)

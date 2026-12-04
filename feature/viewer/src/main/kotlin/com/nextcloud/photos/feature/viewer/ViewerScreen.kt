@@ -130,6 +130,7 @@ private fun ViewerContent(
     val scope = rememberCoroutineScope()
     val media = rememberMediaActions(onMessage = { scope.launch { snackbar.showSnackbar(it) } })
     DeletedSnackbar(snackbar, state.deleted != null, viewModel)
+    ViewerKeys(viewerKeyActions(state, pager, scope, current, currentId, viewModel, onClose))
     // Swipe down to close (VW-1): the page follows the finger and fades the background.
     var dragY by remember { mutableFloatStateOf(0f) }
     var anyZoomed by remember { mutableStateOf(false) }
@@ -222,6 +223,47 @@ private fun ViewerPager(
             )
         }
     }
+}
+
+/** What the viewer's keys do (SPEC §6.6) on the page shown. */
+private fun viewerKeyActions(
+    state: ViewerUiState,
+    pager: PagerState,
+    scope: kotlinx.coroutines.CoroutineScope,
+    current: MediaItem?,
+    currentId: Long?,
+    viewModel: ViewerViewModel,
+    onClose: () -> Unit,
+) = ViewerKeyActions(
+    onPrevious = { pager.turn(-1, scope) },
+    onNext = { pager.turn(1, scope) },
+    onClose = onClose,
+    onFavorite = {
+        val item = current
+        item?.let { viewModel.toggleFavorite(it, currentId ?: it.fileId) }
+        item != null
+    },
+    onDelete = {
+        currentId?.let(viewModel::delete)
+        currentId != null
+    },
+    onInfo = {
+        viewModel.showInfo(!state.infoVisible)
+        true
+    },
+    onUndo = {
+        val deleted = state.deleted != null
+        if (deleted) viewModel.undoDelete()
+        deleted
+    },
+)
+
+/** Pages [by] pages on with an animation, as the keyboard's arrows do; returns whether there was a page. */
+private fun PagerState.turn(by: Int, scope: kotlinx.coroutines.CoroutineScope): Boolean {
+    val target = currentPage + by
+    if (target !in 0 until pageCount) return false
+    scope.launch { animateScrollToPage(target) }
+    return true
 }
 
 /** Swipe down (or up) to close (VW-1): the page follows the finger; past a threshold the viewer closes. */

@@ -8,11 +8,18 @@ package com.nextcloud.photos
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.KeyEvent
+import android.view.KeyboardShortcutGroup
+import android.view.Menu
+import android.view.MotionEvent
+import android.view.Window
 import android.view.WindowManager
+import android.widget.EditText
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +33,8 @@ import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.model.ColorMode
 import com.nextcloud.photos.core.model.ThemeMode
 import com.nextcloud.photos.core.network.sso.SsoAccounts
+import com.nextcloud.photos.core.ui.HardwareKeys
+import com.nextcloud.photos.core.ui.LocalHardwareKeys
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -38,9 +47,13 @@ class MainActivity : ComponentActivity() {
     /** An nc://login link from the intent, until the UI has shown it. */
     private var loginLink by mutableStateOf<String?>(null)
 
+    /** Keyboard shortcuts of the screen on top (SPEC §6.6). */
+    private val hardwareKeys = HardwareKeys()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        routeHardwareKeys()
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
             val appViewModel: AppViewModel = hiltViewModel()
@@ -64,7 +77,13 @@ class MainActivity : ComponentActivity() {
                 serverColor = serverColor ?: NEXTCLOUD_BLUE,
                 colorSource = if (settings.colors == ColorMode.DEVICE) ColorSource.DYNAMIC else ColorSource.SERVER,
             ) {
-                PhotosApp(loginLink = loginLink, onLoginLinkConsumed = { loginLink = null }, viewModel = appViewModel)
+                CompositionLocalProvider(LocalHardwareKeys provides hardwareKeys) {
+                    PhotosApp(
+                        loginLink = loginLink,
+                        onLoginLinkConsumed = { loginLink = null },
+                        viewModel = appViewModel,
+                    )
+                }
             }
         }
     }
@@ -75,6 +94,37 @@ class MainActivity : ComponentActivity() {
         if (!ssoAccounts.onActivityResult(requestCode, resultCode, data, this)) {
             super.onActivityResult(requestCode, resultCode, data)
         }
+    }
+
+    /**
+     * Shortcuts reach the screen on top before the views, without a focused view, and Ctrl with the scroll wheel
+     * zooms (SPEC §6.6). The window's callback is wrapped, as AppCompat does, because ComponentActivity's
+     * dispatchKeyEvent is restricted.
+     */
+    private fun routeHardwareKeys() {
+        val activity = window.callback
+        window.callback = object : Window.Callback by activity {
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+                hardwareKeys.dispatch(event, textFocused = currentFocus is EditText) || activity.dispatchKeyEvent(event)
+
+            override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
+                hardwareKeys.dispatchGenericMotion(event) || activity.dispatchGenericMotionEvent(event)
+
+            // Default methods of Window.Callback, passed on explicitly to the activity.
+            override fun onProvideKeyboardShortcuts(
+                data: MutableList<KeyboardShortcutGroup>,
+                menu: Menu?,
+                deviceId: Int,
+            ) = activity.onProvideKeyboardShortcuts(data, menu, deviceId)
+
+            override fun onPointerCaptureChanged(hasCapture: Boolean) = activity.onPointerCaptureChanged(hasCapture)
+        }
+    }
+
+    /** The list the system shows for Meta+/ (keyboard shortcut helper). */
+    override fun onProvideKeyboardShortcuts(data: MutableList<KeyboardShortcutGroup>, menu: Menu?, deviceId: Int) {
+        super.onProvideKeyboardShortcuts(data, menu, deviceId)
+        data += hardwareKeys.keyboardShortcutGroups()
     }
 
     override fun onNewIntent(intent: Intent) {

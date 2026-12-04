@@ -62,6 +62,17 @@
         <item quantity="other">Delete %d items?</item>
     </plurals>
     <string name="library_delete_stacks_message">The selection includes stacks. All copies in them move to Recently deleted.</string>
+    <string name="library_keys_title">Library</string>
+    <string name="library_key_open">Open, or select in selection mode</string>
+    <string name="library_key_preview">Quick look</string>
+    <string name="library_key_select_all">Select all</string>
+    <string name="library_key_favorite">Add to or remove from favourites</string>
+    <string name="library_key_zoom_in">Zoom in</string>
+    <string name="library_key_zoom_out">Zoom out</string>
+    <string name="library_menu_open">Open</string>
+    <string name="library_menu_select">Select</string>
+    <string name="library_menu_deselect">Deselect</string>
+    <string name="library_drag_label">Photos</string>
     <string name="library_zoom_picker">Zoom level</string>
     <string name="library_zoom_years">Years</string>
     <string name="library_zoom_months">Months</string>
