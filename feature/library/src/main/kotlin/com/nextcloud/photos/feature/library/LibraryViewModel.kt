@@ -88,11 +88,13 @@ class LibraryViewModel @Inject constructor(
 
     private val stackSimilar = settings.settings.map { it.stackSimilar }.distinctUntilChanged()
 
-    /** The level just chosen, until the settings file has it; then the stored one (remembered on the device). */
+    /**
+     * The stored level (remembered on the device and shared by the Library and the collections, as iOS
+     * `libraryZoomLevel`); a level just chosen shows at once, until the settings file has it.
+     */
+    private val storedZoom = settings.settings.map { it.libraryZoomLevel }.distinctUntilChanged()
     private val chosenZoom = MutableStateFlow<LibraryZoomLevel?>(null)
-    private val zoom = combine(settings.settings.map { it.libraryZoomLevel }, chosenZoom) { stored, chosen ->
-        chosen ?: stored
-    }.distinctUntilChanged()
+    private val zoom = combine(storedZoom, chosenZoom) { stored, chosen -> chosen ?: stored }.distinctUntilChanged()
 
     private val items = combine(account, filter, columns, stackSimilar) { account, filter, columns, stack ->
         Query(account, filter, columns, stack)
@@ -137,6 +139,8 @@ class LibraryViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState())
 
     init {
+        // Once stored, the choice is the stored level; later changes from another screen then show here too.
+        viewModelScope.launch { storedZoom.collect { if (it == chosenZoom.value) chosenZoom.value = null } }
         // Sync at launch and when the account changes (iOS §5.4.4).
         viewModelScope.launch {
             account.filterNotNull().distinctUntilChangedBy { it.id }.collect { sync.sync(it, SyncReason.LAUNCH) }

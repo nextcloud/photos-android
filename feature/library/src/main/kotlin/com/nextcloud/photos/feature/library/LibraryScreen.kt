@@ -219,20 +219,16 @@ fun LibraryScreen(
                             zoom = zoom,
                         )
                     }
-                    // Collections such as Favourites are a grid; the Library has the zoom levels (SPEC §6.4).
-                    if (fixedFilter == null) {
-                        LibraryZoomContent(
-                            state = state,
-                            images = images,
-                            labels = rememberHeaderLabels(),
-                            onColumns = onColumns,
-                            onZoom = onZoom,
-                            modifier = Modifier.fillMaxSize(),
-                            grid = grid,
-                        )
-                    } else {
-                        grid(GridZoom())
-                    }
+                    // The Library and the collections (Favourites, Photos, Videos) share one zoom level, as on iOS.
+                    LibraryZoomContent(
+                        state = state,
+                        images = images,
+                        labels = rememberHeaderLabels(),
+                        onColumns = onColumns,
+                        onZoom = onZoom,
+                        modifier = Modifier.fillMaxSize(),
+                        grid = grid,
+                    )
                 }
             }
         }

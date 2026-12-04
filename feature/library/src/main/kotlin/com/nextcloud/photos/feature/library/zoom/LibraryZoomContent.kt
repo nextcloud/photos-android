@@ -125,7 +125,8 @@ internal fun LibraryZoomContent(
             ZoomPicker(
                 level = level,
                 onSelect = navigator::pick,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = PICKER_MARGIN),
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .padding(start = PICKER_MARGIN, end = PICKER_MARGIN, bottom = PICKER_MARGIN),
             )
         }
     }
@@ -328,43 +329,6 @@ private fun Modifier.pinch(onChange: (Float, Offset) -> Unit, onEnd: (Float, Off
         }
     }
 
-/** The floating Years · Months · Days · All Photos picker, hidden while selecting (SPEC §6.4, iOS §15.5 Picker). */
-@Composable
-internal fun ZoomPicker(level: LibraryZoomLevel, onSelect: (LibraryZoomLevel) -> Unit, modifier: Modifier = Modifier) {
-    val description = stringResource(R.string.library_zoom_picker)
-    Surface(
-        modifier = modifier.semantics { contentDescription = description },
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        tonalElevation = PICKER_ELEVATION,
-        shadowElevation = PICKER_ELEVATION,
-    ) {
-        SingleChoiceSegmentedButtonRow(Modifier.padding(PICKER_PADDING)) {
-            val options = LibraryZoomLevel.entries
-            options.forEachIndexed { index, option ->
-                SegmentedButton(
-                    selected = option == level,
-                    onClick = { onSelect(option) },
-                    shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                    icon = {},
-                    label = {
-                        Text(stringResource(option.label()), style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                    },
-                )
-            }
-        }
-    }
-}
-
-private fun LibraryZoomLevel.label() = when (this) {
-    LibraryZoomLevel.YEARS -> R.string.library_zoom_years
-    LibraryZoomLevel.MONTHS -> R.string.library_zoom_months
-    LibraryZoomLevel.DAYS -> R.string.library_zoom_days
-    LibraryZoomLevel.ALL -> R.string.library_zoom_all
-}
-
 private val PICKER_SPACE = 80.dp
 private val PICKER_MARGIN = 16.dp
-private val PICKER_PADDING = 4.dp
-private val PICKER_ELEVATION = 3.dp
 private const val CROSSFADE_MS = 250

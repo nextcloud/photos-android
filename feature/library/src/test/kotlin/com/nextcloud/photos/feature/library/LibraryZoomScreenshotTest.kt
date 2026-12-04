@@ -21,6 +21,7 @@ import com.nextcloud.photos.core.domain.zoom.LibrarySummary
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineEntry
+import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import org.junit.Rule
 import org.junit.Test
@@ -75,13 +76,17 @@ class LibraryZoomScreenshotTest {
         override fun clear(view: ImageView) = view.setImageDrawable(null)
     }
 
-    private fun state(zoom: LibraryZoomLevel) = LibraryUiState(
-        items = TimelineSections.flatten(TimelineSections.group(entries, Grouping.DAY, ZoneOffset.UTC)),
-        loaded = true,
-        sync = SyncStatus(lastSuccess = System.currentTimeMillis() / MILLIS),
-        zoom = zoom,
-        summary = LibrarySummary(entries, ZoneOffset.UTC),
-    )
+    private fun state(zoom: LibraryZoomLevel, collection: TimelineFilter?): LibraryUiState {
+        val shown = if (collection == TimelineFilter.FAVORITES) entries.filter { it.favorite } else entries
+        return LibraryUiState(
+            filter = collection ?: TimelineFilter.ALL,
+            items = TimelineSections.flatten(TimelineSections.group(shown, Grouping.DAY, ZoneOffset.UTC)),
+            loaded = true,
+            sync = SyncStatus(lastSuccess = System.currentTimeMillis() / MILLIS),
+            zoom = zoom,
+            summary = LibrarySummary(shown, ZoneOffset.UTC),
+        )
+    }
 
     @Test
     fun years() = capture(LibraryZoomLevel.YEARS)
@@ -96,16 +101,22 @@ class LibraryZoomScreenshotTest {
     @Config(qualifiers = "+night")
     fun daysDark() = capture(LibraryZoomLevel.DAYS, darkTheme = true)
 
-    private fun capture(zoom: LibraryZoomLevel, darkTheme: Boolean = false) {
+    /** A collection (Favourites) has the same levels as the Library. */
+    @Test
+    fun favouritesMonths() = capture(LibraryZoomLevel.MONTHS, collection = TimelineFilter.FAVORITES)
+
+    private fun capture(zoom: LibraryZoomLevel, darkTheme: Boolean = false, collection: TimelineFilter? = null) {
         compose.setContent {
             PhotosTheme(darkTheme = darkTheme) {
                 LibraryScreen(
-                    state = state(zoom),
+                    state = state(zoom, collection),
                     images = colors,
                     onFilter = {},
                     onColumns = {},
                     onRefresh = {},
                     onOpenPhoto = {},
+                    fixedFilter = collection,
+                    onBack = collection?.let { {} },
                 )
             }
         }
