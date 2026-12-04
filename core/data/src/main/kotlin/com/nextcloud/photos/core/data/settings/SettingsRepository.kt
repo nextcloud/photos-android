@@ -15,6 +15,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.ColorMode
+import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.ThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +31,8 @@ interface SettingsRepository {
     suspend fun setColors(colors: ColorMode)
 
     suspend fun setStackSimilar(enabled: Boolean)
+
+    suspend fun setLibraryZoomLevel(level: LibraryZoomLevel)
 }
 
 /** "settings" preferences: the one file Android backup may keep (data_extraction_rules.xml). */
@@ -44,6 +47,7 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
             theme = preferences[THEME].toEnum(ThemeMode.SYSTEM),
             colors = preferences[COLORS].toEnum(ColorMode.SERVER),
             stackSimilar = preferences[STACK_SIMILAR] ?: true,
+            libraryZoomLevel = preferences[LIBRARY_ZOOM_LEVEL].toEnum(LibraryZoomLevel.ALL),
         )
     }
 
@@ -59,6 +63,10 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
         context.settingsStore.edit { it[STACK_SIMILAR] = enabled }
     }
 
+    override suspend fun setLibraryZoomLevel(level: LibraryZoomLevel) {
+        context.settingsStore.edit { it[LIBRARY_ZOOM_LEVEL] = level.name }
+    }
+
     private inline fun <reified T : Enum<T>> String?.toEnum(default: T): T =
         enumValues<T>().firstOrNull { it.name == this } ?: default
 
@@ -66,5 +74,6 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
         val THEME = stringPreferencesKey("theme")
         val COLORS = stringPreferencesKey("colors")
         val STACK_SIMILAR = booleanPreferencesKey("stack_similar")
+        val LIBRARY_ZOOM_LEVEL = stringPreferencesKey("library_zoom_level")
     }
 }

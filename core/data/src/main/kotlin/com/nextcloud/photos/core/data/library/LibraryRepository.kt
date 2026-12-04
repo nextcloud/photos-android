@@ -67,6 +67,7 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
         isLivePhoto = isLivePhoto,
         blurHash = blurHash,
         path = path,
+        hasPreview = hasPreview,
     )
 
     private companion object {
@@ -85,5 +86,6 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
         isLivePhoto = livePhotoPeer != null,
         blurHash = blurHash,
         path = path,
+        hasPreview = hasPreview,
     )
 }

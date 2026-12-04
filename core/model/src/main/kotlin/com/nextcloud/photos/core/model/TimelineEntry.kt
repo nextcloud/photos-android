@@ -22,6 +22,8 @@ data class TimelineEntry(
     val path: String = "",
     /** Other copies of the same shot shown under this one (TL-6); empty when the entry is not a stack. */
     val stackMembers: List<Long> = emptyList(),
+    /** The server has a preview of it; a photo without one is never a key photo while there is another (§6.4). */
+    val hasPreview: Boolean = true,
 ) {
     /** This entry and the copies stacked under it. */
     val allFileIds: List<Long> get() = listOf(fileId) + stackMembers

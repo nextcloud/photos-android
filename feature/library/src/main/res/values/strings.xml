@@ -53,6 +53,17 @@
         <item quantity="other">Delete %d items?</item>
     </plurals>
     <string name="library_delete_stacks_message">The selection includes stacks. All copies in them move to Recently deleted.</string>
+    <string name="library_zoom_picker">Zoom level</string>
+    <string name="library_zoom_years">Years</string>
+    <string name="library_zoom_months">Months</string>
+    <string name="library_zoom_days">Days</string>
+    <string name="library_zoom_all">All Photos</string>
+    <plurals name="library_zoom_count">
+        <item quantity="one">%1$s item</item>
+        <item quantity="other">%1$s items</item>
+    </plurals>
+    <string name="library_zoom_more">+%1$s</string>
+    <string name="library_zoom_open_day">Show all photos of this day</string>
     <string name="search_hint">Search your photos</string>
     <string name="search_clear">Clear</string>
     <string name="search_intro">Search by file name, folder, place or caption.</string>

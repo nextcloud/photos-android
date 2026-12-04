@@ -38,6 +38,32 @@ fun groupingFor(columns: Int): Grouping = if (columns <= DAY_HEADER_MAX_COLUMNS)
 
 private const val DAY_HEADER_MAX_COLUMNS = 5
 
+/** Header texts in the device's language and time zone. */
+@Composable
+fun rememberHeaderLabels(): HeaderLabels {
+    val words = HeaderLabels.Words(stringResource(R.string.library_today), stringResource(R.string.library_yesterday))
+    return remember(words) { HeaderLabels({ LocalDate.now(ZoneId.systemDefault()) }, Locale.getDefault(), words) }
+}
+
+/**
+ * Scroll the grid to a photo, its row centred [offsetPx] from the top (a third down when null); with [withHeader] its
+ * section header goes to the top instead when the photo is the first of its section. A new [id] asks again.
+ */
+data class GridScrollRequest(
+    val fileId: Long,
+    val offsetPx: Int? = null,
+    val withHeader: Boolean = false,
+    val id: Long = 0,
+)
+
+/** What the zoom levels ask of the grid underneath them (SPEC §6.4). */
+class TimelineGridController {
+    internal var layout: TimelineGridLayout? = null
+
+    /** The photo at the top of the grid, or null when the grid is empty or not laid out. */
+    fun topPhotoId(): Long? = layout?.topPhotoId()
+}
+
 /**
  * The timeline grid: a RecyclerView hosted in Compose for scroll performance with 100 000 items (SPEC §2, §6.4), pinch
  * to change the column count with the photo under the fingers kept in place, and the date scrubber.
@@ -53,6 +79,7 @@ fun TimelineGrid(
     modifier: Modifier = Modifier,
     selection: Set<Long> = emptySet(),
     onSelectionChange: (Set<Long>) -> Unit = {},
+    zoom: GridZoom = GridZoom(),
 ) {
     val colors = GridColors(
         placeholder = MaterialTheme.colorScheme.surfaceVariant.toArgb(),
@@ -60,15 +87,13 @@ fun TimelineGrid(
         background = MaterialTheme.colorScheme.surface.toArgb(),
         selection = MaterialTheme.colorScheme.primary.toArgb(),
     )
-    val words = HeaderLabels.Words(stringResource(R.string.library_today), stringResource(R.string.library_yesterday))
     val context = LocalContext.current
     val currentOnColumns = rememberUpdatedState(onColumnsChange)
     val currentOnClick = rememberUpdatedState(onPhotoClick)
     val currentDescribe = rememberUpdatedState(describe)
     val currentOnSelection = rememberUpdatedState(onSelectionChange)
-    val labels = remember(words) {
-        HeaderLabels({ LocalDate.now(ZoneId.systemDefault()) }, Locale.getDefault(), words)
-    }
+    val currentOnPinchOut = rememberUpdatedState(zoom.onPinchOut)
+    val labels = rememberHeaderLabels()
     AndroidView(
         modifier = modifier,
         factory = {
@@ -81,14 +106,33 @@ fun TimelineGrid(
                 onOpen = { currentOnClick.value(it) },
                 onColumnsChange = { currentOnColumns.value(it) },
                 onSelectionChange = { currentOnSelection.value(it) },
-            )
+                onPinchOut = { fileId, focusY -> currentOnPinchOut.value?.invoke(fileId, focusY) ?: false },
+            ).also { zoom.controller?.layout = it }
         },
         update = { layout ->
-            layout.show(items, columns)
+            zoom.controller?.layout = layout
+            layout.show(items, columns, zoom.scrollTo)
             layout.select(selection)
+            layout.cover(zoom.covered, zoom.bottomPaddingPx)
         },
+        onRelease = { layout -> if (zoom.controller?.layout === layout) zoom.controller.layout = null },
     )
 }
+
+/**
+ * The grid as the All Photos zoom level (SPEC §6.4).
+ *
+ * @param onPinchOut a pinch out at the most columns, with the photo under the fingers and their height; returns
+ *   whether it was taken (the grid then ignores the rest of the pinch)
+ * @param covered the cards of another level are drawn over the grid: hidden from TalkBack, scroll position kept
+ */
+data class GridZoom(
+    val controller: TimelineGridController? = null,
+    val scrollTo: GridScrollRequest? = null,
+    val onPinchOut: ((fileId: Long?, focusY: Float) -> Boolean)? = null,
+    val covered: Boolean = false,
+    val bottomPaddingPx: Int = 0,
+)
 
 /** RecyclerView plus scrubber; keeps the anchor photo in place when the column count changes. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
@@ -101,6 +145,7 @@ internal class TimelineGridLayout(
     private val onOpen: (GridItem.Photo) -> Unit,
     private val onColumnsChange: (Int) -> Unit,
     private val onSelectionChange: (Set<Long>) -> Unit,
+    private val onPinchOut: (fileId: Long?, focusY: Float) -> Boolean = { _, _ -> false },
 ) : FrameLayout(context) {
 
     private val adapter = TimelineAdapter(
@@ -122,6 +167,7 @@ internal class TimelineGridLayout(
     private val scrubber = DateScrubber(context, colors)
     private var columns = 0
     private var pinchAnchor: Int = RecyclerView.NO_POSITION
+    private var handledScroll: GridScrollRequest? = null
 
     init {
         layoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
@@ -168,8 +214,12 @@ internal class TimelineGridLayout(
             object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
                 private var accumulated = 1f
 
+                /** The pinch went on to the days; the rest of it is theirs. */
+                private var handedOver = false
+
                 override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
                     accumulated = 1f
+                    handedOver = false
                     val child = recycler.findChildViewUnder(detector.focusX, detector.focusY)
                     pinchAnchor = child?.let { recycler.getChildAdapterPosition(it) }
                         ?: layoutManager.findFirstVisibleItemPosition()
@@ -177,7 +227,14 @@ internal class TimelineGridLayout(
                 }
 
                 override fun onScale(detector: ScaleGestureDetector): Boolean {
+                    if (handedOver) return true
                     accumulated *= detector.scaleFactor
+                    if (accumulated < 1 / ZOOM_STEP && columns >= MAX_COLUMNS) {
+                        // Out of the densest step: on to the days (SPEC §6.4, iOS §15.5).
+                        handedOver = onPinchOut(photoIdAt(pinchAnchor), detector.focusY)
+                        accumulated = 1f
+                        return true
+                    }
                     val next = when {
                         accumulated > ZOOM_STEP -> columns - 1
                         accumulated < 1 / ZOOM_STEP -> columns + 1
@@ -262,9 +319,30 @@ internal class TimelineGridLayout(
         onSelectionChange(if (adapter.selection.containsAll(ids)) adapter.selection - ids else adapter.selection + ids)
     }
 
-    fun show(items: List<GridItem>, newColumns: Int) {
+    /** Another zoom level covers the grid: TalkBack skips it, and the last rows clear the zoom picker. */
+    fun cover(covered: Boolean, bottomPaddingPx: Int) {
+        val access = if (covered) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        if (importantForAccessibility != access) importantForAccessibility = access
+        if (recycler.paddingBottom != bottomPaddingPx) {
+            recycler.clipToPadding = false
+            recycler.setPadding(0, 0, 0, bottomPaddingPx)
+        }
+    }
+
+    fun topPhotoId(): Long? = photoIdAt(layoutManager.findFirstVisibleItemPosition())
+
+    /** The photo at [position], or the first one after it when that is a header. */
+    private fun photoIdAt(position: Int): Long? {
+        val list = adapter.currentList
+        if (position !in list.indices) return null
+        return (list[position] as? GridItem.Photo ?: list.getOrNull(position + 1) as? GridItem.Photo)?.entry?.fileId
+    }
+
+    fun show(items: List<GridItem>, newColumns: Int, scrollTo: GridScrollRequest? = null) {
         val grouping = groupingFor(newColumns)
         val columnsChanged = newColumns != columns
+        val request = scrollTo?.takeIf { it != handledScroll }
+        handledScroll = scrollTo
         val anchorId = if (columnsChanged && columns != 0) anchorStableId() else null
         if (columnsChanged) {
             columns = newColumns
@@ -275,11 +353,26 @@ internal class TimelineGridLayout(
         }
         adapter.submitList(items) {
             scrubber.years = yearFractions(items)
-            anchorId?.let { id ->
-                val position = items.indexOfFirst { it.stableId == id }
-                if (position >= 0) layoutManager.scrollToPositionWithOffset(position, height / ANCHOR_HEIGHT_DIVISOR)
+            if (request != null) {
+                scrollToPhoto(items, request)
+            } else {
+                anchorId?.let { scrollToPhoto(items, GridScrollRequest(it)) }
             }
         }
+    }
+
+    private fun scrollToPhoto(items: List<GridItem>, request: GridScrollRequest) {
+        val fileId = request.fileId
+        val position = items.indexOfFirst {
+            it is GridItem.Photo && (it.entry.fileId == fileId || fileId in it.entry.stackMembers)
+        }
+        if (position < 0) return
+        if (request.withHeader && items.getOrNull(position - 1) is GridItem.Header) {
+            layoutManager.scrollToPositionWithOffset(position - 1, 0)
+            return
+        }
+        val offset = request.offsetPx?.let { it - adapter.tileSizePx / 2 } ?: (height / ANCHOR_HEIGHT_DIVISOR)
+        layoutManager.scrollToPositionWithOffset(position, offset.coerceAtLeast(0))
     }
 
     private fun anchorStableId(): Long? {
