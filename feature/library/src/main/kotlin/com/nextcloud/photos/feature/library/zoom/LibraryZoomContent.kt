@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.feature.library.zoom
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -108,6 +109,9 @@ internal fun LibraryZoomContent(
     LaunchedEffect(level) { morph.show(level, reducedMotion, navigator.controller) }
     // During a change the level that is left is still shown, fading out (SPEC §6.4, as iOS §17.5).
     val outgoing = morph.settled?.takeIf { it != level }
+    // Back steps out: Days to Months, Months to Years. From Years and All Photos it leaves the screen as before.
+    val backTo = backLevel(level).takeIf { state.selection.isEmpty() }
+    BackHandler(enabled = backTo != null) { backTo?.let(navigator::pick) }
 
     Box(modifier.onPlaced { morph.space = it }) {
         grid(
@@ -436,3 +440,10 @@ private fun Modifier.pinch(
 
 private val PICKER_SPACE = 80.dp
 private val PICKER_MARGIN = 16.dp
+
+/** The level back goes to from [level], or null when back leaves the Library (SPEC §6.4). */
+internal fun backLevel(level: LibraryZoomLevel): LibraryZoomLevel? = when (level) {
+    LibraryZoomLevel.DAYS -> LibraryZoomLevel.MONTHS
+    LibraryZoomLevel.MONTHS -> LibraryZoomLevel.YEARS
+    LibraryZoomLevel.YEARS, LibraryZoomLevel.ALL -> null
+}
