@@ -165,6 +165,7 @@ private fun ViewerContent(
             image = image,
             viewModel = viewModel,
             onZoomChanged = { anyZoomed = it },
+            onClose = close,
             modifier = Modifier.viewerTransition(
                 transition = transition,
                 photoSize = { current?.let { item -> photoSize(item) } },
@@ -216,6 +217,7 @@ private fun ViewerPager(
     image: ViewerImage,
     viewModel: ViewerViewModel,
     onZoomChanged: (Boolean) -> Unit,
+    onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     HorizontalPager(
@@ -236,6 +238,7 @@ private fun ViewerPager(
                 viewModel = viewModel,
                 onTap = viewModel::toggleChrome,
                 onZoomChanged = { zoomed -> if (page == pager.currentPage) onZoomChanged(zoomed) },
+                onClose = onClose,
             )
         }
     }
@@ -467,6 +470,7 @@ private fun Page(
     viewModel: ViewerViewModel,
     onTap: () -> Unit,
     onZoomChanged: (Boolean) -> Unit,
+    onClose: () -> Unit,
 ) {
     val zoom = remember(item.fileId) { ZoomState() }
     LaunchedEffect(isCurrent) { if (!isCurrent) zoom.reset() }
@@ -507,7 +511,13 @@ private fun Page(
             image.Content(
                 item,
                 zoom.isZoomed,
-                Modifier.fillMaxSize().zoomable(zoom, onTap, onHold = live?.let { { held -> playingLive = held } }),
+                Modifier.fillMaxSize().zoomable(
+                    zoom,
+                    onTap,
+                    onHold = live?.let { { held -> playingLive = held } },
+                    // Pinching the photo smaller than the screen closes the viewer into its tile (SPEC §7.2).
+                    onPinchClose = onClose.takeIf { isCurrent },
+                ),
             )
             if (live != null) LivePhoto(live, viewModel, playingLive && isCurrent) { playingLive = it }
         }
