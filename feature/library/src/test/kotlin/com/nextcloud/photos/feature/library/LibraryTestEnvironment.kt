@@ -17,7 +17,9 @@ import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.library.LibraryDatabases
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.library.LibrarySync
+import com.nextcloud.photos.core.data.media.MediaProbes
 import com.nextcloud.photos.core.data.outbox.Outbox
+import com.nextcloud.photos.core.domain.media.ByteSource
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.PhotosConfig
@@ -29,6 +31,7 @@ import com.nextcloud.photos.core.testing.FakePhotoIndexService
 import io.mockk.mockk
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import java.nio.ByteBuffer
 import java.time.Clock
 
 /** The real index, sync engine and outbox of one account over a fake server and network, for ViewModel tests. */
@@ -53,8 +56,33 @@ class LibraryTestEnvironment {
     val sync = LibrarySync(databases, features, credentials, server, health, Clock.systemUTC())
     val outbox = Outbox(databases, credentials, FakeFileOperations(), { }, Clock.systemUTC())
 
+    /** File ids whose headers were read; every file is a 42-second MP4. */
+    val probed = mutableListOf<Long>()
+    val probes = MediaProbes(databases) { _, item ->
+        probed += item.fileId
+        MemoryByteSource(mp4(durationMs = 42_000))
+    }
+
     suspend fun signIn(): Account =
         accounts.add(NewAccount.Own("https://cloud.example.com", "alice", "Alice", OwnCredentials("alice", "pw")))
 
     suspend fun cleanUp(account: Account) = databases.cleanUp(account.id)
+}
+
+/** A file in memory. */
+class MemoryByteSource(private val bytes: ByteArray) : ByteSource {
+    override val size = bytes.size.toLong()
+
+    override suspend fun read(position: Long, length: Int): ByteArray {
+        val start = position.toInt().coerceAtMost(bytes.size)
+        return bytes.copyOfRange(start, minOf(bytes.size, start + length))
+    }
+}
+
+/** The smallest MP4 with a duration: ftyp and a movie header (time scale 1000). */
+fun mp4(durationMs: Int): ByteArray {
+    fun box(type: String, content: ByteArray) =
+        ByteBuffer.allocate(8 + content.size).putInt(8 + content.size).put(type.toByteArray()).put(content).array()
+    val mvhd = ByteBuffer.allocate(100).putInt(0).putInt(0).putInt(0).putInt(1000).putInt(durationMs).array()
+    return box("ftyp", "isom".toByteArray() + ByteArray(4)) + box("moov", box("mvhd", mvhd))
 }

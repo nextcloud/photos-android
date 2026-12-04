@@ -14,6 +14,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
+import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
@@ -62,6 +63,7 @@ class LibraryViewModelTest {
                     env.repository,
                     env.sync,
                     env.outbox,
+                    env.probes,
                     FakeSettingsRepository(),
                     SavedStateHandle(),
                     env.network,
@@ -76,6 +78,29 @@ class LibraryViewModelTest {
         while (true) {
             val state = awaitItem()
             if (predicate(state)) return state
+        }
+    }
+
+    @Test
+    fun tilesOnScreenGetTheirVideoDuration() = runTest {
+        env.server.put(
+            remotePhoto(1, path = "/Photos/VID_1.mp4", mimeType = "video/mp4"),
+            remotePhoto(2, path = "/Photos/PXL_20250101_120000000.MP.jpg"),
+            remotePhoto(3),
+        )
+        val viewModel = viewModel()
+        viewModel.state.test {
+            val photos = awaitUntil { it.content == LibraryContent.Photos && !it.sync.running }
+                .items.filterIsInstance<GridItem.Photo>()
+            photos.forEach { viewModel.tileProbes.shown(it.entry) }
+            val video = awaitUntil { state ->
+                state.items.filterIsInstance<GridItem.Photo>().any { it.entry.durationMs != null }
+            }.items.filterIsInstance<GridItem.Photo>().single { it.entry.fileId == 1L }
+            assertEquals(42_000L, video.entry.durationMs)
+            // Videos and photos named like motion photos are read, once; other photos are not.
+            photos.forEach { viewModel.tileProbes.shown(it.entry) }
+            assertEquals(listOf(1L, 2L), env.probed.sorted())
+            cancelAndIgnoreRemainingEvents()
         }
     }
 

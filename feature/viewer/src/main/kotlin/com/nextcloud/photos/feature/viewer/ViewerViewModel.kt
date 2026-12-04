@@ -13,11 +13,13 @@ import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
 import com.nextcloud.photos.core.data.exif.ExifRepository
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.media.AccountHttp
+import com.nextcloud.photos.core.data.media.MediaProbes
 import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.MediaItem
+import com.nextcloud.photos.core.model.MotionVideo
 import com.nextcloud.photos.core.model.PhotoExif
 import com.nextcloud.photos.core.model.TimelineFilter
 import dagger.assisted.Assisted
@@ -51,6 +53,9 @@ data class ViewerUiState(
     val online: Boolean = true,
 )
 
+/** Where the motion of a Live Photo or motion photo is: a whole video file, or [clip] of the photo itself. */
+data class LiveMotion(val url: String, val clip: MotionVideo?)
+
 /** The info pane's camera details while they load from the server. */
 sealed interface ExifState {
     data object Loading : ExifState
@@ -70,6 +75,7 @@ class ViewerViewModel @AssistedInject constructor(
     private val outbox: Outbox,
     private val http: AccountHttp,
     private val exifRepository: ExifRepository,
+    private val probes: MediaProbes,
     settings: SettingsRepository,
     network: NetworkMonitor,
 ) : ViewModel() {
@@ -120,11 +126,24 @@ class ViewerViewModel @AssistedInject constructor(
         return result.fold(onSuccess = { ExifState.Loaded(it) }, onFailure = { ExifState.Failed })
     }
 
-    /** The video half of a Live Photo, for playback on long press (SPEC §5.4). */
-    suspend fun livePhotoVideo(item: MediaItem): MediaItem? {
-        val peer = item.livePhotoPeer ?: return null
+    /**
+     * The motion of a photo, played on long press (SPEC §5.4): the video half of an iOS Live Photo, or the video
+     * embedded in an Android motion photo (found by reading the photo's header once; JPEG only).
+     */
+    suspend fun liveMotion(item: MediaItem): LiveMotion? {
         val account = account.first() ?: return null
-        return library.items(account.id, listOf(peer)).firstOrNull()
+        val peer = item.livePhotoPeer
+        return if (peer != null) {
+            library.items(account.id, listOf(peer)).firstOrNull()
+                ?.let { video -> LiveMotion(http.davUrl(account, video.path), clip = null) }
+        } else {
+            probes.motionVideo(account, item)?.let { clip -> LiveMotion(http.davUrl(account, item.path), clip) }
+        }
+    }
+
+    /** The player knows the duration: keep it for the grid's badge when the header could not tell (iOS §5.5.3). */
+    fun recordDuration(item: MediaItem, durationMs: Long) {
+        viewModelScope.launch { account.first()?.let { probes.recordDuration(it, item, durationMs) } }
     }
 
     fun toggleChrome() = ui.value.let { ui.value = it.copy(chromeVisible = !it.chromeVisible) }

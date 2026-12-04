@@ -50,6 +50,9 @@ class LibraryScreenshotTest {
             blurHash = null,
             // Every eighth photo is a stack of three copies (TL-6 badge).
             stackMembers = if (i % 8 == 1) listOf(1000L + i, 2000L + i) else emptyList(),
+            // Video durations once read (§6.4): 0:42, 1:05:03, and one still unknown; one Android motion photo.
+            durationMs = DURATIONS[i],
+            isMotionPhoto = i == 6,
         )
     }
     private val items = TimelineSections.flatten(TimelineSections.group(entries, Grouping.DAY, ZoneOffset.UTC))
@@ -58,6 +61,10 @@ class LibraryScreenshotTest {
 
     @Test
     fun grid() = capture(LibraryUiState(items = items, loaded = true, sync = synced))
+
+    /** At nine columns the tiles are too small for the duration; the camera glyph stays (as iOS §17.2). */
+    @Test
+    fun gridNineColumns() = capture(LibraryUiState(items = items, loaded = true, sync = synced, columns = 9))
 
     @Test
     fun selection() = capture(LibraryUiState(items = items, loaded = true, selection = setOf(100L, 99L, 98L)))
@@ -159,5 +166,9 @@ class LibraryScreenshotTest {
                 onBack = fixedFilter?.let { {} },
             )
         }
+    }
+
+    private companion object {
+        val DURATIONS = mapOf(3 to 42_000L, 10 to 3_903_000L)
     }
 }

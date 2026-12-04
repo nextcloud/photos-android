@@ -6,6 +6,9 @@
  */
 package com.nextcloud.photos.feature.library
 
+import android.icu.text.MeasureFormat
+import android.icu.util.Measure
+import android.icu.util.MeasureUnit
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -84,6 +87,7 @@ import com.nextcloud.photos.core.ui.rememberMediaActions
 import com.nextcloud.photos.feature.library.grid.GridZoom
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import com.nextcloud.photos.feature.library.grid.TimelineGrid
+import com.nextcloud.photos.feature.library.grid.alsoOnBind
 import com.nextcloud.photos.feature.library.grid.rememberHeaderLabels
 import com.nextcloud.photos.feature.library.zoom.LibraryZoomContent
 import kotlinx.coroutines.launch
@@ -91,6 +95,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 
 /**
  * The Library tab (SPEC §6.1, §7.1).
@@ -114,9 +119,11 @@ fun LibraryRoute(
     val media = rememberMediaActions(onMessage = { scope.launch { snackbar.showSnackbar(it) } })
     // A collection such as Favourites: the library with a fixed filter (SPEC §6.1 Collections).
     LaunchedEffect(fixedFilter) { fixedFilter?.let(viewModel::setFilter) }
+    // Tiles on screen get their video duration and motion photo badge (SPEC §6.4).
+    val tiles = remember(images, viewModel) { images.alsoOnBind(viewModel.tileProbes::shown) }
     LibraryScreen(
         state = state,
-        images = images,
+        images = tiles,
         onFilter = viewModel::setFilter,
         onColumns = viewModel::setColumns,
         onRefresh = viewModel::refresh,
@@ -353,7 +360,7 @@ private fun DeleteStacksDialog(actions: SelectionActions, onDismiss: () -> Unit)
     )
 }
 
-/** TalkBack label of a tile: "Photo, 3 March 2026, favourite" (SPEC §6.5). */
+/** TalkBack label of a tile: "Photo, 3 March 2026, favourite", "Video, 1 minute, 5 seconds, …" (SPEC §6.5). */
 internal fun describe(
     photo: GridItem.Photo,
     resources: android.content.res.Resources,
@@ -361,14 +368,36 @@ internal fun describe(
 ): String {
     val entry = photo.entry
     val date = dates.format(Instant.ofEpochSecond(entry.captureTime).atZone(ZoneId.systemDefault()))
-    val kind = when {
-        entry.kind == MediaKind.VIDEO -> R.string.library_tile_video
-        entry.isLivePhoto -> R.string.library_tile_live
-        else -> R.string.library_tile_photo
+    val duration = entry.durationMs?.takeIf { entry.kind == MediaKind.VIDEO }
+    val text = when {
+        duration != null -> resources.getString(R.string.library_tile_video_duration, spokenDuration(duration), date)
+        entry.kind == MediaKind.VIDEO -> resources.getString(R.string.library_tile_video, date)
+        entry.isLivePhoto || entry.isMotionPhoto -> resources.getString(R.string.library_tile_live, date)
+        else -> resources.getString(R.string.library_tile_photo, date)
     }
-    val text = resources.getString(kind, date)
     return if (entry.favorite) text + ", " + resources.getString(R.string.library_tile_favorite) else text
 }
+
+/** "1 minute, 5 seconds" in the device's language. */
+@Suppress("SpreadOperator") // at most three measures
+private fun spokenDuration(millis: Long): String {
+    val total = (millis + HALF_SECOND_MS) / SECOND_MS
+    val hours = total / SECONDS_PER_HOUR
+    val minutes = total % SECONDS_PER_HOUR / SECONDS_PER_MINUTE
+    val seconds = total % SECONDS_PER_MINUTE
+    val measures = buildList {
+        if (hours > 0) add(Measure(hours, MeasureUnit.HOUR))
+        if (minutes > 0) add(Measure(minutes, MeasureUnit.MINUTE))
+        if (seconds > 0 || isEmpty()) add(Measure(seconds, MeasureUnit.SECOND))
+    }
+    return MeasureFormat.getInstance(Locale.getDefault(), MeasureFormat.FormatWidth.WIDE)
+        .formatMeasures(*measures.toTypedArray())
+}
+
+private const val SECOND_MS = 1000L
+private const val HALF_SECOND_MS = 500L
+private const val SECONDS_PER_MINUTE = 60L
+private const val SECONDS_PER_HOUR = 3600L
 
 @Composable
 private fun SyncLine(sync: SyncStatus, online: Boolean) {

@@ -87,5 +87,7 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
         blurHash = blurHash,
         path = path,
         hasPreview = hasPreview,
+        durationMs = durationMs,
+        isMotionPhoto = motionLength != null,
     )
 }

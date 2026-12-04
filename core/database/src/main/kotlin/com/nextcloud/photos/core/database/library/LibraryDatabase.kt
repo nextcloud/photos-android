@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.core.database.library
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverter
@@ -13,13 +14,23 @@ import androidx.room.TypeConverters
 
 /** One per account (SPEC §4.3): files/accounts/<id>/library.db. */
 @Database(
-    entities = [MediaEntity::class, MediaFtsEntity::class, SyncStateEntity::class, OutboxEntity::class],
-    version = 1,
+    entities = [
+        MediaEntity::class,
+        MediaFtsEntity::class,
+        SyncStateEntity::class,
+        OutboxEntity::class,
+        MediaProbeEntity::class,
+    ],
+    version = 2,
     exportSchema = true,
+    // 2: media_probe (video durations, motion photos)
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @TypeConverters(LibraryConverters::class)
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun mediaDao(): MediaDao
+
+    abstract fun mediaProbeDao(): MediaProbeDao
 
     abstract fun syncStateDao(): SyncStateDao
 

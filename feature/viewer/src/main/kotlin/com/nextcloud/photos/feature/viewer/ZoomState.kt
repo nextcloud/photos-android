@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Zoom and pan of one viewer page (VW-1). */
 @Stable
@@ -73,13 +74,27 @@ class ZoomState {
 }
 
 /**
- * Pinch, pan and double-tap zoom. While not zoomed, single-finger drags are left to the pager (and swipe down to
- * close);
- * while zoomed, they pan the photo.
+ * Pinch, pan and double-tap zoom; [onHold] is told when a long press starts and ends. While not zoomed, single-finger
+ * drags are left to the pager (and swipe down to close); while zoomed, they pan the photo.
  */
-fun Modifier.zoomable(state: ZoomState, onTap: () -> Unit): Modifier = this
-    .pointerInput(state) {
-        detectTapGestures(onTap = { onTap() }, onDoubleTap = { state.toggle(it) })
+fun Modifier.zoomable(state: ZoomState, onTap: () -> Unit, onHold: ((Boolean) -> Unit)? = null): Modifier = this
+    .pointerInput(state, onHold != null) {
+        detectTapGestures(
+            onTap = { onTap() },
+            onDoubleTap = { state.toggle(it) },
+            // With a Live Photo a long press is the hold below, not also a tap when released.
+            onLongPress = onHold?.let { { _: Offset -> } },
+            onPress = {
+                // Holding a Live Photo or motion photo plays its motion until released (SPEC §5.4).
+                val hold = onHold ?: return@detectTapGestures
+                val released = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { tryAwaitRelease() }
+                if (released == null && !state.isZoomed) {
+                    hold(true)
+                    tryAwaitRelease()
+                    hold(false)
+                }
+            },
+        )
     }
     .pointerInput(state) {
         awaitEachGesture {

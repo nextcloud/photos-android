@@ -24,9 +24,9 @@ import com.nextcloud.photos.feature.library.R
 data class GridColors(val placeholder: Int, val headerText: Int, val background: Int, val selection: Int)
 
 /**
- * A square tile: the photo plus badges for video, Live/motion photo and favourite (SPEC §6.4). With a mouse it lifts
- * under the pointer and shows its check, which selects it (SPEC §6.6, as iOS `GridHoverLift`); the keyboard cursor is
- * a ring around it.
+ * A square tile: the photo plus badges for video (with its duration), Live/motion photo and favourite (SPEC §6.4).
+ * With a mouse it lifts under the pointer and shows its check, which selects it (SPEC §6.6, as iOS `GridHoverLift`);
+ * the keyboard cursor is a ring around it.
  */
 @SuppressLint("ViewConstructor")
 class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
@@ -65,7 +65,37 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
             field = value
             foreground = if (value) cursorRing else null
         }
-    private val kindBadge = badge(Gravity.BOTTOM or Gravity.START)
+    private val kindIcon = ImageView(context).apply {
+        layoutParams = LinearLayout.LayoutParams(dp(BADGE_DP), dp(BADGE_DP))
+        setColorFilter(Color.WHITE)
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    private val durationText = TextView(context).apply {
+        setTextColor(Color.WHITE)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, DURATION_SP)
+        paint.isFakeBoldText = true
+        includeFontPadding = false
+        setPadding(dp(DURATION_GAP_DP), 0, 0, 0)
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    /** Video: camera glyph and duration on a dark capsule (as iOS §17.2); Live/motion photo: the glyph alone. */
+    private val kindBadge = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        layoutParams =
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START)
+                .apply { setMargins(dp(BADGE_MARGIN_DP), 0, dp(BADGE_MARGIN_DP), dp(BADGE_MARGIN_DP)) }
+        elevation = dp(1).toFloat()
+        addView(kindIcon)
+        addView(durationText)
+        visibility = GONE
+    }
+    private val capsule = GradientDrawable().apply {
+        cornerRadius = dp(CAPSULE_RADIUS_DP).toFloat()
+        setColor(CAPSULE_COLOR)
+    }
+    private var duration: String? = null
 
     /** Number of copies in a stack (TL-6). */
     private val stackBadge = TextView(context).apply {
@@ -126,12 +156,30 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         check.visibility = if (selectionMode) VISIBLE else GONE
     }
 
-    fun bindBadges(video: Boolean, live: Boolean, favorite: Boolean, stackSize: Int = 1) {
+    /** @param duration the video's duration as text ("0:42"), null while unknown or for photos */
+    fun bindBadges(video: Boolean, live: Boolean, favorite: Boolean, stackSize: Int = 1, duration: String? = null) {
         stackBadge.visibility = if (stackSize > 1) VISIBLE else GONE
         stackBadge.text = stackSize.toString()
         kindBadge.visibility = if (video || live) VISIBLE else GONE
-        kindBadge.setImageResource(if (video) R.drawable.ic_tile_video else R.drawable.ic_tile_live)
+        kindIcon.setImageResource(if (video) R.drawable.ic_tile_video else R.drawable.ic_tile_live)
+        this.duration = duration?.takeIf { video }
+        showDuration()
         favoriteBadge.visibility = if (favorite) VISIBLE else GONE
+    }
+
+    /** The duration only fits on tiles of at least 64 dp; smaller ones keep the glyph (as iOS §17.2). */
+    private fun showDuration() {
+        val text = duration?.takeIf { width == 0 || width >= dp(DURATION_MIN_TILE_DP) }
+        durationText.text = text
+        durationText.visibility = if (text != null) VISIBLE else GONE
+        kindBadge.background = if (text != null) capsule else null
+        val padding = if (text != null) dp(CAPSULE_PADDING_DP) else 0
+        kindBadge.setPadding(padding, padding / 2, padding + padding / 2, padding / 2)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (duration != null) post { showDuration() }
     }
 
     private fun badge(gravity: Int) = ImageView(context).apply {
@@ -155,6 +203,12 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
 
     private companion object {
         const val BADGE_DP = 16
+        const val DURATION_SP = 11f
+        const val DURATION_GAP_DP = 3
+        const val DURATION_MIN_TILE_DP = 64
+        const val CAPSULE_RADIUS_DP = 10
+        const val CAPSULE_PADDING_DP = 4
+        const val CAPSULE_COLOR = 0x73000000
         const val STACK_SP = 12f
         const val STACK_SHADOW_RADIUS = 4f
         const val CHECK_DP = 22

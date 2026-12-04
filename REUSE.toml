@@ -22,3 +22,9 @@ path = ["core/network/src/test/resources/fixtures/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Nextcloud GmbH and Nextcloud contributors"
 SPDX-License-Identifier = "MIT"
+
+[[annotations]]
+path = ["**/src/test/resources/fixtures/media/**", "core/network/src/test/resources/media/**", "app/src/androidTest/assets/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Nextcloud GmbH and Nextcloud contributors"
+SPDX-License-Identifier = "AGPL-3.0-or-later"

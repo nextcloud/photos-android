@@ -11,6 +11,7 @@ plugins {
 
 dependencies {
     api(projects.core.model)
+    api(projects.core.domain)
     implementation(projects.core.logging)
     // Only this module talks to android-library; the rest of the app uses its wrappers (SPEC §4.1).
     implementation(libs.nextcloud.android.library) {
