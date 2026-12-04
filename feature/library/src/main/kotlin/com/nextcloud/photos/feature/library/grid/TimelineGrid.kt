@@ -515,7 +515,6 @@ internal class TimelineGridLayout(
     }
 
     fun show(items: List<GridItem>, newColumns: Int, scrollTo: GridScrollRequest? = null) {
-        val grouping = groupingFor(newColumns)
         val columnsChanged = newColumns != columns
         val request = scrollTo?.takeIf { it != handledScroll }
         handledScroll = scrollTo
@@ -523,7 +522,6 @@ internal class TimelineGridLayout(
         if (columnsChanged) {
             columns = newColumns
             layoutManager.spanCount = newColumns
-            adapter.grouping = grouping
             adapter.tileSizePx =
                 if (width > 0) width / newColumns else resources.displayMetrics.widthPixels / newColumns
         }

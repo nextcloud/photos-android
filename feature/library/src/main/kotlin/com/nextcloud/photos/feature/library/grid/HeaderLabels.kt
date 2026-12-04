@@ -30,6 +30,19 @@ class HeaderLabels(private val today: () -> LocalDate, private val locale: Local
         Grouping.DAY -> day(checkNotNull(section.day))
     }
 
+    /**
+     * The header of [section] as it was grouped. Not from the column count: right after a pinch across 5 ↔ 6 columns
+     * the list of the other grouping still shows for a moment, and a month has no day to name.
+     */
+    fun label(section: TimelineSection): String = label(
+        section,
+        when {
+            section.day != null -> Grouping.DAY
+            section.month != null -> Grouping.MONTH
+            else -> Grouping.YEAR
+        },
+    )
+
     /** "June 2025". */
     fun month(value: YearMonth): String = month.format(value).replaceFirstChar { it.titlecase(locale) }
 

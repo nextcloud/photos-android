@@ -76,7 +76,6 @@ internal fun LazyTimelineGrid(
     zoom: GridZoom = GridZoom(),
 ) {
     val labels = rememberHeaderLabels()
-    val grouping = groupingFor(columns)
     val state = rememberLazyGridState()
     val anchor = remember { PinchAnchor() }
     val view = LocalView.current
@@ -126,7 +125,7 @@ internal fun LazyTimelineGrid(
                 contentType = { if (items[it] is GridItem.Header) HEADER else TILE },
             ) { index ->
                 when (val item = items[index]) {
-                    is GridItem.Header -> LazyHeader(labels.label(item.section, grouping))
+                    is GridItem.Header -> LazyHeader(labels.label(item.section))
                     is GridItem.Photo -> LazyTile(item, tileSizePx, tiles, placeholder, describe, onPhotoClick)
                 }
             }

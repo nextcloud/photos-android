@@ -14,7 +14,6 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.nextcloud.photos.core.domain.media.DurationText
 import com.nextcloud.photos.core.domain.timeline.GridItem
-import com.nextcloud.photos.core.domain.timeline.Grouping
 import com.nextcloud.photos.core.model.MediaKind
 import java.util.concurrent.Executors
 
@@ -45,8 +44,6 @@ class TimelineAdapter(
             field = value
             notifyDataSetChanged()
         }
-
-    var grouping: Grouping = Grouping.DAY
     var tileSizePx: Int = 0
 
     /** Selected file ids; non-empty means selection mode. */
@@ -131,7 +128,7 @@ class TimelineAdapter(
         when (val item = getItem(position)) {
             is GridItem.Header -> {
                 val view = (holder as HeaderHolder).view
-                view.title.text = labels.label(item.section, grouping)
+                view.title.text = labels.label(item.section)
                 view.setOnClickListener { onHeaderClick(item) }
                 view.isClickable = selectionMode
             }
