@@ -29,6 +29,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -100,6 +101,23 @@ class LibraryViewModelTest {
             // Videos and photos named like motion photos are read, once; other photos are not.
             photos.forEach { viewModel.tileProbes.shown(it.entry) }
             assertEquals(listOf(1L, 2L), env.probed.sorted())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun columnChangesWithinTheSameGroupingKeepTheTimeline() = runTest {
+        env.server.put(remotePhoto(1), remotePhoto(2), remotePhoto(3))
+        val viewModel = viewModel()
+        viewModel.state.test {
+            val before = awaitUntil { it.content == LibraryContent.Photos && !it.sync.running }.items
+            // 3 to 5 columns show days: the same list, not rebuilt.
+            viewModel.setColumns(3)
+            assertSame(before, awaitUntil { it.columns == 3 }.items)
+            // 6 columns and more show months.
+            viewModel.setColumns(6)
+            val months = awaitUntil { it.columns == 6 && it.items !== before }.items
+            assertEquals(1, months.count { it is GridItem.Header })
             cancelAndIgnoreRemainingEvents()
         }
     }

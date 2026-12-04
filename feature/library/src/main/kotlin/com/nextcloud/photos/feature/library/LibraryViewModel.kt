@@ -20,6 +20,7 @@ import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.domain.timeline.GridItem
+import com.nextcloud.photos.core.domain.timeline.Grouping
 import com.nextcloud.photos.core.domain.timeline.TimelineSections
 import com.nextcloud.photos.core.domain.zoom.LibrarySummary
 import com.nextcloud.photos.core.model.Account
@@ -175,18 +176,19 @@ class LibraryViewModel @Inject constructor(
     private val zoom = combine(storedZoom, chosenZoom) { stored, chosen -> chosen ?: stored }.distinctUntilChanged()
 
     private val items = combine(account, filter, columns, stackSimilar) { account, filter, columns, stack ->
-        Query(account, filter, columns, stack)
+        Query(account, filter, groupingFor(columns), stack)
     }
+        // Most column changes keep the grouping (days or months): the timeline stays as it is.
+        .distinctUntilChanged()
         .flatMapLatest { query ->
             val account = query.account
-            val columns = query.columns
             if (account == null) {
                 flowOf(null)
             } else {
                 library.timeline(account.id, query.filter, query.stack).map { entries ->
                     val zone = ZoneId.systemDefault()
                     Timeline(
-                        items = TimelineSections.flatten(TimelineSections.group(entries, groupingFor(columns), zone)),
+                        items = TimelineSections.flatten(TimelineSections.group(entries, query.grouping, zone)),
                         summary = LibrarySummary(entries, zone),
                     )
                 }
@@ -317,7 +319,12 @@ class LibraryViewModel @Inject constructor(
 
     private class Timeline(val items: List<GridItem>, val summary: LibrarySummary)
 
-    private data class Query(val account: Account?, val filter: TimelineFilter, val columns: Int, val stack: Boolean)
+    private data class Query(
+        val account: Account?,
+        val filter: TimelineFilter,
+        val grouping: Grouping,
+        val stack: Boolean,
+    )
 
     private companion object {
         const val KEY_FILTER = "filter"
