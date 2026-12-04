@@ -9,6 +9,7 @@ package com.nextcloud.photos.benchmark
 import android.content.Intent
 import android.graphics.Point
 import android.os.SystemClock
+import android.util.Log
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -18,6 +19,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.UiSelector
 import androidx.test.uiautomator.Until
+import java.io.ByteArrayOutputStream
 import java.util.regex.Pattern
 
 /** The app under test: the qa flavor's benchmark build type (BuildConfig of this module, per flavor). */
@@ -51,6 +53,8 @@ val GRID: BySelector = By.res(Pattern.compile(GRID_ID))
 /** Writing 100 000 photos takes minutes on an emulator. */
 private const val SEED_TIMEOUT_MS = 900_000L
 private const val GRID_TIMEOUT_MS = 30_000L
+private const val RETRY_MS = 60_000L
+private const val TAG = "PhotosBenchmark"
 private const val SETTLE_MS = 600L
 private const val PINCH_STEPS = 40
 
@@ -66,11 +70,14 @@ fun demoIntent(items: Int, grid: Grid = Grid.RECYCLER_VIEW): Intent = Intent(Int
  */
 fun prepareLibrary(items: Int) {
     val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-    val grid = Grid.RECYCLER_VIEW.extra
-    device.executeShellCommand(
-        "am start -W -n $TARGET_PACKAGE/$MAIN_ACTIVITY --ei $EXTRA_ITEMS $items --es $EXTRA_GRID $grid",
-    )
-    check(device.wait(Until.hasObject(GRID), SEED_TIMEOUT_MS)) { "The demo library did not show" }
+    val extras = "--ei $EXTRA_ITEMS $items --es $EXTRA_GRID ${Grid.RECYCLER_VIEW.extra}"
+    val deadline = SystemClock.uptimeMillis() + SEED_TIMEOUT_MS
+    device.executeShellCommand("am start -W -n $TARGET_PACKAGE/$MAIN_ACTIVITY $extras")
+    while (!device.wait(Until.hasObject(GRID), RETRY_MS)) {
+        if (SystemClock.uptimeMillis() > deadline) failWithScreen(device, "The demo library did not show")
+        // Back to the app, for example after a system dialog; the app writes the library only once.
+        device.executeShellCommand("am start -W -n $TARGET_PACKAGE/$MAIN_ACTIVITY $extras")
+    }
     device.findObject(By.text("All Photos"))?.click()
     device.executeShellCommand("am force-stop $TARGET_PACKAGE")
 }
@@ -82,7 +89,7 @@ fun MacrobenchmarkScope.openLibrary(items: Int, grid: Grid = Grid.RECYCLER_VIEW)
 }
 
 fun MacrobenchmarkScope.waitForGrid(): UiObject2 {
-    check(device.wait(Until.hasObject(GRID), GRID_TIMEOUT_MS)) { "No photo grid" }
+    if (!device.wait(Until.hasObject(GRID), GRID_TIMEOUT_MS)) failWithScreen(device, "No photo grid")
     device.findObject(By.text("All Photos"))?.let {
         it.click()
         device.waitForIdle()
@@ -91,6 +98,13 @@ fun MacrobenchmarkScope.waitForGrid(): UiObject2 {
 }
 
 private const val GESTURE_MARGIN_DIVISOR = 5
+
+/** Fails with what is on screen in the log, for runs on CI. */
+private fun failWithScreen(device: UiDevice, message: String): Nothing {
+    val screen = ByteArrayOutputStream().also { device.dumpWindowHierarchy(it) }.toString()
+    Log.e(TAG, "$message; on screen:\n$screen")
+    error(message)
+}
 
 /** Flings the grid and lets it come to rest. */
 fun MacrobenchmarkScope.fling(grid: UiObject2, direction: Direction) {

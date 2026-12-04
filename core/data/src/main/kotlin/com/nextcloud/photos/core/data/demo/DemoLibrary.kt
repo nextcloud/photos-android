@@ -17,6 +17,8 @@ import com.nextcloud.photos.core.model.DEMO_SERVER_URL
 import com.nextcloud.photos.core.model.isDemo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,7 +33,7 @@ class DemoLibrary @Inject constructor(
     private val databases: LibraryDatabases,
 ) {
     /** Makes the demo account current with exactly [count] photos; writes the index only when the count differs. */
-    suspend fun open(count: Int): Account {
+    suspend fun open(count: Int): Account = mutex.withLock {
         val account = accounts.accounts.first().firstOrNull { it.isDemo }
             ?.also { accounts.setCurrent(it.id) }
             ?: accounts.add(
@@ -50,8 +52,11 @@ class DemoLibrary @Inject constructor(
                 DemoItems.generate(count).chunked(BATCH).forEach { db.mediaDao().upsert(it) }
             }
         }
-        return account
+        account
     }
+
+    /** One launch at a time: a second launch while the index is written waits for it. */
+    private val mutex = Mutex()
 
     private companion object {
         const val TAG = "DemoLibrary"
