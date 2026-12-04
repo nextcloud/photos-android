@@ -42,4 +42,17 @@ class ZoomStateTest {
         // At 2x the photo can move by half its size in each direction.
         assertEquals(Offset(500f, -1000f), zoom.offset)
     }
+
+    @Test
+    fun aPinchInFromTheScreensSizeShrinksThePhotoCentredAndClosesBelowTheThreshold() {
+        val zoom = state()
+        zoom.transform(zoom = 0.9f, pan = Offset(300f, 300f), centroid = Offset(100f, 100f), canShrink = true)
+        assertTrue(zoom.isShrunk)
+        assertFalse("90 % springs back", zoom.closes)
+        assertEquals(Offset.Zero, zoom.offset)
+        zoom.transform(zoom = 0.8f, pan = Offset.Zero, centroid = Offset(500f, 1000f), canShrink = true)
+        assertTrue("72 % closes the viewer", zoom.closes)
+        zoom.transform(zoom = 0.01f, pan = Offset.Zero, centroid = Offset(500f, 1000f), canShrink = true)
+        assertEquals(0.4f, zoom.scale)
+    }
 }
