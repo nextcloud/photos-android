@@ -7,28 +7,43 @@
 package com.nextcloud.photos
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
+import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
+import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
+import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.ui.LocalTileLocators
+import com.nextcloud.photos.core.ui.TileLocators
 import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.search.SearchRoute
 import com.nextcloud.photos.feature.settings.LicensesScreen
+import com.nextcloud.photos.home.CollectionsPane
 import com.nextcloud.photos.home.CollectionsScreen
 import com.nextcloud.photos.home.HomeScreen
 import com.nextcloud.photos.home.MainTab
@@ -37,14 +52,17 @@ import com.nextcloud.photos.images.rememberTileImageLoader
 import com.nextcloud.photos.images.rememberViewerImage
 import com.nextcloud.photos.navigation.AboutRoute
 import com.nextcloud.photos.navigation.AccountsRoute
-import com.nextcloud.photos.navigation.CollectionRoute
+import com.nextcloud.photos.navigation.FullScreenOverlaySceneStrategy
 import com.nextcloud.photos.navigation.HomeRoute
 import com.nextcloud.photos.navigation.LicensesRoute
 import com.nextcloud.photos.navigation.LoginRoute
+import com.nextcloud.photos.navigation.Route
 import com.nextcloud.photos.navigation.ServerInfoRoute
 import com.nextcloud.photos.navigation.SettingsRoute
 import com.nextcloud.photos.navigation.TimelineFoldersRoute
 import com.nextcloud.photos.navigation.ViewerRoute
+import com.nextcloud.photos.navigation.coveredByOverlayDecorator
+import com.nextcloud.photos.navigation.openDetail
 import com.nextcloud.photos.feature.login.LoginRoute as LoginScreen
 import com.nextcloud.photos.feature.settings.AboutRoute as AboutScreenRoute
 import com.nextcloud.photos.feature.settings.AccountsRoute as AccountsScreenRoute
@@ -101,6 +119,7 @@ fun PhotosApp(
     }
 }
 
+@OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 private fun SignedInApp(
     state: AppUiState.SignedIn,
@@ -119,91 +138,123 @@ private fun SignedInApp(
             onLoginLinkConsumed()
         }
     }
-    NavDisplay(
-        backStack = backStack,
-        onBack = { backStack.removeLastOrNull() },
-        entryDecorators = listOf(
-            rememberSaveableStateHolderNavEntryDecorator(),
-            rememberViewModelStoreNavEntryDecorator(),
-        ),
-        entryProvider = entryProvider {
-            entry<HomeRoute> {
-                HomeScreen(
-                    current = state.current,
-                    accounts = state.accounts,
-                    needsLogin = state.needsLogin,
-                    onSwitchAccount = onSwitchAccount,
-                    onAddAccount = { backStack.add(LoginRoute()) },
-                    onRemoveAccount = onRemoveAccount,
-                    onOpenSettings = { backStack.add(SettingsRoute) },
-                    onManageAccounts = { backStack.add(AccountsRoute) },
-                ) { actions ->
-                    MainTabs { tab ->
-                        when (tab) {
-                            MainTab.LIBRARY -> LibraryRoute(
-                                images = tileImages,
-                                onOpenPhoto = { backStack.add(ViewerRoute(it)) },
-                                actions = actions,
-                                onLogIn = { backStack.add(LoginRoute()) },
-                            )
+    // The viewer is drawn over the screen it was opened from (SPEC §6.2); settings are list-detail (§6.1).
+    val overlayShown = remember { derivedStateOf { backStack.lastOrNull() is ViewerRoute } }
+    val listDetail = rememberListDetailSceneStrategy<NavKey>(
+        // Back closes the detail next to the list, as on a phone.
+        backNavigationBehavior = BackNavigationBehavior.PopLatest,
+    )
+    val openSettingsDetail: (Route) -> Unit = { route -> backStack.openDetail(route) { it is SettingsRoute } }
+    val tabStates = rememberSaveableStateHolder()
+    CompositionLocalProvider(LocalTileLocators provides remember { TileLocators() }) {
+        NavDisplay(
+            backStack = backStack,
+            onBack = { backStack.removeLastOrNull() },
+            sceneStrategies = listOf(FullScreenOverlaySceneStrategy(), listDetail),
+            entryDecorators = listOf(
+                rememberSaveableStateHolderNavEntryDecorator(),
+                rememberViewModelStoreNavEntryDecorator(),
+                coveredByOverlayDecorator(overlayShown),
+            ),
+            entryProvider = entryProvider {
+                entry<HomeRoute> {
+                    HomeScreen(
+                        current = state.current,
+                        accounts = state.accounts,
+                        needsLogin = state.needsLogin,
+                        onSwitchAccount = onSwitchAccount,
+                        onAddAccount = { backStack.add(LoginRoute()) },
+                        onRemoveAccount = onRemoveAccount,
+                        onOpenSettings = { backStack.add(SettingsRoute) },
+                        onManageAccounts = { backStack.add(AccountsRoute) },
+                    ) { actions ->
+                        MainTabs { tab ->
+                            // Each tab keeps its state (scroll position, open collection) while another one shows.
+                            tabStates.SaveableStateProvider(tab.name) {
+                                when (tab) {
+                                    MainTab.LIBRARY -> LibraryRoute(
+                                        images = tileImages,
+                                        onOpenPhoto = { backStack.add(ViewerRoute(it)) },
+                                        actions = actions,
+                                        onLogIn = { backStack.add(LoginRoute()) },
+                                    )
 
-                            MainTab.COLLECTIONS -> CollectionsScreen(
-                                onOpen = { backStack.add(CollectionRoute(it)) },
-                                online = state.online,
-                                actions = actions,
-                            )
+                                    MainTab.COLLECTIONS -> CollectionsPane(
+                                        list = { selected, onOpen ->
+                                            CollectionsScreen(
+                                                onOpen = onOpen,
+                                                online = state.online,
+                                                actions = actions,
+                                                selected = selected,
+                                            )
+                                        },
+                                        detail = { filter, onBack ->
+                                            LibraryRoute(
+                                                images = tileImages,
+                                                onOpenPhoto = { backStack.add(ViewerRoute(it)) },
+                                                fixedFilter = filter,
+                                                onBack = onBack,
+                                                onLogIn = { backStack.add(LoginRoute()) },
+                                            )
+                                        },
+                                    )
 
-                            MainTab.SEARCH -> SearchRoute(images = tileImages, onOpenPhoto = {
-                                backStack.add(ViewerRoute(it))
-                            })
+                                    MainTab.SEARCH -> SearchRoute(images = tileImages, onOpenPhoto = {
+                                        backStack.add(ViewerRoute(it))
+                                    })
+                                }
+                            }
                         }
                     }
                 }
-            }
-            entry<CollectionRoute> { route ->
-                LibraryRoute(
-                    images = tileImages,
-                    onOpenPhoto = { backStack.add(ViewerRoute(it)) },
-                    fixedFilter = route.filter,
-                    onBack = { backStack.removeLastOrNull() },
-                    onLogIn = { backStack.add(LoginRoute()) },
-                )
-            }
-            entry<ViewerRoute> { route ->
-                ViewerScreenRoute(fileId = route.fileId, image = viewerImage, onClose = {
-                    backStack.removeLastOrNull()
-                })
-            }
-            entry<SettingsRoute> {
-                SettingsScreenRoute(
-                    onBack = { backStack.removeLastOrNull() },
-                    onOpenAccounts = { backStack.add(AccountsRoute) },
-                    onOpenServerInfo = { backStack.add(ServerInfoRoute) },
-                    onOpenAbout = { backStack.add(AboutRoute) },
-                    onOpenTimelineFolders = { backStack.add(TimelineFoldersRoute) },
-                )
-            }
-            entry<TimelineFoldersRoute> { TimelineFoldersScreenRoute(onBack = { backStack.removeLastOrNull() }) }
-            entry<AccountsRoute> {
-                AccountsScreenRoute(onBack = {
-                    backStack.removeLastOrNull()
-                }, onAddAccount = { backStack.add(LoginRoute()) })
-            }
-            entry<ServerInfoRoute> { ServerInfoScreenRoute(onBack = { backStack.removeLastOrNull() }) }
-            entry<AboutRoute> {
-                AboutScreenRoute(onBack = {
-                    backStack.removeLastOrNull()
-                }, onOpenLicenses = { backStack.add(LicensesRoute) })
-            }
-            entry<LicensesRoute> {
-                LicensesScreen(librariesResource = R.raw.aboutlibraries, onBack = { backStack.removeLastOrNull() })
-            }
-            entry<LoginRoute> { route ->
-                LoginScreen(
-                    onSignedIn = { backStack.removeLastOrNull() },
-                    loginLink = route.loginLink,
-                )
-            }
-        },
-    )
+                entry<ViewerRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
+                    ViewerScreenRoute(fileId = route.fileId, image = viewerImage, onClose = {
+                        backStack.removeLastOrNull()
+                    })
+                }
+                entry<SettingsRoute>(
+                    metadata = ListDetailSceneStrategy.listPane(detailPlaceholder = { SettingsPlaceholder() }),
+                ) {
+                    SettingsScreenRoute(
+                        onBack = { backStack.removeLastOrNull() },
+                        onOpenAccounts = { openSettingsDetail(AccountsRoute) },
+                        onOpenServerInfo = { openSettingsDetail(ServerInfoRoute) },
+                        onOpenAbout = { openSettingsDetail(AboutRoute) },
+                        onOpenTimelineFolders = { openSettingsDetail(TimelineFoldersRoute) },
+                    )
+                }
+                entry<TimelineFoldersRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
+                    TimelineFoldersScreenRoute(onBack = { backStack.removeLastOrNull() })
+                }
+                entry<AccountsRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
+                    AccountsScreenRoute(onBack = {
+                        backStack.removeLastOrNull()
+                    }, onAddAccount = { backStack.add(LoginRoute()) })
+                }
+                entry<ServerInfoRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
+                    ServerInfoScreenRoute(onBack = { backStack.removeLastOrNull() })
+                }
+                entry<AboutRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
+                    AboutScreenRoute(onBack = {
+                        backStack.removeLastOrNull()
+                    }, onOpenLicenses = { backStack.add(LicensesRoute) })
+                }
+                entry<LicensesRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
+                    LicensesScreen(librariesResource = R.raw.aboutlibraries, onBack = { backStack.removeLastOrNull() })
+                }
+                entry<LoginRoute> { route ->
+                    LoginScreen(
+                        onSignedIn = { backStack.removeLastOrNull() },
+                        loginLink = route.loginLink,
+                    )
+                }
+            },
+        )
+    }
+}
+
+/** Next to the settings list on wide windows until a setting is chosen (SPEC §6.1). */
+@Composable
+private fun SettingsPlaceholder() {
+    StateMessage(icon = Icons.Outlined.Settings, title = stringResource(R.string.settings_choose))
 }

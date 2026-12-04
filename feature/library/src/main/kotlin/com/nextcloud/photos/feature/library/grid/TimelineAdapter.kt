@@ -74,6 +74,19 @@ class TimelineAdapter(
         }
     }
 
+    /** The photo whose tile is hidden while the viewer flies out of it or back in (SPEC §6.2). */
+    var hidden: Long? = null
+        private set
+
+    fun updateHidden(fileId: Long?) {
+        if (fileId == hidden) return
+        val changed = setOfNotNull(hidden, fileId)
+        hidden = fileId
+        currentList.forEachIndexed { index, item ->
+            if (item is GridItem.Photo && item.entry.fileId in changed) notifyItemChanged(index, PAYLOAD_SELECTION)
+        }
+    }
+
     init {
         setHasStableIds(true)
     }
@@ -93,7 +106,9 @@ class TimelineAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
         if (payloads.isNotEmpty() && payloads.all { it == PAYLOAD_SELECTION } && holder is TileHolder) {
             holder.view.bindSelection(selectionMode, getItem(position).stableId in selection)
-            holder.view.hasCursor = (getItem(position) as? GridItem.Photo)?.entry?.fileId == cursor
+            val fileId = (getItem(position) as? GridItem.Photo)?.entry?.fileId
+            holder.view.hasCursor = fileId == cursor
+            holder.view.alpha = if (fileId == hidden) 0f else 1f
             return
         }
         super.onBindViewHolder(holder, position, payloads)
@@ -127,6 +142,7 @@ class TimelineAdapter(
                 view.onCheckClick = { onPhotoCheck(item) }
                 view.bindSelection(selectionMode, entry.fileId in selection)
                 view.hasCursor = entry.fileId == cursor
+                view.alpha = if (entry.fileId == hidden) 0f else 1f
                 images.load(view.image, entry, tileSizePx)
             }
         }

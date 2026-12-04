@@ -17,6 +17,8 @@ import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -41,6 +43,7 @@ fun CollectionsScreen(
     modifier: Modifier = Modifier,
     online: Boolean = true,
     actions: @Composable () -> Unit = {},
+    selected: TimelineFilter? = null,
 ) {
     val rows = listOf(
         Row(TimelineFilter.FAVORITES, R.string.collection_favorites, Icons.Outlined.FavoriteBorder),
@@ -57,6 +60,12 @@ fun CollectionsScreen(
                 ListItem(
                     headlineContent = { Text(stringResource(row.label)) },
                     leadingContent = { Icon(row.icon, contentDescription = null) },
+                    // The collection open next to the list (SPEC §6.1 list-detail).
+                    colors = if (row.filter == selected) {
+                        ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                    } else {
+                        ListItemDefaults.colors()
+                    },
                     modifier = Modifier.clickable { onOpen(row.filter) },
                 )
             }

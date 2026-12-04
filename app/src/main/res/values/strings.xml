@@ -32,4 +32,6 @@
     <string name="collection_favorites">Favourites</string>
     <string name="collection_photos">Photos</string>
     <string name="collection_videos">Videos</string>
+    <string name="collections_choose">Choose a collection</string>
+    <string name="settings_choose">Choose a setting</string>
 </resources>

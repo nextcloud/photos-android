@@ -17,7 +17,14 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.Espresso.pressBack
+import androidx.test.espresso.action.GeneralLocation
+import androidx.test.espresso.action.GeneralSwipeAction
+import androidx.test.espresso.action.Press
+import androidx.test.espresso.action.Swipe
 import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nextcloud.photos.MainActivity
@@ -126,6 +133,50 @@ class LibraryTest {
             )
                 .use { cursor -> assertTrue("Saved photo not in MediaStore", (cursor?.count ?: 0) > 0) }
         }
+    }
+
+    /**
+     * The viewer opens out of the tile and closes into it (SPEC §6.2): after back and after swipe down the grid is where
+     * it was, with the tile shown again.
+     */
+    @Test
+    fun closingTheViewerKeepsTheGridPosition() {
+        signedIn().use {
+            waitForView(anyPhotoTile)
+            val before = tileOnScreen()
+            onView(first(withContentDescription(before.description))).perform(click())
+            waitForViewer()
+            pressBack()
+            waitForViewerClosed()
+            assertEquals(before, tileOnScreen(before.description))
+
+            onView(first(withContentDescription(before.description))).perform(click())
+            waitForViewer()
+            onView(isRoot()).perform(
+                GeneralSwipeAction(Swipe.SLOW, GeneralLocation.CENTER, GeneralLocation.BOTTOM_CENTER, Press.FINGER),
+            )
+            waitForViewerClosed()
+            assertEquals(before, tileOnScreen(before.description))
+        }
+    }
+
+    private data class TileOnScreen(val description: String, val x: Int, val y: Int, val alpha: Float)
+
+    /** The first photo tile (or the one described [description]): where it is and whether it shows. */
+    private fun tileOnScreen(description: String? = null): TileOnScreen {
+        var tile: TileOnScreen? = null
+        val matcher = description?.let { withContentDescription(it) } ?: withContentDescription(startsWith("Photo, "))
+        onView(first(matcher)).check { view, _ ->
+            val location = IntArray(2).also(view::getLocationOnScreen)
+            tile = TileOnScreen(view.contentDescription.toString(), location[0], location[1], view.alpha)
+        }
+        return requireNotNull(tile)
+    }
+
+    private fun waitForViewer() = compose.waitUntilAtLeastOneExists(hasContentDescription("Close"), TIMEOUT)
+
+    private fun waitForViewerClosed() = compose.waitUntil(TIMEOUT) {
+        compose.onAllNodes(hasContentDescription("Close")).fetchSemanticsNodes().isEmpty()
     }
 
     private companion object {

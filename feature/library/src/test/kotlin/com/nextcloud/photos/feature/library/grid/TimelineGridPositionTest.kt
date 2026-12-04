@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -17,12 +18,17 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.domain.timeline.Grouping
 import com.nextcloud.photos.core.domain.timeline.TimelineSections
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineEntry
+import com.nextcloud.photos.core.ui.LocalTileLocators
+import com.nextcloud.photos.core.ui.TileLocators
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,7 +36,10 @@ import org.robolectric.annotation.Config
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
 
-/** The grid keeps its scroll position when it comes back, for example after closing the viewer. */
+/**
+ * The grid keeps its scroll position when it comes back, for example after closing the viewer, and shows the viewer
+ * where its tiles are.
+ */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
 class TimelineGridPositionTest {
@@ -80,6 +89,53 @@ class TimelineGridPositionTest {
         compose.waitForIdle()
 
         assertEquals(before, compose.runOnUiThread { firstVisible() })
+    }
+
+    /** The viewer finds the tile to open out of and to close into (SPEC §6.2). */
+    @Test
+    fun locatesRevealsAndHidesTiles() {
+        val locators = TileLocators()
+        compose.setContent {
+            CompositionLocalProvider(LocalTileLocators provides locators) {
+                PhotosTheme {
+                    TimelineGrid(
+                        items = items,
+                        columns = COLUMNS,
+                        images = TileImageLoader.None,
+                        onColumnsChange = {},
+                        onPhotoClick = {},
+                        describe = { "" },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        val grid = requireNotNull(locators.current)
+        val first = entries.first().fileId
+        val far = entries.last().fileId
+        val bounds = compose.runOnUiThread { grid.tileBounds(first) }
+        assertNotNull(bounds)
+        assertNull("not on screen", compose.runOnUiThread { grid.tileBounds(far) })
+
+        compose.runOnUiThread { grid.hide(first) }
+        compose.waitForIdle()
+        assertEquals(0f, compose.runOnUiThread { tileView(first).alpha })
+        compose.runOnUiThread { grid.hide(null) }
+        compose.waitForIdle()
+        assertEquals(1f, compose.runOnUiThread { tileView(first).alpha })
+
+        // The viewer paged far away: closing scrolls that photo's tile on screen.
+        compose.runOnUiThread { grid.reveal(far) }
+        compose.waitForIdle()
+        assertNotNull(compose.runOnUiThread { grid.tileBounds(far) })
+    }
+
+    private fun tileView(fileId: Long): View {
+        val recycler = recycler()
+        val adapter = recycler.adapter as TimelineAdapter
+        val position = adapter.currentList.indexOfFirst { it is GridItem.Photo && it.entry.fileId == fileId }
+        return requireNotNull(recycler.layoutManager?.findViewByPosition(position))
     }
 
     /** Adapter position and top of the first visible item. */

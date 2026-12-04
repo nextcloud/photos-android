@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.feature.viewer
 
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -66,13 +67,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -85,6 +87,7 @@ import com.nextcloud.photos.core.ui.OfflineBanner
 import com.nextcloud.photos.core.ui.rememberMediaActions
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * The full-screen viewer (SPEC §7.2): pager over the timeline (VW-1), zoom, swipe down to close, videos and Live
@@ -97,6 +100,7 @@ fun ViewerRoute(
     image: ViewerImage,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    transition: ViewerTransition = rememberViewerTransition(),
     viewModel: ViewerViewModel = hiltViewModel<ViewerViewModel, ViewerViewModel.Factory> { it.create(fileId) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -107,7 +111,7 @@ fun ViewerRoute(
         LaunchedEffect(Unit) { onClose() }
         return
     }
-    ViewerContent(state, startPage, image, onClose, viewModel, modifier)
+    ViewerContent(state, startPage, image, onClose, viewModel, transition, modifier)
 }
 
 @Composable
@@ -117,6 +121,7 @@ private fun ViewerContent(
     image: ViewerImage,
     onClose: () -> Unit,
     viewModel: ViewerViewModel,
+    transition: ViewerTransition,
     modifier: Modifier = Modifier,
 ) {
     val ids = state.fileIds
@@ -132,32 +137,41 @@ private fun ViewerContent(
     val scope = rememberCoroutineScope()
     val media = rememberMediaActions(onMessage = { scope.launch { snackbar.showSnackbar(it) } })
     DeletedSnackbar(snackbar, state.deleted != null, viewModel)
-    ViewerKeys(viewerKeyActions(state, pager, scope, current, currentId, viewModel, onClose))
+    // Opens out of the tile and closes into the tile of the photo shown then (SPEC §6.2).
+    val close = transitionClose(transition, currentId, current, scope, onClose)
+    ViewerKeys(viewerKeyActions(state, pager, scope, current, currentId, viewModel, close))
     // Swipe down to close (VW-1): the page follows the finger and fades the background.
     var dragY by remember { mutableFloatStateOf(0f) }
     var anyZoomed by remember { mutableStateOf(false) }
     Box(
         modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = (1f - kotlin.math.abs(dragY) / CLOSE_DISTANCE).coerceIn(0f, 1f)))
+            .drawBehind {
+                val dragFade = (1f - kotlin.math.abs(dragY) / CLOSE_DISTANCE).coerceIn(0f, 1f)
+                drawRect(Color.Black.copy(alpha = transition.backgroundAlpha(dragFade)))
+            }
             .swipeDownToClose(
-                enabled = !anyZoomed,
+                enabled = !anyZoomed && transition.settled,
                 offset = { dragY },
                 onOffset = { dragY = it },
-                onClose = onClose,
+                onClose = close,
             ),
     ) {
         ViewerPager(
             ids = ids,
             pager = pager,
             shown = shown,
-            dragY = dragY,
             anyZoomed = anyZoomed,
             image = image,
             viewModel = viewModel,
             onZoomChanged = { anyZoomed = it },
+            modifier = Modifier.viewerTransition(
+                transition = transition,
+                photoSize = { current?.let { item -> photoSize(item) } },
+                dragY = { dragY },
+            ),
         )
-        val chrome = state.chromeVisible && dragY == 0f
+        val chrome = transition.showsChrome(state.chromeVisible, dragY)
         val members = currentId?.let { state.stacks[it] }
         if (chrome && currentId != null && members != null) {
             StackStrip(
@@ -169,11 +183,11 @@ private fun ViewerContent(
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
-        AnimatedVisibility(state.chromeVisible && dragY == 0f, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(chrome, enter = fadeIn(), exit = fadeOut()) {
             ViewerTopBar(
                 current = current,
                 leaderId = currentId,
-                onClose = onClose,
+                onClose = close,
                 viewModel = viewModel,
                 onShare = { item -> media.share(listOf(item.fileId)) },
                 onSave = { item -> media.save(listOf(item.fileId)) },
@@ -198,18 +212,18 @@ private fun ViewerPager(
     ids: List<Long>,
     pager: PagerState,
     shown: Map<Long, Long>,
-    dragY: Float,
     anyZoomed: Boolean,
     image: ViewerImage,
     viewModel: ViewerViewModel,
     onZoomChanged: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     HorizontalPager(
         state = pager,
         key = { ids[it] },
         beyondViewportPageCount = 1,
         userScrollEnabled = !anyZoomed,
-        modifier = Modifier.fillMaxSize().graphicsLayer { translationY = dragY },
+        modifier = modifier.fillMaxSize(),
     ) { page ->
         val leaderId = ids[page]
         val shownId = shown[leaderId] ?: leaderId
@@ -225,6 +239,52 @@ private fun ViewerPager(
             )
         }
     }
+}
+
+/**
+ * Opens the viewer out of the tile once the photo is known, and returns the close action, which lands the photo in its
+ * tile first; predictive back moves it along with the gesture (SPEC §6.2).
+ */
+@Composable
+private fun transitionClose(
+    transition: ViewerTransition,
+    currentId: Long?,
+    current: MediaItem?,
+    scope: kotlinx.coroutines.CoroutineScope,
+    onClose: () -> Unit,
+): () -> Unit {
+    val morph = current?.kind != MediaKind.VIDEO
+    val loaded = current != null
+    LaunchedEffect(loaded) { if (loaded) currentId?.let { transition.open(it, morph) } }
+    PredictiveBackHandler(enabled = !transition.closing) { events ->
+        val id = currentId ?: return@PredictiveBackHandler onClose()
+        if (!transition.prepareClose(id, morph)) return@PredictiveBackHandler
+        try {
+            events.collect { transition.follow(it.progress) }
+        } catch (cancelled: CancellationException) {
+            scope.launch { transition.cancelClose() }
+            throw cancelled
+        }
+        transition.finishClose()
+        onClose()
+    }
+    return {
+        scope.launch {
+            if (currentId == null) {
+                onClose()
+            } else if (transition.prepareClose(currentId, morph)) {
+                transition.finishClose()
+                onClose()
+            }
+        }
+    }
+}
+
+/** The photo's size for the transition, when the server told it. */
+private fun photoSize(item: MediaItem): IntSize? {
+    val width = item.width ?: return null
+    val height = item.height ?: return null
+    return IntSize(width, height)
 }
 
 /** What the viewer's keys do (SPEC §6.6) on the page shown. */
