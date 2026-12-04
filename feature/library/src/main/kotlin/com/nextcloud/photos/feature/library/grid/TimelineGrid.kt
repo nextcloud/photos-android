@@ -17,11 +17,13 @@ import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -30,6 +32,9 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.domain.timeline.Grouping
+import com.nextcloud.photos.core.ui.LocalCovered
+import com.nextcloud.photos.core.ui.LocalTileLocators
+import com.nextcloud.photos.core.ui.TileLocator
 import com.nextcloud.photos.feature.library.R
 import java.time.LocalDate
 import java.time.ZoneId
@@ -127,6 +132,14 @@ fun TimelineGrid(
     val currentOnPinchOut = rememberUpdatedState(zoom.onPinchOut)
     val labels = rememberHeaderLabels()
     val scrollPosition = rememberSaveable(saver = GridScrollPosition.Saver) { GridScrollPosition() }
+    // The viewer opens out of a tile and closes into one (SPEC §6.2).
+    val locators = LocalTileLocators.current
+    val locator = remember { GridTileLocator() }
+    DisposableEffect(locators, locator) {
+        locators.register(locator)
+        onDispose { locators.unregister(locator) }
+    }
+    val obscured = LocalCovered.current
     AndroidView(
         modifier = modifier,
         factory = {
@@ -143,6 +156,7 @@ fun TimelineGrid(
             ).also {
                 it.scrollPosition = scrollPosition
                 zoom.controller?.layout = it
+                locator.layout = it
             }
         },
         update = { layout ->
@@ -151,10 +165,30 @@ fun TimelineGrid(
             layout.select(selection)
             layout.pointer = pointer
             layout.showCursor(pointer.cursor)
-            layout.cover(zoom.covered, zoom.bottomPaddingPx)
+            layout.cover(zoom.covered || obscured, zoom.bottomPaddingPx)
+            locator.covered = zoom.covered
         },
-        onRelease = { layout -> if (zoom.controller?.layout === layout) zoom.controller.layout = null },
+        onRelease = { layout ->
+            if (zoom.controller?.layout === layout) zoom.controller.layout = null
+            if (locator.layout === layout) locator.layout = null
+        },
     )
+}
+
+/** The grid's tiles for the tile ↔ viewer transition; none while another zoom level covers the grid. */
+private class GridTileLocator : TileLocator {
+    var layout: TimelineGridLayout? = null
+    var covered = false
+
+    override fun tileBounds(fileId: Long): Rect? = if (covered) null else layout?.tiles?.bounds(fileId)
+
+    override fun reveal(fileId: Long) {
+        if (!covered) layout?.tiles?.reveal(fileId)
+    }
+
+    override fun hide(fileId: Long?) {
+        layout?.tiles?.hide(fileId)
+    }
 }
 
 /**
@@ -225,6 +259,9 @@ internal class TimelineGridLayout(
     private val layoutManager = GridLayoutManager(context, MIN_COLUMNS + 1)
     private val recycler = RecyclerView(context)
     private val mouse = GridMouse(recycler, adapter) { pointer }
+
+    /** Its tiles for the tile ↔ viewer transition (SPEC §6.2). */
+    val tiles = GridTiles(recycler, layoutManager, adapter)
     private val scrubber = DateScrubber(context, colors)
     private var columns = 0
     private var pinchAnchor: Int = RecyclerView.NO_POSITION
