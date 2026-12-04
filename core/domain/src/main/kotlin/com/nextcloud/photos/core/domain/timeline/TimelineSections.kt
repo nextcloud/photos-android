@@ -24,17 +24,39 @@ data class TimelineSection(
     val items: List<TimelineEntry>,
 )
 
+private const val GRID_ITEM_HASH_FACTOR = 31
+
 /** One row of the flattened grid: a section header or a photo (the RecyclerView's item list). */
 sealed interface GridItem {
     val stableId: Long
 
-    data class Header(val section: TimelineSection, val headerIndex: Int) : GridItem {
+    /*
+     * Equality looks at the section's key and size, not at all its entries: comparing two timelines (the UI state does
+     * that on the main thread) would otherwise compare every day once per photo in it, which takes seconds for days
+     * with hundreds of photos.
+     */
+
+    class Header(val section: TimelineSection, val headerIndex: Int) : GridItem {
         // Negative ids for headers so they never collide with file ids.
         override val stableId: Long = -1L - headerIndex
+
+        override fun equals(other: Any?): Boolean = other is Header && other.headerIndex == headerIndex &&
+            other.section.key == section.key && other.section.items.size == section.items.size
+
+        override fun hashCode(): Int = section.key.hashCode() * GRID_ITEM_HASH_FACTOR + headerIndex
+
+        override fun toString(): String = "Header(${section.key}, $headerIndex)"
     }
 
-    data class Photo(val entry: TimelineEntry, val section: TimelineSection) : GridItem {
+    class Photo(val entry: TimelineEntry, val section: TimelineSection) : GridItem {
         override val stableId: Long = entry.fileId
+
+        override fun equals(other: Any?): Boolean =
+            other is Photo && other.entry == entry && other.section.key == section.key
+
+        override fun hashCode(): Int = entry.hashCode() * GRID_ITEM_HASH_FACTOR + section.key.hashCode()
+
+        override fun toString(): String = "Photo(${entry.fileId}, ${section.key})"
     }
 }
 

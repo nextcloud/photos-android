@@ -9,6 +9,7 @@ package com.nextcloud.photos.core.domain.timeline
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineEntry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
@@ -36,6 +37,32 @@ class TimelineSectionsTest {
         entry(2, "2026-02-14T12:00:00+01:00[Europe/Berlin]"),
         entry(1, "2025-12-31T23:59:00+01:00[Europe/Berlin]"),
     )
+
+    @Test
+    fun gridItemsCompareTheirSectionByKeyAndSize() {
+        val day = TimelineSections.group(entries.take(2), Grouping.DAY, ZoneId.of("UTC")).single()
+        val copy = day.copy(items = day.items.map { it.copy() })
+        assertEquals(GridItem.Photo(entries[0], day), GridItem.Photo(entries[0], copy))
+        assertEquals(GridItem.Header(day, 0), GridItem.Header(copy, 0))
+        assertNotEquals(GridItem.Photo(entries[0], day), GridItem.Photo(entries[0].copy(favorite = true), day))
+        assertNotEquals(GridItem.Header(day, 0), GridItem.Header(day.copy(items = day.items.take(1)), 0))
+        assertNotEquals(GridItem.Photo(entries[0], day), GridItem.Photo(entries[0], day.copy(key = "2026-02-28")))
+    }
+
+    /** The UI state compares timelines on the main thread; one huge day must not make that quadratic. */
+    @Test(timeout = LARGE_TIMELINE_TIMEOUT_MS)
+    fun comparingTwoLargeTimelinesIsFast() {
+        // New entries for each timeline, as from each database read.
+        fun timeline() = TimelineSections.flatten(
+            TimelineSections.group(
+                (1L..LARGE_DAY).map { entry(it, "2026-03-01T12:00:00+01:00[Europe/Berlin]") },
+                Grouping.DAY,
+                berlin,
+            ),
+        )
+
+        assertEquals(timeline(), timeline())
+    }
 
     @Test
     fun groupsByLocalDay() {
@@ -66,5 +93,10 @@ class TimelineSectionsTest {
     fun flattenPutsHeadersBeforeTheirPhotosWithStableIds() {
         val grid = TimelineSections.flatten(TimelineSections.group(entries, Grouping.MONTH, berlin))
         assertEquals(listOf(-1L, 4L, 3L, -2L, 2L, -3L, 1L), grid.map { it.stableId })
+    }
+
+    private companion object {
+        const val LARGE_DAY = 20_000L
+        const val LARGE_TIMELINE_TIMEOUT_MS = 2_000L
     }
 }
