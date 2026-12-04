@@ -10,7 +10,6 @@ import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.ExperimentalMetricApi
 import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.MemoryUsageMetric
-import androidx.benchmark.macro.StartupMode
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.uiautomator.Direction
 import org.junit.Before
@@ -25,7 +24,7 @@ import org.junit.runners.Parameterized
  * (docs/benchmarks/grid-recyclerview-vs-compose.md).
  *
  * Both grids are compiled fully ahead of time (CompilationMode.Full), so that the comparison does not depend on how
- * much of each the Baseline Profile covers. Each iteration starts the app cold on All Photos with 4 columns at the top.
+ * much of each the Baseline Profile covers. Each iteration starts the app anew on All Photos with 4 columns at the top.
  */
 @OptIn(ExperimentalMetricApi::class)
 @RunWith(Parameterized::class)
@@ -57,9 +56,13 @@ class GridBenchmark(private val grid: Grid, private val items: Int) {
         packageName = TARGET_PACKAGE,
         metrics = listOf(FrameTimingMetric(), MemoryUsageMetric(MemoryUsageMetric.Mode.Max)),
         compilationMode = CompilationMode.Full(),
-        startupMode = StartupMode.COLD,
+        // Not StartupMode.COLD: that kills the app after setupBlock.
+        startupMode = null,
         iterations = ITERATIONS,
-        setupBlock = { openLibrary(items, grid) },
+        setupBlock = {
+            killProcess()
+            openLibrary(items, grid)
+        },
         measureBlock = block,
     )
 
