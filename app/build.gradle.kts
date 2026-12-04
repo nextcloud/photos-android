@@ -11,6 +11,7 @@ plugins {
     alias(libs.plugins.photos.screenshots)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.aboutlibraries)
+    alias(libs.plugins.baselineprofile)
 }
 
 android {
@@ -22,6 +23,8 @@ android {
         versionName = "0.1.0"
         // Every instrumented test starts with a fresh app (no accounts), see androidTest/README
         testInstrumentationRunnerArguments["clearPackageData"] = "true"
+        // The synthetic library of the benchmarks (SPEC §13); true only in the benchmark build types, see below.
+        buildConfigField("boolean", "DEMO_MODE", "false")
     }
 
     testOptions {
@@ -53,7 +56,35 @@ android {
     }
 }
 
+/*
+ * Baseline Profile (SPEC §13): generated on an emulator by :benchmark (.github/workflows/benchmark.yml,
+ * `./gradlew :app:generateQaReleaseBaselineProfile`, written to src/qaRelease/generated/baselineProfiles) and committed
+ * for every flavor as src/main/baselineProfiles/baseline-prof.txt. The plugin adds the build types nonMinifiedRelease
+ * (the profile is recorded there) and benchmarkRelease (release-like: not debuggable, signed with the debug key,
+ * minified as release; the benchmarks measure it). No startup profile: it needs a minified (R8) release.
+ */
+baselineProfile {
+    automaticGenerationDuringBuild = false
+}
+
+/** Only these build types may open the synthetic demo library (com.nextcloud.photos.demo). */
+val demoBuildTypes = setOf("nonMinifiedRelease", "benchmarkRelease")
+
+androidComponents {
+    onVariants { variant ->
+        if (variant.buildType in demoBuildTypes) {
+            variant.buildConfigFields?.put(
+                "DEMO_MODE",
+                com.android.build.api.variant.BuildConfigField("boolean", "true", "benchmark build"),
+            )
+        }
+    }
+}
+
 dependencies {
+    // Installs the Baseline Profile on devices without Play Store (sideloaded APKs, F-Droid).
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(projects.benchmark)
     implementation(projects.core.model)
     implementation(projects.core.logging)
     implementation(projects.core.designsystem)

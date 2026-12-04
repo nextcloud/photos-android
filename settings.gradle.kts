@@ -74,6 +74,7 @@ localProperties.getProperty("photos.localAndroidCommon")?.let { path ->
 }
 
 include(":app")
+include(":benchmark")
 include(":core:model")
 include(":core:domain")
 include(":core:designsystem")

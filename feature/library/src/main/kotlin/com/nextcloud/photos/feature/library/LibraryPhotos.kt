@@ -9,6 +9,7 @@ package com.nextcloud.photos.feature.library
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.Context
+import androidx.activity.compose.ReportDrawn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -38,6 +39,8 @@ import com.nextcloud.photos.feature.library.grid.GridCursor
 import com.nextcloud.photos.feature.library.grid.GridMove
 import com.nextcloud.photos.feature.library.grid.GridPointer
 import com.nextcloud.photos.feature.library.grid.GridZoom
+import com.nextcloud.photos.feature.library.grid.LazyTimelineGrid
+import com.nextcloud.photos.feature.library.grid.LocalLazyGridTiles
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import com.nextcloud.photos.feature.library.grid.TimelineGrid
 import com.nextcloud.photos.feature.library.grid.rememberHeaderLabels
@@ -87,8 +90,25 @@ internal fun LibraryPhotos(
     }
     KeyShortcuts(group, onZoom = navigator::step, onKey = commands::onKey)
 
+    // Startup ends when the photos show (SPEC §13: cold start to the cached timeline, time to full display).
+    ReportDrawn()
+    val lazyTiles = LocalLazyGridTiles.current
     val grid = @Composable { zoom: GridZoom ->
         Box(Modifier.fillMaxSize()) {
+            if (lazyTiles != null) {
+                // Benchmark builds only: the Compose grid, for the comparison with the RecyclerView (SPEC §13).
+                LazyTimelineGrid(
+                    items = state.items,
+                    columns = state.columns,
+                    tiles = lazyTiles,
+                    onColumnsChange = onColumns,
+                    onPhotoClick = { onOpenPhoto(it.entry.fileId) },
+                    describe = { photo -> describe(photo, resources, dates) },
+                    modifier = Modifier.fillMaxSize(),
+                    zoom = zoom,
+                )
+                return@Box
+            }
             TimelineGrid(
                 items = state.items,
                 columns = state.columns,

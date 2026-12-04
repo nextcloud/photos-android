@@ -42,6 +42,10 @@ gradlePlugin {
             id = "photos.android.library"
             implementationClass = "AndroidLibraryConventionPlugin"
         }
+        register("androidTest") {
+            id = "photos.android.test"
+            implementationClass = "AndroidTestConventionPlugin"
+        }
         register("androidCompose") {
             id = "photos.android.compose"
             implementationClass = "AndroidComposeConventionPlugin"

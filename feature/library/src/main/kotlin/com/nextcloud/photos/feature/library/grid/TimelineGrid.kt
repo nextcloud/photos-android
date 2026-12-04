@@ -300,6 +300,8 @@ internal class TimelineGridLayout(
             override fun getSpanSize(position: Int) =
                 if (adapter.getItemViewType(position) == TimelineAdapter.HEADER) layoutManager.spanCount else 1
         }
+        // Found by the benchmarks (SPEC §13) as …:id/timeline_grid.
+        recycler.id = R.id.timeline_grid
         recycler.layoutManager = layoutManager
         recycler.adapter = adapter
         recycler.setHasFixedSize(true)

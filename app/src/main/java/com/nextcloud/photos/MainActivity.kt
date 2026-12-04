@@ -24,9 +24,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.core.graphics.toColorInt
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.nextcloud.photos.core.data.demo.DemoLibrary
 import com.nextcloud.photos.core.designsystem.ColorSource
 import com.nextcloud.photos.core.designsystem.NEXTCLOUD_BLUE
 import com.nextcloud.photos.core.designsystem.PhotosTheme
@@ -35,7 +40,10 @@ import com.nextcloud.photos.core.model.ThemeMode
 import com.nextcloud.photos.core.network.sso.SsoAccounts
 import com.nextcloud.photos.core.ui.HardwareKeys
 import com.nextcloud.photos.core.ui.LocalHardwareKeys
+import com.nextcloud.photos.demo.DemoLaunch
+import com.nextcloud.photos.demo.LocalComposeGrid
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -43,6 +51,12 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var ssoAccounts: SsoAccounts
+
+    @Inject
+    lateinit var demoLibrary: DemoLibrary
+
+    /** Benchmark builds: the Compose grid instead of the RecyclerView (SPEC §13, [DemoLaunch]). */
+    private var composeGrid by mutableStateOf(false)
 
     /** An nc://login link from the intent, until the UI has shown it. */
     private var loginLink by mutableStateOf<String?>(null)
@@ -77,11 +91,20 @@ class MainActivity : ComponentActivity() {
                 serverColor = serverColor ?: NEXTCLOUD_BLUE,
                 colorSource = if (settings.colors == ColorMode.DEVICE) ColorSource.DYNAMIC else ColorSource.SERVER,
             ) {
-                CompositionLocalProvider(LocalHardwareKeys provides hardwareKeys) {
+                CompositionLocalProvider(
+                    LocalHardwareKeys provides hardwareKeys,
+                    LocalComposeGrid provides composeGrid,
+                ) {
                     PhotosApp(
                         loginLink = loginLink,
                         onLoginLinkConsumed = { loginLink = null },
                         viewModel = appViewModel,
+                        // The benchmarks find Compose elements by their test tags (SPEC §13).
+                        modifier = if (BuildConfig.DEMO_MODE) {
+                            Modifier.semantics { testTagsAsResourceId = true }
+                        } else {
+                            Modifier
+                        },
                     )
                 }
             }
@@ -133,6 +156,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent) {
+        DemoLaunch.from(intent)?.let { demo ->
+            composeGrid = demo.composeGrid
+            demo.items?.let { count -> lifecycleScope.launch { demoLibrary.open(count) } }
+        }
         val data = intent.data ?: return
         if (intent.action == Intent.ACTION_VIEW && data.scheme == LOGIN_SCHEME && data.host == LOGIN_HOST) {
             loginLink = data.toString()
