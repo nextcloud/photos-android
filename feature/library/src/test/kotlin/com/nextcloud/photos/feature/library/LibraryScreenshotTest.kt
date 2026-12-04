@@ -17,6 +17,9 @@ import com.nextcloud.photos.core.domain.timeline.Grouping
 import com.nextcloud.photos.core.domain.timeline.TimelineSections
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineEntry
+import com.nextcloud.photos.core.model.TimelineFilter
+import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.network.NetworkFailure.UNREACHABLE
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import org.junit.Rule
 import org.junit.Test
@@ -68,15 +71,82 @@ class LibraryScreenshotTest {
 
     @Test
     @Config(qualifiers = "+night")
+    fun firstSyncDark() = capture(
+        LibraryUiState(loaded = true, sync = SyncStatus(running = true, initial = true, indexed = 1200)),
+        darkTheme = true,
+    )
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun emptyDark() = capture(LibraryUiState(loaded = true, sync = synced), darkTheme = true)
+
+    @Test
+    fun emptyFavorites() = capture(LibraryUiState(loaded = true, sync = synced, filter = TimelineFilter.FAVORITES))
+
+    @Test
+    fun emptyVideosCollection() = capture(
+        LibraryUiState(loaded = true, sync = synced, filter = TimelineFilter.VIDEOS),
+        fixedFilter = TimelineFilter.VIDEOS,
+    )
+
+    @Test
+    fun offlineFirstSync() =
+        capture(LibraryUiState(loaded = true, online = false, sync = failed(NetworkFailure.UNREACHABLE)))
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun offlineFirstSyncDark() = capture(
+        LibraryUiState(loaded = true, online = false, sync = failed(NetworkFailure.UNREACHABLE)),
+        darkTheme = true,
+    )
+
+    @Test
+    fun unreachable() = capture(LibraryUiState(loaded = true, sync = failed(NetworkFailure.UNREACHABLE)))
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun unreachableDark() =
+        capture(LibraryUiState(loaded = true, sync = failed(NetworkFailure.UNREACHABLE)), darkTheme = true)
+
+    @Test
+    fun unauthorized() = capture(LibraryUiState(loaded = true, sync = failed(NetworkFailure.UNAUTHORIZED)))
+
+    @Test
+    fun maintenance() = capture(LibraryUiState(loaded = true, sync = failed(NetworkFailure.MAINTENANCE)))
+
+    @Test
+    fun certificate() = capture(LibraryUiState(loaded = true, sync = failed(NetworkFailure.UNTRUSTED_CERTIFICATE)))
+
+    @Test
+    fun gridOffline() = capture(
+        LibraryUiState(items = items, loaded = true, online = false, sync = synced.copy(failure = UNREACHABLE)),
+    )
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun gridOfflineDark() = capture(
+        LibraryUiState(items = items, loaded = true, online = false, sync = synced.copy(failure = UNREACHABLE)),
+        darkTheme = true,
+    )
+
+    @Test
+    fun gridMaintenance() = capture(
+        LibraryUiState(items = items, loaded = true, sync = synced.copy(failure = NetworkFailure.MAINTENANCE)),
+    )
+
+    @Test
+    @Config(qualifiers = "+night")
     fun gridDark() = capture(LibraryUiState(items = items, loaded = true, sync = synced), darkTheme = true)
 
-    private fun capture(state: LibraryUiState, darkTheme: Boolean = false) {
-        compose.setContent { Screen(state, darkTheme) }
+    private fun failed(failure: NetworkFailure) = SyncStatus(failure = failure)
+
+    private fun capture(state: LibraryUiState, darkTheme: Boolean = false, fixedFilter: TimelineFilter? = null) {
+        compose.setContent { Screen(state, darkTheme, fixedFilter) }
         compose.onRoot().captureRoboImage()
     }
 
     @Composable
-    private fun Screen(state: LibraryUiState, darkTheme: Boolean) {
+    private fun Screen(state: LibraryUiState, darkTheme: Boolean, fixedFilter: TimelineFilter?) {
         PhotosTheme(darkTheme = darkTheme) {
             LibraryScreen(
                 state = state,
@@ -85,6 +155,8 @@ class LibraryScreenshotTest {
                 onColumns = {},
                 onRefresh = {},
                 onOpenPhoto = {},
+                fixedFilter = fixedFilter,
+                onBack = fixedFilter?.let { {} },
             )
         }
     }

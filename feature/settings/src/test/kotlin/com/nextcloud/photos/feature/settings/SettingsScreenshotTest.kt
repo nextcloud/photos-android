@@ -16,6 +16,7 @@ import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.AccountKind
 import com.nextcloud.photos.core.model.ServerFeatures
+import com.nextcloud.photos.core.network.NetworkFailure
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -93,6 +94,24 @@ class SettingsScreenshotTest {
     fun timelineFolders() = capture {
         TimelineFoldersScreen(
             state = TimelineFoldersUiState(folders = listOf("/Photos", "/InstantUpload/Camera")),
+            onBack = {},
+            onRemove = {},
+            onAdd = {},
+            onBrowse = {},
+            onBrowseUp = {},
+            onUseBrowsed = {},
+            onCloseBrowser = {},
+        )
+    }
+
+    /** The folder picker could not list the server's folders (SPEC §6.3): banner with "Try again". */
+    @Test
+    fun folderPickerUnreachable() = capture {
+        TimelineFoldersScreen(
+            state = TimelineFoldersUiState(
+                folders = listOf("/Photos"),
+                browser = FolderBrowser(path = "/", loading = false, failure = NetworkFailure.UNREACHABLE),
+            ),
             onBack = {},
             onRemove = {},
             onAdd = {},

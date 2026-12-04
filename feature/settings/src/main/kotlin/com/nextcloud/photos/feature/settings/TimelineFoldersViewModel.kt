@@ -13,7 +13,10 @@ import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.library.TimelineFolders
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.PhotosConfig
+import com.nextcloud.photos.core.network.NetworkException
+import com.nextcloud.photos.core.network.NetworkFailure
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,7 +30,13 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /** The folder picker while it is open: the folder shown and its subfolders. */
-data class FolderBrowser(val path: String = "/", val children: List<String> = emptyList(), val loading: Boolean = true)
+data class FolderBrowser(
+    val path: String = "/",
+    val children: List<String> = emptyList(),
+    val loading: Boolean = true,
+    /** Why the listing failed (SPEC §6.3); the picker offers "Try again". */
+    val failure: NetworkFailure? = null,
+)
 
 data class TimelineFoldersUiState(
     val folders: List<String> = emptyList(),
@@ -64,14 +73,17 @@ class TimelineFoldersViewModel @Inject constructor(
         local.update { it.copy(browser = FolderBrowser(path = path)) }
         viewModelScope.launch {
             val account = accounts.currentAccount.first() ?: return@launch
-            val children = runCatching { timelineFolders.subfolders(account, path) }
-                .onFailure { PhotosLog.w(TAG, "Listing folders failed", it) }
-                .getOrDefault(emptyList())
+            val result = runCatching { timelineFolders.subfolders(account, path) }
+            result.exceptionOrNull()?.let {
+                if (it is CancellationException) throw it
+                PhotosLog.w(TAG, "Listing folders failed", it)
+            }
+            val failure = result.exceptionOrNull()?.let { (it as? NetworkException)?.failure ?: NetworkFailure.OTHER }
             local.update { state ->
                 state.copy(
                     browser = state.browser?.takeIf {
                         it.path == path
-                    }?.copy(children = children, loading = false),
+                    }?.copy(children = result.getOrDefault(emptyList()), loading = false, failure = failure),
                 )
             }
         }

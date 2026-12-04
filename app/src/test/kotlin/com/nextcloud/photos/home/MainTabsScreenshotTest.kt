@@ -24,10 +24,21 @@ class MainTabsScreenshotTest {
     @get:Rule
     val compose = createComposeRule()
 
-    private fun capture() {
-        compose.setContent { PhotosTheme { MainTabs { CollectionsScreen(onOpen = {}) } } }
+    private fun capture(online: Boolean = true, darkTheme: Boolean = false) {
+        compose.setContent {
+            PhotosTheme(darkTheme = darkTheme) { MainTabs { CollectionsScreen(onOpen = {}, online = online) } }
+        }
         compose.onRoot().captureRoboImage()
     }
+
+    /** The offline banner above the collections (SPEC §6.3). */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-xxhdpi")
+    fun phoneOffline() = capture(online = false)
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp-night-xxhdpi")
+    fun phoneOfflineDark() = capture(online = false, darkTheme = true)
 
     @Test
     @Config(qualifiers = "w411dp-h891dp-xxhdpi")

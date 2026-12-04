@@ -7,6 +7,7 @@
 package com.nextcloud.photos.core.testing
 
 import com.nextcloud.photos.core.network.ClientCredentials
+import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.index.IndexCursor
 import com.nextcloud.photos.core.network.index.IndexPage
 import com.nextcloud.photos.core.network.index.IndexQuery
@@ -21,6 +22,9 @@ class FakePhotoIndexService : PhotoIndexService {
     private val photos = linkedMapOf<Long, RemotePhoto>()
     private var etagCounter = 0
     val requests = mutableListOf<IndexQuery>()
+
+    /** When set, every request fails with it (server unreachable, maintenance, …). */
+    var failure: NetworkException? = null
 
     var folderEtag: String = "etag-0"
         private set
@@ -39,7 +43,10 @@ class FakePhotoIndexService : PhotoIndexService {
         photos[fileId] = photos.getValue(fileId).copy(favorite = favorite)
     }
 
-    override suspend fun folderEtag(credentials: ClientCredentials, folder: String): String = folderEtag
+    override suspend fun folderEtag(credentials: ClientCredentials, folder: String): String {
+        failure?.let { throw it }
+        return folderEtag
+    }
 
     override suspend fun page(
         credentials: ClientCredentials,
@@ -49,6 +56,7 @@ class FakePhotoIndexService : PhotoIndexService {
         after: IndexCursor?,
         limit: Int,
     ): IndexPage {
+        failure?.let { throw it }
         requests += query
         val matching = photos.values
             .filter { it.path.startsWith(folder.trimEnd('/') + "/") && it.mimeType in mimeTypes }

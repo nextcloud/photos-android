@@ -6,8 +6,6 @@
  */
 package com.nextcloud.photos.feature.library.search
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,22 +14,23 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.core.designsystem.StateAction
+import com.nextcloud.photos.core.designsystem.StateMessage
+import com.nextcloud.photos.core.ui.OfflineBanner
 import com.nextcloud.photos.feature.library.R
 import com.nextcloud.photos.feature.library.describe
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
@@ -75,11 +74,19 @@ fun SearchScreen(
             },
             modifier = Modifier.fillMaxWidth().padding(16.dp),
         )
+        if (!state.online) OfflineBanner()
         when {
-            state.query.isBlank() -> Message(stringResource(R.string.search_intro))
+            state.query.isBlank() -> StateMessage(
+                icon = Icons.Outlined.Search,
+                title = stringResource(R.string.search_hint),
+                message = stringResource(R.string.search_intro),
+            )
 
-            state.searched && state.results.isEmpty() -> Message(
-                stringResource(R.string.search_no_results, state.query),
+            state.noResults -> StateMessage(
+                icon = Icons.Outlined.SearchOff,
+                title = stringResource(R.string.search_no_results, state.query.trim()),
+                message = stringResource(R.string.search_no_results_message),
+                action = StateAction(stringResource(R.string.search_clear)) { onQuery("") },
             )
 
             else -> {
@@ -95,15 +102,6 @@ fun SearchScreen(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun Message(text: String) {
-    Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(text, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

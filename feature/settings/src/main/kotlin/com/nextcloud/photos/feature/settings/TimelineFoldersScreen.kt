@@ -30,6 +30,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.designsystem.ThemePreviews
+import com.nextcloud.photos.core.ui.FailureBanner
 
 @Composable
 fun TimelineFoldersRoute(
@@ -148,8 +149,11 @@ private fun FolderPicker(
             }
         },
     ) {
+        val failure = browser.failure
         if (browser.loading) {
             item { ListItem(headlineContent = { CircularProgressIndicator() }) }
+        } else if (failure != null) {
+            item { FailureBanner(failure, onRetry = { onBrowse(browser.path) }) }
         } else if (browser.children.isEmpty()) {
             item { ListItem(headlineContent = { Text(stringResource(R.string.timeline_folders_no_subfolders)) }) }
         }

@@ -10,6 +10,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
+import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.library.LibrarySync
 import com.nextcloud.photos.core.data.library.SyncReason
@@ -23,6 +24,7 @@ import com.nextcloud.photos.core.domain.zoom.LibrarySummary
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.TimelineFilter
+import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.feature.library.grid.groupingFor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -33,6 +35,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -57,12 +60,82 @@ data class LibraryUiState(
     val zoom: LibraryZoomLevel = LibraryZoomLevel.ALL,
     /** The years, months and days of the same entries as [items], with their key photos. */
     val summary: LibrarySummary = LibrarySummary.EMPTY,
+    /** False while the device has no network (SPEC §6.3 offline banner). */
+    val online: Boolean = true,
 ) {
     val photoCount: Int get() = items.count { it is GridItem.Photo }
+
+    /** What fills the screen (SPEC §6.3): the photos, or a loading, empty, offline or error state. */
+    val content: LibraryContent
+        get() {
+            val failure = sync.failure
+            val neverSynced = sync.lastSuccess == null
+            return when {
+                !loaded -> LibraryContent.Blank
+
+                items.isNotEmpty() -> LibraryContent.Photos
+
+                !online && neverSynced -> LibraryContent.Offline
+
+                sync.running && sync.initial -> LibraryContent.FirstSync
+
+                // Until the first sync of this session ends, an empty index means "not loaded yet".
+                neverSynced && (failure == null || sync.running) -> LibraryContent.FirstSync
+
+                failure != null && !(failure == NetworkFailure.UNREACHABLE && !online) -> LibraryContent.Failed(failure)
+
+                else -> LibraryContent.Empty
+            }
+        }
+
+    /** The strip above photos or the empty state: offline, or the last sync failed (SPEC §6.3). */
+    val banner: LibraryBanner?
+        get() {
+            val failure = sync.failure
+            val content = content
+            return when {
+                content !is LibraryContent.Photos && content !is LibraryContent.Empty -> null
+
+                !online -> LibraryBanner.Offline
+
+                // A rejected login has its own banner with "Log in again" and "Remove" (SPEC §4.3).
+                failure != null && failure != NetworkFailure.UNAUTHORIZED && !sync.running ->
+                    LibraryBanner.Failed(failure)
+
+                else -> null
+            }
+        }
 
     companion object {
         const val DEFAULT_COLUMNS = 4
     }
+}
+
+/** What the Library shows instead of, or as, its photos (SPEC §6.3). */
+sealed interface LibraryContent {
+    /** The index has not answered yet (a few milliseconds); nothing, to avoid a flash of the empty state. */
+    data object Blank : LibraryContent
+
+    data object Photos : LibraryContent
+
+    /** The first sync is running: skeleton with how many photos were found. */
+    data object FirstSync : LibraryContent
+
+    /** No network and nothing synced yet. */
+    data object Offline : LibraryContent
+
+    /** Nothing to show because the sync failed. */
+    data class Failed(val failure: NetworkFailure) : LibraryContent
+
+    /** Synced, and there is nothing in this view (no photos yet, no favourites, …). */
+    data object Empty : LibraryContent
+}
+
+/** The strip above the content (SPEC §6.3). */
+sealed interface LibraryBanner {
+    data object Offline : LibraryBanner
+
+    data class Failed(val failure: NetworkFailure) : LibraryBanner
 }
 
 /** "N items deleted" with Undo (SPEC §7.3). */
@@ -77,7 +150,10 @@ class LibraryViewModel @Inject constructor(
     private val outbox: Outbox,
     private val settings: SettingsRepository,
     private val savedState: SavedStateHandle,
+    network: NetworkMonitor,
 ) : ViewModel() {
+
+    private val online = network.online
 
     private val selection = MutableStateFlow<Set<Long>>(emptySet())
     private val deleted = MutableStateFlow<DeletedNotice?>(null)
@@ -136,6 +212,8 @@ class LibraryViewModel @Inject constructor(
         )
     }.combine(zoom) { state, zoom ->
         state.copy(zoom = zoom)
+    }.combine(online) { state, online ->
+        state.copy(online = online)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState())
 
     init {
@@ -144,6 +222,14 @@ class LibraryViewModel @Inject constructor(
         // Sync at launch and when the account changes (iOS §5.4.4).
         viewModelScope.launch {
             account.filterNotNull().distinctUntilChangedBy { it.id }.collect { sync.sync(it, SyncReason.LAUNCH) }
+        }
+        // Back online: sync again, so that the offline banner and a failed first sync go away by themselves.
+        viewModelScope.launch {
+            var wasOnline = true
+            online.collect { isOnline ->
+                if (isOnline && !wasOnline) account.first()?.let { sync.sync(it, SyncReason.LAUNCH) }
+                wasOnline = isOnline
+            }
         }
     }
 

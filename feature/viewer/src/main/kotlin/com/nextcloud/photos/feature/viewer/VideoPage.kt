@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -43,6 +44,7 @@ fun VideoPlayer(
     muted: Boolean = false,
     loop: Boolean = false,
     onEnded: () -> Unit = {},
+    onError: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var player by remember { mutableStateOf<ExoPlayer?>(null) }
@@ -57,6 +59,10 @@ fun VideoPlayer(
                 addListener(object : Player.Listener {
                     override fun onPlaybackStateChanged(state: Int) {
                         if (state == Player.STATE_ENDED) onEnded()
+                    }
+
+                    override fun onPlayerError(error: PlaybackException) {
+                        onError()
                     }
                 })
                 prepare()
