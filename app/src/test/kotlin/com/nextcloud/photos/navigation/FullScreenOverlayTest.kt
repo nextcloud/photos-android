@@ -21,6 +21,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nextcloud.photos.core.ui.LocalCovered
 import kotlinx.serialization.Serializable
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -40,6 +41,32 @@ class FullScreenOverlayTest {
 
     @Serializable
     private data object Over : NavKey
+
+    @Test
+    fun backClosesAnOverlayWithoutItsOwnHandlerAndNeverTheApp() {
+        val backStack = mutableStateListOf<NavKey>(Below, Over)
+        compose.setContent {
+            NavDisplay(
+                backStack = backStack,
+                onBack = { backStack.removeLastOrNull() },
+                sceneStrategies = listOf(FullScreenOverlaySceneStrategy()),
+                entryProvider = entryProvider {
+                    entry<Below> { Text("Below") }
+                    entry<Over>(metadata = FullScreenOverlaySceneStrategy.overlay()) { Text("Over") }
+                },
+            )
+        }
+        compose.waitForIdle()
+        // NavDisplay leaves back to overlay scenes: without the scene's own handler there was none, and a back
+        // gesture ended in the activity (the app closed).
+        assertTrue(compose.runOnUiThread { compose.activity.onBackPressedDispatcher.hasEnabledCallbacks() })
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+
+        assertEquals(listOf<NavKey>(Below), backStack.toList())
+        assertFalse("back reached the activity", compose.activity.isFinishing)
+    }
 
     @Test
     fun keepsTheScreenBelowAndHandsBackToTheOverlay() {
