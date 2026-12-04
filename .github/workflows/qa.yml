@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   qa:
-    runs-on: ubuntu-latest-max
+    runs-on: ubuntu-latest
     steps:
       - name: Check if secrets are available
         run: echo "ok=${{ secrets.KS_PASS != '' }}" >> "$GITHUB_OUTPUT"
