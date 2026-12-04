@@ -2,9 +2,14 @@
 # SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 #
-# Fills the dev server (dev-server.sh) with generated photos, to try the app with a large library: COUNT photos
-# (default 20000), each with an EXIF capture date. They go to admin's folder "Photos/Seed" and are indexed with their
-# metadata. Needs Python 3 with Pillow. Running it again adds another set.
+# Fills a server with generated photos, to try the app with a large library: COUNT photos (default 20000), each with an
+# EXIF capture date, in the folder "Photos/Seed/<seed>". Needs Python 3 with Pillow. Running it again adds another set.
+#
+# By default they go to admin on the dev server (dev-server.sh): copied into the container and indexed with occ (fast to
+# copy, the metadata scan takes long). With SEED_SERVER (and SEED_USER, SEED_PASSWORD) they are uploaded over WebDAV to
+# any server instead, which reads the metadata while uploading:
+#
+#   SEED_SERVER=http://localhost/nc SEED_USER=photos SEED_PASSWORD=photos scripts/seed-photos.sh 10000
 #
 #   scripts/seed-photos.sh [count] [seed] [spread|day]
 #
@@ -50,6 +55,17 @@ while made < count:
         os.utime(path, (taken.timestamp(), taken.timestamp()))
         made += 1
 EOF
+
+if [ -n "${SEED_SERVER:-}" ]; then
+    DAV="$SEED_SERVER/remote.php/dav/files/$SEED_USER"
+    for folder in Photos Photos/Seed "Photos/Seed/$SEED"; do
+        curl -fsS -o /dev/null -u "$SEED_USER:$SEED_PASSWORD" -X MKCOL "$DAV/$folder" 2>/dev/null || true
+    done
+    # X-OC-Mtime keeps the capture time as the modification time, as the Files app's auto upload does.
+    find "$WORK" -name '*.jpg' | xargs -P 8 -I {} sh -c 'curl -fsS -o /dev/null --retry 3 -u "$1" -T "$2" \
+        -H "X-OC-Mtime: $(stat -c %Y "$2")" "$3/$(basename "$2")"' _ "$SEED_USER:$SEED_PASSWORD" {} "$DAV/Photos/Seed/$SEED"
+    exit 0
+fi
 
 docker exec "$NAME" mkdir -p "$TARGET"
 docker cp "$WORK/." "$NAME:$TARGET/"

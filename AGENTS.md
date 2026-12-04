@@ -64,6 +64,7 @@ runs `ServerIntegrationTest` and `CertificateTrustIntegrationTest` (skipped with
 **Large library:** `scripts/dev-server.sh` starts a Nextcloud that keeps its data in a Docker volume (port 8090, admin /
 admin), and `scripts/seed-photos.sh [count] [seed] [spread|day]` adds generated photos to it (default 20 000 over ten
 years; `day` puts them all on one day). `scripts/dev-server.sh login` prints an `nc://login` link for the emulator.
+With `SEED_SERVER`, `SEED_USER` and `SEED_PASSWORD` the script uploads to any other server over WebDAV instead.
 
 **Emulator tests:** `app/src/androidTest` holds end-to-end tests that run on an Android emulator against the same
 Docker server, in `.github/workflows/emulator.yml` (GitHub-hosted runner with KVM; the emulator reaches the host at
