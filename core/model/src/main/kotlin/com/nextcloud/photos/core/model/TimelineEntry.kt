@@ -24,6 +24,10 @@ data class TimelineEntry(
     val stackMembers: List<Long> = emptyList(),
     /** The server has a preview of it; a photo without one is never a key photo while there is another (§6.4). */
     val hasPreview: Boolean = true,
+    /** Duration of a video once read from its header; null while unknown (§6.4). */
+    val durationMs: Long? = null,
+    /** An Android motion photo: a JPEG with an embedded video, once its header was read (§5.4). */
+    val isMotionPhoto: Boolean = false,
 ) {
     /** This entry and the copies stacked under it. */
     val allFileIds: List<Long> get() = listOf(fileId) + stackMembers

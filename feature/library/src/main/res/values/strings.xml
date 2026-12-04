@@ -39,6 +39,7 @@
     <string name="library_show_all">Show all items</string>
     <string name="library_tile_photo">Photo, %1$s</string>
     <string name="library_tile_video">Video, %1$s</string>
+    <string name="library_tile_video_duration">Video, %1$s, %2$s</string>
     <string name="library_tile_live">Live photo, %1$s</string>
     <string name="library_tile_favorite">favourite</string>
     <plurals name="library_selected">

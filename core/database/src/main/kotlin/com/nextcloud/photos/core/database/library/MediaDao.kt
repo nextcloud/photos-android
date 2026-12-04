@@ -27,6 +27,10 @@ data class TimelineRow(
     @ColumnInfo(name = "blur_hash") val blurHash: String?,
     val path: String,
     @ColumnInfo(name = "has_preview") val hasPreview: Boolean,
+    /** Duration of a video, once read from its header (§6.4). */
+    @ColumnInfo(name = "duration_ms") val durationMs: Long? = null,
+    /** Length of the video of a motion photo, once found (§5.4). */
+    @ColumnInfo(name = "motion_length") val motionLength: Long? = null,
 )
 
 /** Cheap per-item state for the reconciliation (iOS §5.4.4). */
@@ -46,13 +50,13 @@ interface MediaDao {
      */
     @Query(
         """
-        SELECT file_id, capture_time, kind, mime_type, etag, width, height, favorite, live_photo_peer, blur_hash, path,
-            has_preview
-        FROM media
-        WHERE is_live_photo_video = 0
-          AND (:kind IS NULL OR kind = :kind)
-          AND (:favoritesOnly = 0 OR favorite = 1)
-        ORDER BY capture_time DESC, file_id DESC
+        SELECT m.file_id, m.capture_time, m.kind, m.mime_type, m.etag, m.width, m.height, m.favorite,
+            m.live_photo_peer, m.blur_hash, m.path, m.has_preview, p.duration_ms, p.motion_length
+        FROM media m LEFT JOIN media_probe p ON p.file_id = m.file_id AND p.etag = m.etag
+        WHERE m.is_live_photo_video = 0
+          AND (:kind IS NULL OR m.kind = :kind)
+          AND (:favoritesOnly = 0 OR m.favorite = 1)
+        ORDER BY m.capture_time DESC, m.file_id DESC
         """,
     )
     fun observeTimeline(kind: String?, favoritesOnly: Boolean): Flow<List<TimelineRow>>
@@ -107,6 +111,17 @@ interface MediaDao {
     suspend fun upsertExceptPending(items: List<MediaEntity>, pending: Set<Long>) {
         upsert(items.filterNot { it.fileId in pending })
     }
+}
+
+/** What was read from file headers (video durations, motion photos; SPEC §5.4, §6.4). */
+@Dao
+interface MediaProbeDao {
+    /** For any version of these files (compare the ETag). */
+    @Query("SELECT * FROM media_probe WHERE file_id IN (:fileIds)")
+    suspend fun probes(fileIds: List<Long>): List<MediaProbeEntity>
+
+    @Upsert
+    suspend fun upsert(probes: List<MediaProbeEntity>)
 }
 
 @Dao

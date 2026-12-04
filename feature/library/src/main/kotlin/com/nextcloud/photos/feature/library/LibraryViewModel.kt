@@ -15,6 +15,7 @@ import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.library.LibrarySync
 import com.nextcloud.photos.core.data.library.SyncReason
 import com.nextcloud.photos.core.data.library.SyncStatus
+import com.nextcloud.photos.core.data.media.MediaProbes
 import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.settings.SettingsRepository
@@ -148,6 +149,7 @@ class LibraryViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val sync: LibrarySync,
     private val outbox: Outbox,
+    private val probes: MediaProbes,
     private val settings: SettingsRepository,
     private val savedState: SavedStateHandle,
     network: NetworkMonitor,
@@ -219,6 +221,9 @@ class LibraryViewModel @Inject constructor(
     }.combine(deleted) { state, deleted ->
         state.copy(deleted = deleted)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState())
+
+    /** Tiles on screen whose header is read: video duration badge, motion photos (SPEC §6.4). */
+    val tileProbes = TileProbes(viewModelScope) { ids -> account.first()?.let { probes.probe(it, ids) } }
 
     init {
         // Once stored, the choice is the stored level; later changes from another screen then show here too.

@@ -8,6 +8,7 @@ package com.nextcloud.photos.core.database.library
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Fts4
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -100,4 +101,27 @@ data class OutboxEntity(
     @ColumnInfo(name = "last_error") val lastError: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "next_attempt_at") val nextAttemptAt: Long,
+)
+
+/**
+ * What the app read from a file's header (SPEC §5.4, §6.4): the duration of a video and where the video of a motion
+ * photo lies. Valid for [etag]; a row exists once the file was read, with nulls for "nothing found".
+ */
+@Entity(
+    tableName = "media_probe",
+    foreignKeys = [
+        ForeignKey(
+            entity = MediaEntity::class,
+            parentColumns = ["file_id"],
+            childColumns = ["file_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class MediaProbeEntity(
+    @PrimaryKey @ColumnInfo(name = "file_id") val fileId: Long,
+    val etag: String,
+    @ColumnInfo(name = "duration_ms") val durationMs: Long?,
+    @ColumnInfo(name = "motion_offset") val motionOffset: Long?,
+    @ColumnInfo(name = "motion_length") val motionLength: Long?,
 )

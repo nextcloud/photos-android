@@ -25,3 +25,17 @@ interface TileImageLoader {
         override fun clear(view: ImageView) = view.setImageDrawable(null)
     }
 }
+
+/**
+ * This loader, also telling [onBind] about every tile it loads: the grid's tiles on screen, whose video headers are
+ * read lazily for the duration badge (SPEC §6.4).
+ */
+fun TileImageLoader.alsoOnBind(onBind: (TimelineEntry) -> Unit): TileImageLoader {
+    val images = this
+    return object : TileImageLoader by images {
+        override fun load(view: ImageView, entry: TimelineEntry, sizePx: Int) {
+            onBind(entry)
+            images.load(view, entry, sizePx)
+        }
+    }
+}

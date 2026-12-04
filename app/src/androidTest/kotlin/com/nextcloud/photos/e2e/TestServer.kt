@@ -90,6 +90,26 @@ object TestServer {
         client.newCall(request).execute().close()
     }
 
+    /** Uploads [bytes] as /Photos/[name] (fixtures the sample files lack, such as videos and motion photos). */
+    fun upload(name: String, bytes: ByteArray) {
+        val request = Request.Builder()
+            .url("$url/remote.php/dav/files/$USER/Photos/" + Uri.encode(name))
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .put(bytes.toRequestBody())
+            .build()
+        client.newCall(request).execute().use { check(it.isSuccessful) { "PUT $name: HTTP ${it.code}" } }
+    }
+
+    /** Deletes /Photos/[name]. */
+    fun delete(name: String) {
+        val request = Request.Builder()
+            .url("$url/remote.php/dav/files/$USER/Photos/" + Uri.encode(name))
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .delete()
+            .build()
+        client.newCall(request).execute().close()
+    }
+
     /** "admin@10.0.2.2:8089", as the app labels the account. */
     fun label(server: String) = "$USER@" + server.substringAfter("://")
 }

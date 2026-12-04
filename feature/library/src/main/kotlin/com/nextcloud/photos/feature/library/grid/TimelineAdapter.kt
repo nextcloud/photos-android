@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.AsyncDifferConfig
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.nextcloud.photos.core.domain.media.DurationText
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.domain.timeline.Grouping
 import com.nextcloud.photos.core.model.MediaKind
@@ -112,9 +113,10 @@ class TimelineAdapter(
                 val entry = item.entry
                 view.bindBadges(
                     video = entry.kind == MediaKind.VIDEO,
-                    live = entry.isLivePhoto,
+                    live = entry.isLivePhoto || entry.isMotionPhoto,
                     favorite = entry.favorite,
                     stackSize = entry.allFileIds.size,
+                    duration = entry.durationMs?.let(DurationText::format),
                 )
                 view.contentDescription = describe(item)
                 view.setOnClickListener { onPhotoClick(item, holder.bindingAdapterPosition) }

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.MotionPhotosOn
 import androidx.compose.material.icons.outlined.VideocamOff
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
@@ -83,6 +84,7 @@ import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.ui.OfflineBanner
 import com.nextcloud.photos.core.ui.rememberMediaActions
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The full-screen viewer (SPEC §7.2): pager over the timeline (VW-1), zoom, swipe down to close, videos and Live
@@ -446,44 +448,64 @@ private fun Page(
                 }
             }
         } else {
-            var playingLive by remember { mutableStateOf(false) }
-            image.Content(item, zoom.isZoomed, Modifier.fillMaxSize().zoomable(zoom, onTap))
-            if (item.isLivePhoto) LivePhoto(item, viewModel, playingLive) { playingLive = it }
+            var playingLive by remember(item.fileId) { mutableStateOf(false) }
+            // The motion part is looked up once the page is shown (a motion photo's header is read then, SPEC §5.4).
+            var motion by remember(item.fileId, item.etag) { mutableStateOf<LiveMotion?>(null) }
+            LaunchedEffect(item.fileId, item.etag, isCurrent) {
+                if (isCurrent && motion == null) motion = viewModel.liveMotion(item)
+            }
+            val live = motion
+            image.Content(
+                item,
+                zoom.isZoomed,
+                Modifier.fillMaxSize().zoomable(zoom, onTap, onHold = live?.let { { held -> playingLive = held } }),
+            )
+            if (live != null) LivePhoto(live, viewModel, playingLive && isCurrent) { playingLive = it }
         }
     }
 }
 
-/** Live Photos and motion photos play their motion part while held (SPEC §5.4). */
+/**
+ * Live Photos and motion photos play their motion part while the photo or the Live button is held, or once after a
+ * tap on the button (SPEC §5.4).
+ */
 @Composable
-private fun LivePhoto(item: MediaItem, viewModel: ViewerViewModel, playing: Boolean, onPlaying: (Boolean) -> Unit) {
-    val video by produceState<MediaItem?>(null, item.fileId) { value = viewModel.livePhotoVideo(item) }
+private fun LivePhoto(motion: LiveMotion, viewModel: ViewerViewModel, playing: Boolean, onPlaying: (Boolean) -> Unit) {
     val client by produceState<okhttp3.OkHttpClient?>(null) { value = viewModel.httpClient() }
-    val url by produceState<String?>(null, video) { value = video?.let { viewModel.davUrl(it) } }
+    val hint = stringResource(R.string.viewer_live_hint)
     Box(Modifier.fillMaxSize()) {
         val http = client
-        val src = url
-        if (playing && http != null && src != null) {
+        if (playing && http != null) {
             VideoPlayer(
-                url = src,
+                url = motion.url,
                 client = http,
                 playing = true,
                 controls = false,
                 muted = false,
+                clip = motion.clip,
                 modifier = Modifier.fillMaxSize(),
                 onEnded = { onPlaying(false) },
+                onError = { onPlaying(false) },
             )
         }
         AssistChip(
             onClick = {},
             label = { Text(stringResource(R.string.viewer_live)) },
+            leadingIcon = { Icon(Icons.Outlined.MotionPhotosOn, contentDescription = null) },
             modifier = Modifier
                 .align(Alignment.BottomStart)
+                .navigationBarsPadding()
                 .padding(16.dp)
+                .semantics { contentDescription = hint }
                 .pointerInput(Unit) {
                     detectTapGestures(onPress = {
                         onPlaying(true)
-                        tryAwaitRelease()
-                        onPlaying(false)
+                        val tapped = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { tryAwaitRelease() }
+                        // A tap plays the motion once to its end; holding plays it until released.
+                        if (tapped == null) {
+                            tryAwaitRelease()
+                            onPlaying(false)
+                        }
                     })
                 },
         )

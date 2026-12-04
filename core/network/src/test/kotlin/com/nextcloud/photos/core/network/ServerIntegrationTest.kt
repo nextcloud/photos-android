@@ -8,6 +8,10 @@ package com.nextcloud.photos.core.network
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nextcloud.photos.core.domain.media.ByteSource
+import com.nextcloud.photos.core.domain.media.MotionPhotos
+import com.nextcloud.photos.core.domain.media.VideoDuration
+import com.nextcloud.photos.core.model.MotionVideo
 import com.nextcloud.photos.core.model.PhotosConfig
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.model.ServerVersion
@@ -15,9 +19,11 @@ import com.nextcloud.photos.core.network.features.FeatureService
 import com.nextcloud.photos.core.network.index.IndexCursor
 import com.nextcloud.photos.core.network.index.IndexQuery
 import com.nextcloud.photos.core.network.index.LibraryPhotoIndexService
+import com.nextcloud.photos.core.network.media.HttpByteSource
 import com.nextcloud.photos.core.network.sso.SsoAccounts
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -144,12 +150,54 @@ class ServerIntegrationTest {
         assertEquals("28/5", tags["FNumber"])
     }
 
+    /**
+     * Video durations and motion photos are read from the files with range requests (SPEC §5.4, §6.4); Nextcloud 33
+     * answers them with 206. The stock server has no video in /Photos, so the test uploads its own.
+     */
+    @Test
+    fun videoAndMotionPhotoHeadersAreReadWithRangeRequests() = runTest {
+        val credentials = credentials("admin", "admin")
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val client = AuthenticatedHttpClients(NextcloudClientFactory(context, SsoAccounts(context))).client(credentials)
+        val folder = "$serverUrl/remote.php/dav/files/admin/photos-android-ranges"
+        try {
+            client.newCall(okhttp3.Request.Builder().url(folder).method("MKCOL", null).build()).execute().close()
+            val sources = listOf("video_moov_end.mp4", "motion_photo.jpg").associateWith { name ->
+                val bytes = requireNotNull(javaClass.getResourceAsStream("/media/$name")).readBytes()
+                val put = okhttp3.Request.Builder().url("$folder/$name").put(bytes.toRequestBody()).build()
+                client.newCall(put).execute().use { assertTrue("PUT $name: ${it.code}", it.isSuccessful) }
+                HttpByteSource(client, "$folder/$name", bytes.size.toLong(), blockSize = RANGE_BLOCK)
+            }
+            assertEquals(VIDEO_MS, VideoDuration.read(sources.getValue("video_moov_end.mp4")))
+            val photo = sources.getValue("motion_photo.jpg")
+            assertEquals(MotionVideo(photo.size - VIDEO_BYTES, VIDEO_BYTES), MotionPhotos.find(photo))
+            // The video's own header, read from the server through the photo's offset
+            val video = MotionPhotos.find(photo)!!
+            val embedded = HttpByteSource(client, "$folder/motion_photo.jpg", photo.size, blockSize = RANGE_BLOCK)
+            assertEquals(VIDEO_MS, VideoDuration.read(OffsetSource(embedded, video.offset, video.length)))
+        } finally {
+            client.newCall(okhttp3.Request.Builder().url(folder).delete().build()).execute().close()
+        }
+    }
+
+    private class OffsetSource(private val source: ByteSource, private val offset: Long, override val size: Long) :
+        ByteSource {
+        override suspend fun read(position: Long, length: Int) =
+            source.read(offset + position, minOf(length.toLong(), size - position).toInt())
+    }
+
     @Test
     fun unreachableServer() {
         val exception = assertThrows(NetworkException::class.java) {
             runBlocking { accountService.serverVersion("http://127.0.0.1:1") }
         }
         assertEquals(NetworkFailure.UNREACHABLE, exception.failure)
+    }
+
+    private companion object {
+        const val RANGE_BLOCK = 512
+        const val VIDEO_MS = 2_500L
+        const val VIDEO_BYTES = 1793L
     }
 
     private fun credentials(login: String, password: String) =
