@@ -38,7 +38,7 @@ class GridBenchmark(private val grid: Grid, private val items: Int) {
     /** Three flings down and three back up. */
     @Test
     fun fling() = measure {
-        val view = device.findObject(GRID)
+        val view = findGrid()
         repeat(FLINGS) { fling(view, Direction.DOWN) }
         repeat(FLINGS) { fling(view, Direction.UP) }
     }

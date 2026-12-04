@@ -54,6 +54,7 @@ val GRID: BySelector = By.res(Pattern.compile(GRID_ID))
 private const val SEED_TIMEOUT_MS = 900_000L
 private const val GRID_TIMEOUT_MS = 30_000L
 private const val RETRY_MS = 60_000L
+private const val FIND_TIMEOUT_MS = 5_000L
 private const val TAG = "PhotosBenchmark"
 private const val SETTLE_MS = 600L
 private const val PINCH_STEPS = 40
@@ -75,7 +76,9 @@ fun prepareLibrary(items: Int) {
     device.executeShellCommand("am start -W -n $TARGET_PACKAGE/$MAIN_ACTIVITY $extras")
     while (!device.wait(Until.hasObject(GRID), RETRY_MS)) {
         if (SystemClock.uptimeMillis() > deadline) failWithScreen(device, "The demo library did not show")
-        // Back to the app, for example after a system dialog; the app writes the library only once.
+        // A fresh emulator's launcher may be "not responding": wait for it, then back to the app, which writes the
+        // library only once.
+        device.findObject(By.res("android:id/aerr_wait"))?.click()
         device.executeShellCommand("am start -W -n $TARGET_PACKAGE/$MAIN_ACTIVITY $extras")
     }
     device.findObject(By.text("All Photos"))?.click()
@@ -94,10 +97,14 @@ fun MacrobenchmarkScope.waitForGrid(): UiObject2 {
         it.click()
         device.waitForIdle()
     }
-    return device.findObject(GRID).also { it.setGestureMargin(device.displayWidth / GESTURE_MARGIN_DIVISOR) }
+    return findGrid().also { it.setGestureMargin(device.displayWidth / GESTURE_MARGIN_DIVISOR) }
 }
 
 private const val GESTURE_MARGIN_DIVISOR = 5
+
+/** The grid, waiting a moment: while it changes columns, it may briefly be missing from the accessibility tree. */
+fun MacrobenchmarkScope.findGrid(): UiObject2 =
+    device.wait(Until.findObject(GRID), FIND_TIMEOUT_MS) ?: failWithScreen(device, "No photo grid")
 
 /** Fails with what is on screen in the log, for runs on CI. */
 private fun failWithScreen(device: UiDevice, message: String): Nothing {
@@ -119,7 +126,7 @@ fun MacrobenchmarkScope.fling(grid: UiObject2, direction: Direction) {
  */
 fun MacrobenchmarkScope.pinch(fromSpan: Float, toSpan: Float) {
     // The bounds from UiObject2: UiObject's are clipped to the RecyclerView's Compose host on some devices.
-    val bounds = device.findObject(GRID).visibleBounds
+    val bounds = findGrid().visibleBounds
     val grid = device.findObject(UiSelector().resourceIdMatches(GRID_ID))
     val y = bounds.centerY()
     val center = bounds.centerX()

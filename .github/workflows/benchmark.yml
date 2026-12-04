@@ -125,7 +125,9 @@ jobs:
           disable-animations: true
           # Software rendering (no GPU on the runners) saturates at 1080 × 2400: the same layout in dp (411 dp wide,
           # as a Pixel 6) with a quarter of the pixels.
+          # No "isn't responding" dialogs of the fresh emulator's launcher over the app.
           script: >-
+            adb shell settings put global hide_error_dialogs 1;
             adb shell wm size 540x1200;
             adb shell wm density 210;
             ./gradlew --console=plain ${{ matrix.task }} ${{ env.SUPPRESS }} ${{ matrix.args }}
