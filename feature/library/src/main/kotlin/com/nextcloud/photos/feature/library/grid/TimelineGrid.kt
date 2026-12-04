@@ -15,6 +15,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -65,8 +67,33 @@ class TimelineGridController {
 }
 
 /**
+ * Where the grid is scrolled to: the first visible item by [GridItem.stableId] and how far its top is above the top of
+ * the grid. Survives the grid leaving the composition, for example while the viewer is open.
+ */
+class GridScrollPosition(var anchorId: Long? = null, var offsetPx: Int = 0) {
+    internal fun capture(manager: GridLayoutManager, items: List<GridItem>) {
+        val position = manager.findFirstVisibleItemPosition()
+        anchorId = items.getOrNull(position)?.stableId
+        offsetPx = manager.findViewByPosition(position)?.let { manager.paddingTop - manager.getDecoratedTop(it) } ?: 0
+    }
+
+    internal fun restore(manager: GridLayoutManager, items: List<GridItem>) {
+        val position = items.indexOfFirst { it.stableId == anchorId }
+        if (position >= 0) manager.scrollToPositionWithOffset(position, -offsetPx)
+    }
+
+    companion object {
+        val Saver: Saver<GridScrollPosition, List<Long>> = Saver(
+            save = { position -> position.anchorId?.let { listOf(it, position.offsetPx.toLong()) } ?: emptyList() },
+            restore = { saved -> GridScrollPosition(saved.getOrNull(0), saved.getOrNull(1)?.toInt() ?: 0) },
+        )
+    }
+}
+
+/**
  * The timeline grid: a RecyclerView hosted in Compose for scroll performance with 100 000 items (SPEC §2, §6.4), pinch
- * to change the column count with the photo under the fingers kept in place, and the date scrubber.
+ * to change the column count with the photo under the fingers kept in place, and the date scrubber. The scroll position
+ * is kept when the grid comes back, for example after closing the viewer.
  */
 @Composable
 fun TimelineGrid(
@@ -94,6 +121,7 @@ fun TimelineGrid(
     val currentOnSelection = rememberUpdatedState(onSelectionChange)
     val currentOnPinchOut = rememberUpdatedState(zoom.onPinchOut)
     val labels = rememberHeaderLabels()
+    val scrollPosition = rememberSaveable(saver = GridScrollPosition.Saver) { GridScrollPosition() }
     AndroidView(
         modifier = modifier,
         factory = {
@@ -107,7 +135,10 @@ fun TimelineGrid(
                 onColumnsChange = { currentOnColumns.value(it) },
                 onSelectionChange = { currentOnSelection.value(it) },
                 onPinchOut = { fileId, focusY -> currentOnPinchOut.value?.invoke(fileId, focusY) ?: false },
-            ).also { zoom.controller?.layout = it }
+            ).also {
+                it.scrollPosition = scrollPosition
+                zoom.controller?.layout = it
+            }
         },
         update = { layout ->
             zoom.controller?.layout = layout
@@ -169,6 +200,14 @@ internal class TimelineGridLayout(
     private var pinchAnchor: Int = RecyclerView.NO_POSITION
     private var handledScroll: GridScrollRequest? = null
 
+    /** Kept up to date while scrolling; a saved one is scrolled back to once the first list is laid out. */
+    var scrollPosition = GridScrollPosition()
+        set(value) {
+            field = value
+            restorePending = value.anchorId != null
+        }
+    private var restorePending = false
+
     init {
         layoutManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
             override fun getSpanSize(position: Int) =
@@ -201,6 +240,7 @@ internal class TimelineGridLayout(
                 if (count == 0) return
                 scrubber.position = layoutManager.findFirstVisibleItemPosition().toFloat() / count
                 if (dy != 0) scrubber.reveal()
+                if (!restorePending) scrollPosition.capture(layoutManager, adapter.currentList)
             }
         })
         scrubber.onScrub = { fraction ->
@@ -353,10 +393,18 @@ internal class TimelineGridLayout(
         }
         adapter.submitList(items) {
             scrubber.years = yearFractions(items)
-            if (request != null) {
-                scrollToPhoto(items, request)
-            } else {
-                anchorId?.let { scrollToPhoto(items, GridScrollRequest(it)) }
+            when {
+                request != null -> {
+                    restorePending = false
+                    scrollToPhoto(items, request)
+                }
+
+                restorePending -> {
+                    restorePending = false
+                    scrollPosition.restore(layoutManager, items)
+                }
+
+                else -> anchorId?.let { scrollToPhoto(items, GridScrollRequest(it)) }
             }
         }
     }
