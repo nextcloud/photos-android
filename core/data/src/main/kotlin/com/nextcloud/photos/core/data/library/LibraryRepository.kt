@@ -8,6 +8,8 @@ package com.nextcloud.photos.core.data.library
 
 import com.nextcloud.photos.core.database.library.TimelineRow
 import com.nextcloud.photos.core.domain.stacks.Stacks
+import com.nextcloud.photos.core.domain.timeline.Capture
+import com.nextcloud.photos.core.domain.timeline.CaptureTime
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
@@ -16,6 +18,7 @@ import com.nextcloud.photos.core.model.TimelineFilter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,8 +26,17 @@ import javax.inject.Singleton
 @Singleton
 class LibraryRepository @Inject constructor(private val databases: LibraryDatabases) {
 
-    /** The timeline, newest first; with [stack], copies of one shot and camera bursts are stacked (TL-6). */
-    fun timeline(account: AccountId, filter: TimelineFilter, stack: Boolean = false): Flow<List<TimelineEntry>> {
+    /**
+     * The timeline, newest first: by the date where each photo was taken, then by instant ([CaptureTime], TL-2); with
+     * [stack], copies of one shot and camera bursts are stacked (TL-6). [zone] is this device's time zone, for photos
+     * without an offset; group the entries in the same zone.
+     */
+    fun timeline(
+        account: AccountId,
+        filter: TimelineFilter,
+        stack: Boolean = false,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Flow<List<TimelineEntry>> {
         val kind = when (filter) {
             TimelineFilter.PHOTOS -> MediaKind.IMAGE.name
             TimelineFilter.VIDEOS -> MediaKind.VIDEO.name
@@ -33,7 +45,10 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
         return databases.get(account).mediaDao()
             .observeTimeline(kind, favoritesOnly = filter == TimelineFilter.FAVORITES)
             .distinctUntilChanged()
-            .map { rows -> rows.map { it.toEntry() }.let { if (stack) Stacks.build(it) else it } }
+            .map { rows ->
+                val entries = CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone)
+                if (stack) Stacks.build(entries) else entries
+            }
     }
 
     fun item(account: AccountId, fileId: Long): Flow<MediaItem?> =
@@ -74,9 +89,13 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
         const val SEARCH_LIMIT = 500
     }
 
-    private fun TimelineRow.toEntry() = TimelineEntry(
+    private fun TimelineRow.toEntry(zone: ZoneId) =
+        toEntry(CaptureTime.resolve(captureTime, localTime, captureOffset, zone))
+
+    private fun TimelineRow.toEntry(capture: Capture) = TimelineEntry(
         fileId = fileId,
-        captureTime = captureTime,
+        captureTime = capture.instant,
+        captureOffset = capture.offset,
         kind = MediaKind.valueOf(kind),
         mimeType = mimeType,
         etag = etag,

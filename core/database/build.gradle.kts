@@ -11,6 +11,11 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+android {
+    // Migration tests (Robolectric) read the exported schemas as assets.
+    sourceSets.getByName("test").assets.directories.add("$projectDir/schemas")
+}
+
 dependencies {
     implementation(libs.kotlinx.coroutines.android)
     api(libs.kotlinx.serialization.json)

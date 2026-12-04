@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nextcloud.photos.core.domain.exif.ExifFormat
 import com.nextcloud.photos.core.domain.exif.ExifParser
+import com.nextcloud.photos.core.domain.timeline.CaptureTime
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.PhotoExif
@@ -62,18 +63,23 @@ fun InfoContent(item: MediaItem, exif: ExifState, modifier: Modifier = Modifier)
         if (exif == ExifState.Loading && item.kind == MediaKind.IMAGE) {
             LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
         }
-        Row(R.string.info_taken, captureDate(item.captureTime, details.offset))
+        Row(R.string.info_taken, captureDate(item.captureTime, details))
         CameraRows(details)
         FileRows(item, context)
     }
 }
 
-/** In the photo's own time zone when the camera wrote one ("… (UTC+02:00)"), else in this device's. */
-private fun captureDate(captureTime: Long, offset: String?): String {
+/**
+ * In the photo's own time zone when the camera wrote one ("… (UTC+02:00)"), else in this device's. The time is
+ * corrected with the EXIF as in the timeline (TL-2): Nextcloud 33 reads the camera's wall-clock time as UTC.
+ */
+private fun captureDate(captureTime: Long, exif: PhotoExif): String {
     val formatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.FULL, FormatStyle.SHORT)
-    val instant = Instant.ofEpochSecond(captureTime)
-    val seconds = ExifParser.parseOffset(offset) ?: return formatter.format(instant.atZone(ZoneId.systemDefault()))
-    return formatter.format(instant.atOffset(ZoneOffset.ofTotalSeconds(seconds))) + " (UTC$offset)"
+    val zone = ZoneId.systemDefault()
+    val capture = CaptureTime.resolve(captureTime, exif.localTime, ExifParser.parseOffset(exif.offset), zone)
+    val instant = Instant.ofEpochSecond(capture.instant)
+    val offset = capture.offset ?: return formatter.format(instant.atZone(zone))
+    return formatter.format(instant.atOffset(ZoneOffset.ofTotalSeconds(offset))) + " (UTC${exif.offset})"
 }
 
 @Composable

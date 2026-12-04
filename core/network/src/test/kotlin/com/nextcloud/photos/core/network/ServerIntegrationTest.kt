@@ -8,9 +8,11 @@ package com.nextcloud.photos.core.network
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.nextcloud.photos.core.domain.exif.ExifParser
 import com.nextcloud.photos.core.domain.media.ByteSource
 import com.nextcloud.photos.core.domain.media.MotionPhotos
 import com.nextcloud.photos.core.domain.media.VideoDuration
+import com.nextcloud.photos.core.domain.timeline.CaptureTime
 import com.nextcloud.photos.core.model.MotionVideo
 import com.nextcloud.photos.core.model.PhotosConfig
 import com.nextcloud.photos.core.model.ServerFeatures
@@ -33,6 +35,10 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
 
 /**
  * Runs against a real Nextcloud from scripts/test-server.sh; skipped unless -Pphotos.testServer=<url> is given.
@@ -148,6 +154,60 @@ class ServerIntegrationTest {
         val tags = service.exifTags(credentials("admin", "admin"), "/Photos/Frog.jpg")
         assertEquals("Canon EOS 5D Mark III", tags["Model"])
         assertEquals("28/5", tags["FNumber"])
+    }
+
+    /**
+     * TL-2: the capture offset of a photo taken at 23:30 in Tokyo (EXIF `OffsetTimeOriginal` +09:00) is read in a
+     * SEARCH by file id, and gives the real capture time and the Tokyo date whatever the server made of the wall-clock
+     * time (Nextcloud 33 reads it as UTC, Photos 7 applies the offset).
+     */
+    @Test
+    fun captureOffsetsAreReadInOneSearch() = runTest {
+        val credentials = credentials("admin", "admin")
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val factory = NextcloudClientFactory(context, SsoAccounts(context))
+        val client = AuthenticatedHttpClients(factory).client(credentials)
+        val folder = "$serverUrl/remote.php/dav/files/admin/photos-android-offsets"
+        try {
+            client.newCall(okhttp3.Request.Builder().url(folder).method("MKCOL", null).build()).execute().close()
+            val bytes = requireNotNull(javaClass.getResourceAsStream("/media/exif_tokyo.jpg")).readBytes()
+            val put = okhttp3.Request.Builder().url("$folder/tokyo.jpg").put(bytes.toRequestBody()).build()
+            client.newCall(put).execute().use { assertTrue("PUT: ${it.code}", it.isSuccessful) }
+            val index = LibraryPhotoIndexService(factory, CertificateTrust(context))
+            val photo = index.page(
+                credentials,
+                "/photos-android-offsets",
+                PhotosConfig.DEFAULT_IMAGE_MIMES,
+                IndexQuery.All,
+                null,
+                10,
+            ).items.single()
+            val frog = index.page(credentials, "/Photos", PhotosConfig.DEFAULT_IMAGE_MIMES, IndexQuery.All, null, 100)
+                .items.first { it.name == "Frog.jpg" }
+
+            val files = PhotoMetadataService(factory, CertificateTrust(context))
+                .exifOfFiles(credentials, listOf(photo.fileId, frog.fileId, Long.MAX_VALUE / 2))
+                .associateBy { it.fileId }
+            assertEquals(setOf(photo.fileId, frog.fileId), files.keys)
+            assertEquals(photo.etag, files.getValue(photo.fileId).etag)
+            val exif = ExifParser.parse(files.getValue(photo.fileId).tags)
+            assertEquals("+09:00", exif.offset)
+            val capture = CaptureTime.resolve(
+                photo.originalDateTime!!,
+                exif.localTime,
+                ExifParser.parseOffset(exif.offset),
+                ZoneId.of("Europe/Berlin"),
+            )
+            assertEquals(OffsetDateTime.parse("2024-06-14T23:30:00+09:00").toEpochSecond(), capture.instant)
+            assertEquals(
+                LocalDate.of(2024, 6, 14),
+                CaptureTime.localDate(capture.instant, capture.offset, ZoneOffset.UTC),
+            )
+            // The skeleton's photos have no offset.
+            assertNull(ExifParser.parse(files.getValue(frog.fileId).tags).offset)
+        } finally {
+            client.newCall(okhttp3.Request.Builder().url(folder).delete().build()).execute().close()
+        }
     }
 
     /**

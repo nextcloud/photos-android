@@ -1,0 +1,75 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.core.database
+
+import androidx.room.Room
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.nextcloud.photos.core.database.library.LibraryDatabase
+import com.nextcloud.photos.core.database.library.MediaCaptureEntity
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The library index keeps its rows across schema versions (SPEC §5.3). */
+@RunWith(AndroidJUnit4::class)
+class LibraryMigrationTest {
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), LibraryDatabase::class.java)
+
+    /** 2 → 3 adds media_capture (TL-2): the index stays, the capture offsets are read again. */
+    @Test
+    fun version2To3KeepsTheIndexAndAddsCaptureOffsets() = runTest {
+        helper.createDatabase(NAME, 2).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO media (file_id, path, name, mime_type, kind, size, etag, modified_time, upload_time,
+                    capture_time, width, height, latitude, longitude, place, place_country, favorite, permissions,
+                    mount_type, owner_id, has_preview, blur_hash, live_photo_peer, is_live_photo_video, caption,
+                    source_root, sync_generation)
+                VALUES (1, '/Photos/tokyo.jpg', 'tokyo.jpg', 'image/jpeg', 'IMAGE', 10, 'e1', 100, NULL, 1718407800,
+                    4, 3, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 1, NULL, NULL, 0, NULL, '/Photos', 1)
+                """.trimIndent(),
+            )
+        }
+        helper.runMigrationsAndValidate(NAME, 3, true).close()
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val database = Room.databaseBuilder(context, LibraryDatabase::class.java, NAME).build()
+        try {
+            val row = database.mediaDao().observeTimeline(null, false).first().single()
+            assertEquals(1718407800L, row.captureTime)
+            assertNull(row.captureOffset)
+            assertEquals(listOf(1L), database.mediaCaptureDao().unread().map { it.fileId })
+
+            database.mediaCaptureDao().store(
+                listOf(MediaCaptureEntity(1, "e1", 1718407800, OFFSET), MediaCaptureEntity(2, "e2", null, null)),
+            )
+            val stored = database.mediaDao().observeTimeline(null, false).first().single()
+            assertEquals(OFFSET, stored.captureOffset)
+            assertEquals(1718407800L, stored.localTime)
+            assertEquals(emptyList<Long>(), database.mediaCaptureDao().unread().map { it.fileId })
+            // Rows of files no longer in the index are not stored; removed files take their row with them.
+            assertEquals(listOf(1L), database.mediaCaptureDao().captures(listOf(1, 2)).map { it.fileId })
+            database.mediaDao().delete(listOf(1))
+            assertEquals(emptyList<MediaCaptureEntity>(), database.mediaCaptureDao().captures(listOf(1)))
+        } finally {
+            database.close()
+        }
+    }
+
+    private companion object {
+        const val NAME = "migration-test.db"
+        const val OFFSET = 9 * 3600
+    }
+}

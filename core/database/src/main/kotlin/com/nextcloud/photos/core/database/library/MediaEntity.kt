@@ -125,3 +125,26 @@ data class MediaProbeEntity(
     @ColumnInfo(name = "motion_offset") val motionOffset: Long?,
     @ColumnInfo(name = "motion_length") val motionLength: Long?,
 )
+
+/**
+ * When and in which time zone a photo was taken, from its EXIF (TL-2): `DateTimeOriginal` as that wall-clock time
+ * in UTC and `OffsetTimeOriginal` in seconds. Valid for [etag]; a row exists once the EXIF was read, with nulls for
+ * "none".
+ */
+@Entity(
+    tableName = "media_capture",
+    foreignKeys = [
+        ForeignKey(
+            entity = MediaEntity::class,
+            parentColumns = ["file_id"],
+            childColumns = ["file_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class MediaCaptureEntity(
+    @PrimaryKey @ColumnInfo(name = "file_id") val fileId: Long,
+    val etag: String,
+    @ColumnInfo(name = "local_time") val localTime: Long?,
+    @ColumnInfo(name = "capture_offset") val captureOffset: Int?,
+)

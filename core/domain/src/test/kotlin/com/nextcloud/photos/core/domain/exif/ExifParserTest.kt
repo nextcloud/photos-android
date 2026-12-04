@@ -46,6 +46,7 @@ class ExifParserTest {
                 "ISOSpeedRatings" to "8000",
                 "FocalLength" to "280/1",
                 "Flash" to "16",
+                "DateTimeOriginal" to "2012:06:30 16:15:15",
             ),
         )
         assertEquals(
@@ -56,6 +57,8 @@ class ExifParserTest {
                 exposureTime = 0.002,
                 iso = 8000,
                 flashFired = false,
+                // The wall-clock time, as the server's original_date_time on Nextcloud 33
+                localTime = 1_341_072_915,
             ),
             exif,
         )
