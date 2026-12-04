@@ -73,4 +73,46 @@ class LibraryZoomTest {
         assertTrue(resisted < 1 && resisted >= 1 / 1.08)
         assertEquals(1.0, LibraryZoomGesture.displayScale(0.0, canZoomIn = true, canZoomOut = true), 0.0)
     }
+
+    /** As iOS `projectedScale`: a quick short pinch commits, a slow one springs back, speed never skips levels. */
+    @Test
+    fun projectedScaleCarriesTheSpeed() {
+        // Standing fingers: the scale as it is.
+        assertEquals(1.1, LibraryZoomGesture.projectedScale(1.1, 0.0), 1e-9)
+        assertEquals(0, LibraryZoomGesture.steps(LibraryZoomGesture.projectedScale(1.1, 0.0)))
+        // 1.1 released at 1.5 per second: ln 1.1 + 1.5 / 1.1 × 0.12 = 0.259 > ln 1.22, one step in.
+        assertEquals(1, LibraryZoomGesture.steps(LibraryZoomGesture.projectedScale(1.1, 1.5)))
+        // The same out.
+        assertEquals(-1, LibraryZoomGesture.steps(LibraryZoomGesture.projectedScale(1 / 1.1, -1.5 / 1.1 / 1.1)))
+        // A very fast flick adds at most a factor of e^0.35 (1.42).
+        assertEquals(1.1 * kotlin.math.exp(0.35), LibraryZoomGesture.projectedScale(1.1, 100.0), 1e-9)
+        assertEquals(1, LibraryZoomGesture.steps(LibraryZoomGesture.projectedScale(1.1, 100.0)))
+        // Pinching in quickly but releasing while moving back out: the speed wins only within its cap.
+        assertEquals(0, LibraryZoomGesture.steps(LibraryZoomGesture.projectedScale(1.3, -100.0)))
+        // A long pinch already past one step goes on to the next only when fast.
+        assertEquals(1, LibraryZoomGesture.steps(LibraryZoomGesture.projectedScale(2.6, 0.0)))
+        assertEquals(2, LibraryZoomGesture.steps(LibraryZoomGesture.projectedScale(2.6, 20.0)))
+        assertEquals(1.0, LibraryZoomGesture.projectedScale(Double.NaN, 1.0), 0.0)
+        assertEquals(1.2, LibraryZoomGesture.projectedScale(1.2, Double.NaN), 1e-9)
+    }
+
+    @Test
+    fun pinchVelocity() {
+        val velocity = PinchVelocity()
+        assertEquals(0.0, velocity.velocity(0), 0.0)
+        velocity.add(0, 1.0)
+        velocity.add(16, 1.05)
+        velocity.add(32, 1.1)
+        velocity.add(48, 1.15)
+        // 0.15 in 48 ms.
+        assertEquals(0.15 / 0.048, velocity.velocity(48), 1e-6)
+        // Only the last 100 ms count.
+        velocity.add(300, 1.15)
+        velocity.add(316, 1.2)
+        assertEquals(0.05 / 0.016, velocity.velocity(316), 1e-6)
+        // Fingers that stood still before lifting.
+        assertEquals(0.0, velocity.velocity(1000), 0.0)
+        velocity.reset()
+        assertEquals(0.0, velocity.velocity(316), 0.0)
+    }
 }

@@ -51,7 +51,8 @@ import java.time.YearMonth
 
 /**
  * Years, months or days as cards over the grid (SPEC §6.4): years and months show their key photo with the date over
- * it, days their date, count and a mosaic of their best photos. The columns adapt to the width.
+ * it, days their date, count and a mosaic of their best photos. The columns adapt to the width. Their photos report
+ * where they are for the morph between the levels ([LocalLevelPhotos]).
  */
 @Composable
 internal fun SummaryLevel(
@@ -128,13 +129,14 @@ private fun PhotoCard(
     Box(
         Modifier.fillMaxWidth().aspectRatio(aspect).clip(RoundedCornerShape(corner)).clickable(onClick = onClick),
     ) {
-        EntryImage(key, images, Modifier.fillMaxSize())
+        EntryImage(key, images, Modifier.fillMaxSize().zoomPhoto(key))
         Box(
-            Modifier.fillMaxSize().background(
+            Modifier.fillMaxSize().zoomCaption(key.fileId).background(
                 Brush.verticalGradient(SCRIM_START to Color.Transparent, 1f to Color.Black.copy(alpha = SCRIM_ALPHA)),
             ),
-        )
-        Column(Modifier.align(Alignment.BottomStart).padding(CAPTION_PADDING)) { caption() }
+        ) {
+            Column(Modifier.align(Alignment.BottomStart).padding(CAPTION_PADDING)) { caption() }
+        }
     }
 }
 
@@ -197,10 +199,10 @@ private fun MosaicPhoto(
     modifier: Modifier,
 ) {
     Box(modifier.fillMaxSize().clickable { onPhoto(entry) }) {
-        EntryImage(entry, images, Modifier.fillMaxSize())
+        EntryImage(entry, images, Modifier.fillMaxSize().zoomPhoto(entry))
         if (more > 0) {
             Box(
-                Modifier.fillMaxSize().background(Color.Black.copy(alpha = MORE_SCRIM_ALPHA)),
+                Modifier.fillMaxSize().zoomCaption(entry.fileId).background(Color.Black.copy(alpha = MORE_SCRIM_ALPHA)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

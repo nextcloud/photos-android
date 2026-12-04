@@ -6,9 +6,7 @@
  */
 package com.nextcloud.photos.feature.library.zoom
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -26,9 +24,12 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +45,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -54,9 +56,11 @@ import com.nextcloud.photos.core.domain.zoom.LibrarySummary
 import com.nextcloud.photos.core.domain.zoom.LibraryZoomGesture
 import com.nextcloud.photos.core.domain.zoom.LibraryZoomLadder
 import com.nextcloud.photos.core.domain.zoom.LibraryZoomStop
+import com.nextcloud.photos.core.domain.zoom.PinchVelocity
 import com.nextcloud.photos.core.domain.zoom.SummaryBucket
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.TimelineEntry
+import com.nextcloud.photos.core.ui.rememberReducedMotion
 import com.nextcloud.photos.feature.library.LibraryUiState
 import com.nextcloud.photos.feature.library.R
 import com.nextcloud.photos.feature.library.grid.GridScrollRequest
@@ -99,8 +103,13 @@ internal fun LibraryZoomContent(
     navigator.onZoom = onZoom
     navigator.tick = { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
     val pickerSpace = with(LocalDensity.current) { PICKER_SPACE.roundToPx() }
+    val morph = navigator.morph
+    val reducedMotion = rememberReducedMotion()
+    LaunchedEffect(level) { morph.show(level, reducedMotion, navigator.controller) }
+    // During a change the level that is left is still shown, fading out (SPEC §6.4, as iOS §17.5).
+    val outgoing = morph.settled?.takeIf { it != level }
 
-    Box(modifier) {
+    Box(modifier.onPlaced { morph.space = it }) {
         grid(
             GridZoom(
                 controller = navigator.controller,
@@ -110,17 +119,22 @@ internal fun LibraryZoomContent(
                 bottomPaddingPx = if (state.selection.isEmpty()) pickerSpace else 0,
             ),
         )
-        Crossfade(targetState = level, animationSpec = tween(CROSSFADE_MS), label = "zoom") { shown ->
-            if (shown != LibraryZoomLevel.ALL) {
-                PinchableLevel(
-                    level = shown,
-                    summary = state.summary,
-                    images = images,
-                    labels = labels,
-                    navigator = navigator,
-                )
+        ZoomGridHoles(morph, MaterialTheme.colorScheme.surface)
+        listOfNotNull(outgoing, level).forEach { shown ->
+            key(shown) {
+                if (shown != LibraryZoomLevel.ALL) {
+                    PinchableLevel(
+                        level = shown,
+                        summary = state.summary,
+                        images = images,
+                        labels = labels,
+                        navigator = navigator,
+                        modifier = Modifier.morphLevel(morph, incoming = shown == level, changing = outgoing != null),
+                    )
+                }
             }
         }
+        ZoomFlights(morph, images)
         if (state.selection.isEmpty()) {
             ZoomPicker(
                 level = level,
@@ -155,6 +169,9 @@ internal class ZoomNavigator : SummaryActions {
     val ladder = LibraryZoomLadder(MIN_COLUMNS..MAX_COLUMNS, LibraryUiState.DEFAULT_COLUMNS)
     val controller = TimelineGridController()
 
+    /** The morph between the levels (SPEC §6.4, as iOS §17.5). */
+    val morph = ZoomMorph()
+
     /** Where the next card level opens. */
     var anchor by mutableStateOf<ZoomAnchor?>(null)
         private set
@@ -166,44 +183,96 @@ internal class ZoomNavigator : SummaryActions {
     /** The entry at the top of the cards shown, for the picker (not state: it changes on every scroll). */
     var topIndex: Int? = null
 
-    /** Shows [target], with the bucket or photo of entry [index] centred at [focusY] (at the top when null). */
-    fun go(target: LibraryZoomStop, index: Int?, focusY: Float?, withHeader: Boolean = false) {
+    /**
+     * Shows [target], with the bucket or photo of entry [index] centred at [focusY] (at the top when null).
+     *
+     * @param hero the photo of the card or tile the move starts from; it travels to the card or tile it opens
+     * @param fingers where a pinch started, in the zoom content
+     */
+    fun go(
+        target: LibraryZoomStop,
+        index: Int?,
+        focusY: Float?,
+        withHeader: Boolean = false,
+        hero: TimelineEntry? = null,
+        fingers: Offset? = null,
+    ) {
         val now = state
-        if (target == LibraryZoomStop.of(now.zoom, now.columns)) return
+        val stop = LibraryZoomStop.of(now.zoom, now.columns)
+        if (target == stop) return
         tick()
+        var scroll: Long? = null
         if (target is LibraryZoomStop.Grid) {
             if (target.columns != now.columns) onColumns(target.columns)
             index?.let { now.summary.entries.getOrNull(it) }?.let { entry ->
-                gridScroll = GridScrollRequest(entry.fileId, focusY?.toInt(), withHeader, (gridScroll?.id ?: 0) + 1)
+                val request = GridScrollRequest(entry.fileId, focusY?.toInt(), withHeader, (gridScroll?.id ?: 0) + 1)
+                gridScroll = request
+                scroll = request.id
             }
         } else {
             anchor = index?.let { ZoomAnchor(it, focusY) }
         }
-        if (target.level != now.zoom) onZoom(target.level)
+        if (target.level == now.zoom) return
+        val heroDestination = hero?.let { index }?.let { at ->
+            if (target is LibraryZoomStop.Grid) {
+                now.summary.entries.getOrNull(at)
+            } else {
+                now.summary.bucket(target.level, at)?.key
+            }
+        }
+        val space = morph.space
+        morph.start = MorphStart(
+            from = now.zoom,
+            to = target.level,
+            zoomedIn = ladder.indexOf(target) > ladder.indexOf(stop),
+            anchor = fingers,
+            source = if (now.zoom == LibraryZoomLevel.ALL || space == null) {
+                emptyMap()
+            } else {
+                morph.photos.frames(now.zoom, space)
+            },
+            heroSource = hero,
+            heroDestination = heroDestination,
+            gridScroll = scroll,
+        )
+        onZoom(target.level)
     }
 
     private val gridFromDays get() = ladder.target(LibraryZoomStop.Days, 1, state.columns)
 
     override fun openBucket(bucket: SummaryBucket) {
         val next = if (state.zoom == LibraryZoomLevel.YEARS) LibraryZoomStop.Months else LibraryZoomStop.Days
-        go(next, bucket.range.first, null)
+        go(next, bucket.range.first, null, hero = bucket.key)
     }
 
-    override fun openDay(bucket: SummaryBucket) = go(gridFromDays, bucket.range.first, 0f, withHeader = true)
+    override fun openDay(bucket: SummaryBucket) =
+        go(gridFromDays, bucket.range.first, 0f, withHeader = true, hero = bucket.key)
 
-    override fun openPhoto(entry: TimelineEntry) = go(gridFromDays, state.summary.indexOf(entry.fileId), null)
+    override fun openPhoto(entry: TimelineEntry) =
+        go(gridFromDays, state.summary.indexOf(entry.fileId), null, hero = entry)
 
     /** A pinch out of the densest grid: the day of the photo under the fingers. */
     fun pinchOutOfGrid(fileId: Long?, focusY: Float): Boolean {
-        go(LibraryZoomStop.Days, fileId?.let { state.summary.indexOf(it) }, focusY)
+        val index = fileId?.let { state.summary.indexOf(it) }
+        go(LibraryZoomStop.Days, index, focusY, hero = index?.let { state.summary.entries.getOrNull(it) })
         return true
     }
 
-    /** A pinch on the cards of [level] ended; returns whether it moved to another stop. */
-    fun pinchEnded(level: LibraryZoomLevel, scale: Float, index: Int?, focusY: Float): Boolean {
-        val steps = LibraryZoomGesture.steps(scale.toDouble())
+    /**
+     * A pinch on the cards of [level] ended at [scale], changing by [velocity] per second, over [bucket] at [focus];
+     * its speed carries it on (as iOS `projectedScale`). Returns whether it moved to another stop.
+     */
+    fun pinchEnded(
+        level: LibraryZoomLevel,
+        scale: Float,
+        velocity: Double,
+        bucket: SummaryBucket?,
+        focus: Offset,
+    ): Boolean {
+        val steps = LibraryZoomGesture.steps(LibraryZoomGesture.projectedScale(scale.toDouble(), velocity))
         if (steps == 0) return false
-        go(ladder.target(LibraryZoomStop.of(level, state.columns), steps, state.columns), index, focusY)
+        val target = ladder.target(LibraryZoomStop.of(level, state.columns), steps, state.columns)
+        go(target, bucket?.range?.first, focus.y, hero = bucket?.key, fingers = focus)
         return true
     }
 
@@ -243,8 +312,10 @@ private fun PinchableLevel(
     images: TileImageLoader,
     labels: HeaderLabels,
     navigator: ZoomNavigator,
+    modifier: Modifier = Modifier,
 ) {
     val ladder = navigator.ladder
+    val morph = navigator.morph
     val buckets = summary.buckets(level)
     val gridState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
@@ -255,44 +326,53 @@ private fun PinchableLevel(
     val canOut = ladder.canZoomOut(stop)
     val currentBuckets = rememberUpdatedState(buckets)
 
-    LaunchedEffect(Unit) { navigator.anchor?.let { gridState.scrollToAnchor(summary, level, it) } }
+    LaunchedEffect(Unit) {
+        navigator.anchor?.let { gridState.scrollToAnchor(summary, level, it) }
+        morph.readyLevel = level
+    }
+    DisposableEffect(level) {
+        onDispose { if (morph.readyLevel == level) morph.readyLevel = null }
+    }
+    val photos = remember(level, morph) { LevelPhotos(level, morph) }
     LaunchedEffect(gridState, buckets) {
         snapshotFlow { gridState.firstVisibleItemIndex }.collect {
             navigator.topIndex = buckets.getOrNull(it)?.range?.first
         }
     }
 
-    SummaryLevel(
-        level = level,
-        buckets = buckets,
-        images = images,
-        labels = labels,
-        state = gridState,
-        actions = navigator,
-        bottomPadding = PICKER_SPACE,
-        modifier = Modifier
-            .graphicsLayer {
-                val shown = LibraryZoomGesture.displayScale(scale.toDouble(), canIn, canOut).toFloat()
-                scaleX = shown
-                scaleY = shown
-                if (size.width > 0 && size.height > 0) {
-                    transformOrigin = TransformOrigin(focus.x / size.width, focus.y / size.height)
-                }
-            }
-            .pinch(
-                onChange = { value, at ->
-                    scale = value
-                    focus = at
-                },
-                onEnd = { value, at ->
-                    val bucket = gridState.bucketAt(at, currentBuckets.value)
-                    if (!navigator.pinchEnded(level, value, bucket?.range?.first, at.y)) {
-                        // Not far enough: spring back.
-                        scope.launch { animate(scale, 1f) { animated, _ -> scale = animated } }
+    CompositionLocalProvider(LocalLevelPhotos provides photos) {
+        SummaryLevel(
+            level = level,
+            buckets = buckets,
+            images = images,
+            labels = labels,
+            state = gridState,
+            actions = navigator,
+            bottomPadding = PICKER_SPACE,
+            modifier = modifier
+                .graphicsLayer {
+                    val shown = LibraryZoomGesture.displayScale(scale.toDouble(), canIn, canOut).toFloat()
+                    scaleX = shown
+                    scaleY = shown
+                    if (size.width > 0 && size.height > 0) {
+                        transformOrigin = TransformOrigin(focus.x / size.width, focus.y / size.height)
                     }
-                },
-            ),
-    )
+                }
+                .pinch(
+                    onChange = { value, at ->
+                        scale = value
+                        focus = at
+                    },
+                    onEnd = { value, velocity, at ->
+                        val bucket = gridState.bucketAt(at, currentBuckets.value)
+                        if (!navigator.pinchEnded(level, value, velocity, bucket, at)) {
+                            // Not far enough: spring back.
+                            scope.launch { animate(scale, 1f) { animated, _ -> scale = animated } }
+                        }
+                    },
+                ),
+        )
+    }
 }
 
 /** Scrolls so that the bucket holding the anchor's entry is centred at its height, or at the top. */
@@ -316,34 +396,43 @@ private fun LazyGridState.bucketAt(point: Offset, buckets: List<SummaryBucket>):
 
 /**
  * Two fingers: reports the pinch's scale and where it started, and keeps the list from scrolling meanwhile. One finger
- * scrolls and taps as usual. The callbacks are taken once: they must only touch state holders.
+ * scrolls and taps as usual. At the end it also reports the pinch's speed (scale per second) when the fingers lifted.
+ * The callbacks are taken once: they must only touch state holders.
  */
-private fun Modifier.pinch(onChange: (Float, Offset) -> Unit, onEnd: (Float, Offset) -> Unit): Modifier =
-    pointerInput(Unit) {
-        awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            var scale = 1f
-            var focus = Offset.Zero
-            var pinching = false
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                val pressed = event.changes.count { it.pressed }
-                if (pressed == 0) break
-                if (pressed >= 2) {
-                    if (!pinching) {
-                        pinching = true
-                        focus = event.calculateCentroid(useCurrent = true)
-                    }
-                    scale *= event.calculateZoom()
-                    onChange(scale, focus)
+private fun Modifier.pinch(
+    onChange: (Float, Offset) -> Unit,
+    onEnd: (scale: Float, velocity: Double, focus: Offset) -> Unit,
+): Modifier = pointerInput(Unit) {
+    val velocity = PinchVelocity()
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        var scale = 1f
+        var focus = Offset.Zero
+        var pinching = false
+        var released: Long? = null
+        velocity.reset()
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val pressed = event.changes.count { it.pressed }
+            val time = event.changes.maxOf { it.uptimeMillis }
+            if (pressed >= 2) {
+                if (!pinching) {
+                    pinching = true
+                    focus = event.calculateCentroid(useCurrent = true)
                 }
-                // Once two fingers are down the gesture is a pinch until they are all up.
-                if (pinching) event.changes.forEach { it.consume() }
+                scale *= event.calculateZoom()
+                velocity.add(time, scale.toDouble())
+                onChange(scale, focus)
+            } else if (pinching && released == null) {
+                released = time
             }
-            if (pinching) onEnd(scale, focus)
+            if (pressed == 0) break
+            // Once two fingers are down the gesture is a pinch until they are all up.
+            if (pinching) event.changes.forEach { it.consume() }
         }
+        if (pinching) onEnd(scale, velocity.velocity(released ?: 0L), focus)
     }
+}
 
 private val PICKER_SPACE = 80.dp
 private val PICKER_MARGIN = 16.dp
-private const val CROSSFADE_MS = 250

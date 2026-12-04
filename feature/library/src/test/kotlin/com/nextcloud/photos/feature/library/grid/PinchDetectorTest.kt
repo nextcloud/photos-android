@@ -18,6 +18,8 @@ import org.junit.runner.RunWith
 class PinchDetectorTest {
     private val begins = mutableListOf<Pair<Float, Float>>()
     private val factors = mutableListOf<Float>()
+    private val ends = mutableListOf<Pair<Float, Double>>()
+    private var time = 0L
     private val detector = PinchDetector(
         minSpanPx = MIN_SPAN,
         listener = object : PinchDetector.Listener {
@@ -27,6 +29,10 @@ class PinchDetectorTest {
 
             override fun onPinch(scaleFactor: Float, focusY: Float) {
                 factors += scaleFactor
+            }
+
+            override fun onPinchEnd(scale: Float, velocity: Double) {
+                ends += scale to velocity
             }
         },
     )
@@ -71,6 +77,38 @@ class PinchDetectorTest {
         assertEquals(listOf(2f), factors)
     }
 
+    /** The speed when the fingers lift carries the pinch on (as iOS `projectedScale`). */
+    @Test
+    fun theEndReportsScaleAndSpeed() {
+        down(500f)
+        pointerDown(500f, 600f)
+        move(500f, 600f)
+        time = FRAME_MS
+        move(475f, 625f)
+        time = 2 * FRAME_MS
+        move(450f, 650f)
+        send(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 450f, 650f)
+        send(MotionEvent.ACTION_UP, 450f)
+
+        // Once only, from 1 to 2 in two frames (32 ms): about 31 per second.
+        assertEquals(1, ends.size)
+        assertEquals(2f, ends[0].first, 1e-6f)
+        assertEquals(1.0 / (2 * FRAME_MS / 1000.0), ends[0].second, 1e-3)
+    }
+
+    @Test
+    fun fingersThatStoodStillHaveNoSpeed() {
+        down(500f)
+        pointerDown(500f, 600f)
+        move(500f, 600f)
+        time = FRAME_MS
+        move(450f, 650f)
+        time = 1000
+        send(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 450f, 650f)
+
+        assertEquals(listOf(2f to 0.0), ends)
+    }
+
     private fun down(x: Float) = send(MotionEvent.ACTION_DOWN, x)
 
     private fun pointerDown(x0: Float, x1: Float) =
@@ -86,7 +124,7 @@ class PinchDetectorTest {
                 y = CY
             }
         }
-        val event = MotionEvent.obtain(0, 0, action, xs.size, properties, coords, 0, 0, 1f, 1f, 0, 0, 0, 0)
+        val event = MotionEvent.obtain(0, time, action, xs.size, properties, coords, 0, 0, 1f, 1f, 0, 0, 0, 0)
         detector.onTouchEvent(event)
         event.recycle()
     }
@@ -94,5 +132,6 @@ class PinchDetectorTest {
     private companion object {
         const val MIN_SPAN = 40f
         const val CY = 1000f
+        const val FRAME_MS = 16L
     }
 }

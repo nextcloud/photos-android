@@ -32,6 +32,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.domain.timeline.Grouping
+import com.nextcloud.photos.core.domain.zoom.LibraryZoomGesture
 import com.nextcloud.photos.core.ui.LocalCovered
 import com.nextcloud.photos.core.ui.LocalTileLocators
 import com.nextcloud.photos.core.ui.TileLocator
@@ -39,6 +40,7 @@ import com.nextcloud.photos.feature.library.R
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
+import kotlin.math.exp
 
 /** Smallest and largest column count of the phone grid (SPEC §6.4). */
 const val MIN_COLUMNS = 3
@@ -73,6 +75,12 @@ class TimelineGridController {
 
     /** The photo at the top of the grid, or null when the grid is empty or not laid out. */
     fun topPhotoId(): Long? = layout?.topPhotoId()
+
+    /** The window bounds of the photo tiles on screen, by file id (the zoom morph). */
+    fun visibleTiles(): Map<Long, Rect> = layout?.tiles?.visibleBounds().orEmpty()
+
+    /** Whether the grid has scrolled for the [GridScrollRequest] with [id] (or a later one). */
+    fun scrolled(id: Long): Boolean = (layout?.scrolledRequest ?: -1) >= id
 }
 
 /**
@@ -267,6 +275,10 @@ internal class TimelineGridLayout(
     private var pinchAnchor: Int = RecyclerView.NO_POSITION
     private var handledScroll: GridScrollRequest? = null
 
+    /** The id of the last [GridScrollRequest] the grid scrolled for. */
+    var scrolledRequest = -1L
+        private set
+
     /** Kept up to date while scrolling; a saved one is scrolled back to once the first list is laid out. */
     var scrollPosition = GridScrollPosition()
         set(value) {
@@ -335,15 +347,30 @@ internal class TimelineGridLayout(
                 override fun onPinch(scaleFactor: Float, focusY: Float) {
                     if (handedOver) return
                     accumulated *= scaleFactor
-                    if (accumulated < 1 / ZOOM_STEP && columns >= MAX_COLUMNS) {
+                    lastFocusY = focusY
+                    zoomBy(accumulated)
+                }
+
+                /** A quick pinch goes on by its speed: one more step when that carries it far enough (iOS §15.5). */
+                override fun onPinchEnd(scale: Float, velocity: Double) {
+                    if (handedOver) return
+                    val carried = LibraryZoomGesture.carried(scale.toDouble(), velocity)
+                    zoomBy(accumulated * exp(carried).toFloat())
+                }
+
+                private var lastFocusY = 0f
+
+                /** Moves one column step once the pinch since the last step went beyond [ZOOM_STEP]. */
+                private fun zoomBy(factor: Float) {
+                    if (factor < 1 / ZOOM_STEP && columns >= MAX_COLUMNS) {
                         // Out of the densest step: on to the days (SPEC §6.4, iOS §15.5).
-                        handedOver = onPinchOut(photoIdAt(pinchAnchor), focusY)
+                        handedOver = onPinchOut(photoIdAt(pinchAnchor), lastFocusY)
                         accumulated = 1f
                         return
                     }
                     val next = when {
-                        accumulated > ZOOM_STEP -> columns - 1
-                        accumulated < 1 / ZOOM_STEP -> columns + 1
+                        factor > ZOOM_STEP -> columns - 1
+                        factor < 1 / ZOOM_STEP -> columns + 1
                         else -> return
                     }.coerceIn(MIN_COLUMNS, MAX_COLUMNS)
                     accumulated = 1f
@@ -496,6 +523,7 @@ internal class TimelineGridLayout(
                 request != null -> {
                     restorePending = false
                     scrollToPhoto(items, request)
+                    scrolledRequest = request.id
                 }
 
                 restorePending -> {
