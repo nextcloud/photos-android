@@ -1,0 +1,287 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.library
+
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.Context
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
+import com.nextcloud.photos.core.data.media.OriginalUris
+import com.nextcloud.photos.core.domain.timeline.GridItem
+import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.LibraryZoomLevel
+import com.nextcloud.photos.core.ui.KeyPress
+import com.nextcloud.photos.core.ui.KeyShortcuts
+import com.nextcloud.photos.feature.library.grid.GridCursor
+import com.nextcloud.photos.feature.library.grid.GridMove
+import com.nextcloud.photos.feature.library.grid.GridPointer
+import com.nextcloud.photos.feature.library.grid.GridZoom
+import com.nextcloud.photos.feature.library.grid.TileImageLoader
+import com.nextcloud.photos.feature.library.grid.TimelineGrid
+import com.nextcloud.photos.feature.library.grid.rememberHeaderLabels
+import com.nextcloud.photos.feature.library.zoom.LibraryZoomContent
+import com.nextcloud.photos.feature.library.zoom.ZoomNavigator
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlin.math.roundToInt
+
+/** A right click on a photo, at [x], [y] in the grid. */
+private data class PhotoMenuRequest(val photo: GridItem.Photo, val x: Float, val y: Float)
+
+/**
+ * The photos at their zoom level, with keyboard, mouse and drag and drop (SPEC §6.4, §6.6): the keyboard cursor and
+ * shortcuts, the context menu on a right click, and photos dragged out to other apps.
+ */
+@Composable
+internal fun LibraryPhotos(
+    state: LibraryUiState,
+    images: TileImageLoader,
+    onColumns: (Int) -> Unit,
+    onOpenPhoto: (Long) -> Unit,
+    onZoom: (LibraryZoomLevel) -> Unit,
+    selection: SelectionActions,
+    requestDelete: () -> Unit,
+) {
+    val resources = LocalResources.current
+    val context = LocalContext.current
+    val dates = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG) }
+    val navigator = remember { ZoomNavigator() }
+    var cursor by rememberSaveable { mutableStateOf<Long?>(null) }
+    var menu by remember { mutableStateOf<PhotoMenuRequest?>(null) }
+    val dragLabel = stringResource(R.string.library_drag_label)
+    val commands = LibraryCommands(
+        state = state,
+        navigator = navigator,
+        cursor = cursor,
+        onCursor = { cursor = it },
+        onOpenPhoto = onOpenPhoto,
+        selection = selection,
+        requestDelete = requestDelete,
+        rtl = LocalLayoutDirection.current == LayoutDirection.Rtl,
+    )
+    val title = stringResource(R.string.library_keys_title)
+    val group = remember(title, resources) {
+        LibraryKey.MAP.group(title) { key -> key.label()?.let(resources::getString) }
+    }
+    KeyShortcuts(group, onZoom = navigator::step, onKey = commands::onKey)
+
+    val grid = @Composable { zoom: GridZoom ->
+        Box(Modifier.fillMaxSize()) {
+            TimelineGrid(
+                items = state.items,
+                columns = state.columns,
+                images = images,
+                onColumnsChange = onColumns,
+                onPhotoClick = { onOpenPhoto(it.entry.fileId) },
+                describe = { photo -> describe(photo, resources, dates) },
+                modifier = Modifier.fillMaxSize(),
+                selection = state.selection,
+                onSelectionChange = selection.onChange,
+                zoom = zoom,
+                pointer = GridPointer(
+                    cursor = cursor,
+                    onCursorChange = { cursor = it },
+                    onContextMenu = { photo, x, y -> menu = PhotoMenuRequest(photo, x, y) },
+                    onDragOut = { photos -> state.account?.let { dragClip(context, it.id, photos, dragLabel) } },
+                ),
+            )
+            menu?.let { request ->
+                PhotoMenu(request, state, onOpenPhoto, selection, requestDelete, onDismiss = { menu = null })
+            }
+        }
+    }
+    // The Library and the collections (Favourites, Photos, Videos) share one zoom level, as on iOS.
+    LibraryZoomContent(
+        state = state,
+        images = images,
+        labels = rememberHeaderLabels(),
+        onColumns = onColumns,
+        onZoom = onZoom,
+        modifier = Modifier.fillMaxSize(),
+        navigator = navigator,
+        grid = grid,
+    )
+}
+
+/** What the Library's keys do (SPEC §6.6); [onKey] returns whether a key was used. */
+internal class LibraryCommands(
+    private val state: LibraryUiState,
+    private val navigator: ZoomNavigator,
+    private val cursor: Long?,
+    private val onCursor: (Long?) -> Unit,
+    private val onOpenPhoto: (Long) -> Unit,
+    private val selection: SelectionActions,
+    private val requestDelete: () -> Unit,
+    private val rtl: Boolean,
+) {
+    private val inGrid get() = state.zoom == LibraryZoomLevel.ALL
+
+    fun onKey(press: KeyPress): Boolean {
+        val key = LibraryKey.MAP.command(press) ?: return false
+        val move = key.move(rtl)
+        return if (move != null) moveCursor(move, extend = press.shift) else command(key)
+    }
+
+    /** The first arrow shows the cursor on the top photo; then it moves, with Shift selecting on the way. */
+    private fun moveCursor(move: GridMove, extend: Boolean): Boolean {
+        if (!inGrid) return false
+        val first = navigator.controller.topPhotoId() ?: firstPhotoId() ?: return false
+        val from = cursor
+        val to = if (from == null) first else GridCursor.move(state.items, state.columns, from, move) ?: first
+        if (extend && from != null) selection.onChange(state.selection + GridCursor.range(state.items, from, to))
+        onCursor(to)
+        return true
+    }
+
+    private fun command(key: LibraryKey): Boolean = when (key) {
+        LibraryKey.ZOOM_IN -> navigator.step(1)
+        LibraryKey.ZOOM_OUT -> navigator.step(-1)
+        LibraryKey.UNDO -> state.deleted != null && done(selection.onUndoDelete)
+        LibraryKey.SELECT_ALL -> inGrid && done { selection.onChange(state.photoIds()) }
+        LibraryKey.ESCAPE -> escape()
+        LibraryKey.FAVORITE -> onTargets(selection.onFavorite)
+        LibraryKey.DELETE -> onTargets(requestDelete)
+        LibraryKey.OPEN -> open()
+        LibraryKey.PREVIEW -> visibleCursor()?.let { onOpenPhoto(it) } != null
+        else -> false
+    }
+
+    private fun firstPhotoId() = state.items.firstNotNullOfOrNull { (it as? GridItem.Photo)?.entry?.fileId }
+
+    /** The cursor, while the grid shows it and its photo is still there. */
+    private fun visibleCursor(): Long? =
+        cursor?.takeIf { id -> inGrid && state.items.any { it is GridItem.Photo && it.entry.fileId == id } }
+
+    private fun escape(): Boolean = when {
+        state.selection.isNotEmpty() -> done(selection.onClear)
+        cursor != null -> done { onCursor(null) }
+        else -> false
+    }
+
+    /** Enter: opens the photo under the cursor; while selecting, selects or deselects it like a tap. */
+    private fun open(): Boolean {
+        val id = visibleCursor() ?: return false
+        when {
+            state.selection.isEmpty() -> onOpenPhoto(id)
+            id in state.selection -> selection.onChange(state.selection - id)
+            else -> selection.onChange(state.selection + id)
+        }
+        return true
+    }
+
+    /** Runs [action] on the selection, or on the photo under the cursor when nothing is selected. */
+    private fun onTargets(action: () -> Unit): Boolean {
+        if (state.selection.isEmpty()) {
+            val id = visibleCursor() ?: return false
+            selection.onChange(setOf(id))
+        }
+        action()
+        return true
+    }
+
+    private fun done(action: () -> Unit): Boolean {
+        action()
+        return true
+    }
+}
+
+internal fun LibraryUiState.photoIds(): Set<Long> =
+    items.mapNotNullTo(LinkedHashSet()) { (it as? GridItem.Photo)?.entry?.fileId }
+
+/**
+ * The context menu of a photo (SPEC §6.6). Its actions apply to the selection when the photo is part of it, else to
+ * the photo alone.
+ */
+@Composable
+private fun PhotoMenu(
+    request: PhotoMenuRequest,
+    state: LibraryUiState,
+    onOpenPhoto: (Long) -> Unit,
+    selection: SelectionActions,
+    requestDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val id = request.photo.entry.fileId
+    val selected = id in state.selection
+    val targets = if (selected) {
+        state.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in state.selection }
+    } else {
+        listOf(request.photo)
+    }
+    val allFavorite = targets.all { it.entry.favorite }
+    val onTargets = { action: () -> Unit ->
+        onDismiss()
+        if (!selected) selection.onChange(setOf(id))
+        action()
+    }
+    Box(Modifier.offset { IntOffset(request.x.roundToInt(), request.y.roundToInt()) }) {
+        DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
+            DropdownMenuItem(text = { Text(stringResource(R.string.library_menu_open)) }, onClick = {
+                onDismiss()
+                onOpenPhoto(id)
+            })
+            DropdownMenuItem(
+                text = {
+                    Text(stringResource(if (selected) R.string.library_menu_deselect else R.string.library_menu_select))
+                },
+                onClick = {
+                    onDismiss()
+                    selection.onChange(if (selected) state.selection - id else state.selection + id)
+                },
+            )
+            DropdownMenuItem(
+                text = {
+                    Text(stringResource(if (allFavorite) R.string.library_unfavorite else R.string.library_favorite))
+                },
+                onClick = { onTargets(selection.onFavorite) },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.library_share)) },
+                onClick = { onTargets(selection.onShare) },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.library_save)) },
+                onClick = { onTargets(selection.onSave) },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.library_delete)) },
+                onClick = { onTargets(requestDelete) },
+            )
+        }
+    }
+}
+
+/**
+ * The photos of a drag to other apps (SPEC §6.6): content URIs of their originals, which are downloaded when the
+ * receiving app opens them. A stack gives the copy its tile shows.
+ */
+internal fun dragClip(context: Context, account: AccountId, photos: List<GridItem.Photo>, label: String): ClipData? {
+    if (photos.isEmpty()) return null
+    val uris = photos.map { OriginalUris.of(context, account, it.entry.fileId) }
+    val mimeTypes = photos.map { it.entry.mimeType }.distinct().toTypedArray()
+    return ClipData(ClipDescription(label, mimeTypes), ClipData.Item(uris.first())).apply {
+        uris.drop(1).forEach { addItem(ClipData.Item(it)) }
+    }
+}

@@ -144,4 +144,24 @@ class LibraryViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun theSelectionAndTheDeleteNoticeReachTheScreen() = runTest {
+        env.server.put(remotePhoto(1), remotePhoto(2))
+        val viewModel = viewModel()
+        viewModel.state.test {
+            awaitUntil { it.photoCount == 2 && !it.sync.running }
+            viewModel.setSelection(setOf(1L))
+            assertEquals(setOf(1L), awaitUntil { it.selection.isNotEmpty() }.selection)
+            // A selection just set counts at once, as the keyboard and the context menu need (SPEC §6.6).
+            assertEquals(listOf(1L), viewModel.selectedFileIds())
+            viewModel.deleteSelection()
+            val deleted = awaitUntil { it.deleted != null }
+            assertEquals(1, deleted.deleted?.count)
+            assertEquals(emptySet<Long>(), deleted.selection)
+            viewModel.undoDelete()
+            awaitUntil { it.deleted == null }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }

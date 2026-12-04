@@ -9,9 +9,11 @@ package com.nextcloud.photos.feature.library.grid
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -21,7 +23,11 @@ import com.nextcloud.photos.feature.library.R
 /** Colours from the Compose theme, handed to the Views of the grid. */
 data class GridColors(val placeholder: Int, val headerText: Int, val background: Int, val selection: Int)
 
-/** A square tile: the photo plus badges for video, Live/motion photo and favourite (SPEC §6.4). */
+/**
+ * A square tile: the photo plus badges for video, Live/motion photo and favourite (SPEC §6.4). With a mouse it lifts
+ * under the pointer and shows its check, which selects it (SPEC §6.6, as iOS `GridHoverLift`); the keyboard cursor is
+ * a ring around it.
+ */
 @SuppressLint("ViewConstructor")
 class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
     val image = ImageView(context).apply {
@@ -33,7 +39,7 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         setBackgroundColor(colors.selection and SELECTION_ALPHA_MASK)
         visibility = GONE
     }
-    private val check = ImageView(context).apply {
+    internal val check = ImageView(context).apply {
         setImageResource(R.drawable.ic_tile_check)
         val size = dp(CHECK_DP)
         layoutParams =
@@ -41,7 +47,24 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
                 setMargins(dp(BADGE_MARGIN_DP), dp(BADGE_MARGIN_DP), 0, 0)
             }
         visibility = GONE
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        setOnClickListener { onCheckClick?.invoke() }
     }
+    private val cursorRing = GradientDrawable().apply {
+        setStroke(dp(CURSOR_DP), colors.selection)
+        setColor(Color.TRANSPARENT)
+    }
+    private var selectionMode = false
+
+    /** The check was clicked (shown in selection mode and under the pointer). */
+    var onCheckClick: (() -> Unit)? = null
+
+    /** The keyboard cursor is on this tile. */
+    var hasCursor: Boolean = false
+        set(value) {
+            field = value
+            foreground = if (value) cursorRing else null
+        }
     private val kindBadge = badge(Gravity.BOTTOM or Gravity.START)
 
     /** Number of copies in a stack (TL-6). */
@@ -66,17 +89,41 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         addView(stackBadge)
         addView(check)
         isFocusable = true
+        outlineProvider = ViewOutlineProvider.BOUNDS
     }
 
     /** Selection mode shows an empty or filled check on every tile; selected tiles are tinted and shrink a little. */
     fun bindSelection(selectionMode: Boolean, selected: Boolean) {
-        check.visibility = if (selectionMode) VISIBLE else GONE
+        this.selectionMode = selectionMode
+        check.visibility = if (selectionMode || isHovered) VISIBLE else GONE
         check.alpha = if (selected) 1f else UNSELECTED_CHECK_ALPHA
         selectionOverlay.visibility = if (selected) VISIBLE else GONE
         val scale = if (selected) SELECTED_SCALE else 1f
         image.scaleX = scale
         image.scaleY = scale
         isSelected = selected
+    }
+
+    override fun onHoverChanged(hovered: Boolean) {
+        super.onHoverChanged(hovered)
+        check.visibility = if (selectionMode || hovered) VISIBLE else GONE
+        val scale = if (hovered) HOVER_SCALE else 1f
+        animate()
+            .scaleX(scale)
+            .scaleY(scale)
+            .translationZ(if (hovered) dp(HOVER_LIFT_DP).toFloat() else 0f)
+            .setDuration(if (hovered) HOVER_IN_MS else HOVER_OUT_MS)
+            .start()
+    }
+
+    /** A recycled tile starts flat, whatever the pointer did before. */
+    fun resetHover() {
+        animate().cancel()
+        scaleX = 1f
+        scaleY = 1f
+        translationZ = 0f
+        isHovered = false
+        check.visibility = if (selectionMode) VISIBLE else GONE
     }
 
     fun bindBadges(video: Boolean, live: Boolean, favorite: Boolean, stackSize: Int = 1) {
@@ -115,6 +162,11 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         const val SELECTED_SCALE = 0.88f
         const val UNSELECTED_CHECK_ALPHA = 0.6f
         const val SELECTION_ALPHA_MASK = 0x40FFFFFF
+        const val CURSOR_DP = 3
+        const val HOVER_SCALE = 1.04f
+        const val HOVER_LIFT_DP = 6
+        const val HOVER_IN_MS = 160L
+        const val HOVER_OUT_MS = 240L
     }
 }
 

@@ -7,8 +7,13 @@
 package com.nextcloud.photos.feature.library.grid
 
 import android.annotation.SuppressLint
+import android.content.ClipData
 import android.content.Context
+import android.view.InputDevice
+import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -106,6 +111,7 @@ fun TimelineGrid(
     selection: Set<Long> = emptySet(),
     onSelectionChange: (Set<Long>) -> Unit = {},
     zoom: GridZoom = GridZoom(),
+    pointer: GridPointer = GridPointer(),
 ) {
     val colors = GridColors(
         placeholder = MaterialTheme.colorScheme.surfaceVariant.toArgb(),
@@ -143,6 +149,8 @@ fun TimelineGrid(
             zoom.controller?.layout = layout
             layout.show(items, columns, zoom.scrollTo)
             layout.select(selection)
+            layout.pointer = pointer
+            layout.showCursor(pointer.cursor)
             layout.cover(zoom.covered, zoom.bottomPaddingPx)
         },
         onRelease = { layout -> if (zoom.controller?.layout === layout) zoom.controller.layout = null },
@@ -164,6 +172,21 @@ data class GridZoom(
     val bottomPaddingPx: Int = 0,
 )
 
+/**
+ * Keyboard and mouse in the grid (SPEC §6.6).
+ *
+ * @param cursor the photo with the keyboard cursor, scrolled into view when it changes; null hides the cursor
+ * @param onCursorChange a click on a photo while the cursor shows moves it there
+ * @param onContextMenu a right click on a photo, at its position in the grid
+ * @param onDragOut the photos a mouse drags out of the grid; the content URIs of their originals for other apps
+ */
+data class GridPointer(
+    val cursor: Long? = null,
+    val onCursorChange: (Long) -> Unit = {},
+    val onContextMenu: (GridItem.Photo, x: Float, y: Float) -> Unit = { _, _, _ -> },
+    val onDragOut: (List<GridItem.Photo>) -> ClipData? = { null },
+)
+
 /** RecyclerView plus scrubber; keeps the anchor photo in place when the column count changes. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 internal class TimelineGridLayout(
@@ -178,7 +201,10 @@ internal class TimelineGridLayout(
     private val onPinchOut: (fileId: Long?, focusY: Float) -> Boolean = { _, _ -> false },
 ) : FrameLayout(context) {
 
-    private val adapter = TimelineAdapter(
+    /** Keyboard cursor, right click and drag out (SPEC §6.6). */
+    var pointer = GridPointer()
+
+    private val adapter: TimelineAdapter = TimelineAdapter(
         images = images,
         labels = labels,
         colors = colors,
@@ -186,7 +212,11 @@ internal class TimelineGridLayout(
         onPhotoClick = { photo, _ -> onTileClick(photo) },
         onPhotoLongClick = { photo, position -> startDragSelection(photo, position) },
         onHeaderClick = { header -> toggleSection(header) },
+        onPhotoCheck = { photo -> onSelectionChange(adapter.toggled(photo.entry.fileId)) },
     )
+
+    /** The photo a Shift-click selects from: the last one clicked, or the keyboard cursor (SPEC §6.6). */
+    private var anchor: Long? = null
 
     // Drag-to-select (SPEC §6.4): the range from the long-pressed tile to the tile under the finger.
     private var dragStart = RecyclerView.NO_POSITION
@@ -194,6 +224,7 @@ internal class TimelineGridLayout(
 
     private val layoutManager = GridLayoutManager(context, MIN_COLUMNS + 1)
     private val recycler = RecyclerView(context)
+    private val mouse = GridMouse(recycler, adapter) { pointer }
     private val scrubber = DateScrubber(context, colors)
     private var columns = 0
     private var pinchAnchor: Int = RecyclerView.NO_POSITION
@@ -288,6 +319,7 @@ internal class TimelineGridLayout(
         )
         recycler.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
             override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+                if (mouse.onTouch(e)) return true
                 detector.onTouchEvent(e)
                 if (dragStart != RecyclerView.NO_POSITION) {
                     dragTo(e)
@@ -297,6 +329,12 @@ internal class TimelineGridLayout(
             }
 
             override fun onTouchEvent(rv: RecyclerView, e: MotionEvent) {
+                if (mouse.taken) {
+                    if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) {
+                        mouse.onTouch(e)
+                    }
+                    return
+                }
                 detector.onTouchEvent(e)
                 if (dragStart != RecyclerView.NO_POSITION) dragTo(e)
             }
@@ -305,13 +343,40 @@ internal class TimelineGridLayout(
 
     fun select(selection: Set<Long>) = adapter.updateSelection(selection.isNotEmpty(), selection)
 
+    /** A click: Ctrl selects or deselects one photo, Shift the photos from the last click (SPEC §6.6). */
     private fun onTileClick(photo: GridItem.Photo) {
-        if (!adapter.selectionMode) {
-            onOpen(photo)
-            return
-        }
         val id = photo.entry.fileId
-        onSelectionChange(if (id in adapter.selection) adapter.selection - id else adapter.selection + id)
+        val from = anchor
+        if (adapter.cursor != null) pointer.onCursorChange(id)
+        when {
+            mouse.downMeta and KeyEvent.META_SHIFT_ON != 0 && from != null ->
+                onSelectionChange(adapter.selection + GridCursor.range(adapter.currentList, from, id))
+
+            mouse.downMeta and KeyEvent.META_CTRL_ON != 0 || adapter.selectionMode -> {
+                anchor = id
+                onSelectionChange(adapter.toggled(id))
+            }
+
+            else -> {
+                anchor = id
+                onOpen(photo)
+            }
+        }
+    }
+
+    /** Shows the keyboard cursor on [fileId] and scrolls it into view when it moved there. */
+    fun showCursor(fileId: Long?) {
+        if (fileId == adapter.cursor) return
+        adapter.updateCursor(fileId)
+        if (fileId == null) return
+        anchor = fileId
+        val position = adapter.currentList.indexOfFirst { it is GridItem.Photo && it.entry.fileId == fileId }
+        if (position < 0) return
+        val first = layoutManager.findFirstCompletelyVisibleItemPosition()
+        val last = layoutManager.findLastCompletelyVisibleItemPosition()
+        if (first == RecyclerView.NO_POSITION || position < first || position > last) {
+            layoutManager.scrollToPosition(position)
+        }
     }
 
     private fun startDragSelection(photo: GridItem.Photo, position: Int) {

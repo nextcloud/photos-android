@@ -133,6 +133,7 @@ fun LibraryRoute(
             onFavorite = viewModel::toggleFavoriteSelection,
             onDelete = viewModel::deleteSelection,
             fileCount = viewModel::selectionFileCount,
+            removesMore = viewModel::deleteRemovesMore,
             onUndoDelete = viewModel::undoDelete,
             onDeletedDismissed = viewModel::dismissDeleted,
             onShare = {
@@ -156,6 +157,7 @@ data class SelectionActions(
     val onDelete: () -> Unit = {},
     /** Files a delete removes, stacks included; more than selected asks first (TL-6). */
     val fileCount: () -> Int = { 0 },
+    val removesMore: () -> Boolean = { false },
     val onUndoDelete: () -> Unit = {},
     val onDeletedDismissed: () -> Unit = {},
     val onShare: () -> Unit = {},
@@ -188,6 +190,10 @@ fun LibraryScreen(
         if (result == SnackbarResult.ActionPerformed) selection.onUndoDelete() else selection.onDeletedDismissed()
     }
     BackHandler(enabled = state.selection.isNotEmpty()) { selection.onClear() }
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) DeleteStacksDialog(selection, onDismiss = { confirmDelete = false })
+    // A delete that removes more than the selected photos (stacks) asks first (TL-6).
+    val requestDelete = { if (selection.removesMore()) confirmDelete = true else selection.onDelete() }
     var refreshRequested by rememberSaveable { mutableStateOf(false) }
     if (!state.sync.running) refreshRequested = false
     Scaffold(
@@ -195,7 +201,7 @@ fun LibraryScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             if (state.selection.isNotEmpty()) {
-                SelectionBar(state, selection)
+                SelectionBar(state, selection, requestDelete)
             } else {
                 LibraryTopBar(state, fixedFilter, onBack, onFilter, actions)
             }
@@ -221,7 +227,8 @@ fun LibraryScreen(
                     onColumns = onColumns,
                     onOpenPhoto = onOpenPhoto,
                     onZoom = onZoom,
-                    onSelectionChange = selection.onChange,
+                    selection = selection,
+                    requestDelete = requestDelete,
                     actions = StateActions(
                         onRefresh = onRefresh,
                         onLogIn = onLogIn,
@@ -244,7 +251,8 @@ private fun LibraryBody(
     onColumns: (Int) -> Unit,
     onOpenPhoto: (Long) -> Unit,
     onZoom: (LibraryZoomLevel) -> Unit,
-    onSelectionChange: (Set<Long>) -> Unit,
+    selection: SelectionActions,
+    requestDelete: () -> Unit,
     actions: StateActions,
 ) {
     when (val content = state.content) {
@@ -259,34 +267,7 @@ private fun LibraryBody(
 
         LibraryContent.Empty -> EmptyState(state.filter, actions)
 
-        LibraryContent.Photos -> {
-            val resources = LocalResources.current
-            val dates = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG) }
-            val grid = @Composable { zoom: GridZoom ->
-                TimelineGrid(
-                    items = state.items,
-                    columns = state.columns,
-                    images = images,
-                    onColumnsChange = onColumns,
-                    onPhotoClick = { onOpenPhoto(it.entry.fileId) },
-                    describe = { photo -> describe(photo, resources, dates) },
-                    modifier = Modifier.fillMaxSize(),
-                    selection = state.selection,
-                    onSelectionChange = onSelectionChange,
-                    zoom = zoom,
-                )
-            }
-            // The Library and the collections (Favourites, Photos, Videos) share one zoom level, as on iOS.
-            LibraryZoomContent(
-                state = state,
-                images = images,
-                labels = rememberHeaderLabels(),
-                onColumns = onColumns,
-                onZoom = onZoom,
-                modifier = Modifier.fillMaxSize(),
-                grid = grid,
-            )
-        }
+        LibraryContent.Photos -> LibraryPhotos(state, images, onColumns, onOpenPhoto, onZoom, selection, requestDelete)
     }
 }
 
@@ -322,25 +303,7 @@ private fun LibraryTopBar(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SelectionBar(state: LibraryUiState, actions: SelectionActions) {
-    var confirmDelete by remember { mutableStateOf(false) }
-    if (confirmDelete) {
-        val count = actions.fileCount()
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(pluralStringResource(R.plurals.library_delete_stacks_title, count, count)) },
-            text = { Text(stringResource(R.string.library_delete_stacks_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDelete = false
-                    actions.onDelete()
-                }) { Text(stringResource(R.string.library_delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.library_cancel)) }
-            },
-        )
-    }
+private fun SelectionBar(state: LibraryUiState, actions: SelectionActions, requestDelete: () -> Unit) {
     val selectedPhotos = state.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in state.selection }
     val allFavorite = selectedPhotos.isNotEmpty() && selectedPhotos.all { it.entry.favorite }
     TopAppBar(
@@ -365,16 +328,28 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions) {
             IconButton(onClick = actions.onSave) {
                 Icon(Icons.Outlined.Download, contentDescription = stringResource(R.string.library_save))
             }
-            IconButton(onClick = {
-                if (actions.fileCount() > state.selection.size) {
-                    confirmDelete = true
-                } else {
-                    actions.onDelete()
-                }
-            }) {
+            IconButton(onClick = requestDelete) {
                 Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.library_delete))
             }
         },
+    )
+}
+
+/** "Delete 5 items?" when the selection includes stacks, whose copies all move to the trash (TL-6). */
+@Composable
+private fun DeleteStacksDialog(actions: SelectionActions, onDismiss: () -> Unit) {
+    val count = actions.fileCount()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(pluralStringResource(R.plurals.library_delete_stacks_title, count, count)) },
+        text = { Text(stringResource(R.string.library_delete_stacks_message)) },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                actions.onDelete()
+            }) { Text(stringResource(R.string.library_delete)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.library_cancel)) } },
     )
 }
 

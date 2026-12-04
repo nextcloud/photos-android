@@ -8,4 +8,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- The offline banner (SPEC §6.3) -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application>
+        <!-- Originals for drag and drop to other apps (SPEC §6.6), downloaded when opened -->
+        <provider
+            android:name="com.nextcloud.photos.core.data.media.OriginalsProvider"
+            android:authorities="${applicationId}.originals"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
 </manifest>
