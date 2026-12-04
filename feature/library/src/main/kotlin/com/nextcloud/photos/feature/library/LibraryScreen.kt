@@ -65,12 +65,16 @@ import com.nextcloud.photos.core.data.library.SyncStatus
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.designsystem.ThemePreviews
 import com.nextcloud.photos.core.domain.timeline.GridItem
+import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.core.ui.rememberMediaActions
+import com.nextcloud.photos.feature.library.grid.GridZoom
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import com.nextcloud.photos.feature.library.grid.TimelineGrid
+import com.nextcloud.photos.feature.library.grid.rememberHeaderLabels
+import com.nextcloud.photos.feature.library.zoom.LibraryZoomContent
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
@@ -105,6 +109,7 @@ fun LibraryRoute(
         onColumns = viewModel::setColumns,
         onRefresh = viewModel::refresh,
         onOpenPhoto = onOpenPhoto,
+        onZoom = viewModel::setZoom,
         actions = actions,
         modifier = modifier,
         fixedFilter = fixedFilter,
@@ -154,6 +159,7 @@ fun LibraryScreen(
     onRefresh: () -> Unit,
     onOpenPhoto: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onZoom: (LibraryZoomLevel) -> Unit = {},
     actions: @Composable () -> Unit = {},
     selection: SelectionActions = SelectionActions(),
     fixedFilter: TimelineFilter? = null,
@@ -199,16 +205,29 @@ fun LibraryScreen(
                 else -> {
                     val resources = LocalResources.current
                     val dates = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG) }
-                    TimelineGrid(
-                        items = state.items,
-                        columns = state.columns,
+                    val grid = @Composable { zoom: GridZoom ->
+                        TimelineGrid(
+                            items = state.items,
+                            columns = state.columns,
+                            images = images,
+                            onColumnsChange = onColumns,
+                            onPhotoClick = { onOpenPhoto(it.entry.fileId) },
+                            describe = { photo -> describe(photo, resources, dates) },
+                            modifier = Modifier.fillMaxSize(),
+                            selection = state.selection,
+                            onSelectionChange = selection.onChange,
+                            zoom = zoom,
+                        )
+                    }
+                    // The Library and the collections (Favourites, Photos, Videos) share one zoom level, as on iOS.
+                    LibraryZoomContent(
+                        state = state,
                         images = images,
-                        onColumnsChange = onColumns,
-                        onPhotoClick = { onOpenPhoto(it.entry.fileId) },
-                        describe = { photo -> describe(photo, resources, dates) },
+                        labels = rememberHeaderLabels(),
+                        onColumns = onColumns,
+                        onZoom = onZoom,
                         modifier = Modifier.fillMaxSize(),
-                        selection = state.selection,
-                        onSelectionChange = selection.onChange,
+                        grid = grid,
                     )
                 }
             }

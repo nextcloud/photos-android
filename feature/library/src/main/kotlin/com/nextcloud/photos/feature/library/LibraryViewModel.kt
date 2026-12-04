@@ -19,7 +19,9 @@ import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.domain.timeline.TimelineSections
+import com.nextcloud.photos.core.domain.zoom.LibrarySummary
 import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.feature.library.grid.groupingFor
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -51,6 +53,10 @@ data class LibraryUiState(
     val selection: Set<Long> = emptySet(),
     /** The last delete, while its Undo snackbar shows. */
     val deleted: DeletedNotice? = null,
+    /** Years, months, days or all photos (SPEC §6.4). */
+    val zoom: LibraryZoomLevel = LibraryZoomLevel.ALL,
+    /** The years, months and days of the same entries as [items], with their key photos. */
+    val summary: LibrarySummary = LibrarySummary.EMPTY,
 ) {
     val photoCount: Int get() = items.count { it is GridItem.Photo }
 
@@ -69,7 +75,7 @@ class LibraryViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val sync: LibrarySync,
     private val outbox: Outbox,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
@@ -82,6 +88,14 @@ class LibraryViewModel @Inject constructor(
 
     private val stackSimilar = settings.settings.map { it.stackSimilar }.distinctUntilChanged()
 
+    /**
+     * The stored level (remembered on the device and shared by the Library and the collections, as iOS
+     * `libraryZoomLevel`); a level just chosen shows at once, until the settings file has it.
+     */
+    private val storedZoom = settings.settings.map { it.libraryZoomLevel }.distinctUntilChanged()
+    private val chosenZoom = MutableStateFlow<LibraryZoomLevel?>(null)
+    private val zoom = combine(storedZoom, chosenZoom) { stored, chosen -> chosen ?: stored }.distinctUntilChanged()
+
     private val items = combine(account, filter, columns, stackSimilar) { account, filter, columns, stack ->
         Query(account, filter, columns, stack)
     }
@@ -92,8 +106,10 @@ class LibraryViewModel @Inject constructor(
                 flowOf(null)
             } else {
                 library.timeline(account.id, query.filter, query.stack).map { entries ->
-                    TimelineSections.flatten(
-                        TimelineSections.group(entries, groupingFor(columns), ZoneId.systemDefault()),
+                    val zone = ZoneId.systemDefault()
+                    Timeline(
+                        items = TimelineSections.flatten(TimelineSections.group(entries, groupingFor(columns), zone)),
+                        summary = LibrarySummary(entries, zone),
                     )
                 }
             }
@@ -106,13 +122,25 @@ class LibraryViewModel @Inject constructor(
             account,
             filter,
             columns,
-            items,
+            timeline,
             status,
         ->
-        LibraryUiState(account, filter, columns, items.orEmpty(), loaded = items != null, sync = status)
+        LibraryUiState(
+            account = account,
+            filter = filter,
+            columns = columns,
+            items = timeline?.items.orEmpty(),
+            loaded = timeline != null,
+            sync = status,
+            summary = timeline?.summary ?: LibrarySummary.EMPTY,
+        )
+    }.combine(zoom) { state, zoom ->
+        state.copy(zoom = zoom)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState())
 
     init {
+        // Once stored, the choice is the stored level; later changes from another screen then show here too.
+        viewModelScope.launch { storedZoom.collect { if (it == chosenZoom.value) chosenZoom.value = null } }
         // Sync at launch and when the account changes (iOS §5.4.4).
         viewModelScope.launch {
             account.filterNotNull().distinctUntilChangedBy { it.id }.collect { sync.sync(it, SyncReason.LAUNCH) }
@@ -127,6 +155,12 @@ class LibraryViewModel @Inject constructor(
     fun setColumns(value: Int) {
         savedState[KEY_COLUMNS] = value
         columns.value = value
+    }
+
+    /** Shows another zoom level and remembers it on the device (SPEC §6.4). */
+    fun setZoom(level: LibraryZoomLevel) {
+        chosenZoom.value = level
+        viewModelScope.launch { settings.setLibraryZoomLevel(level) }
     }
 
     fun setSelection(ids: Set<Long>) {
@@ -186,6 +220,8 @@ class LibraryViewModel @Inject constructor(
         val current = state.value.account ?: return
         viewModelScope.launch { sync.sync(current, SyncReason.PULL_TO_REFRESH) }
     }
+
+    private class Timeline(val items: List<GridItem>, val summary: LibrarySummary)
 
     private data class Query(val account: Account?, val filter: TimelineFilter, val columns: Int, val stack: Boolean)
 

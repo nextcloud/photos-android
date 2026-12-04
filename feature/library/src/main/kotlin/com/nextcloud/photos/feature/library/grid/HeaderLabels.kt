@@ -26,15 +26,15 @@ class HeaderLabels(private val today: () -> LocalDate, private val locale: Local
 
     fun label(section: TimelineSection, grouping: Grouping): String = when (grouping) {
         Grouping.YEAR -> section.year.toString()
-
-        Grouping.MONTH -> month.format(YearMonth.of(section.year, section.month ?: 1)).replaceFirstChar {
-            it.titlecase(locale)
-        }
-
-        Grouping.DAY -> dayLabel(checkNotNull(section.day))
+        Grouping.MONTH -> month(YearMonth.of(section.year, section.month ?: 1))
+        Grouping.DAY -> day(checkNotNull(section.day))
     }
 
-    private fun dayLabel(day: LocalDate): String {
+    /** "June 2025". */
+    fun month(value: YearMonth): String = month.format(value).replaceFirstChar { it.titlecase(locale) }
+
+    /** "Today", "Yesterday", a weekday name within the last week, else the full date. */
+    fun day(day: LocalDate): String {
         val now = today()
         return when {
             day == now -> words.today
