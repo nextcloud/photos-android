@@ -28,6 +28,25 @@ class GridTiles internal constructor(
         return view.windowRect().takeIf { it.overlaps(visible) }
     }
 
+    /**
+     * The window bounds of the photo tiles on screen, by the file id of their photo (SPEC §6.4, the zoom morph). Only
+     * the attached tiles are looked at, never the whole list.
+     */
+    fun visibleBounds(): Map<Long, Rect> {
+        if (!recycler.isAttachedToWindow) return emptyMap()
+        val grid = recycler.windowRect()
+        val visible = Rect(grid.left, grid.top, grid.right, grid.bottom - recycler.paddingBottom)
+        val list = adapter.currentList
+        val result = HashMap<Long, Rect>()
+        for (index in 0 until recycler.childCount) {
+            val child = recycler.getChildAt(index)
+            val photo = list.getOrNull(recycler.getChildAdapterPosition(child)) as? GridItem.Photo ?: continue
+            val bounds = child.windowRect()
+            if (bounds.overlaps(visible)) result[photo.entry.fileId] = bounds
+        }
+        return result
+    }
+
     /** Scrolls the tile of [fileId] on screen when it is not (the viewer paged to another photo). */
     fun reveal(fileId: Long) {
         val position = positionOf(fileId)

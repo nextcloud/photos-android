@@ -8,6 +8,7 @@ package com.nextcloud.photos.core.domain.zoom
 
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
@@ -89,14 +90,27 @@ class LibraryZoomLadder(columns: IntRange, private val defaultColumns: Int) {
 
 /**
  * How a pinch on the cards turns into zoom steps (as iOS §15.5 `LibraryZoomGesture`): the content follows the fingers
- * while they move, and on release it settles on the stop the pinch was heading for.
+ * while they move, and on release it settles on the stop the pinch was heading for, taking its speed into account (a
+ * quick pinch goes further, as a fling does).
  */
 object LibraryZoomGesture {
     /** Scale factor of a pinch that commits one step; less springs back. */
     const val COMMIT_SCALE = 1.22
 
-    /** Each further factor of this moves one more step (a long pinch). */
+    /** Each further factor of this moves one more step (a long or fast pinch). */
     const val STEP_SCALE = 3.0
+
+    /** Seconds of the pinch's speed that are carried on after the release. */
+    const val MOMENTUM = 0.12
+
+    /**
+     * The most the speed adds, in log scale (a factor of 1.42): enough to commit a short quick pinch, not to skip
+     * levels.
+     */
+    const val MAXIMUM_MOMENTUM = 0.35
+
+    /** The projected scale stays within e^±this. */
+    private const val MAXIMUM_LOG_SCALE = 4.0
 
     /** No pinch moves more than this many steps. */
     const val MAXIMUM_STEPS = 3
@@ -110,13 +124,37 @@ object LibraryZoomGesture {
     /** …and at most this factor. */
     private const val MAXIMUM_RESISTED = 1.08
 
-    /** Steps a pinch that ends at [scale] moves: positive zooms in (larger photos), negative out, 0 springs back. */
-    fun steps(scale: Double): Int {
-        if (!scale.isFinite() || scale <= 0) return 0
-        val amount = abs(ln(scale))
+    /**
+     * What the pinch's speed adds after the release, in log scale (iOS `projectedScale`): its speed relative to its
+     * scale, carried on for [MOMENTUM] seconds, at most [MAXIMUM_MOMENTUM] either way. In log space, so that pinching
+     * in and out are symmetric.
+     *
+     * @param scale the pinch's scale now (1: as it began)
+     * @param velocity change of the scale per second
+     */
+    fun carried(scale: Double, velocity: Double): Double {
+        if (!scale.isFinite() || scale <= 0) return 0.0
+        val speed = if (velocity.isFinite()) velocity else 0.0
+        return ((speed / scale) * MOMENTUM).coerceIn(-MAXIMUM_MOMENTUM, MAXIMUM_MOMENTUM)
+    }
+
+    /** The scale the pinch would end at if its speed carried on for [MOMENTUM] seconds (iOS `projectedScale`). */
+    fun projectedScale(scale: Double, velocity: Double): Double {
+        if (!scale.isFinite() || scale <= 0) return 1.0
+        val logScale = ln(scale) + carried(scale, velocity)
+        return exp(logScale.coerceIn(-MAXIMUM_LOG_SCALE, MAXIMUM_LOG_SCALE))
+    }
+
+    /**
+     * Steps a pinch that ends at [projectedScale] moves: positive zooms in (larger photos), negative out, 0 springs
+     * back.
+     */
+    fun steps(projectedScale: Double): Int {
+        if (!projectedScale.isFinite() || projectedScale <= 0) return 0
+        val amount = abs(ln(projectedScale))
         if (amount < ln(COMMIT_SCALE)) return 0
         val steps = 1 + ((amount - ln(COMMIT_SCALE)) / ln(STEP_SCALE)).toInt()
-        return (if (scale > 1) 1 else -1) * min(steps, MAXIMUM_STEPS)
+        return (if (projectedScale > 1) 1 else -1) * min(steps, MAXIMUM_STEPS)
     }
 
     /** The scale shown while the fingers move; past the ends of the ladder the content resists like a rubber band. */
@@ -126,6 +164,49 @@ object LibraryZoomGesture {
         val resisted = (logScale > 0 && !canZoomIn) || (logScale < 0 && !canZoomOut)
         val limit = if (resisted) ln(MAXIMUM_RESISTED) else ln(MAXIMUM_SHOWN)
         val shown = if (resisted) logScale * RESISTANCE else logScale
-        return kotlin.math.exp(max(min(shown, limit), -limit))
+        return exp(max(min(shown, limit), -limit))
+    }
+}
+
+/**
+ * The speed of a pinch (UIKit's `UIPinchGestureRecognizer.velocity`): the change of its scale per second over the last
+ * [windowMs] before the fingers lifted. Fingers that stood still before lifting have no speed.
+ */
+class PinchVelocity(private val windowMs: Long = WINDOW_MS) {
+    private val times = ArrayDeque<Long>()
+    private val scales = ArrayDeque<Double>()
+
+    /** A new pinch begins. */
+    fun reset() {
+        times.clear()
+        scales.clear()
+    }
+
+    /** The pinch's scale is [scale] at [timeMs]. */
+    fun add(timeMs: Long, scale: Double) {
+        if (!scale.isFinite() || scale <= 0) return
+        times.addLast(timeMs)
+        scales.addLast(scale)
+        while (times.size > 2 && times.first() < timeMs - windowMs) {
+            times.removeFirst()
+            scales.removeFirst()
+        }
+    }
+
+    /** Scale per second at [nowMs] (the release). */
+    fun velocity(nowMs: Long): Double {
+        val samples = times.indices.filter { times[it] >= nowMs - windowMs }
+        if (samples.size < 2) return 0.0
+        val first = samples.first()
+        val last = samples.last()
+        val seconds = (times[last] - times[first]) / MILLIS_PER_SECOND
+        if (seconds <= 0) return 0.0
+        return (scales[last] - scales[first]) / seconds
+    }
+
+    private companion object {
+        /** UIKit looks at about this much of the movement before the release. */
+        const val WINDOW_MS = 100L
+        const val MILLIS_PER_SECOND = 1000.0
     }
 }
