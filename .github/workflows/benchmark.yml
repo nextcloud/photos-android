@@ -8,12 +8,23 @@
 name: Benchmarks
 
 on:
-  pull_request:
+  push:
     branches: [main]
     paths:
+      - 'app/**'
+      - 'feature/**'
+      - 'core/**'
       - 'benchmark/**'
+      - 'build-logic/**'
+      - 'gradle/**'
       - '.github/workflows/benchmark.yml'
+  schedule:
+    - cron: '41 2 * * *'
   workflow_dispatch:
+  # About an hour of runner time: on pull requests only with the label "benchmark".
+  pull_request:
+    branches: [main]
+    types: [labeled, synchronize]
 
 permissions:
   contents: read
@@ -29,6 +40,10 @@ env:
 
 jobs:
   run:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (contains(github.event.pull_request.labels.*.name, 'benchmark') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'benchmark'))
     # Not ubuntu-latest: in the Nextcloud organisation that label is mostly served by self-hosted runners without KVM.
     runs-on: ubuntu-24.04
     timeout-minutes: 180
@@ -103,6 +118,8 @@ jobs:
           api-level: ${{ env.API_LEVEL }}
           target: google_apis
           arch: x86_64
+          # A phone-sized screen (1080 × 2400) instead of the default 320 × 640
+          profile: pixel_6
           force-avd-creation: false
           emulator-options: ${{ env.EMULATOR_OPTIONS }}
           disable-animations: true

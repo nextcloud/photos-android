@@ -106,7 +106,10 @@ internal fun LazyTimelineGrid(
                                 val next = (currentColumns + step.delta).coerceIn(MIN_COLUMNS, MAX_COLUMNS)
                                 if (next != currentColumns) {
                                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                    anchor.columnsChanged(currentItems)
+                                    anchor.columnsChanged(
+                                        currentItems,
+                                        groupingFor(next) != groupingFor(currentColumns),
+                                    )
                                     currentOnColumns(next)
                                 }
                                 false
@@ -257,8 +260,12 @@ private class PinchAnchor {
         itemsAtChange = null
     }
 
-    fun columnsChanged(items: List<GridItem>) {
+    /** With [regrouped] (days ↔ months) a new list follows; otherwise the same list shows in the new columns. */
+    private var regrouped = false
+
+    fun columnsChanged(items: List<GridItem>, regrouped: Boolean) {
         itemsAtChange = items
+        this.regrouped = regrouped
     }
 
     suspend fun restore(state: LazyGridState, items: List<GridItem>) {
@@ -269,7 +276,7 @@ private class PinchAnchor {
             state.scrollToItem(index)
             state.scrollBy(-(focusY - sizeAtBegin / 2f).coerceAtLeast(0f))
         }
-        if (items !== pending) itemsAtChange = null
+        if (!regrouped || items !== pending) itemsAtChange = null
     }
 }
 

@@ -48,7 +48,8 @@ const val LARGE_LIBRARY = 100_000
 private const val GRID_ID = "(.*:id/)?timeline_grid"
 val GRID: BySelector = By.res(Pattern.compile(GRID_ID))
 
-private const val SEED_TIMEOUT_MS = 300_000L
+/** Writing 100 000 photos takes minutes on an emulator. */
+private const val SEED_TIMEOUT_MS = 900_000L
 private const val GRID_TIMEOUT_MS = 30_000L
 private const val SETTLE_MS = 600L
 private const val PINCH_STEPS = 40
@@ -103,8 +104,9 @@ fun MacrobenchmarkScope.fling(grid: UiObject2, direction: Direction) {
  * columns). 0.6 → 0.36 is about two column steps of the grid's 1.25 zoom step.
  */
 fun MacrobenchmarkScope.pinch(fromSpan: Float, toSpan: Float) {
+    // The bounds from UiObject2: UiObject's are clipped to the RecyclerView's Compose host on some devices.
+    val bounds = device.findObject(GRID).visibleBounds
     val grid = device.findObject(UiSelector().resourceIdMatches(GRID_ID))
-    val bounds = grid.visibleBounds
     val y = bounds.centerY()
     val center = bounds.centerX()
     val half = bounds.width() / 2
