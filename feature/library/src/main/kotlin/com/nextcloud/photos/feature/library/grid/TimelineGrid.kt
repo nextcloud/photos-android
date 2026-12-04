@@ -169,6 +169,7 @@ fun TimelineGrid(
         },
         update = { layout ->
             zoom.controller?.layout = layout
+            layout.images = images
             layout.show(items, columns, zoom.scrollTo)
             layout.select(selection)
             layout.pointer = pointer
@@ -245,6 +246,13 @@ internal class TimelineGridLayout(
 
     /** Keyboard cursor, right click and drag out (SPEC §6.6). */
     var pointer = GridPointer()
+
+    /** The tiles' image loader; it changes with the account. */
+    var images: TileImageLoader
+        get() = adapter.images
+        set(value) {
+            adapter.images = value
+        }
 
     private val adapter: TimelineAdapter = TimelineAdapter(
         images = images,

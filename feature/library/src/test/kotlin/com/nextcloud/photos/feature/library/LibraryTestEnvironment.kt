@@ -63,8 +63,8 @@ class LibraryTestEnvironment {
         MemoryByteSource(mp4(durationMs = 42_000))
     }
 
-    suspend fun signIn(): Account =
-        accounts.add(NewAccount.Own("https://cloud.example.com", "alice", "Alice", OwnCredentials("alice", "pw")))
+    suspend fun signIn(userId: String = "alice", server: String = "https://cloud.example.com"): Account =
+        accounts.add(NewAccount.Own(server, userId, userId, OwnCredentials(userId, "pw")))
 
     suspend fun cleanUp(account: Account) = databases.cleanUp(account.id)
 }

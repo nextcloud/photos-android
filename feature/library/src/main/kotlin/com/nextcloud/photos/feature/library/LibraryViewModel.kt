@@ -24,6 +24,7 @@ import com.nextcloud.photos.core.domain.timeline.Grouping
 import com.nextcloud.photos.core.domain.timeline.TimelineSections
 import com.nextcloud.photos.core.domain.zoom.LibrarySummary
 import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkFailure
@@ -188,6 +189,7 @@ class LibraryViewModel @Inject constructor(
                 library.timeline(account.id, query.filter, query.stack).map { entries ->
                     val zone = ZoneId.systemDefault()
                     Timeline(
+                        account = account.id,
                         items = TimelineSections.flatten(TimelineSections.group(entries, query.grouping, zone)),
                         summary = LibrarySummary(entries, zone),
                     )
@@ -205,6 +207,8 @@ class LibraryViewModel @Inject constructor(
             timeline,
             status,
         ->
+        // Right after switching accounts the previous account's timeline may still be the latest one.
+        val timeline = timeline?.takeIf { it.account == account?.id }
         LibraryUiState(
             account = account,
             filter = filter,
@@ -317,7 +321,7 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch { sync.sync(current, SyncReason.PULL_TO_REFRESH) }
     }
 
-    private class Timeline(val items: List<GridItem>, val summary: LibrarySummary)
+    private class Timeline(val account: AccountId, val items: List<GridItem>, val summary: LibrarySummary)
 
     private data class Query(
         val account: Account?,
