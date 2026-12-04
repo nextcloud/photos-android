@@ -52,9 +52,19 @@ class LibrarySyncTest {
         override fun instant(): Instant = now
     }
     private var config = PhotosConfig()
+
+    /** The server's settings as last detected; null while never detected. */
+    private var detected: PhotosConfig? = config
+    private val refreshes = mutableListOf<Boolean>()
     private val features = object : ServerFeaturesRepository {
-        override fun observe(id: AccountId): Flow<ServerFeatures?> = flowOf(ServerFeatures("33.0.0", photos = config))
-        override suspend fun refresh(account: Account, force: Boolean) = Result.success(ServerFeatures("33.0.0"))
+        override fun observe(id: AccountId): Flow<ServerFeatures?> =
+            flowOf(detected?.let { ServerFeatures("33.0.0", photos = it) })
+
+        override suspend fun refresh(account: Account, force: Boolean): Result<ServerFeatures> {
+            refreshes += force
+            detected = config
+            return Result.success(ServerFeatures("33.0.0", photos = config))
+        }
     }
     private lateinit var databases: LibraryDatabases
     private lateinit var sync: LibrarySync
@@ -170,6 +180,57 @@ class LibrarySyncTest {
 
         assertTrue(dao.get(1)!!.favorite)
         assertEquals("changed", dao.get(2)!!.etag)
+    }
+
+    @Test
+    fun timelineFoldersChangedOnTheServerAreReadBeforeEachSync() = runTest {
+        server.put(remotePhoto(1), remotePhoto(2, path = "/Camera/IMG_2.jpg"))
+        sync.sync(account, SyncReason.LAUNCH)
+        assertEquals(listOf(1L), timelineIds())
+
+        // Changed in the web app.
+        config = PhotosConfig(sourceFolders = listOf("/Photos", "/Camera"))
+        sync.sync(account, SyncReason.PERIODIC)
+
+        assertEquals(listOf(2L, 1L), timelineIds())
+        assertEquals(listOf(false, false), refreshes)
+    }
+
+    @Test
+    fun pullToRefreshReadsTheServerSettingsEvenWhenRecent() = runTest {
+        sync.sync(account, SyncReason.PULL_TO_REFRESH)
+
+        assertEquals(listOf(true), refreshes)
+    }
+
+    @Test
+    fun removedTimelineFolderLosesItsItems() = runTest {
+        config = PhotosConfig(sourceFolders = listOf("/Photos", "/Camera"))
+        server.put(remotePhoto(1), remotePhoto(2, path = "/Camera/IMG_2.jpg"))
+        sync.sync(account, SyncReason.LAUNCH)
+        assertEquals(listOf(2L, 1L), timelineIds())
+
+        config = PhotosConfig(sourceFolders = listOf("/Photos"))
+        sync.sync(account, SyncReason.PERIODIC)
+
+        assertEquals(listOf(1L), timelineIds())
+        assertNull(databases.get(account.id).syncStateDao().get("/Camera"))
+    }
+
+    @Test
+    fun unknownServerSettingsRemoveNothing() = runTest {
+        config = PhotosConfig(sourceFolders = listOf("/Photos", "/Camera"))
+        server.put(remotePhoto(1), remotePhoto(2, path = "/Camera/IMG_2.jpg"))
+        sync.sync(account, SyncReason.LAUNCH)
+        // Settings unknown (detection failed and nothing stored): the sync falls back to the defaults.
+        val unavailable = object : ServerFeaturesRepository by features {
+            override fun observe(id: AccountId): Flow<ServerFeatures?> = flowOf(null)
+        }
+        val credentials = AccountCredentialsProvider(accounts)
+        val health = AccountHealth(accounts, credentials, mockk(relaxed = true))
+        LibrarySync(databases, unavailable, credentials, server, health, clock).sync(account, SyncReason.PERIODIC)
+
+        assertEquals(listOf(2L, 1L), timelineIds())
     }
 
     @Test

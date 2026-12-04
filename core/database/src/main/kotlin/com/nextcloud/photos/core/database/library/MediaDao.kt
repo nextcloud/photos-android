@@ -122,6 +122,10 @@ interface SyncStateDao {
 
     @Query("DELETE FROM sync_state WHERE root NOT IN (:roots)")
     suspend fun deleteOtherRoots(roots: List<String>)
+
+    /** Items of folders that are no longer timeline folders (TL-7). */
+    @Query("DELETE FROM media WHERE source_root NOT IN (:roots)")
+    suspend fun deleteItemsOfOtherRoots(roots: List<String>): Int
 }
 
 @Dao
