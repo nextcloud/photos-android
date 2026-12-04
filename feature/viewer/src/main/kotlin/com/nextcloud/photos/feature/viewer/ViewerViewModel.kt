@@ -10,10 +10,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
-import com.nextcloud.photos.core.data.exif.ExifRepository
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.media.AccountHttp
-import com.nextcloud.photos.core.data.media.MediaProbes
 import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.settings.SettingsRepository
@@ -51,6 +49,8 @@ data class ViewerUiState(
     val deleted: PendingDelete? = null,
     /** False while the device has no network: only previews saved on the device show (SPEC §6.3). */
     val online: Boolean = true,
+    /** Zooming beyond the 4096 preview loads the original without asking ("Load originals automatically", §5.4). */
+    val autoOriginals: Boolean = false,
 )
 
 /** Where the motion of a Live Photo or motion photo is: a whole video file, or [clip] of the photo itself. */
@@ -74,8 +74,7 @@ class ViewerViewModel @AssistedInject constructor(
     private val library: LibraryRepository,
     private val outbox: Outbox,
     private val http: AccountHttp,
-    private val exifRepository: ExifRepository,
-    private val probes: MediaProbes,
+    private val media: ViewerMedia,
     settings: SettingsRepository,
     network: NetworkMonitor,
 ) : ViewModel() {
@@ -96,14 +95,20 @@ class ViewerViewModel @AssistedInject constructor(
             if (account == null) flowOf(null) else library.timeline(account.id, TimelineFilter.ALL, stack)
         }
 
-    val state: StateFlow<ViewerUiState> = combine(ui, account, entries, network.online) {
+    private val autoOriginals = combine(settings.settings, network.metered) { settings, metered ->
+        settings.loadOriginals.automatic(metered)
+    }.distinctUntilChanged()
+
+    val state: StateFlow<ViewerUiState> = combine(ui, account, entries, network.online, autoOriginals) {
             ui,
             account,
             entries,
             online,
+            autoOriginals,
         ->
         ui.copy(
             online = online,
+            autoOriginals = autoOriginals,
             account = account,
             fileIds = entries.orEmpty().map { it.fileId },
             stacks = entries.orEmpty().filter { it.stackMembers.isNotEmpty() }.associate { it.fileId to it.allFileIds },
@@ -118,10 +123,21 @@ class ViewerViewModel @AssistedInject constructor(
 
     suspend fun davUrl(item: MediaItem): String? = account.first()?.let { http.davUrl(it, item.path) }
 
+    /**
+     * The original of [item] for zooming beyond the 4096 preview (SPEC §5.4), from the cache or downloaded with
+     * [onProgress]; null when it could not be loaded (offline, server error).
+     */
+    suspend fun original(item: MediaItem, onProgress: (Float) -> Unit): java.io.File? {
+        val account = account.first() ?: return null
+        val result = runCatching { media.originals.get(account, item, onProgress) }
+        result.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
+        return result.getOrNull()
+    }
+
     /** Camera details for the info pane, read from the server once per photo version (SPEC §7.4). */
     suspend fun exif(item: MediaItem): ExifState {
         val account = account.first() ?: return ExifState.Failed
-        val result = runCatching { exifRepository.exif(account, item) }
+        val result = runCatching { media.exif.exif(account, item) }
         result.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
         return result.fold(onSuccess = { ExifState.Loaded(it) }, onFailure = { ExifState.Failed })
     }
@@ -137,13 +153,13 @@ class ViewerViewModel @AssistedInject constructor(
             library.items(account.id, listOf(peer)).firstOrNull()
                 ?.let { video -> LiveMotion(http.davUrl(account, video.path), clip = null) }
         } else {
-            probes.motionVideo(account, item)?.let { clip -> LiveMotion(http.davUrl(account, item.path), clip) }
+            media.probes.motionVideo(account, item)?.let { clip -> LiveMotion(http.davUrl(account, item.path), clip) }
         }
     }
 
     /** The player knows the duration: keep it for the grid's badge when the header could not tell (iOS §5.5.3). */
     fun recordDuration(item: MediaItem, durationMs: Long) {
-        viewModelScope.launch { account.first()?.let { probes.recordDuration(it, item, durationMs) } }
+        viewModelScope.launch { account.first()?.let { media.probes.recordDuration(it, item, durationMs) } }
     }
 
     fun toggleChrome() = ui.value.let { ui.value = it.copy(chromeVisible = !it.chromeVisible) }

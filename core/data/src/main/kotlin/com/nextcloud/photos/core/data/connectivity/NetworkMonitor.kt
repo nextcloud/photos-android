@@ -27,6 +27,12 @@ import javax.inject.Singleton
 interface NetworkMonitor {
     /** True while the device has a network with internet capability; emits the current value first. */
     val online: Flow<Boolean>
+
+    /**
+     * True while the default network is metered (mobile data, a hotspot) or Data Saver restricts this app, as
+     * "Wi-Fi only" settings understand it (SPEC §5.4 "Load originals automatically"); emits the current value first.
+     */
+    val metered: Flow<Boolean>
 }
 
 /**
@@ -57,6 +63,29 @@ class ConnectivityNetworkMonitor @Inject constructor(@param:ApplicationContext p
         manager.registerDefaultNetworkCallback(callback)
         awaitClose { manager.unregisterNetworkCallback(callback) }
     }.conflate().distinctUntilChanged()
+
+    override val metered: Flow<Boolean> = callbackFlow {
+        val manager = context.getSystemService<ConnectivityManager>()
+        if (manager == null) {
+            trySend(false)
+            awaitClose()
+            return@callbackFlow
+        }
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                trySend(manager.isMetered(capabilities))
+            }
+        }
+        trySend(manager.isMetered(manager.getNetworkCapabilities(manager.activeNetwork)))
+        manager.registerDefaultNetworkCallback(callback)
+        awaitClose { manager.unregisterNetworkCallback(callback) }
+    }.conflate().distinctUntilChanged()
+
+    /** Metered, or Data Saver is on and this app is not exempt. Unknown networks count as metered. */
+    private fun ConnectivityManager.isMetered(capabilities: NetworkCapabilities?): Boolean {
+        val notMetered = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+        return !notMetered || restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
+    }
 
     private fun ConnectivityManager.isOnline(): Boolean =
         getNetworkCapabilities(activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true

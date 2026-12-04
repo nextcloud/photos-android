@@ -17,6 +17,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,12 +71,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.designsystem.PhotosTheme
@@ -143,66 +146,86 @@ private fun ViewerContent(
     // Swipe down to close (VW-1): the page follows the finger and fades the background.
     var dragY by remember { mutableFloatStateOf(0f) }
     var anyZoomed by remember { mutableStateOf(false) }
-    Box(
-        modifier
-            .fillMaxSize()
-            .drawBehind {
-                val dragFade = (1f - kotlin.math.abs(dragY) / CLOSE_DISTANCE).coerceIn(0f, 1f)
-                drawRect(Color.Black.copy(alpha = transition.backgroundAlpha(dragFade)))
-            }
-            .swipeDownToClose(
-                enabled = !anyZoomed && transition.settled,
-                offset = { dragY },
-                onOffset = { dragY = it },
-                onClose = close,
-            ),
-    ) {
-        ViewerPager(
-            ids = ids,
-            pager = pager,
-            shown = shown,
-            anyZoomed = anyZoomed,
-            image = image,
-            viewModel = viewModel,
-            onZoomChanged = { anyZoomed = it },
-            onClose = close,
-            modifier = Modifier.viewerTransition(
-                transition = transition,
-                photoSize = { current?.let { item -> photoSize(item) } },
-                dragY = { dragY },
-            ),
-        )
-        val chrome = transition.showsChrome(state.chromeVisible, dragY)
-        val members = currentId?.let { state.stacks[it] }
-        if (chrome && currentId != null && members != null) {
-            StackStrip(
-                members = members,
-                shownId = currentShownId ?: currentId,
+    ViewerWithInfo(current.takeIf { state.infoVisible }, viewModel, modifier) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    val dragFade = (1f - kotlin.math.abs(dragY) / CLOSE_DISTANCE).coerceIn(0f, 1f)
+                    drawRect(Color.Black.copy(alpha = transition.backgroundAlpha(dragFade)))
+                }
+                .swipeDownToClose(
+                    enabled = !anyZoomed && transition.settled,
+                    offset = { dragY },
+                    onOffset = { dragY = it },
+                    onClose = close,
+                ),
+        ) {
+            ViewerPager(
+                ids = ids,
+                pager = pager,
+                shown = shown,
+                anyZoomed = anyZoomed,
                 image = image,
                 viewModel = viewModel,
-                onShow = { shown[currentId] = it },
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
-        }
-        AnimatedVisibility(chrome, enter = fadeIn(), exit = fadeOut()) {
-            ViewerTopBar(
-                current = current,
-                leaderId = currentId,
+                autoOriginals = state.autoOriginals,
+                onZoomChanged = { anyZoomed = it },
                 onClose = close,
-                viewModel = viewModel,
-                onShare = { item -> media.share(listOf(item.fileId)) },
-                onSave = { item -> media.save(listOf(item.fileId)) },
-                online = state.online,
+                modifier = Modifier.viewerTransition(
+                    transition = transition,
+                    photoSize = { current?.let { item -> photoSize(item) } },
+                    dragY = { dragY },
+                ),
             )
-        }
-        SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp))
-    }
-    if (state.infoVisible) {
-        current?.let { item ->
-            val exif by produceState<ExifState>(ExifState.Loading, item.fileId, item.etag) {
-                value = viewModel.exif(item)
+            val chrome = transition.showsChrome(state.chromeVisible, dragY)
+            val members = currentId?.let { state.stacks[it] }
+            if (chrome && currentId != null && members != null) {
+                StackStrip(
+                    members = members,
+                    shownId = currentShownId ?: currentId,
+                    image = image,
+                    viewModel = viewModel,
+                    onShow = { shown[currentId] = it },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
             }
-            InfoSheet(item, exif, onDismiss = { viewModel.showInfo(false) })
+            AnimatedVisibility(chrome, enter = fadeIn(), exit = fadeOut()) {
+                ViewerTopBar(
+                    current = current,
+                    leaderId = currentId,
+                    onClose = close,
+                    viewModel = viewModel,
+                    onShare = { item -> media.share(listOf(item.fileId)) },
+                    onSave = { item -> media.save(listOf(item.fileId)) },
+                    online = state.online,
+                )
+            }
+            SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp))
+        }
+    }
+}
+
+/** Expanded windows show the info pane beside the photo, others as a bottom sheet (SPEC §6.1, §7.4). */
+@Composable
+private fun ViewerWithInfo(
+    infoItem: MediaItem?,
+    viewModel: ViewerViewModel,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val exif = infoItem?.let { item ->
+        produceState<ExifState>(ExifState.Loading, item.fileId, item.etag) { value = viewModel.exif(item) }.value
+    }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val wide = maxWidth >= EXPANDED_WIDTH
+        val pane: (@Composable () -> Unit)? = if (wide && infoItem != null && exif != null) {
+            { InfoPane(infoItem, exif, onClose = { viewModel.showInfo(false) }) }
+        } else {
+            null
+        }
+        ViewerInfoLayout(pane = pane, content = content)
+        if (!wide && infoItem != null && exif != null) {
+            InfoSheet(infoItem, exif, onDismiss = { viewModel.showInfo(false) })
         }
     }
 }
@@ -216,6 +239,7 @@ private fun ViewerPager(
     anyZoomed: Boolean,
     image: ViewerImage,
     viewModel: ViewerViewModel,
+    autoOriginals: Boolean,
     onZoomChanged: (Boolean) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -236,6 +260,7 @@ private fun ViewerPager(
                 isCurrent = page == pager.currentPage,
                 image = image,
                 viewModel = viewModel,
+                autoOriginals = autoOriginals,
                 onTap = viewModel::toggleChrome,
                 onZoomChanged = { zoomed -> if (page == pager.currentPage) onZoomChanged(zoomed) },
                 onClose = onClose,
@@ -468,6 +493,7 @@ private fun Page(
     isCurrent: Boolean,
     image: ViewerImage,
     viewModel: ViewerViewModel,
+    autoOriginals: Boolean,
     onTap: () -> Unit,
     onZoomChanged: (Boolean) -> Unit,
     onClose: () -> Unit,
@@ -508,18 +534,31 @@ private fun Page(
                 if (isCurrent && motion == null) motion = viewModel.liveMotion(item)
             }
             val live = motion
-            image.Content(
-                item,
-                zoom.isZoomed,
-                Modifier.fillMaxSize().zoomable(
-                    zoom,
-                    onTap,
-                    onHold = live?.let { { held -> playingLive = held } },
-                    // Pinching the photo smaller than the screen closes the viewer into its tile (SPEC §7.2).
-                    onPinchClose = onClose.takeIf { isCurrent },
-                ),
-            )
+            // Beyond the 4096 preview the original's visible part is drawn over it (SPEC §5.4).
+            val original = rememberOriginal(item, zoom, isCurrent, autoOriginals, viewModel::original)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { original.container = it.toSize() }
+                    .zoomable(
+                        zoom,
+                        onTap,
+                        onHold = live?.let { { held -> playingLive = held } },
+                        // Pinching the photo smaller than the screen closes the viewer into its tile (SPEC §7.2).
+                        onPinchClose = onClose.takeIf { isCurrent },
+                    ),
+            ) {
+                image.Content(item, zoom.isZoomed, Modifier.fillMaxSize())
+                val source = original.source
+                if (source != null && original.needed) OriginalImage(source, zoom, Modifier.fillMaxSize())
+            }
             if (live != null) LivePhoto(live, viewModel, playingLive && isCurrent) { playingLive = it }
+            if (isCurrent) {
+                OriginalChip(
+                    original,
+                    Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp),
+                )
+            }
         }
     }
 }
@@ -586,6 +625,9 @@ internal fun VideoUnavailable(onRetry: () -> Unit, modifier: Modifier = Modifier
 }
 
 private const val CLOSE_DISTANCE = 1200f
+
+/** Material's expanded window width class starts here. */
+private val EXPANDED_WIDTH = 840.dp
 private val STRIP_TILE = 56.dp
 private const val CLOSE_THRESHOLD = 250f
 private const val CHROME_ALPHA = 0.4f

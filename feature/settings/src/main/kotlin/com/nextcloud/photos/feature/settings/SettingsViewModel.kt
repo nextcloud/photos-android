@@ -17,6 +17,7 @@ import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.ColorMode
+import com.nextcloud.photos.core.model.LoadOriginals
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.model.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -78,6 +79,10 @@ class SettingsViewModel @Inject constructor(
 
     fun setStackSimilar(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setStackSimilar(enabled) }
+    }
+
+    fun setLoadOriginals(mode: LoadOriginals) {
+        viewModelScope.launch { settingsRepository.setLoadOriginals(mode) }
     }
 
     fun switchTo(id: AccountId) {

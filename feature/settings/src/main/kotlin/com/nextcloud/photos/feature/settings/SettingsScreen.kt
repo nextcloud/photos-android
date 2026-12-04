@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Palette
@@ -41,6 +42,7 @@ import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.designsystem.ThemePreviews
 import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.ColorMode
+import com.nextcloud.photos.core.model.LoadOriginals
 import com.nextcloud.photos.core.model.ThemeMode
 
 /** The main settings list (SPEC §7.25); sections are added per milestone. */
@@ -57,8 +59,10 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     onStackSimilar: (Boolean) -> Unit = {},
     onOpenTimelineFolders: () -> Unit = {},
+    onLoadOriginals: (LoadOriginals) -> Unit = {},
 ) {
     var themeDialog by rememberSaveable { mutableStateOf(false) }
+    var originalsDialog by rememberSaveable { mutableStateOf(false) }
     var colorsDialog by rememberSaveable { mutableStateOf(false) }
     SettingsPage(title = stringResource(R.string.settings_title), onBack = onBack, modifier = modifier) {
         sectionHeader(R.string.settings_section_accounts)
@@ -98,6 +102,14 @@ fun SettingsScreen(
                     role = Role.Switch,
                     onValueChange = onStackSimilar,
                 ),
+            )
+        }
+        item {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_load_originals)) },
+                supportingContent = { Text(stringResource(state.settings.loadOriginals.label())) },
+                leadingContent = { Icon(Icons.Outlined.HighQuality, contentDescription = null) },
+                modifier = Modifier.clickable { originalsDialog = true },
             )
         }
         sectionHeader(R.string.settings_section_appearance)
@@ -159,6 +171,19 @@ fun SettingsScreen(
             onDismiss = { themeDialog = false },
         )
     }
+    if (originalsDialog) {
+        ChoiceDialog(
+            title = R.string.settings_load_originals,
+            options = LoadOriginals.entries,
+            selected = state.settings.loadOriginals,
+            label = { it.label() },
+            onSelected = {
+                originalsDialog = false
+                onLoadOriginals(it)
+            },
+            onDismiss = { originalsDialog = false },
+        )
+    }
     if (colorsDialog) {
         ChoiceDialog(
             title = R.string.settings_colors,
@@ -208,6 +233,12 @@ private fun ThemeMode.label() = when (this) {
     ThemeMode.SYSTEM -> R.string.settings_theme_system
     ThemeMode.LIGHT -> R.string.settings_theme_light
     ThemeMode.DARK -> R.string.settings_theme_dark
+}
+
+private fun LoadOriginals.label() = when (this) {
+    LoadOriginals.WIFI -> R.string.settings_load_originals_wifi
+    LoadOriginals.ALWAYS -> R.string.settings_load_originals_always
+    LoadOriginals.NEVER -> R.string.settings_load_originals_never
 }
 
 private fun ColorMode.label() = when (this) {
