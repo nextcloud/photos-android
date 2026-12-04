@@ -31,6 +31,10 @@ data class TimelineRow(
     @ColumnInfo(name = "duration_ms") val durationMs: Long? = null,
     /** Length of the video of a motion photo, once found (§5.4). */
     @ColumnInfo(name = "motion_length") val motionLength: Long? = null,
+    /** EXIF `DateTimeOriginal` as UTC, once read (TL-2). */
+    @ColumnInfo(name = "local_time") val localTime: Long? = null,
+    /** EXIF `OffsetTimeOriginal` in seconds, once read (TL-2). */
+    @ColumnInfo(name = "capture_offset") val captureOffset: Int? = null,
 )
 
 /** Cheap per-item state for the reconciliation (iOS §5.4.4). */
@@ -45,14 +49,17 @@ data class ReconcileRow(
 @Dao
 interface MediaDao {
     /**
-     * The timeline, newest first (TL-1, TL-2). Hidden Live Photo videos are never listed.
+     * The timeline, newest first by the server's capture time (TL-1); the repository corrects it with the EXIF read
+     * later (TL-2). Hidden Live Photo videos are never listed.
      * @param kind "IMAGE", "VIDEO" or null for both
      */
     @Query(
         """
         SELECT m.file_id, m.capture_time, m.kind, m.mime_type, m.etag, m.width, m.height, m.favorite,
-            m.live_photo_peer, m.blur_hash, m.path, m.has_preview, p.duration_ms, p.motion_length
+            m.live_photo_peer, m.blur_hash, m.path, m.has_preview, p.duration_ms, p.motion_length,
+            c.local_time, c.capture_offset
         FROM media m LEFT JOIN media_probe p ON p.file_id = m.file_id AND p.etag = m.etag
+            LEFT JOIN media_capture c ON c.file_id = m.file_id AND c.etag = m.etag
         WHERE m.is_live_photo_video = 0
           AND (:kind IS NULL OR m.kind = :kind)
           AND (:favoritesOnly = 0 OR m.favorite = 1)
@@ -122,6 +129,40 @@ interface MediaProbeDao {
 
     @Upsert
     suspend fun upsert(probes: List<MediaProbeEntity>)
+}
+
+/** A file whose EXIF capture time is to be read. */
+data class CaptureTodo(@ColumnInfo(name = "file_id") val fileId: Long, val etag: String)
+
+/** Capture times and offsets from the EXIF (TL-2). */
+@Dao
+interface MediaCaptureDao {
+    /** Photos whose current version's EXIF was not read yet, newest first (videos have none). */
+    @Query(
+        """
+        SELECT m.file_id, m.etag FROM media m
+            LEFT JOIN media_capture c ON c.file_id = m.file_id AND c.etag = m.etag
+        WHERE c.file_id IS NULL AND m.kind = 'IMAGE' AND m.is_live_photo_video = 0
+        ORDER BY m.capture_time DESC
+        """,
+    )
+    suspend fun unread(): List<CaptureTodo>
+
+    @Query("SELECT * FROM media_capture WHERE file_id IN (:fileIds)")
+    suspend fun captures(fileIds: List<Long>): List<MediaCaptureEntity>
+
+    @Upsert
+    suspend fun upsert(captures: List<MediaCaptureEntity>)
+
+    @Query("SELECT file_id FROM media WHERE file_id IN (:fileIds)")
+    suspend fun existing(fileIds: List<Long>): List<Long>
+
+    /** Stores the rows of files still in the index (a sync may have removed some meanwhile). */
+    @Transaction
+    suspend fun store(captures: List<MediaCaptureEntity>) {
+        val existing = existing(captures.map { it.fileId }).toSet()
+        upsert(captures.filter { it.fileId in existing })
+    }
 }
 
 @Dao

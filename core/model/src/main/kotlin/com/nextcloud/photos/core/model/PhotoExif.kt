@@ -26,6 +26,8 @@ data class PhotoExif(
     val flashFired: Boolean? = null,
     /** Offset of the capture time from UTC as written by the camera, for example "+02:00". */
     val offset: String? = null,
+    /** `DateTimeOriginal`, the camera's wall-clock time, as that time in UTC (epoch seconds). */
+    val localTime: Long? = null,
 ) {
     val isEmpty: Boolean get() = this == PhotoExif()
 }

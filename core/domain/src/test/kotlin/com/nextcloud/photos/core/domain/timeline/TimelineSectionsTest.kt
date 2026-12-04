@@ -18,9 +18,10 @@ import java.time.ZonedDateTime
 class TimelineSectionsTest {
     private val berlin = ZoneId.of("Europe/Berlin")
 
-    private fun entry(id: Long, time: String) = TimelineEntry(
+    private fun entry(id: Long, time: String, offset: Int? = null) = TimelineEntry(
         fileId = id,
         captureTime = ZonedDateTime.parse(time).toEpochSecond(),
+        captureOffset = offset,
         kind = MediaKind.IMAGE,
         mimeType = "image/jpeg",
         etag = "e",
@@ -76,6 +77,29 @@ class TimelineSectionsTest {
         // 00:30 in Berlin is still 1 March in UTC.
         val days = TimelineSections.group(entries.take(2), Grouping.DAY, ZoneId.of("UTC"))
         assertEquals(listOf("2026-03-01"), days.map { it.key })
+    }
+
+    /** TL-2: a trip to Tokyo shows Tokyo dates, whatever the device's zone; photos without offset use the device's. */
+    @Test
+    fun photosWithOffsetGroupByTheDateWhereTheyWereTaken() {
+        val tokyo = 9 * 3600
+        val trip = listOf(
+            // Taken 00:30 and 08:00 on 2 March in Tokyo: 1 March in Berlin
+            entry(13, "2026-03-02T08:00:00+09:00[Asia/Tokyo]", tokyo),
+            entry(12, "2026-03-02T00:30:00+09:00[Asia/Tokyo]", tokyo),
+            entry(11, "2026-03-01T23:00:00+09:00[Asia/Tokyo]", tokyo),
+            // From a phone without offsets, at home before the trip
+            entry(10, "2026-02-27T12:00:00+01:00[Europe/Berlin]"),
+        )
+        for (zone in listOf(berlin, ZoneId.of("America/New_York"), ZoneId.of("Pacific/Kiritimati"))) {
+            val days = TimelineSections.group(CaptureTime.inTimelineOrder(trip, zone), Grouping.DAY, zone)
+            assertEquals(
+                zone.id,
+                listOf("2026-03-02" to listOf(13L, 12L), "2026-03-01" to listOf(11L)),
+                days.take(2).map { day -> day.key to day.items.map { it.fileId } },
+            )
+        }
+        assertEquals("2026-02-27", TimelineSections.group(trip, Grouping.DAY, berlin).last().key)
     }
 
     @Test

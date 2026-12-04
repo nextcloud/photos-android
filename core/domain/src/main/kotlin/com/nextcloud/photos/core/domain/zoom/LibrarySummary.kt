@@ -6,9 +6,9 @@
  */
 package com.nextcloud.photos.core.domain.zoom
 
+import com.nextcloud.photos.core.domain.timeline.CaptureTime
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.TimelineEntry
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -112,10 +112,12 @@ class LibrarySummary(val entries: List<TimelineEntry>, zone: ZoneId) {
             var dayEnd = Long.MIN_VALUE
             entries.forEachIndexed { index, entry ->
                 val time = entry.captureTime
-                if (time >= dayStart && time < dayEnd) return@forEachIndexed
-                val day = Instant.ofEpochSecond(time).atZone(zone).toLocalDate()
-                dayStart = day.atStartOfDay(zone).toEpochSecond()
-                dayEnd = day.plusDays(1).atStartOfDay(zone).toEpochSecond()
+                val inZone = entry.captureOffset == null
+                if (inZone && time >= dayStart && time < dayEnd) return@forEachIndexed
+                // TL-2: the date where the photo was taken when its offset is known.
+                val day = CaptureTime.localDate(entry, zone)
+                dayStart = if (inZone) day.atStartOfDay(zone).toEpochSecond() else Long.MAX_VALUE
+                dayEnd = if (inZone) day.plusDays(1).atStartOfDay(zone).toEpochSecond() else Long.MIN_VALUE
                 if (day == date) return@forEachIndexed
                 date?.let { result += it to (start until index) }
                 date = day

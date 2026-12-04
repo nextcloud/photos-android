@@ -74,6 +74,7 @@ import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.designsystem.StateAction
 import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.designsystem.ThemePreviews
+import com.nextcloud.photos.core.domain.timeline.CaptureTime
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.MediaKind
@@ -91,7 +92,6 @@ import com.nextcloud.photos.feature.library.grid.alsoOnBind
 import com.nextcloud.photos.feature.library.grid.rememberHeaderLabels
 import com.nextcloud.photos.feature.library.zoom.LibraryZoomContent
 import kotlinx.coroutines.launch
-import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -367,7 +367,7 @@ internal fun describe(
     dates: DateTimeFormatter,
 ): String {
     val entry = photo.entry
-    val date = dates.format(Instant.ofEpochSecond(entry.captureTime).atZone(ZoneId.systemDefault()))
+    val date = dates.format(CaptureTime.zoned(entry, ZoneId.systemDefault()))
     val duration = entry.durationMs?.takeIf { entry.kind == MediaKind.VIDEO }
     val text = when {
         duration != null -> resources.getString(R.string.library_tile_video_duration, spokenDuration(duration), date)

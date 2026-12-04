@@ -53,7 +53,8 @@ data class SyncStatus(
  * - changed ETag: items modified or uploaded since the last delta (minus 10 min), then a reconciliation that removes
  *   what is gone, at most every 10 minutes unless the user asked;
  * - rows of files with queued operations (outbox) are never overwritten;
- * - the timeline folders (TL-7) are read from the server before each sync; items of folders that left are removed.
+ * - the timeline folders (TL-7) are read from the server before each sync; items of folders that left are removed;
+ * - the capture time zones of new photos are read afterwards ([CaptureOffsets], TL-2).
  */
 @Singleton
 class LibrarySync @Inject constructor(
@@ -63,14 +64,22 @@ class LibrarySync @Inject constructor(
     private val remote: PhotoIndexService,
     private val health: AccountHealth,
     private val clock: Clock,
+    /** Started after a successful sync, in the background (TL-2); null in tests that do not need them. */
+    private val captureOffsets: CaptureOffsets? = null,
 ) {
     private val statuses = MutableStateFlow<Map<AccountId, SyncStatus>>(emptyMap())
     private val locks = ConcurrentHashMap<AccountId, Mutex>()
 
     fun status(id: AccountId): Flow<SyncStatus> = statuses.map { it[id] ?: SyncStatus() }
 
-    /** Runs one sync; a second call while one runs waits for it. Failures are reported in [status], not thrown. */
-    suspend fun sync(account: Account, reason: SyncReason): Result<Unit> =
+    /**
+     * Runs one sync; a second call while one runs waits for it. Failures are reported in [status], not thrown. After a
+     * successful sync the capture offsets of new photos are read in the background (TL-2).
+     */
+    suspend fun sync(account: Account, reason: SyncReason): Result<Unit> = syncIndex(account, reason)
+        .also { result -> if (result.isSuccess) captureOffsets?.start(account) }
+
+    private suspend fun syncIndex(account: Account, reason: SyncReason): Result<Unit> =
         locks.getOrPut(account.id) { Mutex() }.withLock {
             update(account.id) { it.copy(running = true, failure = null) }
             val result = runCatching { health.guard(account) { syncAll(account, reason) } }

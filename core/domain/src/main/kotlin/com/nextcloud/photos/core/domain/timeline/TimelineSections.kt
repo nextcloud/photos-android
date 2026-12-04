@@ -7,7 +7,6 @@
 package com.nextcloud.photos.core.domain.timeline
 
 import com.nextcloud.photos.core.model.TimelineEntry
-import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
@@ -60,7 +59,10 @@ sealed interface GridItem {
     }
 }
 
-/** Groups the newest-first timeline into sections by local calendar day, month or year (TL-2). */
+/**
+ * Groups the timeline into sections by calendar day, month or year (TL-2): the date where the photo was taken when its
+ * offset is known, else in [zone]. The entries come in [CaptureTime.inTimelineOrder].
+ */
 object TimelineSections {
 
     fun group(entries: List<TimelineEntry>, grouping: Grouping, zone: ZoneId): List<TimelineSection> {
@@ -80,7 +82,7 @@ object TimelineSections {
             )
         }
         for (entry in entries) {
-            val date = Instant.ofEpochSecond(entry.captureTime).atZone(zone).toLocalDate()
+            val date = CaptureTime.localDate(entry, zone)
             val key = when (grouping) {
                 Grouping.YEAR -> date.year.toString()
                 Grouping.MONTH -> YearMonth.from(date).toString()

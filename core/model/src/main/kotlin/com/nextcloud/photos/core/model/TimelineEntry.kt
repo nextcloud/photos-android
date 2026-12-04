@@ -28,6 +28,11 @@ data class TimelineEntry(
     val durationMs: Long? = null,
     /** An Android motion photo: a JPEG with an embedded video, once its header was read (§5.4). */
     val isMotionPhoto: Boolean = false,
+    /**
+     * UTC offset of the place the shot was taken, in seconds, when the camera wrote one (EXIF `OffsetTimeOriginal`,
+     * TL-2): its day is then the date there. Null: this device's time zone.
+     */
+    val captureOffset: Int? = null,
 ) {
     /** This entry and the copies stacked under it. */
     val allFileIds: List<Long> get() = listOf(fileId) + stackMembers

@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.core.domain.exif
 
+import com.nextcloud.photos.core.domain.timeline.CaptureTime
 import com.nextcloud.photos.core.model.PhotoExif
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -27,6 +28,7 @@ object ExifParser {
         iso = number(first(tags, ISO_TAGS))?.takeIf { it >= 1 && it < MAX_ISO }?.roundToInt(),
         flashFired = tags["Flash"]?.trim()?.toIntOrNull()?.let { it and FLASH_FIRED != 0 },
         offset = parseOffset(tags["OffsetTimeOriginal"])?.let(::formatOffset),
+        localTime = CaptureTime.parseLocal(tags["DateTimeOriginal"]),
     )
 
     private fun aperture(tags: Map<String, String>): Double? {

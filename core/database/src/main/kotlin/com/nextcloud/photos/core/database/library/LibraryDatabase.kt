@@ -20,17 +20,20 @@ import androidx.room.TypeConverters
         SyncStateEntity::class,
         OutboxEntity::class,
         MediaProbeEntity::class,
+        MediaCaptureEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    // 2: media_probe (video durations, motion photos)
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    // 2: media_probe (video durations, motion photos); 3: media_capture (capture time zones, TL-2)
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 @TypeConverters(LibraryConverters::class)
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun mediaDao(): MediaDao
 
     abstract fun mediaProbeDao(): MediaProbeDao
+
+    abstract fun mediaCaptureDao(): MediaCaptureDao
 
     abstract fun syncStateDao(): SyncStateDao
 

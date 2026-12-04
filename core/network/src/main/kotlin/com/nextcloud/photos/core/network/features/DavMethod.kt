@@ -15,11 +15,11 @@ import okhttp3.RequestBody.Companion.toRequestBody
  * A WebDAV request with an XML body, run through android-library's NextcloudClient. Used for the feature probes;
  * the Photos operations themselves move to android-library with the M1 work (SPEC §15.1).
  */
-internal class DavMethod(uri: String, private val method: String, private val body: String, depth: Int) :
+internal class DavMethod(uri: String, private val method: String, private val body: String, depth: Int?) :
     OkHttpMethodBase(uri, false) {
 
     init {
-        addRequestHeader("Depth", depth.toString())
+        depth?.let { addRequestHeader("Depth", it.toString()) }
     }
 
     override fun applyType(temp: Request.Builder) {
@@ -36,5 +36,8 @@ internal class DavMethod(uri: String, private val method: String, private val bo
                 """xmlns:nc="http://nextcloud.org/ns"><d:prop>$properties</d:prop></d:propfind>""",
             depth = depth,
         )
+
+        /** A WebDAV SEARCH (RFC 5323) at the DAV root, for example `<server>/remote.php/dav/`. */
+        fun search(uri: String, body: String) = DavMethod(uri = uri, method = "SEARCH", body = body, depth = null)
     }
 }
