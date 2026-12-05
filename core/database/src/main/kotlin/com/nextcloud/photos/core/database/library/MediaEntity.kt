@@ -86,7 +86,10 @@ data class SyncStateEntity(
 )
 
 /** Queued writes (SPEC §4.2 outbox), applied to the index optimistically and sent by a worker. */
-@Entity(tableName = "outbox", indices = [Index(value = ["file_id"]), Index(value = ["state", "next_attempt_at"])])
+@Entity(
+    tableName = "outbox",
+    indices = [Index(value = ["file_id"]), Index(value = ["album_id"]), Index(value = ["state", "next_attempt_at"])],
+)
 data class OutboxEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val kind: String,
@@ -101,6 +104,8 @@ data class OutboxEntity(
     @ColumnInfo(name = "last_error") val lastError: String? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "next_attempt_at") val nextAttemptAt: Long,
+    /** The album the operation changes; operations of one album run one after another in queue order. */
+    @ColumnInfo(name = "album_id") val albumId: Long? = null,
 )
 
 /**

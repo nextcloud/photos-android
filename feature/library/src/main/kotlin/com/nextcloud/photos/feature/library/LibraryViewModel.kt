@@ -10,6 +10,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
+import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.library.LibrarySync
@@ -25,6 +26,7 @@ import com.nextcloud.photos.core.domain.timeline.TimelineSections
 import com.nextcloud.photos.core.domain.zoom.LibrarySummary
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkFailure
@@ -65,6 +67,8 @@ data class LibraryUiState(
     val summary: LibrarySummary = LibrarySummary.EMPTY,
     /** False while the device has no network (SPEC §6.3 offline banner). */
     val online: Boolean = true,
+    /** The album shown, when this is an album (AL-2); [sync] then is the reading of its content. */
+    val album: Album? = null,
 ) {
     val photoCount: Int get() = items.count { it is GridItem.Photo }
 
@@ -141,14 +145,15 @@ sealed interface LibraryBanner {
     data class Failed(val failure: NetworkFailure) : LibraryBanner
 }
 
-/** "N items deleted" with Undo (SPEC §7.3). */
-data class DeletedNotice(val count: Int, val pending: PendingDelete)
+/** "N items deleted" or "N items removed from the album" with Undo (SPEC §7.3, AL-5). */
+data class DeletedNotice(val count: Int, val pending: PendingDelete, val fromAlbum: Boolean = false)
 
 /** The Library tab: timeline with filters (TL-1), sections (TL-2) and pull to refresh with sync status (TL-5). */
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     accounts: AccountRepository,
     private val library: LibraryRepository,
+    private val albums: AlbumRepository,
     private val sync: LibrarySync,
     private val outbox: Outbox,
     private val probes: MediaProbes,
@@ -163,8 +168,11 @@ class LibraryViewModel @Inject constructor(
     private val deleted = MutableStateFlow<DeletedNotice?>(null)
 
     private val filter = MutableStateFlow(savedState[KEY_FILTER] ?: TimelineFilter.ALL)
+    private val albumId = MutableStateFlow<Long?>(savedState[KEY_ALBUM])
     private val columns = MutableStateFlow(savedState[KEY_COLUMNS] ?: LibraryUiState.DEFAULT_COLUMNS)
     private val account = accounts.currentAccount
+    private val albumContent = AlbumContentLoader(viewModelScope, albums, account)
+    private val albumStatus = albumContent.status
 
     private val stackSimilar = settings.settings.map { it.stackSimilar }.distinctUntilChanged()
 
@@ -176,8 +184,14 @@ class LibraryViewModel @Inject constructor(
     private val chosenZoom = MutableStateFlow<LibraryZoomLevel?>(null)
     private val zoom = combine(storedZoom, chosenZoom) { stored, chosen -> chosen ?: stored }.distinctUntilChanged()
 
-    private val items = combine(account, filter, columns, stackSimilar) { account, filter, columns, stack ->
-        Query(account, filter, groupingFor(columns), stack)
+    private val items = combine(account, filter, columns, stackSimilar, albumId) {
+            account,
+            filter,
+            columns,
+            stack,
+            album,
+        ->
+        Query(account, filter, groupingFor(columns), stack, album)
     }
         // Most column changes keep the grouping (days or months): the timeline stays as it is.
         .distinctUntilChanged()
@@ -186,7 +200,12 @@ class LibraryViewModel @Inject constructor(
             if (account == null) {
                 flowOf(null)
             } else {
-                library.timeline(account.id, query.filter, query.stack).map { entries ->
+                val entries = if (query.album != null) {
+                    library.albumTimeline(account.id, query.album)
+                } else {
+                    library.timeline(account.id, query.filter, query.stack)
+                }
+                entries.map { entries ->
                     val zone = ZoneId.systemDefault()
                     Timeline(
                         account = account.id,
@@ -198,7 +217,24 @@ class LibraryViewModel @Inject constructor(
         }
         .flowOn(Dispatchers.Default)
 
-    private val syncStatus = account.flatMapLatest { if (it == null) flowOf(SyncStatus()) else sync.status(it.id) }
+    private val syncStatus = combine(account, albumId) { account, album -> account to album }
+        .flatMapLatest { (account, album) ->
+            when {
+                account == null -> flowOf(SyncStatus())
+
+                album == null -> sync.status(account.id)
+
+                else -> combine(albumStatus, albums.contentFetched(account.id, album)) { status, fetched ->
+                    // An album read before counts as loaded, also offline.
+                    status.copy(lastSuccess = status.lastSuccess ?: if (fetched) 0L else null)
+                }
+            }
+        }
+
+    private val album = combine(account, albumId) { account, album -> account to album }
+        .flatMapLatest { (account, album) ->
+            if (account == null || album == null) flowOf(null) else albums.album(account.id, album)
+        }
 
     val state: StateFlow<LibraryUiState> = combine(account, filter, columns, items, syncStatus) {
             account,
@@ -226,6 +262,8 @@ class LibraryViewModel @Inject constructor(
         state.copy(selection = selection)
     }.combine(deleted) { state, deleted ->
         state.copy(deleted = deleted)
+    }.combine(album) { state, album ->
+        state.copy(album = album)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState())
 
     /** Tiles on screen whose header is read: video duration badge, motion photos (SPEC §6.4). */
@@ -248,6 +286,14 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
+    /** Shows the album [id] instead of the timeline (AL-2) and reads its content from the server. */
+    fun setAlbum(id: Long) {
+        if (albumId.value == id) return
+        savedState[KEY_ALBUM] = id
+        albumId.value = id
+        albumContent.refresh(id)
+    }
+
     fun setFilter(value: TimelineFilter) {
         savedState[KEY_FILTER] = value
         filter.value = value
@@ -268,8 +314,6 @@ class LibraryViewModel @Inject constructor(
         selection.value = ids
     }
 
-    fun clearSelection() = setSelection(emptySet())
-
     /** The selected photos. Reads the selection itself, so that a selection just set (a key, a menu) counts. */
     private fun selectedPhotos(): List<GridItem.Photo> =
         state.value.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in selection.value }
@@ -282,7 +326,7 @@ class LibraryViewModel @Inject constructor(
         val favorite = !selected.all { it.entry.favorite }
         // Actions on a stack apply to all its copies (TL-6).
         viewModelScope.launch { outbox.setFavorite(account.id, selected.flatMap { it.entry.allFileIds }, favorite) }
-        clearSelection()
+        setSelection(emptySet())
     }
 
     /** The selected files, stacks with all their copies (TL-6). */
@@ -291,18 +335,30 @@ class LibraryViewModel @Inject constructor(
     /** How many files a delete of the selection removes; more than selected when stacks are selected (TL-6). */
     fun selectionFileCount(): Int = selectedPhotos().sumOf { it.entry.allFileIds.size }
 
-    /** A delete of the selection removes more files than are selected (stacks, TL-6), so it asks first. */
-    fun deleteRemovesMore(): Boolean = selectionFileCount() > selectedPhotos().size
-
     /** Moves the selection to the server's trash, with Undo (SPEC §2 Deleting). */
     fun deleteSelection() {
         val current = state.value
         val account = current.account ?: return
         val ids = selectedFileIds()
-        clearSelection()
+        setSelection(emptySet())
         viewModelScope.launch {
             val pending = outbox.delete(account.id, ids)
             deleted.value = DeletedNotice(ids.size, pending)
+        }
+    }
+
+    /** Takes the selection out of the album (not off the server), with Undo (AL-5). */
+    fun removeSelectionFromAlbum() {
+        val current = state.value
+        val account = current.account ?: return
+        val album = albumId.value ?: return
+        val ids = selectedPhotos().map { it.entry.fileId }
+        setSelection(emptySet())
+        viewModelScope.launch {
+            val pending = albums.remove(account.id, album, ids)
+            if (pending.operationIds.isNotEmpty()) {
+                deleted.value = DeletedNotice(pending.operationIds.size, pending, fromAlbum = true)
+            }
         }
     }
 
@@ -317,6 +373,7 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun refresh() {
+        albumId.value?.let { return albumContent.refresh(it) }
         val current = state.value.account ?: return
         viewModelScope.launch { sync.sync(current, SyncReason.PULL_TO_REFRESH) }
     }
@@ -328,11 +385,13 @@ class LibraryViewModel @Inject constructor(
         val filter: TimelineFilter,
         val grouping: Grouping,
         val stack: Boolean,
+        val album: Long?,
     )
 
     private companion object {
         const val KEY_FILTER = "filter"
         const val KEY_COLUMNS = "columns"
+        const val KEY_ALBUM = "album"
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }

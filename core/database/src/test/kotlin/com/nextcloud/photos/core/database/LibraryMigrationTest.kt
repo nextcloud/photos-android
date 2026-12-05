@@ -11,6 +11,7 @@ import androidx.room.testing.MigrationTestHelper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.nextcloud.photos.core.database.library.AlbumEntity
 import com.nextcloud.photos.core.database.library.LibraryDatabase
 import com.nextcloud.photos.core.database.library.MediaCaptureEntity
 import kotlinx.coroutines.flow.first
@@ -63,6 +64,36 @@ class LibraryMigrationTest {
             assertEquals(listOf(1L), database.mediaCaptureDao().captures(listOf(1, 2)).map { it.fileId })
             database.mediaDao().delete(listOf(1))
             assertEquals(emptyList<MediaCaptureEntity>(), database.mediaCaptureDao().captures(listOf(1)))
+        } finally {
+            database.close()
+        }
+    }
+
+    /** 3 → 4 adds album, album_item and outbox.album_id (AL-1, AL-2): queued writes stay, albums start empty. */
+    @Test
+    fun version3To4KeepsTheOutboxAndAddsAlbums() = runTest {
+        helper.createDatabase(NAME, 3).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO outbox (id, kind, payload, file_id, etag, state, attempts, last_error, created_at,
+                    next_attempt_at)
+                VALUES (7, 'Favorite', '{"type":"favorite","path":"/a.jpg","favorite":true}', 1, 'e1', 'QUEUED', 0,
+                    NULL, 1, 1)
+                """.trimIndent(),
+            )
+        }
+        helper.runMigrationsAndValidate(NAME, 4, true).close()
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val database = Room.databaseBuilder(context, LibraryDatabase::class.java, NAME).build()
+        try {
+            val queued = database.outboxDao().get(7)!!
+            assertEquals(1L, queued.fileId)
+            assertNull(queued.albumId)
+            assertEquals(emptyList<Any>(), database.albumDao().observeAlbums().first())
+            val id = database.albumDao().insert(AlbumEntity(name = "Trip", remoteName = null))
+            assertEquals(listOf("Trip"), database.albumDao().observeAlbums().first().map { it.name })
+            database.albumDao().delete(id)
         } finally {
             database.close()
         }

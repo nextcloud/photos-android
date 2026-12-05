@@ -6,10 +6,15 @@
  */
 package com.nextcloud.photos
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,10 +28,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -41,15 +51,19 @@ import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.ui.LocalTileLocators
 import com.nextcloud.photos.core.ui.TileLocators
+import com.nextcloud.photos.feature.albums.AddToAlbumSheet
+import com.nextcloud.photos.feature.albums.AlbumMessages
 import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.search.SearchRoute
 import com.nextcloud.photos.feature.settings.LicensesScreen
 import com.nextcloud.photos.feature.upload.UploadActions
+import com.nextcloud.photos.home.CollectionDetail
+import com.nextcloud.photos.home.CollectionsList
 import com.nextcloud.photos.home.CollectionsPane
-import com.nextcloud.photos.home.CollectionsScreen
 import com.nextcloud.photos.home.HomeScreen
 import com.nextcloud.photos.home.MainTab
 import com.nextcloud.photos.home.MainTabs
+import com.nextcloud.photos.images.rememberAlbumCovers
 import com.nextcloud.photos.images.rememberTileImageLoader
 import com.nextcloud.photos.images.rememberViewerImage
 import com.nextcloud.photos.navigation.AboutRoute
@@ -66,6 +80,7 @@ import com.nextcloud.photos.navigation.UploadsRoute
 import com.nextcloud.photos.navigation.ViewerRoute
 import com.nextcloud.photos.navigation.coveredByOverlayDecorator
 import com.nextcloud.photos.navigation.openDetail
+import kotlinx.coroutines.launch
 import com.nextcloud.photos.feature.login.LoginRoute as LoginScreen
 import com.nextcloud.photos.feature.settings.AboutRoute as AboutScreenRoute
 import com.nextcloud.photos.feature.settings.AccountsRoute as AccountsScreenRoute
@@ -136,6 +151,12 @@ private fun SignedInApp(
     val imageLoader = SingletonImageLoader.get(LocalPlatformContext.current)
     val tileImages = rememberTileImageLoader(state.current, imageLoader)
     val viewerImage = rememberViewerImage(state.current, imageLoader)
+    val albumCovers = rememberAlbumCovers(state.current, imageLoader)
+    // "Add to album" for a selection or the viewer's photo (AL-4); the sheet shows over everything.
+    var addToAlbum by remember { mutableStateOf<List<Long>?>(null) }
+    val onAddToAlbum: ((List<Long>) -> Unit)? = if (state.features?.photosDav == true) ({ addToAlbum = it }) else null
+    val messages = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(loginLink) {
         if (loginLink != null) {
             backStack.add(LoginRoute(loginLink))
@@ -185,24 +206,29 @@ private fun SignedInApp(
                                             onOpenPhoto = { backStack.add(ViewerRoute(it)) },
                                             actions = actions,
                                             onLogIn = { backStack.add(LoginRoute()) },
+                                            onAddToAlbum = onAddToAlbum,
                                         )
 
                                         MainTab.COLLECTIONS -> CollectionsPane(
                                             list = { selected, onOpen ->
-                                                CollectionsScreen(
+                                                CollectionsList(
                                                     onOpen = onOpen,
                                                     online = state.online,
                                                     actions = actions,
                                                     selected = selected,
+                                                    covers = albumCovers,
                                                 )
                                             },
-                                            detail = { filter, onBack ->
-                                                LibraryRoute(
+                                            detail = { open, onBack ->
+                                                CollectionDetail(
+                                                    open = open,
                                                     images = tileImages,
-                                                    onOpenPhoto = { backStack.add(ViewerRoute(it)) },
-                                                    fixedFilter = filter,
+                                                    onOpenPhoto = { id, album ->
+                                                        backStack.add(ViewerRoute(id, album))
+                                                    },
                                                     onBack = onBack,
                                                     onLogIn = { backStack.add(LoginRoute()) },
+                                                    onAddToAlbum = onAddToAlbum,
                                                 )
                                             },
                                         )
@@ -220,9 +246,13 @@ private fun SignedInApp(
                     UploadsScreenRoute(onBack = { backStack.removeLastOrNull() })
                 }
                 entry<ViewerRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
-                    ViewerScreenRoute(fileId = route.fileId, image = viewerImage, onClose = {
-                        backStack.removeLastOrNull()
-                    })
+                    ViewerScreenRoute(
+                        fileId = route.fileId,
+                        image = viewerImage,
+                        onClose = { backStack.removeLastOrNull() },
+                        albumId = route.albumId,
+                        onAddToAlbum = onAddToAlbum,
+                    )
                 }
                 entry<SettingsRoute>(
                     metadata = ListDetailSceneStrategy.listPane(detailPlaceholder = { SettingsPlaceholder() }),
@@ -262,8 +292,18 @@ private fun SignedInApp(
                 }
             },
         )
+        addToAlbum?.let { ids ->
+            AddToAlbumSheet(fileIds = ids, covers = albumCovers, onDismiss = { addToAlbum = null })
+        }
+        AlbumMessages(onMessage = { text -> scope.launch { messages.showSnackbar(text) } })
+        Box(Modifier.fillMaxSize().navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) {
+            SnackbarHost(messages, Modifier.padding(bottom = MESSAGE_BOTTOM))
+        }
     }
 }
+
+/** Above the navigation bar, where the screens' own snackbars are. */
+private val MESSAGE_BOTTOM = 80.dp
 
 /** Next to the settings list on wide windows until a setting is chosen (SPEC §6.1). */
 @Composable

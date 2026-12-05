@@ -90,4 +90,19 @@
     <string name="search_intro">Search by file name, folder, place or caption.</string>
     <string name="search_no_results">No photos found for “%1$s”</string>
     <string name="search_no_results_message">Check the spelling, or search for a place, a folder or a word from a caption.</string>
+    <string name="library_add_to_album">Add to album</string>
+    <string name="library_remove_from_album">Remove from album</string>
+    <string name="library_more">More options</string>
+    <plurals name="library_removed_from_album">
+        <item quantity="one">%d item removed from the album</item>
+        <item quantity="other">%d items removed from the album</item>
+    </plurals>
+    <plurals name="library_album_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <!-- Under an album's name: "Lisbon · 12 items" -->
+    <string name="library_album_line">%1$s · %2$s</string>
+    <string name="library_album_empty_title">No photos in this album yet</string>
+    <string name="library_album_empty_message">Select photos in your library and choose Add to album.</string>
 </resources>

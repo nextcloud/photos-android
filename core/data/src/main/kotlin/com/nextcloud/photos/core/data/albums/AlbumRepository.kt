@@ -1,0 +1,247 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.core.data.albums
+
+import androidx.room.withTransaction
+import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
+import com.nextcloud.photos.core.data.library.LibraryDatabases
+import com.nextcloud.photos.core.data.outbox.OutboxOperation
+import com.nextcloud.photos.core.data.outbox.OutboxScheduler
+import com.nextcloud.photos.core.data.outbox.PendingDelete
+import com.nextcloud.photos.core.data.outbox.operation
+import com.nextcloud.photos.core.data.outbox.outboxEntity
+import com.nextcloud.photos.core.database.library.AlbumEntity
+import com.nextcloud.photos.core.database.library.AlbumItemEntity
+import com.nextcloud.photos.core.database.library.AlbumRow
+import com.nextcloud.photos.core.database.library.LibraryDatabase
+import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.Album
+import com.nextcloud.photos.core.model.AlbumAddResult
+import com.nextcloud.photos.core.model.AlbumCover
+import com.nextcloud.photos.core.network.AlbumService
+import com.nextcloud.photos.core.network.RemoteAlbum
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import java.time.Clock
+import java.util.concurrent.ConcurrentHashMap
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * The user's own albums (SPEC §7.5 AL-1…AL-5): read from the index, refreshed from the server on request, changed
+ * through the outbox (SPEC §4.2), so everything works offline and shows at once.
+ */
+@Singleton
+class AlbumRepository @Inject constructor(
+    private val databases: LibraryDatabases,
+    private val credentials: AccountCredentialsProvider,
+    private val service: AlbumService,
+    private val scheduler: OutboxScheduler,
+    private val clock: Clock,
+) {
+    private val refreshedAt = ConcurrentHashMap<AccountId, Long>()
+
+    fun albums(account: AccountId): Flow<List<Album>> =
+        databases.get(account).albumDao().observeAlbums().distinctUntilChanged().map { rows ->
+            rows.map { it.toAlbum() }
+        }
+
+    fun album(account: AccountId, id: Long): Flow<Album?> = albums(account).map { list -> list.find { it.id == id } }
+
+    /** Whether the album's content was read from the server at least once (else an empty album may just be unread). */
+    fun contentFetched(account: AccountId, id: Long): Flow<Boolean> =
+        databases.get(account).albumDao().observe(id).map { it?.contentFetchedAt != null }.distinctUntilChanged()
+
+    /**
+     * Reads the album list (one PROPFIND, expensive on the server: call it when the albums show; without [force] at
+     * most every [REFRESH_INTERVAL_MS], as iOS). Albums with queued changes keep them: a pending create stays, a
+     * pending rename keeps its new name, a pending delete stays hidden.
+     */
+    suspend fun refresh(account: Account, force: Boolean = true) {
+        val last = refreshedAt[account.id]
+        if (!force && last != null && clock.millis() - last < REFRESH_INTERVAL_MS) return
+        val remote = service.albums(credentials.credentials(account))
+        merge(databases.get(account.id), remote)
+        refreshedAt[account.id] = clock.millis()
+    }
+
+    /** Writes a listing over the albums, keeping queued changes. */
+    private suspend fun merge(db: LibraryDatabase, remote: List<RemoteAlbum>) = db.withTransaction {
+        val dao = db.albumDao()
+        val pending = db.outboxDao().pendingAlbumIds().toSet()
+        val local = dao.all()
+        val byRemoteName = local.filter { it.remoteName != null }.associateBy { it.remoteName }
+        // An album created here whose create is queued: the server's album of that name becomes it then.
+        val creating = local.filter { it.remoteName == null }.map { it.name }.toSet()
+        remote.filterNot { it.name !in byRemoteName && it.name in creating }.forEach { album ->
+            val existing = byRemoteName[album.name]
+            val updated = (existing ?: AlbumEntity(name = album.name, remoteName = album.name)).copy(
+                name = if (existing != null && existing.id in pending) existing.name else album.name,
+                location = album.location.orEmpty(),
+                itemCount = album.itemCount ?: 0,
+                lastPhoto = album.lastPhotoFileId,
+                dateStart = album.dateStart,
+                dateEnd = album.dateEnd,
+            )
+            if (existing == null) {
+                dao.insert(updated)
+            } else if (updated != existing) {
+                dao.update(updated)
+            }
+        }
+        val names = remote.map { it.name }.toSet()
+        local.filter { it.remoteName != null && it.remoteName !in names && it.id !in pending }
+            .forEach { dao.delete(it.id) }
+    }
+
+    /** Reads the album's photos (one PROPFIND, the server does not page); queued changes are applied on top. */
+    suspend fun refreshContent(account: Account, albumId: Long) {
+        val db = databases.get(account.id)
+        val name = db.albumDao().get(albumId)?.remoteName ?: return
+        val items = service.items(credentials.credentials(account), name)
+        db.withTransaction {
+            val dao = db.albumDao()
+            val album = dao.get(albumId) ?: return@withTransaction
+            db.albumItemDao().deleteItems(albumId)
+            db.albumItemDao().upsertItems(items.mapNotNull { it.toEntity(albumId) })
+            db.outboxDao().pendingForAlbum(albumId).map { it.operation() }.forEach { operation ->
+                when (operation) {
+                    is OutboxOperation.AddToAlbum -> db.albumItemDao().upsertItems(listOf(operation.item))
+
+                    is OutboxOperation.RemoveFromAlbum -> db.albumItemDao().deleteItems(
+                        albumId,
+                        listOf(operation.item.fileId),
+                    )
+
+                    else -> Unit
+                }
+            }
+            // Deletes still queued took their photos out of every album.
+            db.albumItemDao().deleteItems(albumId, db.outboxDao().pendingDeleteFileIds())
+            dao.update(album.copy(contentFetchedAt = clock.millis(), itemCount = items.size))
+        }
+    }
+
+    /** Creates an album; it shows at once and is created on the server by the outbox. Returns its id. */
+    suspend fun create(account: AccountId, name: String, location: String = ""): Long {
+        val db = databases.get(account)
+        val now = clock.millis()
+        val id = db.withTransaction {
+            val id = db.albumDao().insert(
+                AlbumEntity(name = name, remoteName = null, location = location, contentFetchedAt = now),
+            )
+            queue(db, OutboxOperation.CreateAlbum(id, name, location), now)
+            id
+        }
+        scheduler.schedule(delayMillis = 0)
+        return id
+    }
+
+    suspend fun rename(account: AccountId, albumId: Long, name: String) {
+        val db = databases.get(account)
+        db.withTransaction {
+            val album = db.albumDao().get(albumId) ?: return@withTransaction
+            if (album.name == name) return@withTransaction
+            db.albumDao().update(album.copy(name = name))
+            queue(db, OutboxOperation.RenameAlbum(albumId, name), clock.millis())
+        }
+        scheduler.schedule(delayMillis = 0)
+    }
+
+    /** Deletes the album (not its photos). One the server does not have yet is just dropped with its queue. */
+    suspend fun delete(account: AccountId, albumId: Long) {
+        val db = databases.get(account)
+        db.withTransaction {
+            val album = db.albumDao().get(albumId) ?: return@withTransaction
+            if (album.remoteName == null && db.outboxDao().pendingForAlbum(albumId).isNotEmpty()) {
+                db.outboxDao().deleteForAlbum(albumId)
+                db.albumDao().delete(albumId)
+            } else {
+                db.albumDao().update(album.copy(deleted = true))
+                queue(db, OutboxOperation.DeleteAlbum(albumId), clock.millis())
+            }
+        }
+        scheduler.schedule(delayMillis = 0)
+    }
+
+    /**
+     * Adds photos to the album (AL-4). Only the user's own files can be added: shared files are left out and counted.
+     * Files already in the album are skipped.
+     */
+    suspend fun add(account: AccountId, albumId: Long, fileIds: List<Long>): AlbumAddResult {
+        val db = databases.get(account)
+        val now = clock.millis()
+        val result = db.withTransaction {
+            if (db.albumDao().get(albumId) == null) return@withTransaction AlbumAddResult(0, 0)
+            val present = db.albumItemDao().items(albumId, fileIds).map { it.fileId }.toSet()
+            val media = db.mediaDao().getAll(fileIds).associateBy { it.fileId }
+            val others = db.albumItemDao().anyItems(fileIds.filterNot { it in media }).associateBy { it.fileId }
+            val candidates = fileIds.distinct().filterNot { it in present }.mapNotNull { fileId ->
+                media[fileId]?.toAlbumItem(albumId) ?: others[fileId]?.copy(albumId = albumId, origin = ORIGIN_USER)
+            }
+            val (own, shared) = candidates.partition { media[it.fileId]?.mountType.isNullOrEmpty() }
+            db.albumItemDao().upsertItems(own)
+            own.forEach { queue(db, OutboxOperation.AddToAlbum(albumId, it), now, fileId = it.fileId) }
+            AlbumAddResult(added = own.size, notOwn = shared.size)
+        }
+        if (result.added > 0) scheduler.schedule(delayMillis = 0)
+        return result
+    }
+
+    /**
+     * Removes photos from the album (AL-5), not from the server; sent after the Undo window. Photos a smart filter
+     * pulled in cannot be removed and stay.
+     */
+    suspend fun remove(account: AccountId, albumId: Long, fileIds: List<Long>): PendingDelete {
+        val db = databases.get(account)
+        val now = clock.millis()
+        val ids = db.withTransaction {
+            val items = db.albumItemDao().items(albumId, fileIds).filter { it.origin != ORIGIN_FILTERS }
+            db.albumItemDao().deleteItems(albumId, items.map { it.fileId })
+            items.map { item ->
+                queue(db, OutboxOperation.RemoveFromAlbum(albumId, item), now, fileId = item.fileId, delay = UNDO_MS)
+            }
+        }
+        scheduler.schedule(delayMillis = UNDO_MS)
+        return PendingDelete(account, ids)
+    }
+
+    /** Ids of [fileIds] that can be removed from the album (not pulled in by a smart filter). */
+    suspend fun removable(account: AccountId, albumId: Long, fileIds: List<Long>): List<Long> =
+        databases.get(account).albumItemDao().items(albumId, fileIds).filter { it.origin != ORIGIN_FILTERS }
+            .map { it.fileId }
+
+    private suspend fun queue(
+        db: LibraryDatabase,
+        operation: OutboxOperation.AlbumOperation,
+        now: Long,
+        fileId: Long? = null,
+        delay: Long = 0,
+    ): Long = db.outboxDao().upsert(outboxEntity(operation, fileId, etag = null, now = now, due = now + delay))
+
+    private fun AlbumRow.toAlbum() = Album(
+        id = id,
+        name = name,
+        location = location,
+        itemCount = itemCount,
+        cover = coverFileId?.let { AlbumCover(it, coverEtag.orEmpty(), coverBlurHash) },
+        dateStart = dateStart,
+        dateEnd = dateEnd,
+        synced = remoteName == name && pending == 0,
+    )
+
+    companion object {
+        const val ORIGIN_USER = "user"
+        const val ORIGIN_FILTERS = "filters"
+
+        /** The album list is expensive for the server (it counts every album's photos). */
+        const val REFRESH_INTERVAL_MS = 10 * 60 * 1000L
+        private const val UNDO_MS = com.nextcloud.photos.core.data.outbox.Outbox.UNDO_WINDOW_MS
+    }
+}

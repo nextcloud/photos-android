@@ -6,9 +6,12 @@
  */
 package com.nextcloud.photos.core.data.outbox
 
+import com.nextcloud.photos.core.database.library.AlbumItemEntity
 import com.nextcloud.photos.core.database.library.MediaEntity
+import com.nextcloud.photos.core.database.library.OutboxEntity
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 
 /** A queued write (SPEC §4.2), stored as JSON in the outbox table. */
 @Serializable
@@ -18,10 +21,63 @@ sealed interface OutboxOperation {
     data class Favorite(val path: String, val favorite: Boolean) : OutboxOperation
 
     /**
-     * Move to the server's trash bin (SPEC §2 Deleting). [row] is the removed index row, so Undo and a failed
-     * delete can put the photo back.
+     * Move to the server's trash bin (SPEC §2 Deleting). [row] is the removed index row and [albumItems] its places in
+     * albums (the server takes a deleted file out of every album), so Undo and a failed delete can put them back.
      */
     @Serializable
     @SerialName("delete")
-    data class Delete(val path: String, val etag: String, val row: MediaEntity) : OutboxOperation
+    data class Delete(
+        val path: String,
+        val etag: String,
+        val row: MediaEntity?,
+        val albumItems: List<AlbumItemEntity> = emptyList(),
+    ) : OutboxOperation
+
+    /** An operation on the album with the local id [albumId] (AL-1…AL-5); they run in queue order per album. */
+    sealed interface AlbumOperation : OutboxOperation {
+        val albumId: Long
+    }
+
+    @Serializable
+    @SerialName("album-create")
+    data class CreateAlbum(override val albumId: Long, val name: String, val location: String = "") :
+        AlbumOperation
+
+    @Serializable
+    @SerialName("album-rename")
+    data class RenameAlbum(override val albumId: Long, val name: String) : AlbumOperation
+
+    @Serializable
+    @SerialName("album-delete")
+    data class DeleteAlbum(override val albumId: Long) : AlbumOperation
+
+    /** [item] is the row shown in the album meanwhile; a failure takes it out again. */
+    @Serializable
+    @SerialName("album-add")
+    data class AddToAlbum(override val albumId: Long, val item: AlbumItemEntity) : AlbumOperation
+
+    /** [item] is the removed row, for Undo and a failure. */
+    @Serializable
+    @SerialName("album-remove")
+    data class RemoveFromAlbum(override val albumId: Long, val item: AlbumItemEntity) : AlbumOperation
 }
+
+internal val outboxJson = Json { ignoreUnknownKeys = true }
+
+internal const val OUTBOX_QUEUED = "QUEUED"
+
+internal fun OutboxEntity.operation(): OutboxOperation =
+    outboxJson.decodeFromString(OutboxOperation.serializer(), payload)
+
+/** The outbox row of [operation], due at [due] (epoch millis). */
+internal fun outboxEntity(operation: OutboxOperation, fileId: Long?, etag: String?, now: Long, due: Long = now) =
+    OutboxEntity(
+        kind = operation::class.simpleName.orEmpty(),
+        payload = outboxJson.encodeToString(OutboxOperation.serializer(), operation),
+        fileId = fileId,
+        etag = etag,
+        state = OUTBOX_QUEUED,
+        createdAt = now,
+        nextAttemptAt = due,
+        albumId = (operation as? OutboxOperation.AlbumOperation)?.albumId,
+    )

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<resources>
+    <string name="albums_title">Albums</string>
+    <string name="albums_new">New album</string>
+    <string name="albums_empty">No albums yet. Create one, or add photos to an album from a selection.</string>
+    <string name="albums_failed">Couldn\'t load your albums</string>
+    <string name="albums_retry">Try again</string>
+    <plurals name="albums_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <!-- An album's card: "12 items · Mar 2024 – Jun 2025" -->
+    <string name="albums_subtitle">%1$s · %2$s</string>
+    <string name="albums_not_synced">Waiting to sync</string>
+    <string name="albums_menu">Album options</string>
+    <string name="albums_rename">Rename</string>
+    <string name="albums_delete">Delete album</string>
+    <string name="albums_name">Name</string>
+    <string name="albums_location">Location (optional)</string>
+    <string name="albums_create">Create</string>
+    <string name="albums_save">Save</string>
+    <string name="albums_cancel">Cancel</string>
+    <string name="albums_rename_title">Rename album</string>
+    <string name="albums_name_exists">An album with this name exists already</string>
+    <string name="albums_name_invalid">Names can\'t contain / or \\</string>
+    <string name="albums_delete_title">Delete \"%s\"?</string>
+    <string name="albums_delete_message">The album is deleted. Its photos and videos stay in your library.</string>
+    <string name="albums_add_title">Add to album</string>
+    <plurals name="albums_added">
+        <item quantity="one">%1$d item added to %2$s</item>
+        <item quantity="other">%1$d items added to %2$s</item>
+    </plurals>
+    <string name="albums_already_in">Already in %s</string>
+    <plurals name="albums_not_own">
+        <item quantity="one">%d shared item can\'t be added: only your own files can be in your albums</item>
+        <item quantity="other">%d shared items can\'t be added: only your own files can be in your albums</item>
+    </plurals>
+</resources>

@@ -25,13 +25,17 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.LibraryAdd
+import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -66,6 +70,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -111,6 +116,9 @@ fun LibraryRoute(
     fixedFilter: TimelineFilter? = null,
     onBack: (() -> Unit)? = null,
     onLogIn: () -> Unit = {},
+    album: Long? = null,
+    albumActions: @Composable () -> Unit = {},
+    onAddToAlbum: ((fileIds: List<Long>) -> Unit)? = null,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -119,6 +127,8 @@ fun LibraryRoute(
     val media = rememberMediaActions(onMessage = { scope.launch { snackbar.showSnackbar(it) } })
     // A collection such as Favourites: the library with a fixed filter (SPEC §6.1 Collections).
     LaunchedEffect(fixedFilter) { fixedFilter?.let(viewModel::setFilter) }
+    // An album (AL-2): its photos with the same grid, zoom levels and selection.
+    LaunchedEffect(album) { album?.let(viewModel::setAlbum) }
     // Tiles on screen get their video duration and motion photo badge (SPEC §6.4).
     val tiles = remember(images, viewModel) { images.alsoOnBind(viewModel.tileProbes::shown) }
     LibraryScreen(
@@ -129,28 +139,36 @@ fun LibraryRoute(
         onRefresh = viewModel::refresh,
         onOpenPhoto = onOpenPhoto,
         onZoom = viewModel::setZoom,
-        actions = actions,
+        actions = if (album != null) albumActions else actions,
         modifier = modifier,
         fixedFilter = fixedFilter,
         onBack = onBack,
         onLogIn = onLogIn,
         selection = SelectionActions(
             onChange = viewModel::setSelection,
-            onClear = viewModel::clearSelection,
+            onClear = { viewModel.setSelection(emptySet()) },
             onFavorite = viewModel::toggleFavoriteSelection,
             onDelete = viewModel::deleteSelection,
             fileCount = viewModel::selectionFileCount,
-            removesMore = viewModel::deleteRemovesMore,
+            // More files than selected photos: stacks are selected, a delete asks first (TL-6).
+            removesMore = { viewModel.selectionFileCount() > viewModel.state.value.selection.size },
             onUndoDelete = viewModel::undoDelete,
             onDeletedDismissed = viewModel::dismissDeleted,
             onShare = {
                 media.share(viewModel.selectedFileIds())
-                viewModel.clearSelection()
+                viewModel.setSelection(emptySet())
             },
             onSave = {
                 media.save(viewModel.selectedFileIds())
-                viewModel.clearSelection()
+                viewModel.setSelection(emptySet())
             },
+            onAddToAlbum = onAddToAlbum?.let { add ->
+                {
+                    add(viewModel.selectedFileIds())
+                    viewModel.setSelection(emptySet())
+                }
+            },
+            onRemoveFromAlbum = if (album != null) viewModel::removeSelectionFromAlbum else null,
         ),
         snackbar = snackbar,
     )
@@ -169,6 +187,10 @@ data class SelectionActions(
     val onDeletedDismissed: () -> Unit = {},
     val onShare: () -> Unit = {},
     val onSave: () -> Unit = {},
+    /** Opens "Add to album" for the selection (AL-4); null where albums are not available. */
+    val onAddToAlbum: (() -> Unit)? = null,
+    /** In an album: takes the selection out of it (AL-5). */
+    val onRemoveFromAlbum: (() -> Unit)? = null,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -189,7 +211,10 @@ fun LibraryScreen(
     onLogIn: () -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    val deletedText = state.deleted?.let { pluralStringResource(R.plurals.library_deleted, it.count, it.count) }
+    val deletedText = state.deleted?.let {
+        val text = if (it.fromAlbum) R.plurals.library_removed_from_album else R.plurals.library_deleted
+        pluralStringResource(text, it.count, it.count)
+    }
     val undoText = stringResource(R.string.library_undo)
     LaunchedEffect(state.deleted) {
         val text = deletedText ?: return@LaunchedEffect
@@ -272,7 +297,15 @@ private fun LibraryBody(
         is LibraryContent.Failed ->
             FailureMessage(content.failure, onRetry = actions.onRefresh, onLogIn = actions.onLogIn)
 
-        LibraryContent.Empty -> EmptyState(state.filter, actions)
+        LibraryContent.Empty -> if (state.album != null) {
+            StateMessage(
+                icon = Icons.Outlined.PhotoAlbum,
+                title = stringResource(R.string.library_album_empty_title),
+                message = stringResource(R.string.library_album_empty_message),
+            )
+        } else {
+            EmptyState(state.filter, actions)
+        }
 
         LibraryContent.Photos -> LibraryPhotos(state, images, onColumns, onOpenPhoto, onZoom, selection, requestDelete)
     }
@@ -287,11 +320,17 @@ private fun LibraryTopBar(
     onFilter: (TimelineFilter) -> Unit,
     actions: @Composable () -> Unit,
 ) {
+    val album = state.album
     TopAppBar(
         title = {
             Column {
-                Text(stringResource(fixedFilter?.label() ?: R.string.library_title))
-                SyncLine(state.sync, state.online)
+                if (album != null) {
+                    Text(album.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    AlbumLine(state)
+                } else {
+                    Text(stringResource(fixedFilter?.label() ?: R.string.library_title))
+                    SyncLine(state.sync, state.online)
+                }
             }
         },
         navigationIcon = {
@@ -302,7 +341,7 @@ private fun LibraryTopBar(
             }
         },
         actions = {
-            if (fixedFilter == null) FilterMenu(state.filter, onFilter)
+            if (fixedFilter == null && album == null) FilterMenu(state.filter, onFilter)
             actions()
         },
     )
@@ -332,13 +371,71 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions, reque
             IconButton(onClick = actions.onShare) {
                 Icon(Icons.Default.Share, contentDescription = stringResource(R.string.library_share))
             }
-            IconButton(onClick = actions.onSave) {
-                Icon(Icons.Outlined.Download, contentDescription = stringResource(R.string.library_save))
+            val removeAction = actions.onRemoveFromAlbum
+            val addAction = actions.onAddToAlbum
+            when {
+                removeAction != null -> IconButton(onClick = removeAction) {
+                    Icon(
+                        Icons.Outlined.RemoveCircleOutline,
+                        contentDescription = stringResource(R.string.library_remove_from_album),
+                    )
+                }
+
+                addAction != null -> IconButton(onClick = addAction) {
+                    Icon(Icons.Outlined.LibraryAdd, contentDescription = stringResource(R.string.library_add_to_album))
+                }
+
+                else -> IconButton(onClick = actions.onSave) {
+                    Icon(Icons.Outlined.Download, contentDescription = stringResource(R.string.library_save))
+                }
             }
             IconButton(onClick = requestDelete) {
                 Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.library_delete))
             }
+            // Save, and in an album "Add to album", in the overflow; the bar keeps room for the count (360 dp).
+            val more = buildList {
+                if (removeAction != null && addAction != null) add(R.string.library_add_to_album to addAction)
+                if (removeAction != null || addAction != null) add(R.string.library_save to actions.onSave)
+            }
+            if (more.isNotEmpty()) OverflowMenu(more)
         },
+    )
+}
+
+@Composable
+private fun OverflowMenu(entries: List<Pair<Int, () -> Unit>>) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.library_more))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            entries.forEach { (label, action) ->
+                DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
+                    open = false
+                    action()
+                })
+            }
+        }
+    }
+}
+
+/** Under an album's name: its place and how many items it has (AL-2). */
+@Composable
+private fun AlbumLine(state: LibraryUiState) {
+    val album = state.album ?: return
+    val count = pluralStringResource(R.plurals.library_album_items, album.itemCount, album.itemCount)
+    val text = when {
+        !state.online -> stringResource(R.string.library_offline)
+        album.location.isNotEmpty() -> stringResource(R.string.library_album_line, album.location, count)
+        else -> count
+    }
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 

@@ -7,9 +7,14 @@
 package com.nextcloud.photos.home
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Image
@@ -22,51 +27,85 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.nextcloud.photos.R
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.designsystem.ThemePreviews
+import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.ui.OfflineBanner
+import com.nextcloud.photos.feature.albums.AlbumCardActions
+import com.nextcloud.photos.feature.albums.AlbumCovers
+import com.nextcloud.photos.feature.albums.AlbumGridPadding
+import com.nextcloud.photos.feature.albums.AlbumsUiState
+import com.nextcloud.photos.feature.albums.albumsSection
+import com.nextcloud.photos.feature.albums.fullWidthRow
 
 /**
- * The Collections tab (SPEC §6.1). M1 has the collections that come from the library itself; albums, people, places,
- * shared and utilities are added with their milestones (a missing feature is hidden, not disabled).
+ * The Collections tab (SPEC §6.1): the collections that come from the library itself, then the albums (AL-1) as cards.
+ * People, places, shared and utilities are added with their milestones (a missing feature is hidden, not disabled).
+ *
+ * @param selected the collection open next to the list (list-detail), highlighted
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CollectionsScreen(
-    onOpen: (TimelineFilter) -> Unit,
+    onOpen: (OpenCollection) -> Unit,
     modifier: Modifier = Modifier,
     online: Boolean = true,
     actions: @Composable () -> Unit = {},
-    selected: TimelineFilter? = null,
+    selected: OpenCollection? = null,
+    albums: AlbumsUiState = AlbumsUiState(),
+    covers: AlbumCovers = AlbumCovers.None,
+    albumActions: AlbumCardActions = AlbumCardActions(),
 ) {
     val rows = listOf(
         Row(TimelineFilter.FAVORITES, R.string.collection_favorites, Icons.Outlined.FavoriteBorder),
         Row(TimelineFilter.PHOTOS, R.string.collection_photos, Icons.Outlined.Image),
         Row(TimelineFilter.VIDEOS, R.string.collection_videos, Icons.Outlined.Videocam),
     )
+    val fullWidth: (androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope) -> GridItemSpan =
+        { GridItemSpan(it.maxLineSpan) }
     Scaffold(
         modifier = modifier,
         topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_collections)) }, actions = { actions() }) },
     ) { padding ->
-        LazyColumn(Modifier.padding(padding)) {
-            if (!online) item { OfflineBanner() }
-            items(rows) { row ->
-                ListItem(
-                    headlineContent = { Text(stringResource(row.label)) },
-                    leadingContent = { Icon(row.icon, contentDescription = null) },
-                    // The collection open next to the list (SPEC §6.1 list-detail).
-                    colors = if (row.filter == selected) {
-                        ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                    } else {
-                        ListItemDefaults.colors()
-                    },
-                    modifier = Modifier.clickable { onOpen(row.filter) },
+        PullToRefreshBox(
+            isRefreshing = albums.refreshing && albums.available,
+            onRefresh = albumActions.onRetry,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(ALBUM_CARD_MIN),
+                contentPadding = PaddingValues(start = AlbumGridPadding, end = AlbumGridPadding, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                if (!online) item(span = fullWidth) { OfflineBanner(Modifier.fullWidthRow()) }
+                items(rows, key = { it.filter.name }, span = { fullWidth(this) }) { row ->
+                    val open = OpenCollection.Filter(row.filter)
+                    ListItem(
+                        headlineContent = { Text(stringResource(row.label)) },
+                        leadingContent = { Icon(row.icon, contentDescription = null) },
+                        colors = if (open == selected) {
+                            ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                        } else {
+                            ListItemDefaults.colors()
+                        },
+                        modifier = Modifier.fullWidthRow().clickable { onOpen(open) },
+                    )
+                }
+                albumsSection(
+                    state = albums,
+                    covers = covers,
+                    actions = albumActions.copy(onOpen = { onOpen(OpenCollection.Album(it.id)) }),
+                    selectedId = (selected as? OpenCollection.Album)?.id,
                 )
             }
         }
@@ -75,8 +114,16 @@ fun CollectionsScreen(
 
 private data class Row(val filter: TimelineFilter, val label: Int, val icon: ImageVector)
 
+private val ALBUM_CARD_MIN = 150.dp
+
 @ThemePreviews
 @Composable
 private fun CollectionsPreview() {
-    PhotosTheme { CollectionsScreen(onOpen = {}) }
+    val albums = listOf(
+        Album(1, "Lisbon 2025", itemCount = 42, dateStart = 1_735_700_000, dateEnd = 1_738_300_000),
+        Album(2, "Empty", synced = false),
+    )
+    PhotosTheme {
+        CollectionsScreen(onOpen = {}, albums = AlbumsUiState(available = true, albums = albums, loaded = true))
+    }
 }

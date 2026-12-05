@@ -27,17 +27,19 @@ class CollectionsPaneTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun show(initial: TimelineFilter? = TimelineFilter.FAVORITES) {
+    private fun show(initial: OpenCollection? = OpenCollection.Filter(TimelineFilter.FAVORITES)) {
         compose.setContent {
             PhotosTheme {
                 CollectionsPane(
                     list = { selected, onOpen ->
                         Column {
-                            Text("List, selected $selected")
-                            Button(onClick = { onOpen(TimelineFilter.VIDEOS) }) { Text("Open videos") }
+                            Text("List, selected ${(selected as? OpenCollection.Filter)?.filter}")
+                            Button(onClick = { onOpen(OpenCollection.Filter(TimelineFilter.VIDEOS)) }) {
+                                Text("Open videos")
+                            }
                         }
                     },
-                    detail = { filter, _ -> Text("Detail $filter") },
+                    detail = { open, _ -> Text("Detail ${(open as OpenCollection.Filter).filter}") },
                     initial = initial,
                 )
             }

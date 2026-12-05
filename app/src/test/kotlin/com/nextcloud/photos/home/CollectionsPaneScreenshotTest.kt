@@ -65,7 +65,7 @@ class CollectionsPaneScreenshotTest {
                                 }
                             }
                         },
-                        initial = initial,
+                        initial = initial?.let { OpenCollection.Filter(it) },
                     )
                 }
             }
