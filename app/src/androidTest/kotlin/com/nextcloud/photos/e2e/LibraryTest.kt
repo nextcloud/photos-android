@@ -9,12 +9,14 @@ package com.nextcloud.photos.e2e
 import android.content.Intent
 import android.provider.MediaStore
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso.onView
@@ -157,6 +159,26 @@ class LibraryTest {
             )
             waitForViewerClosed()
             assertEquals(before, tileOnScreen(before.description))
+        }
+    }
+
+    /** A tap on a photo of the Days level opens it in the viewer; closing returns to the days (SPEC §6.4). */
+    @Test
+    fun aTapOnAPhotoInDaysOpensTheViewer() {
+        signedIn().use {
+            waitForView(anyPhotoTile)
+            compose.onNode(hasText("Days")).performClick()
+            val dayPhoto = hasContentDescription("Photo, ", substring = true)
+            compose.waitUntilAtLeastOneExists(dayPhoto, TIMEOUT)
+            // A real touch, as a finger sends it, not only the click action.
+            compose.onAllNodes(dayPhoto)[0].performTouchInput { click() }
+            waitForViewer()
+            pressBack()
+            waitForViewerClosed()
+            compose.waitUntilAtLeastOneExists(dayPhoto, TIMEOUT)
+            // The zoom level is remembered on the device: back to All Photos for the other tests.
+            compose.onNode(hasText("All Photos")).performClick()
+            waitForView(anyPhotoTile)
         }
     }
 
