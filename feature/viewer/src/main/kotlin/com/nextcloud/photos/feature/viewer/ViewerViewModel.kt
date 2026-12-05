@@ -9,6 +9,7 @@ package com.nextcloud.photos.feature.viewer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
+import com.nextcloud.photos.core.data.albums.AlbumPhotos
 import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.media.AccountHttp
@@ -86,6 +87,7 @@ class ViewerViewModel @AssistedInject constructor(
     private val media: ViewerMedia,
     settings: SettingsRepository,
     network: NetworkMonitor,
+    private val albumPhotos: AlbumPhotos,
 ) : ViewModel() {
 
     /** Creates the viewer for the photo it opens with; the pager starts there and pages the timeline or [albumId]. */
@@ -96,6 +98,9 @@ class ViewerViewModel @AssistedInject constructor(
 
     val initialFileId: Long get() = start.fileId
     private val albumId = start.albumId
+
+    /** The viewer pages through an album: its photos can become the album's cover (AL-7). */
+    val inAlbum: Boolean get() = albumId != null
 
     private val ui = MutableStateFlow(ViewerUiState())
     private val account = accounts.currentAccount
@@ -108,7 +113,7 @@ class ViewerViewModel @AssistedInject constructor(
                 account == null -> flowOf(null)
 
                 // An album's photos, in the order its grid shows them (AL-2).
-                albumId != null -> library.albumTimeline(account.id, albumId)
+                albumId != null -> albumPhotos.timeline(account.id, albumId)
 
                 else -> library.timeline(account.id, TimelineFilter.ALL, stack)
             }
@@ -206,6 +211,15 @@ class ViewerViewModel @AssistedInject constructor(
 
     /** All copies of the stack [leaderId] heads, or just it. Favourite and delete act on all of them (TL-6). */
     private fun stackOf(leaderId: Long): List<Long> = state.value.stacks[leaderId] ?: listOf(leaderId)
+
+    /** "Use as album cover" (AL-7): kept in the covers file shared with iOS, and on the server where it has covers. */
+    fun useAsAlbumCover(fileId: Long) {
+        val album = albumId ?: return
+        viewModelScope.launch {
+            val current = account.first() ?: return@launch
+            albumPhotos.useAsCover(current, album, fileId)
+        }
+    }
 
     fun toggleFavorite(item: MediaItem, leaderId: Long = item.fileId) {
         val account = state.value.account ?: return

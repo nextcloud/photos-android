@@ -81,6 +81,7 @@ import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.designsystem.ThemePreviews
 import com.nextcloud.photos.core.domain.timeline.CaptureTime
 import com.nextcloud.photos.core.domain.timeline.GridItem
+import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineFilter
@@ -119,6 +120,8 @@ fun LibraryRoute(
     album: Long? = null,
     albumActions: @Composable () -> Unit = {},
     onAddToAlbum: ((fileIds: List<Long>) -> Unit)? = null,
+    albumHeader: @Composable (Album) -> Unit = {},
+    onUseAsCover: ((albumId: Long, fileId: Long) -> Unit)? = null,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -144,6 +147,7 @@ fun LibraryRoute(
         fixedFilter = fixedFilter,
         onBack = onBack,
         onLogIn = onLogIn,
+        albumHeader = albumHeader,
         selection = SelectionActions(
             onChange = viewModel::setSelection,
             onClear = { viewModel.setSelection(emptySet()) },
@@ -174,6 +178,14 @@ fun LibraryRoute(
                 }
             },
             onRemoveFromAlbum = if (album != null) viewModel::removeSelectionFromAlbum else null,
+            onUseAsCover = if (album != null && onUseAsCover != null) {
+                { fileId ->
+                    onUseAsCover(album, fileId)
+                    viewModel.setSelection(emptySet())
+                }
+            } else {
+                null
+            },
             onMakeOffline = {
                 media.makeOffline(viewModel.selectedFileIds())
                 viewModel.setSelection(emptySet())
@@ -208,6 +220,8 @@ data class SelectionActions(
     val onAddToAlbum: (() -> Unit)? = null,
     /** In an album: takes the selection out of it (AL-5). */
     val onRemoveFromAlbum: (() -> Unit)? = null,
+    /** In an album: "Use as album cover" for one photo (AL-7). */
+    val onUseAsCover: ((fileId: Long) -> Unit)? = null,
     /** "Make available offline" and "Remove from offline" (SPEC §7.19). */
     val onMakeOffline: () -> Unit = {},
     val onRemoveOffline: () -> Unit = {},
@@ -230,6 +244,7 @@ fun LibraryScreen(
     onBack: (() -> Unit)? = null,
     onLogIn: () -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
+    albumHeader: @Composable (Album) -> Unit = {},
 ) {
     val deletedText = state.deleted?.let {
         val text = if (it.fromAlbum) R.plurals.library_removed_from_album else R.plurals.library_deleted
@@ -273,24 +288,33 @@ fun LibraryScreen(
                 },
                 modifier = Modifier.fillMaxSize(),
             ) {
-                LibraryBody(
-                    state = state,
-                    images = images,
-                    onColumns = onColumns,
-                    onOpenPhoto = onOpenPhoto,
-                    onZoom = onZoom,
-                    selection = selection,
-                    requestDelete = requestDelete,
-                    actions = StateActions(
-                        onRefresh = onRefresh,
-                        onLogIn = onLogIn,
-                        // In the Library tab a filter can be reset; a collection (fixedFilter) cannot.
-                        onShowAll = if (fixedFilter == null) ({ onFilter(TimelineFilter.ALL) }) else null,
-                    ),
-                )
+                val body = @Composable {
+                    LibraryBody(
+                        state = state,
+                        images = images,
+                        onColumns = onColumns,
+                        onOpenPhoto = onOpenPhoto,
+                        onZoom = onZoom,
+                        selection = selection,
+                        requestDelete = requestDelete,
+                        actions = StateActions(
+                            onRefresh = onRefresh,
+                            onLogIn = onLogIn,
+                            // In the Library tab a filter can be reset; a collection (fixedFilter) cannot.
+                            onShowAll = if (fixedFilter == null) ({ onFilter(TimelineFilter.ALL) }) else null,
+                        ),
+                    )
+                }
+                WithAlbumHeader(state.album, albumHeader, body)
             }
         }
     }
+}
+
+/** An album's header (AL-2) above [content]; it scrolls away with the photos and comes back at the top. */
+@Composable
+private fun WithAlbumHeader(album: Album?, header: @Composable (Album) -> Unit, content: @Composable () -> Unit) {
+    if (album != null) CollapsingHeader(header = { header(album) }, content = content) else content()
 }
 
 /** What the empty, offline and error states can do (SPEC §6.3). */
@@ -412,22 +436,30 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions, reque
             IconButton(onClick = requestDelete) {
                 Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.library_delete))
             }
-            // Save, in an album "Add to album", available offline (SPEC §7.19) and export (§7.24) in the overflow; the
-            // bar keeps room for the count (360 dp).
-            val more = buildList {
-                if (removeAction != null && addAction != null) add(R.string.library_add_to_album to addAction)
-                if (removeAction != null || addAction != null) add(R.string.library_save to actions.onSave)
-                if (selectedPhotos.any { !it.entry.offlinePinned }) {
-                    add(R.string.library_make_offline to actions.onMakeOffline)
-                }
-                if (selectedPhotos.any { it.entry.offlinePinned }) {
-                    add(R.string.library_remove_offline to actions.onRemoveOffline)
-                }
-                add(R.string.library_export to actions.onExport)
-            }
-            OverflowMenu(more)
+            OverflowMenu(overflowEntries(state, actions, selectedPhotos))
         },
     )
+}
+
+/**
+ * Save, in an album "Add to album" and "Use as album cover" (AL-7), available offline (SPEC §7.19) and export (§7.24):
+ * the selection bar's overflow, so the bar keeps room for the count (360 dp).
+ */
+private fun overflowEntries(
+    state: LibraryUiState,
+    actions: SelectionActions,
+    selectedPhotos: List<GridItem.Photo>,
+): List<Pair<Int, () -> Unit>> = buildList {
+    val removeAction = actions.onRemoveFromAlbum
+    val addAction = actions.onAddToAlbum
+    if (removeAction != null && addAction != null) add(R.string.library_add_to_album to addAction)
+    if (removeAction != null || addAction != null) add(R.string.library_save to actions.onSave)
+    val useAsCover = actions.onUseAsCover
+    val single = state.selection.singleOrNull()
+    if (useAsCover != null && single != null) add(R.string.library_use_as_cover to { useAsCover(single) })
+    if (selectedPhotos.any { !it.entry.offlinePinned }) add(R.string.library_make_offline to actions.onMakeOffline)
+    if (selectedPhotos.any { it.entry.offlinePinned }) add(R.string.library_remove_offline to actions.onRemoveOffline)
+    add(R.string.library_export to actions.onExport)
 }
 
 @Composable

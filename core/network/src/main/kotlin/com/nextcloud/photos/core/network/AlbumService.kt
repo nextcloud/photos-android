@@ -32,6 +32,12 @@ data class RemoteAlbum(
     val lastPhotoFileId: Long?,
     val dateStart: Long?,
     val dateEnd: Long?,
+    /** `nc:cover`: the cover the owner chose (Photos with the extended API); null when none or not supported. */
+    val coverFileId: Long? = null,
+    /** `nc:description` (Photos with the extended API), null when not supported. */
+    val description: String? = null,
+    /** `d:getlastmodified` in epoch seconds, only on Photos with the extended API. */
+    val lastModified: Long? = null,
 )
 
 /** A photo or video of an album (photos-server-api.md §6.2); times are epoch seconds. */
@@ -71,8 +77,23 @@ interface AlbumService {
 
     suspend fun items(credentials: ClientCredentials, album: String): List<RemoteAlbumItem>
 
-    /** Creates an empty album; 405 when one with this name exists. With [location], sets it afterwards. */
-    suspend fun create(credentials: ClientCredentials, album: String, location: String?)
+    /**
+     * Creates an empty album; 405 when one with this name exists. With [location] or [description] (Photos with the
+     * extended API), sets them afterwards.
+     */
+    suspend fun create(credentials: ClientCredentials, album: String, location: String?, description: String? = null)
+
+    /**
+     * Sets the album's [location], [description] (≤ 2000 characters) and [cover] (a file in the album, -1 for none);
+     * null leaves one as it is. Description and cover need Photos with the extended API (AL-3, AL-7).
+     */
+    suspend fun update(
+        credentials: ClientCredentials,
+        album: String,
+        location: String? = null,
+        description: String? = null,
+        cover: Long? = null,
+    )
 
     /** 412 when another album has [newName]. */
     suspend fun rename(credentials: ClientCredentials, album: String, newName: String)
@@ -98,10 +119,27 @@ class LibraryAlbumService @Inject constructor(
     override suspend fun items(credentials: ClientCredentials, album: String): List<RemoteAlbumItem> =
         call(credentials) { GetPhotoAlbumItemsRemoteOperation(album).execute(it) }.map { it.toRemote() }
 
-    override suspend fun create(credentials: ClientCredentials, album: String, location: String?) {
+    override suspend fun create(
+        credentials: ClientCredentials,
+        album: String,
+        location: String?,
+        description: String?,
+    ) {
         write(credentials) { CreatePhotoAlbumRemoteOperation(album).execute(it) }
-        if (!location.isNullOrEmpty()) {
-            write(credentials) { UpdatePhotoAlbumRemoteOperation(album, location = location).execute(it) }
+        update(credentials, album, location?.ifEmpty { null }, description?.ifEmpty { null })
+    }
+
+    override suspend fun update(
+        credentials: ClientCredentials,
+        album: String,
+        location: String?,
+        description: String?,
+        cover: Long?,
+    ) {
+        if (location == null && description == null && cover == null) return
+        write(credentials) {
+            UpdatePhotoAlbumRemoteOperation(album, location = location, description = description, coverFileId = cover)
+                .execute(it)
         }
     }
 
@@ -141,6 +179,9 @@ class LibraryAlbumService @Inject constructor(
         lastPhotoFileId = lastPhotoFileId,
         dateStart = dateRangeStart,
         dateEnd = dateRangeEnd,
+        coverFileId = coverFileId,
+        description = description,
+        lastModified = lastModified,
     )
 
     private fun PhotoAlbumItem.toRemote() = RemoteAlbumItem(

@@ -32,28 +32,40 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.model.Album
 
+/** What the album dialog shows and starts with (AL-3). */
+data class AlbumFieldsInput(
+    val name: String = "",
+    val location: String = "",
+    val description: String = "",
+    /** The location field (new albums, editing). */
+    val withLocation: Boolean = false,
+    /** The description field, on servers that keep album descriptions (Photos with the extended API, AL-7). */
+    val withDescription: Boolean = false,
+)
+
 /**
- * Name (and for a new album, location) of an album (AL-3). The name is checked as it is typed: not empty, no slashes,
- * not the name of another album.
+ * Name, location and description of an album (AL-3). The name is checked as it is typed: not empty, no slashes, not
+ * the name of another album. When editing ([initial] has a name), nothing changed means nothing to save.
  */
 @Composable
 fun AlbumNameDialog(
     title: String,
     confirmLabel: String,
     nameError: (String) -> AlbumNameError?,
-    onConfirm: (name: String, location: String) -> Unit,
+    onConfirm: (AlbumFieldsInput) -> Unit,
     onDismiss: () -> Unit,
-    initialName: String = "",
-    withLocation: Boolean = false,
+    initial: AlbumFieldsInput = AlbumFieldsInput(),
 ) {
-    var name by rememberSaveable { mutableStateOf(initialName) }
-    var location by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(initial.name) }
+    var location by rememberSaveable { mutableStateOf(initial.location) }
+    var description by rememberSaveable { mutableStateOf(initial.description) }
     val error = nameError(name)
-    val unchanged = name.trim() == initialName && initialName.isNotEmpty()
+    val input = initial.copy(name = name.trim(), location = location.trim(), description = description.trim())
+    val unchanged = initial.name.isNotEmpty() && input == initial
     val canConfirm = error == null && !unchanged
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val confirm = { if (canConfirm) onConfirm(name, location) }
+    val confirm = { if (canConfirm) onConfirm(input) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -68,12 +80,12 @@ fun AlbumNameDialog(
                     supportingText = error?.message()?.let { { Text(it) } },
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Sentences,
-                        imeAction = if (withLocation) ImeAction.Next else ImeAction.Done,
+                        imeAction = if (initial.withLocation) ImeAction.Next else ImeAction.Done,
                     ),
                     keyboardActions = KeyboardActions(onDone = { confirm() }),
                     modifier = Modifier.focusRequester(focus),
                 )
-                if (withLocation) {
+                if (initial.withLocation) {
                     OutlinedTextField(
                         value = location,
                         onValueChange = { location = it },
@@ -81,9 +93,20 @@ fun AlbumNameDialog(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
                             capitalization = KeyboardCapitalization.Words,
-                            imeAction = ImeAction.Done,
+                            imeAction = if (initial.withDescription) ImeAction.Next else ImeAction.Done,
                         ),
                         keyboardActions = KeyboardActions(onDone = { confirm() }),
+                    )
+                }
+                if (initial.withDescription) {
+                    OutlinedTextField(
+                        value = description,
+                        // The server keeps at most 2000 characters (photos-extended-api.md).
+                        onValueChange = { description = it.take(MAX_DESCRIPTION) },
+                        label = { Text(stringResource(R.string.albums_description)) },
+                        minLines = DESCRIPTION_LINES,
+                        maxLines = DESCRIPTION_MAX_LINES,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                     )
                 }
             }
@@ -92,6 +115,11 @@ fun AlbumNameDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.albums_cancel)) } },
     )
 }
+
+/** `nc:description` holds at most this many characters (AL-7). */
+const val MAX_DESCRIPTION = 2000
+private const val DESCRIPTION_LINES = 2
+private const val DESCRIPTION_MAX_LINES = 6
 
 @Composable
 private fun AlbumNameError.message(): String? = when (this) {
@@ -121,14 +149,15 @@ fun DeleteAlbumDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> Unit
 sealed interface AlbumDialog {
     data object Create : AlbumDialog
 
-    data class Rename(val album: Album) : AlbumDialog
+    /** Name, location and description (AL-3). */
+    data class Edit(val album: Album) : AlbumDialog
 
     data class Delete(val album: Album) : AlbumDialog
 }
 
 /**
- * The album dialogs on the current account's albums: create (then [onCreated] with the new album's id), rename,
- * delete (then [onDeleted]).
+ * The album dialogs on the current account's albums: create (then [onCreated] with the new album's id), edit, delete
+ * (then [onDeleted]).
  */
 @Composable
 fun AlbumDialogHost(
@@ -139,7 +168,7 @@ fun AlbumDialogHost(
     viewModel: AlbumsViewModel = hiltViewModel(),
 ) {
     // Validation needs the album list.
-    viewModel.state.collectAsStateWithLifecycle()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     when (dialog) {
         null -> Unit
 
@@ -147,24 +176,30 @@ fun AlbumDialogHost(
             title = stringResource(R.string.albums_new),
             confirmLabel = stringResource(R.string.albums_create),
             nameError = { viewModel.nameError(it) },
-            onConfirm = { name, location ->
+            onConfirm = { input ->
                 onDismiss()
-                viewModel.create(name, location, onCreated)
+                viewModel.create(input.name, input.location, input.description, onCreated)
             },
             onDismiss = onDismiss,
-            withLocation = true,
+            initial = AlbumFieldsInput(withLocation = true, withDescription = state.descriptions),
         )
 
-        is AlbumDialog.Rename -> AlbumNameDialog(
-            title = stringResource(R.string.albums_rename_title),
+        is AlbumDialog.Edit -> AlbumNameDialog(
+            title = stringResource(R.string.albums_edit_title),
             confirmLabel = stringResource(R.string.albums_save),
             nameError = { viewModel.nameError(it, dialog.album.id) },
-            onConfirm = { name, _ ->
+            onConfirm = { input ->
                 onDismiss()
-                viewModel.rename(dialog.album.id, name)
+                viewModel.edit(dialog.album.id, input)
             },
             onDismiss = onDismiss,
-            initialName = dialog.album.name,
+            initial = AlbumFieldsInput(
+                name = dialog.album.name,
+                location = dialog.album.location,
+                description = dialog.album.description,
+                withLocation = true,
+                withDescription = state.descriptions,
+            ),
         )
 
         is AlbumDialog.Delete -> DeleteAlbumDialog(dialog.album.name, onConfirm = {

@@ -24,6 +24,7 @@ import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.core.testing.FakeAccountRepository
 import com.nextcloud.photos.core.testing.FakeAlbumService
 import com.nextcloud.photos.core.testing.FakeFileOperations
+import com.nextcloud.photos.core.testing.FakeSharedFileService
 import com.nextcloud.photos.core.testing.albumFile
 import com.nextcloud.photos.core.testing.remotePhoto
 import kotlinx.coroutines.flow.first
@@ -49,6 +50,7 @@ class AlbumRepositoryTest {
             ("/Other/outside.jpg" to albumFile(9, "/Other/outside.jpg")),
     )
     private val files = FakeFileOperations()
+    private val sharedFiles = FakeSharedFileService()
     private val accounts = FakeAccountRepository()
     private var now = Instant.parse("2026-12-04T10:00:00Z")
     private val clock = object : Clock() {
@@ -58,6 +60,7 @@ class AlbumRepositoryTest {
     }
     private lateinit var databases: LibraryDatabases
     private lateinit var albums: AlbumRepository
+    private lateinit var covers: AlbumCoverStore
     private lateinit var outbox: Outbox
     private lateinit var library: LibraryRepository
     private lateinit var account: Account
@@ -67,7 +70,8 @@ class AlbumRepositoryTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         databases = LibraryDatabases(context, AccountStorage(context))
         val credentials = AccountCredentialsProvider(accounts)
-        albums = AlbumRepository(databases, credentials, server, { }, clock)
+        covers = AlbumCoverStore(AccountStorage(context), databases, credentials, sharedFiles, clock)
+        albums = AlbumRepository(databases, credentials, server, { }, clock, covers)
         outbox = Outbox(databases, credentials, files, server, { }, clock)
         library = LibraryRepository(databases)
         account =
@@ -154,7 +158,7 @@ class AlbumRepositoryTest {
             server.calls,
         )
         assertEquals(listOf(1L, 2L), server.albums.getValue("Porto 2025").map { it.fileId })
-        assertEquals("Porto", server.locations["Trip"])
+        assertEquals("Porto", server.locations["Porto 2025"])
         assertTrue(list().single().synced)
     }
 
@@ -356,5 +360,209 @@ class AlbumRepositoryTest {
 
         assertTrue(library.item(account.id, 9).first()!!.favorite)
         assertEquals(listOf("/Other/outside.jpg" to true), files.favorites)
+    }
+
+    // AL-3: description and location
+
+    @Test
+    fun editQueuesLocationAndDescriptionAndARefreshKeepsThem() = runTest {
+        server.albums["Lisbon"] = mutableListOf(albumFile(1))
+        albums.refresh(account)
+        val id = list().single().id
+
+        albums.edit(account.id, id, "Lisbon", location = "Portugal", description = "Summer 2025")
+        albums.refresh(account)
+
+        val shown = list().single()
+        assertEquals("Portugal", shown.location)
+        assertEquals("Summer 2025", shown.description)
+        assertFalse(shown.synced)
+        outbox.run(account)
+        assertTrue("update Lisbon Portugal Summer 2025" in server.calls)
+        assertEquals("Summer 2025", server.descriptions["Lisbon"])
+        albums.refresh(account)
+        assertEquals("Summer 2025", list().single().description)
+        assertTrue(list().single().synced)
+    }
+
+    @Test
+    fun editWithoutChangesQueuesNothingAndARenameStaysARename() = runTest {
+        server.albums["Lisbon"] = mutableListOf()
+        server.locations["Lisbon"] = "Portugal"
+        albums.refresh(account)
+        val id = list().single().id
+
+        albums.edit(account.id, id, "Lisboa", location = "Portugal", description = null)
+        outbox.run(account)
+
+        assertEquals(
+            listOf("rename Lisbon Lisboa"),
+            server.calls.filter {
+                it.startsWith("rename") ||
+                    it.startsWith("update")
+            },
+        )
+    }
+
+    @Test
+    fun aRefusedEditIsUndone() = runTest {
+        server.albums["Lisbon"] = mutableListOf()
+        server.locations["Lisbon"] = "Portugal"
+        albums.refresh(account)
+        val id = list().single().id
+        albums.edit(account.id, id, "Lisbon", location = "Spain", description = "x".repeat(10))
+        // The server refuses the description (stock Photos answers 404 for the property).
+        server.failure = NetworkException(NetworkFailure.OTHER, "HTTP 403", httpStatus = 403)
+
+        outbox.run(account)
+
+        assertEquals("Portugal", list().single().location)
+        assertEquals("", list().single().description)
+    }
+
+    @Test
+    fun createSendsTheDescription() = runTest {
+        albums.create(account.id, "Trip", location = "Porto", description = "With friends")
+        outbox.run(account)
+        assertEquals("With friends", server.descriptions["Trip"])
+        assertEquals("With friends", list().single().description)
+    }
+
+    // AL-7: covers, shared with iOS in /.nextcloud-photos/album-covers.json
+
+    private fun coversFile() = sharedFiles.text(COVERS).orEmpty()
+
+    @Test
+    fun aChosenCoverShowsAtOnceAndIsWrittenToTheCoversFile() = runTest {
+        server.albums["Lisbon"] = mutableListOf(albumFile(1), albumFile(2))
+        albums.refresh(account)
+        val id = list().single().id
+        albums.refreshContent(account, id)
+        assertEquals(2L, list().single().cover?.fileId)
+        assertFalse(list().single().coverChosen)
+
+        albums.setCover(account, id, 1, serverCover = false)
+
+        assertEquals(1L, list().single().cover?.fileId)
+        assertTrue(list().single().coverChosen)
+        assertTrue("\"own:Lisbon\"" in coversFile())
+        assertTrue("\"cover\": 1" in coversFile())
+        assertEquals(listOf("write $COVERS new"), sharedFiles.calls.filter { it.startsWith("write") })
+        // Without the extended API the server's cover is not touched.
+        outbox.run(account)
+        assertTrue(server.calls.none { it.startsWith("update") })
+    }
+
+    @Test
+    fun onExtendedServersTheServersCoverIsSetToo() = runTest {
+        server.albums["Lisbon"] = mutableListOf(albumFile(1), albumFile(2))
+        albums.refresh(account)
+        val id = list().single().id
+
+        albums.setCover(account, id, 1, serverCover = true)
+        outbox.run(account)
+        assertEquals(1L, server.covers["Lisbon"])
+
+        albums.setCover(account, id, null, serverCover = true)
+        outbox.run(account)
+        assertEquals(-1L, server.covers["Lisbon"])
+        assertFalse(list().single().coverChosen)
+    }
+
+    @Test
+    fun coversChosenOnAnotherDeviceShowAfterARefresh() = runTest {
+        server.albums["Lisbon"] = mutableListOf(albumFile(1), albumFile(2))
+        sharedFiles.put(
+            COVERS,
+            """{"version":1,"albums":{"own:Lisbon":{"cover":1,"effect":"depth","updated":"2026-12-01T10:00:00Z"}}}""",
+        )
+
+        albums.refresh(account)
+
+        assertEquals(1L, list().single().cover?.fileId)
+        assertTrue(list().single().coverChosen)
+        // Nothing changed here: nothing is written.
+        assertTrue(sharedFiles.calls.none { it.startsWith("write") })
+    }
+
+    @Test
+    fun aChangeOnAnotherDeviceMeanwhileIsMergedNotOverwritten() = runTest {
+        server.albums["Lisbon"] = mutableListOf(albumFile(1), albumFile(2))
+        server.albums["Rome"] = mutableListOf(albumFile(3))
+        sharedFiles.put(COVERS, """{"version":1,"future":"keep","albums":{}}""")
+        albums.refresh(account)
+        val lisbon = list().single { it.name == "Lisbon" }.id
+        // iOS writes its choice for Rome between our read and our write: our If-Match fails with 412.
+        var once = true
+        sharedFiles.beforeWrite = {
+            if (once) {
+                once = false
+                sharedFiles.put(
+                    COVERS,
+                    """{"version":1,"future":"keep","albums":{"own:Rome":{"cover":3,"effect":"still",""" +
+                        """"updated":"2026-12-04T09:00:00Z","fromIos":true}}}""",
+                )
+            }
+        }
+
+        albums.setCover(account, lisbon, 1, serverCover = false)
+
+        val written = coversFile()
+        assertTrue("own:Lisbon" in written)
+        assertTrue("own:Rome" in written)
+        assertTrue("\"fromIos\": true" in written)
+        assertTrue("\"future\": \"keep\"" in written)
+        assertEquals(2, sharedFiles.calls.count { it.startsWith("write") })
+        assertEquals(3L, list().single { it.name == "Rome" }.cover?.fileId)
+    }
+
+    @Test
+    fun aCoverChosenOfflineGoesUpWithTheNextRefresh() = runTest {
+        server.albums["Lisbon"] = mutableListOf(albumFile(1), albumFile(2))
+        albums.refresh(account)
+        val id = list().single().id
+        sharedFiles.failure = NetworkException(NetworkFailure.UNREACHABLE)
+
+        albums.setCover(account, id, 1, serverCover = false)
+        assertEquals(1L, list().single().cover?.fileId)
+        assertEquals("", coversFile())
+
+        sharedFiles.failure = null
+        albums.refresh(account, force = false)
+        assertTrue("own:Lisbon" in coversFile())
+    }
+
+    @Test
+    fun aRenamedAlbumKeepsItsCover() = runTest {
+        server.albums["Lisbon"] = mutableListOf(albumFile(1), albumFile(2))
+        albums.refresh(account)
+        val id = list().single().id
+        albums.setCover(account, id, 1, serverCover = false)
+
+        albums.rename(account.id, id, "Lisboa")
+        outbox.run(account)
+        albums.refresh(account)
+
+        assertEquals(1L, list().single().cover?.fileId)
+        assertTrue("own:Lisboa" in coversFile())
+    }
+
+    @Test
+    fun aFileThatIsNotACoversFileIsLeftAlone() = runTest {
+        server.albums["Lisbon"] = mutableListOf(albumFile(1))
+        sharedFiles.put(COVERS, "<html>not json</html>")
+        albums.refresh(account)
+        val id = list().single().id
+
+        albums.setCover(account, id, 1, serverCover = false)
+        albums.refresh(account)
+
+        assertEquals("<html>not json</html>", coversFile())
+        // The choice is still shown on this device.
+        assertEquals(1L, list().single().cover?.fileId)
+    }
+
+    private companion object {
+        const val COVERS = "/.nextcloud-photos/album-covers.json"
     }
 }

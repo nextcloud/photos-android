@@ -77,4 +77,36 @@ class FeatureParsersTest {
         assertEquals(emptyList<String>(), FeatureParsers.stringList("not json"))
         assertEquals(emptyList<String>(), FeatureParsers.stringList("""{"a":1}"""))
     }
+
+    @Test
+    fun extendedAlbumProperties() {
+        assertEquals(
+            AlbumProperties(cover = true, description = true, lastModified = true),
+            FeatureParsers.albumProperties(fixture("extended", "albums.xml")),
+        )
+    }
+
+    @Test
+    fun stockAlbumsHaveNoExtendedProperties() {
+        assertEquals(AlbumProperties(), FeatureParsers.albumProperties(fixture("stock-master", "albums.xml")))
+    }
+
+    @Test
+    fun noAlbumNoAnswer() {
+        val home =
+            """<d:multistatus xmlns:d="DAV:"><d:response><d:href>/remote.php/dav/photos/admin/albums/</d:href>""" +
+                """<d:propstat><d:prop><nc:cover/></d:prop><d:status>HTTP/1.1 404 Not Found</d:status></d:propstat>""" +
+                "</d:response></d:multistatus>"
+        assertNull(FeatureParsers.albumProperties(home))
+    }
+
+    @Test
+    fun albumSortOrdersFromTheInitialState() {
+        val extended = InitialStateParser.toConfig(InitialStateParser.parse(fixture("extended", "photos-page.html")))
+        assertEquals("recent", extended.albumsSortOrder)
+        assertEquals("oldest", extended.albumPhotosSortOrder)
+        val stock = InitialStateParser.toConfig(InitialStateParser.parse(fixture("stock-master", "photos-page.html")))
+        assertNull(stock.albumsSortOrder)
+        assertNull(stock.albumPhotosSortOrder)
+    }
 }

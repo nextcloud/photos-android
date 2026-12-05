@@ -18,7 +18,6 @@ import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
-import com.nextcloud.photos.core.testing.FakeSettingsRepository
 import com.nextcloud.photos.core.testing.remotePhoto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -70,9 +69,10 @@ class LibraryViewModelTest {
                     env.sync,
                     env.outbox,
                     env.probes,
-                    FakeSettingsRepository(),
+                    env.settings,
                     SavedStateHandle(),
                     env.network,
+                    env.orders,
                 )
             }
         },

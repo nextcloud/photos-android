@@ -21,6 +21,8 @@ import com.nextcloud.photos.core.network.RemoteAlbumItem
 class FakeAlbumService(var files: Map<String, RemoteAlbumItem> = emptyMap()) : AlbumService {
     val albums = linkedMapOf<String, MutableList<RemoteAlbumItem>>()
     val locations = mutableMapOf<String, String>()
+    val descriptions = mutableMapOf<String, String>()
+    val covers = mutableMapOf<String, Long>()
     val calls = mutableListOf<String>()
     var failure: NetworkException? = null
 
@@ -34,6 +36,8 @@ class FakeAlbumService(var files: Map<String, RemoteAlbumItem> = emptyMap()) : A
                 lastPhotoFileId = items.lastOrNull()?.fileId,
                 dateStart = items.minOfOrNull { it.modifiedTime },
                 dateEnd = items.maxOfOrNull { it.modifiedTime },
+                coverFileId = covers[name]?.takeIf { it > 0 },
+                description = descriptions[name],
             )
         }
     }
@@ -43,11 +47,31 @@ class FakeAlbumService(var files: Map<String, RemoteAlbumItem> = emptyMap()) : A
         return albums[album]?.toList() ?: throw status(HTTP_NOT_FOUND)
     }
 
-    override suspend fun create(credentials: ClientCredentials, album: String, location: String?) {
+    override suspend fun create(
+        credentials: ClientCredentials,
+        album: String,
+        location: String?,
+        description: String?,
+    ) {
         record("create $album")
         if (album in albums) throw status(HTTP_METHOD_NOT_ALLOWED)
         albums[album] = mutableListOf()
         location?.let { locations[album] = it }
+        description?.let { descriptions[album] = it }
+    }
+
+    override suspend fun update(
+        credentials: ClientCredentials,
+        album: String,
+        location: String?,
+        description: String?,
+        cover: Long?,
+    ) {
+        record("update $album ${listOfNotNull(location, description, cover).joinToString(" ")}")
+        if (album !in albums) throw status(HTTP_NOT_FOUND)
+        location?.let { locations[album] = it }
+        description?.let { descriptions[album] = it }
+        cover?.let { covers[album] = it }
     }
 
     override suspend fun rename(credentials: ClientCredentials, album: String, newName: String) {
@@ -55,6 +79,9 @@ class FakeAlbumService(var files: Map<String, RemoteAlbumItem> = emptyMap()) : A
         if (newName in albums) throw status(HTTP_PRECONDITION_FAILED)
         val items = albums.remove(album) ?: throw status(HTTP_NOT_FOUND)
         albums[newName] = items
+        locations.remove(album)?.let { locations[newName] = it }
+        descriptions.remove(album)?.let { descriptions[newName] = it }
+        covers.remove(album)?.let { covers[newName] = it }
     }
 
     override suspend fun delete(credentials: ClientCredentials, album: String) {

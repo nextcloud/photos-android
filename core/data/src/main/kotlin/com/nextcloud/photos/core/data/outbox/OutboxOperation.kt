@@ -40,8 +40,26 @@ sealed interface OutboxOperation {
 
     @Serializable
     @SerialName("album-create")
-    data class CreateAlbum(override val albumId: Long, val name: String, val location: String = "") :
-        AlbumOperation
+    data class CreateAlbum(
+        override val albumId: Long,
+        val name: String,
+        val location: String = "",
+        val description: String = "",
+    ) : AlbumOperation
+
+    /**
+     * Sets the album's location, description (AL-3) or server cover (AL-7, -1 for none); null leaves one as it is.
+     * [before] is what the album had, for a refused change.
+     */
+    @Serializable
+    @SerialName("album-update")
+    data class UpdateAlbum(
+        override val albumId: Long,
+        val location: String? = null,
+        val description: String? = null,
+        val cover: Long? = null,
+        val before: AlbumFields = AlbumFields(),
+    ) : AlbumOperation
 
     @Serializable
     @SerialName("album-rename")
@@ -61,6 +79,10 @@ sealed interface OutboxOperation {
     @SerialName("album-remove")
     data class RemoveFromAlbum(override val albumId: Long, val item: AlbumItemEntity) : AlbumOperation
 }
+
+/** An album's fields that [OutboxOperation.UpdateAlbum] changes. */
+@Serializable
+data class AlbumFields(val location: String = "", val description: String = "", val cover: Long? = null)
 
 internal val outboxJson = Json { ignoreUnknownKeys = true }
 

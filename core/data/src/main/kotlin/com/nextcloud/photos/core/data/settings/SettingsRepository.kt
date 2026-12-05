@@ -14,6 +14,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
+import com.nextcloud.photos.core.model.AlbumSortOrder
 import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.ColorMode
 import com.nextcloud.photos.core.model.LibraryZoomLevel
@@ -44,6 +46,10 @@ interface SettingsRepository {
     suspend fun setOfflineWifiOnly(enabled: Boolean)
 
     suspend fun setPreviewCacheLimit(bytes: Long)
+
+    suspend fun setAlbumsSortOrder(order: AlbumSortOrder)
+
+    suspend fun setAlbumPhotosSortOrder(order: AlbumPhotosSortOrder)
 }
 
 /** "settings" preferences: the one file Android backup may keep (data_extraction_rules.xml). */
@@ -63,6 +69,8 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
             offlineQuality = preferences[OFFLINE_QUALITY].toEnum(OfflineQuality.ORIGINALS),
             offlineWifiOnly = preferences[OFFLINE_WIFI_ONLY] ?: true,
             previewCacheLimit = preferences[PREVIEW_CACHE_LIMIT] ?: AppSettings.DEFAULT_PREVIEW_CACHE_LIMIT,
+            albumsSortOrder = preferences[ALBUMS_SORT_ORDER].toEnum(AlbumSortOrder.DEFAULT),
+            albumPhotosSortOrder = preferences[ALBUM_PHOTOS_SORT_ORDER].toEnum(AlbumPhotosSortOrder.DEFAULT),
         )
     }
 
@@ -98,6 +106,14 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
         context.settingsStore.edit { it[PREVIEW_CACHE_LIMIT] = bytes }
     }
 
+    override suspend fun setAlbumsSortOrder(order: AlbumSortOrder) {
+        context.settingsStore.edit { it[ALBUMS_SORT_ORDER] = order.name }
+    }
+
+    override suspend fun setAlbumPhotosSortOrder(order: AlbumPhotosSortOrder) {
+        context.settingsStore.edit { it[ALBUM_PHOTOS_SORT_ORDER] = order.name }
+    }
+
     private inline fun <reified T : Enum<T>> String?.toEnum(default: T): T =
         enumValues<T>().firstOrNull { it.name == this } ?: default
 
@@ -110,5 +126,7 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
         val OFFLINE_QUALITY = stringPreferencesKey("offline_quality")
         val OFFLINE_WIFI_ONLY = booleanPreferencesKey("offline_wifi_only")
         val PREVIEW_CACHE_LIMIT = longPreferencesKey("preview_cache_limit")
+        val ALBUMS_SORT_ORDER = stringPreferencesKey("albums_sort_order")
+        val ALBUM_PHOTOS_SORT_ORDER = stringPreferencesKey("album_photos_sort_order")
     }
 }

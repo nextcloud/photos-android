@@ -36,6 +36,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.net.HttpURLConnection
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -67,7 +69,9 @@ class FeatureService @Inject constructor(
             val timelineDays = async { ocsOk(client, "/ocs/v2.php/apps/photos/api/v1/timeline/days?mediaType=all") }
             val searchProviders = async { ocsData(client, "/ocs/v2.php/search/providers") }
             val taskTypes = async { ocsData(client, "/ocs/v2.php/taskprocessing/tasktypes") }
-            listOf(photosDav, places, recognize, systemTags, timelineDays, searchProviders, taskTypes).awaitAll()
+            val albumProperties = async { albumProperties(client, "$dav/photos/$user") }
+            listOf(photosDav, places, recognize, systemTags, timelineDays, searchProviders, taskTypes, albumProperties)
+                .awaitAll()
             ServerFeatures(
                 serverVersion = capability.versionString?.takeIf { it.isNotBlank() }
                     ?: throw NetworkException(NetworkFailure.NOT_NEXTCLOUD, "No version in capabilities"),
@@ -80,6 +84,9 @@ class FeatureService @Inject constructor(
                 recognize = recognize.await(),
                 systemTags = systemTags.await(),
                 timelineDays = timelineDays.await(),
+                albumCover = albumProperties.await().cover,
+                albumDescription = albumProperties.await().description,
+                albumLastModified = albumProperties.await().lastModified,
                 unifiedSearchPhotos = FeatureParsers.hasSearchProvider(searchProviders.await(), PHOTOS_SEARCH_PROVIDER),
                 taskTypes = FeatureParsers.taskTypes(taskTypes.await()),
                 configSource = configSource,
@@ -114,6 +121,17 @@ class FeatureService @Inject constructor(
         return ServerFeatures.ConfigSource.DEFAULTS to PhotosConfig()
     }
 
+    /**
+     * The extended album properties (as iOS `FeatureDetector`): asked for on the user's albums, or on the albums
+     * shared with the user when there are none; a server without them answers them in a 404 propstat.
+     */
+    private fun albumProperties(client: NextcloudClient, home: String): AlbumProperties =
+        listOf("albums", "sharedalbums").firstNotNullOfOrNull { albums ->
+            request(client, DavMethod.propfind("$home/$albums/", 1, EXTENDED_ALBUM_PROPS))
+                ?.takeIf { it.first == DavMethod.MULTI_STATUS }
+                ?.let { FeatureParsers.albumProperties(it.second) }
+        } ?: AlbumProperties()
+
     private fun propfindExists(client: NextcloudClient, url: String): Boolean =
         request(client, DavMethod.propfind(url))?.first == DavMethod.MULTI_STATUS
 
@@ -146,9 +164,17 @@ class FeatureService @Inject constructor(
 
     private companion object {
         const val PHOTOS_SEARCH_PROVIDER = "photos_albums"
+        const val EXTENDED_ALBUM_PROPS = "<nc:cover/><nc:description/><d:getlastmodified/>"
         const val TAG = "FeatureService"
     }
 }
+
+/** Which of the extended album properties the server has (photos-extended-api.md §4.1). */
+data class AlbumProperties(
+    val cover: Boolean = false,
+    val description: Boolean = false,
+    val lastModified: Boolean = false,
+)
 
 /** Pure parsing of the feature-detection responses; unit-tested with the photos-apple fixtures. */
 object FeatureParsers {
@@ -170,6 +196,28 @@ object FeatureParsers {
     fun taskTypes(data: JsonElement?): Set<String> = when (val types = (data as? JsonObject)?.get("types")) {
         is JsonObject -> types.keys
         else -> emptySet()
+    }
+
+    private val responses = Regex("<d:response>(.*?)</d:response>", RegexOption.DOT_MATCHES_ALL)
+    private val propstats = Regex("<d:propstat>(.*?)</d:propstat>", RegexOption.DOT_MATCHES_ALL)
+    private val lastModified = Regex("<d:getlastmodified>([^<]+)</d:getlastmodified>")
+
+    /**
+     * Which extended album properties the first album of a Depth 1 listing has (in a 200 propstat); null when the
+     * listing has no album. An album's `getlastmodified` counts only when it is a real time (stock Photos answers 404).
+     */
+    fun albumProperties(xml: String): AlbumProperties? {
+        val album = responses.findAll(xml).drop(1).firstOrNull()?.groupValues?.get(1) ?: return null
+        val found = propstats.findAll(album).map { it.groupValues[1] }.filter { "200 OK" in it }.joinToString("")
+        val modified = lastModified.find(found)?.groupValues?.get(1)?.let { date ->
+            runCatching { ZonedDateTime.parse(date.trim(), DateTimeFormatter.RFC_1123_DATE_TIME).toEpochSecond() }
+                .getOrNull()
+        }
+        return AlbumProperties(
+            cover = "<nc:cover" in found,
+            description = "<nc:description" in found,
+            lastModified = modified != null && modified > 0,
+        )
     }
 
     /** The companion config API (iOS SERVER-COMPANION §S1) has the same keys as the initial state. */

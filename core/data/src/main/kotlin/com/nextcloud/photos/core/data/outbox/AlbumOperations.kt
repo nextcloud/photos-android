@@ -12,6 +12,7 @@ import com.nextcloud.photos.core.data.outbox.OutboxOperation.CreateAlbum
 import com.nextcloud.photos.core.data.outbox.OutboxOperation.DeleteAlbum
 import com.nextcloud.photos.core.data.outbox.OutboxOperation.RemoveFromAlbum
 import com.nextcloud.photos.core.data.outbox.OutboxOperation.RenameAlbum
+import com.nextcloud.photos.core.data.outbox.OutboxOperation.UpdateAlbum
 import com.nextcloud.photos.core.database.library.LibraryDatabase
 import com.nextcloud.photos.core.network.AlbumService
 import com.nextcloud.photos.core.network.ClientCredentials
@@ -26,7 +27,12 @@ internal class AlbumOperations(private val albums: AlbumService) {
 
     suspend fun send(db: LibraryDatabase, operation: AlbumOperation, credentials: ClientCredentials) {
         if (operation is CreateAlbum) {
-            albums.create(credentials, operation.name, operation.location.ifEmpty { null })
+            albums.create(
+                credentials,
+                operation.name,
+                operation.location.ifEmpty { null },
+                operation.description.ifEmpty { null },
+            )
             return
         }
         // Earlier operations of the album ran first, so its server name is current.
@@ -35,9 +41,21 @@ internal class AlbumOperations(private val albums: AlbumService) {
                 ?: throw NetworkException(NetworkFailure.OTHER, "Album no longer on this device")
         when (operation) {
             is RenameAlbum -> albums.rename(credentials, name, operation.name)
+
             is DeleteAlbum -> albums.delete(credentials, name)
+
             is AddToAlbum -> albums.add(credentials, name, operation.item.path)
+
             is RemoveFromAlbum -> albums.remove(credentials, name, operation.item.childName)
+
+            is UpdateAlbum -> albums.update(
+                credentials,
+                name,
+                location = operation.location,
+                description = operation.description,
+                cover = operation.cover,
+            )
+
             is CreateAlbum -> Unit
         }
     }
@@ -52,7 +70,7 @@ internal class AlbumOperations(private val albums: AlbumService) {
             is CreateAlbum -> status == HTTP_METHOD_NOT_ALLOWED
             is AddToAlbum -> status == HTTP_CONFLICT
             is DeleteAlbum, is RemoveFromAlbum -> status == HTTP_NOT_FOUND
-            is RenameAlbum -> false
+            is RenameAlbum, is UpdateAlbum -> false
         }
     }
 
@@ -70,7 +88,7 @@ internal class AlbumOperations(private val albums: AlbumService) {
 
             is DeleteAlbum -> dao.delete(album.id)
 
-            is AddToAlbum, is RemoveFromAlbum -> Unit
+            is AddToAlbum, is RemoveFromAlbum, is UpdateAlbum -> Unit
         }
     }
 
@@ -91,6 +109,18 @@ internal class AlbumOperations(private val albums: AlbumService) {
             is AddToAlbum -> db.albumItemDao().deleteItems(album.id, listOf(operation.item.fileId))
 
             is RemoveFromAlbum -> db.albumItemDao().upsertItems(listOf(operation.item))
+
+            is UpdateAlbum -> dao.update(
+                album.copy(
+                    location = if (operation.location != null) operation.before.location else album.location,
+                    description = if (operation.description != null) {
+                        operation.before.description
+                    } else {
+                        album.description
+                    },
+                    serverCover = if (operation.cover != null) operation.before.cover else album.serverCover,
+                ),
+            )
         }
     }
 

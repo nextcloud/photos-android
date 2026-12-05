@@ -7,25 +7,32 @@
 package com.nextcloud.photos.feature.albums
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
 
 /**
- * The open album's top bar menu (AL-3): rename, delete, available offline (AL-8); after a delete the album closes
- * ([onDeleted]).
+ * The open album's top bar menu: edit (AL-3), the order of its photos (AL-2), back to the automatic cover after one
+ * was chosen (AL-7), available offline (AL-8), delete; after a delete the album closes ([onDeleted]).
  */
 @Composable
 fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel = hiltViewModel()) {
@@ -38,10 +45,20 @@ fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel =
             Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.albums_menu))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.albums_rename)) }, onClick = {
+            DropdownMenuItem(text = { Text(stringResource(R.string.albums_edit)) }, onClick = {
                 open = false
-                dialog = AlbumDialog.Rename(album)
+                dialog = AlbumDialog.Edit(album)
             })
+            AlbumPhotoOrderItems(state.photoOrder) {
+                open = false
+                viewModel.setPhotoOrder(it)
+            }
+            if (album.coverChosen) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.albums_reset_cover)) }, onClick = {
+                    open = false
+                    viewModel.setCover(album.id, null)
+                })
+            }
             DropdownMenuItem(text = { Text(stringResource(R.string.albums_delete)) }, onClick = {
                 open = false
                 dialog = AlbumDialog.Delete(album)
@@ -56,4 +73,36 @@ fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel =
         }
     }
     AlbumDialogHost(dialog, onDismiss = { dialog = null }, onDeleted = { onDeleted() }, viewModel = viewModel)
+}
+
+/** "Photo order": Oldest first (the default) or Newest first (AL-2), the current one checked. */
+@Composable
+fun AlbumPhotoOrderItems(order: AlbumPhotosSortOrder, onOrder: (AlbumPhotosSortOrder) -> Unit) {
+    HorizontalDivider()
+    Text(
+        stringResource(R.string.albums_photo_order),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+    )
+    AlbumPhotosSortOrder.entries.forEach { choice ->
+        DropdownMenuItem(
+            text = {
+                Text(
+                    stringResource(
+                        if (choice ==
+                            AlbumPhotosSortOrder.OLDEST
+                        ) {
+                            R.string.albums_oldest_first
+                        } else {
+                            R.string.albums_newest_first
+                        },
+                    ),
+                )
+            },
+            leadingIcon = { RadioButton(selected = choice == order, onClick = null) },
+            onClick = { onOrder(choice) },
+        )
+    }
+    HorizontalDivider()
 }

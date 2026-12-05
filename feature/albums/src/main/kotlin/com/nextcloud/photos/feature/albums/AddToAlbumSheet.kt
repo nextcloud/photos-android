@@ -62,9 +62,9 @@ fun AddToAlbumSheet(
             title = stringResource(R.string.albums_new),
             confirmLabel = stringResource(R.string.albums_create),
             nameError = { viewModel.nameError(it) },
-            onConfirm = { name, _ ->
+            onConfirm = { input ->
                 creating = false
-                viewModel.createWith(name, fileIds)
+                viewModel.createWith(input.name, fileIds)
                 onDismiss()
             },
             onDismiss = { creating = false },
