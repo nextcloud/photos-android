@@ -56,6 +56,13 @@ class LibraryScreenshotTest {
         )
     }
     private val items = TimelineSections.flatten(TimelineSections.group(entries, Grouping.DAY, ZoneOffset.UTC))
+    private val offlineItems = TimelineSections.flatten(
+        TimelineSections.group(
+            entries.mapIndexed { i, entry -> entry.copy(availableOffline = i % 3 == 0, offlinePinned = i % 3 == 0) },
+            Grouping.DAY,
+            ZoneOffset.UTC,
+        ),
+    )
 
     private val synced = SyncStatus(lastSuccess = System.currentTimeMillis() / 1000)
 
@@ -140,6 +147,15 @@ class LibraryScreenshotTest {
     fun gridMaintenance() = capture(
         LibraryUiState(items = items, loaded = true, sync = synced.copy(failure = NetworkFailure.MAINTENANCE)),
     )
+
+    /** Every third photo is available offline (SPEC §6.4, §7.19): the badge left of the favourite heart. */
+    @Test
+    fun gridAvailableOffline() = capture(LibraryUiState(items = offlineItems, loaded = true, sync = synced))
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun gridAvailableOfflineDark() =
+        capture(LibraryUiState(items = offlineItems, loaded = true, sync = synced), darkTheme = true)
 
     @Test
     @Config(qualifiers = "+night")

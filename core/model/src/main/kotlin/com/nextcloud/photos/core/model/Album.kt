@@ -15,6 +15,7 @@ package com.nextcloud.photos.core.model
  * @param cover the photo shown on its card: the server's `nc:last-photo`, null for an empty album
  * @param dateStart earliest modification time of its files (the server's `nc:dateRange`)
  * @param synced false while its creation, rename or other change has not reached the server yet
+ * @param availableOffline the user made it available offline (AL-8, SPEC §7.19)
  */
 data class Album(
     val id: Long,
@@ -25,6 +26,7 @@ data class Album(
     val dateStart: Long? = null,
     val dateEnd: Long? = null,
     val synced: Boolean = true,
+    val availableOffline: Boolean = false,
 )
 
 /** The photo on an album's card; [etag] and [blurHash] are known once the photo is in the index or the album. */

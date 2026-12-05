@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -60,6 +61,7 @@ fun SettingsScreen(
     onStackSimilar: (Boolean) -> Unit = {},
     onOpenTimelineFolders: () -> Unit = {},
     onLoadOriginals: (LoadOriginals) -> Unit = {},
+    onOpenStorage: () -> Unit = {},
 ) {
     var themeDialog by rememberSaveable { mutableStateOf(false) }
     var originalsDialog by rememberSaveable { mutableStateOf(false) }
@@ -110,6 +112,14 @@ fun SettingsScreen(
                 supportingContent = { Text(stringResource(state.settings.loadOriginals.label())) },
                 leadingContent = { Icon(Icons.Outlined.HighQuality, contentDescription = null) },
                 modifier = Modifier.clickable { originalsDialog = true },
+            )
+        }
+        item {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.storage_title)) },
+                supportingContent = { Text(stringResource(R.string.settings_storage_summary)) },
+                leadingContent = { Icon(Icons.Outlined.Storage, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = onOpenStorage),
             )
         }
         sectionHeader(R.string.settings_section_appearance)
@@ -163,7 +173,7 @@ fun SettingsScreen(
             title = R.string.settings_theme,
             options = ThemeMode.entries,
             selected = state.settings.theme,
-            label = { it.label() },
+            label = { stringResource(it.label()) },
             onSelected = {
                 themeDialog = false
                 onThemeSelected(it)
@@ -176,7 +186,7 @@ fun SettingsScreen(
             title = R.string.settings_load_originals,
             options = LoadOriginals.entries,
             selected = state.settings.loadOriginals,
-            label = { it.label() },
+            label = { stringResource(it.label()) },
             onSelected = {
                 originalsDialog = false
                 onLoadOriginals(it)
@@ -189,7 +199,7 @@ fun SettingsScreen(
             title = R.string.settings_colors,
             options = ColorMode.entries,
             selected = state.settings.colors,
-            label = { it.label() },
+            label = { stringResource(it.label()) },
             onSelected = {
                 colorsDialog = false
                 onColorsSelected(it)
@@ -200,11 +210,11 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun <T> ChoiceDialog(
+internal fun <T> ChoiceDialog(
     title: Int,
     options: List<T>,
     selected: T,
-    label: (T) -> Int,
+    label: @Composable (T) -> String,
     onSelected: (T) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -215,7 +225,7 @@ private fun <T> ChoiceDialog(
             Column {
                 options.forEach { option ->
                     ListItem(
-                        headlineContent = { Text(stringResource(label(option))) },
+                        headlineContent = { Text(label(option)) },
                         leadingContent = { RadioButton(selected = option == selected, onClick = null) },
                         modifier = Modifier.selectable(option == selected, role = Role.RadioButton) {
                             onSelected(option)

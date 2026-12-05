@@ -26,6 +26,7 @@ fun SettingsRoute(
     onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenTimelineFolders: () -> Unit = {},
+    onOpenStorage: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -48,6 +49,7 @@ fun SettingsRoute(
         onStackSimilar = viewModel::setStackSimilar,
         onOpenTimelineFolders = onOpenTimelineFolders,
         onLoadOriginals = viewModel::setLoadOriginals,
+        onOpenStorage = onOpenStorage,
         modifier = modifier,
     )
 }

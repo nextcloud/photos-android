@@ -14,6 +14,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.nextcloud.photos.core.database.library.AlbumEntity
 import com.nextcloud.photos.core.database.library.LibraryDatabase
 import com.nextcloud.photos.core.database.library.MediaCaptureEntity
+import com.nextcloud.photos.core.database.library.OfflineFileEntity
+import com.nextcloud.photos.core.database.library.OfflinePinEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -94,6 +96,38 @@ class LibraryMigrationTest {
             val id = database.albumDao().insert(AlbumEntity(name = "Trip", remoteName = null))
             assertEquals(listOf("Trip"), database.albumDao().observeAlbums().first().map { it.name })
             database.albumDao().delete(id)
+        } finally {
+            database.close()
+        }
+    }
+
+    /** 4 → 5 adds offline_pin and offline_file (SPEC §7.19): the index stays, nothing is offline yet. */
+    @Test
+    fun version4To5KeepsTheIndexAndAddsOfflineTables() = runTest {
+        helper.createDatabase(NAME, 4).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO media (file_id, path, name, mime_type, kind, size, etag, modified_time, upload_time,
+                    capture_time, width, height, latitude, longitude, place, place_country, favorite, permissions,
+                    mount_type, owner_id, has_preview, blur_hash, live_photo_peer, is_live_photo_video, caption,
+                    source_root, sync_generation)
+                VALUES (1, '/Photos/a.jpg', 'a.jpg', 'image/jpeg', 'IMAGE', 10, 'e1', 100, NULL, 100,
+                    4, 3, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 1, NULL, NULL, 0, NULL, '/Photos', 1)
+                """.trimIndent(),
+            )
+        }
+        helper.runMigrationsAndValidate(NAME, 5, true).close()
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val database = Room.databaseBuilder(context, LibraryDatabase::class.java, NAME).build()
+        try {
+            val row = database.mediaDao().observeTimeline(null, false).first().single()
+            assertEquals(false, row.availableOffline)
+            database.offlineDao().upsertPins(listOf(OfflinePinEntity(OfflinePinEntity.KIND_FILE, 1, 0)))
+            database.offlineDao().upsertFile(OfflineFileEntity(1, "e1", "ORIGINALS", "1-e1.jpg", 10, 0))
+            val offline = database.mediaDao().observeTimeline(null, false).first().single()
+            assertEquals(true, offline.availableOffline)
+            assertEquals(true, offline.offlinePinned)
         } finally {
             database.close()
         }

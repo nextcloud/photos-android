@@ -35,6 +35,10 @@ data class TimelineRow(
     @ColumnInfo(name = "local_time") val localTime: Long? = null,
     /** EXIF `OffsetTimeOriginal` in seconds, once read (TL-2). */
     @ColumnInfo(name = "capture_offset") val captureOffset: Int? = null,
+    /** A copy is on the device (SPEC §7.19). */
+    @ColumnInfo(name = "available_offline") val availableOffline: Boolean = false,
+    /** The user made the file available offline (SPEC §7.19). */
+    @ColumnInfo(name = "offline_pinned") val offlinePinned: Boolean = false,
 )
 
 /** Cheap per-item state for the reconciliation (iOS §5.4.4). */
@@ -57,7 +61,10 @@ interface MediaDao {
         """
         SELECT m.file_id, m.capture_time, m.kind, m.mime_type, m.etag, m.width, m.height, m.favorite,
             m.live_photo_peer, m.blur_hash, m.path, m.has_preview, p.duration_ms, p.motion_length,
-            c.local_time, c.capture_offset
+            c.local_time, c.capture_offset,
+            EXISTS(SELECT 1 FROM offline_file o WHERE o.file_id = m.file_id) AS available_offline,
+            EXISTS(SELECT 1 FROM offline_pin op WHERE op.kind = 'FILE' AND op.target_id = m.file_id)
+                AS offline_pinned
         FROM media m LEFT JOIN media_probe p ON p.file_id = m.file_id AND p.etag = m.etag
             LEFT JOIN media_capture c ON c.file_id = m.file_id AND c.etag = m.etag
         WHERE m.is_live_photo_video = 0

@@ -89,6 +89,7 @@ internal fun rememberOriginal(
     val state = remember(item.fileId, item.etag) { OriginalState(item, zoom) }
     val isCurrent by rememberUpdatedState(current)
     val isAutomatic by rememberUpdatedState(automatic)
+    val loader by rememberUpdatedState(load)
     // Once started the download finishes even when the zoom goes back; it is cancelled with the page.
     LaunchedEffect(state) {
         while (state.source == null) {
@@ -97,7 +98,7 @@ internal fun rememberOriginal(
             }.first { it }
             state.requested = true
             state.progress = 0f
-            val file = load(item) { state.progress = it }
+            val file = loader(item) { state.progress = it }
             state.source = file?.let { RegionSource.open(it) }
             state.failed = state.source == null
             state.progress = null

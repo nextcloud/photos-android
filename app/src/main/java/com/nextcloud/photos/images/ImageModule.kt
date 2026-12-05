@@ -12,15 +12,20 @@ import com.nextcloud.android.common.ui.image.NextcloudAccountCallFactory
 import com.nextcloud.android.common.ui.image.coil.NextcloudImageLoader
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.media.AccountHttp
+import com.nextcloud.photos.core.data.settings.SettingsRepository
+import com.nextcloud.photos.core.data.storage.PreviewCache
 import com.nextcloud.photos.core.model.AccountId
+import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 import okhttp3.OkHttpClient
+import okio.Path.Companion.toOkioPath
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -55,11 +60,32 @@ class AccountCallFactories @Inject constructor(
 @Module
 @InstallIn(SingletonComponent::class)
 object ImageModule {
-    /** Previews, avatars and BlurHash placeholders; disk cache of 2 GB (SPEC §5.4, setting comes with M2). */
+    /** Previews, avatars and BlurHash placeholders (SPEC §5.4). */
     @Provides
     @Singleton
-    fun imageLoader(@ApplicationContext context: Context, callFactories: AccountCallFactories): ImageLoader =
-        NextcloudImageLoader.create(context, callFactories, File(context.cacheDir, PREVIEW_CACHE))
+    fun imageLoader(
+        @ApplicationContext context: Context,
+        callFactories: AccountCallFactories,
+        previews: ResizableDiskCache,
+    ): ImageLoader = NextcloudImageLoader.create(context, callFactories, File(context.cacheDir, PREVIEW_CACHE)) {
+        diskCache { previews }
+    }
+
+    /** The preview cache with the limit of Settings › Storage (default 2 GB, SPEC §5.4). */
+    @Provides
+    @Singleton
+    fun previewDiskCache(@ApplicationContext context: Context, settings: SettingsRepository): ResizableDiskCache {
+        // Read once when the first image loads; later changes resize it (PhotosApplication).
+        val limit = runBlocking { settings.settings.first().previewCacheLimit }
+        return ResizableDiskCache(File(context.cacheDir, PREVIEW_CACHE).toOkioPath(), limit)
+    }
 
     private const val PREVIEW_CACHE = "previews"
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class PreviewCacheModule {
+    @Binds
+    abstract fun previewCache(impl: CoilPreviewCache): PreviewCache
 }

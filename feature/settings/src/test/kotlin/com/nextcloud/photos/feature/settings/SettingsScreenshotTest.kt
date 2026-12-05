@@ -11,10 +11,14 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nextcloud.photos.core.data.offline.OfflineAlbum
+import com.nextcloud.photos.core.data.offline.OfflineProgress
+import com.nextcloud.photos.core.data.offline.OfflineUsage
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.AccountKind
+import com.nextcloud.photos.core.model.OfflineQuality
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.network.NetworkFailure
 import org.junit.Rule
@@ -120,6 +124,42 @@ class SettingsScreenshotTest {
             onUseBrowsed = {},
             onCloseBrowser = {},
         )
+    }
+
+    /** Settings › Storage (SPEC §7.19): caches, offline files downloading. */
+    @Test
+    fun storage() = capture {
+        StorageScreen(
+            state = StorageUiState(
+                previewBytes = 734_003_200,
+                originalsBytes = 125_829_120,
+                offline = OfflineUsage(wanted = 42, files = 39, bytes = 1_288_490_188, pending = 3),
+                albums = listOf(OfflineAlbum(1, "Lisbon 2025", items = 30, bytes = 921_000_000)),
+                progress = OfflineProgress(done = 1, total = 3),
+            ),
+            onBack = {},
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun storageDark() = capture(darkTheme = true) {
+        StorageScreen(
+            state = StorageUiState(
+                previewBytes = 734_003_200,
+                originalsBytes = 125_829_120,
+                offline = OfflineUsage(wanted = 42, files = 39, bytes = 1_288_490_188, pending = 3),
+                metered = true,
+                quality = OfflineQuality.LARGE_PREVIEWS,
+            ),
+            onBack = {},
+        )
+    }
+
+    /** Nothing kept offline yet: where the items will appear, no "Remove all". */
+    @Test
+    fun storageEmpty() = capture {
+        StorageScreen(state = StorageUiState(previewBytes = 0, originalsBytes = 0), onBack = {})
     }
 
     @Test

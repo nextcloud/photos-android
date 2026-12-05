@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
+import com.nextcloud.photos.core.data.offline.OfflineStore
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumAddResult
@@ -60,6 +61,7 @@ class AlbumsViewModel @Inject constructor(
     accounts: AccountRepository,
     features: ServerFeaturesRepository,
     private val repository: AlbumRepository,
+    private val offline: OfflineStore,
 ) : ViewModel() {
     private val account = accounts.currentAccount
     private val ui = MutableStateFlow(AlbumsUiState())
@@ -117,6 +119,14 @@ class AlbumsViewModel @Inject constructor(
 
     fun delete(albumId: Long) {
         viewModelScope.launch { account.first()?.let { repository.delete(it.id, albumId) } }
+    }
+
+    /** "Make available offline" on the album, or "Remove from offline" (AL-8, SPEC §7.19). */
+    fun setOffline(albumId: Long, keep: Boolean) {
+        viewModelScope.launch {
+            val current = account.first() ?: return@launch
+            if (keep) offline.pinAlbum(current.id, albumId) else offline.unpinAlbum(current.id, albumId)
+        }
     }
 
     /** Adds the photos to the album; the result shows as a message (AL-4). */

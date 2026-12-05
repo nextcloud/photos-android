@@ -31,7 +31,8 @@ interface AlbumDao {
             COALESCE(c.file_id, a.last_photo) AS cover_file_id,
             COALESCE(m.etag, c.etag) AS cover_etag,
             COALESCE(m.blur_hash, c.blur_hash) AS cover_blur_hash,
-            (SELECT COUNT(*) FROM outbox o WHERE o.album_id = a.id AND o.state != 'FAILED') AS pending
+            (SELECT COUNT(*) FROM outbox o WHERE o.album_id = a.id AND o.state != 'FAILED') AS pending,
+            EXISTS(SELECT 1 FROM offline_pin op WHERE op.kind = 'ALBUM' AND op.target_id = a.id) AS offline
         FROM album a
             LEFT JOIN album_item c ON c.album_id = a.id AND c.file_id = COALESCE(
                 (SELECT i.file_id FROM album_item i WHERE i.album_id = a.id AND i.file_id = a.last_photo),
@@ -78,7 +79,10 @@ interface AlbumItemDao {
         SELECT i.file_id, COALESCE(m.capture_time, i.capture_time) AS capture_time, i.kind, i.mime_type,
             COALESCE(m.etag, i.etag) AS etag, i.width, i.height, COALESCE(m.favorite, i.favorite) AS favorite,
             i.live_photo_peer, i.blur_hash, i.path, i.has_preview, p.duration_ms, p.motion_length,
-            c.local_time, c.capture_offset
+            c.local_time, c.capture_offset,
+            EXISTS(SELECT 1 FROM offline_file o WHERE o.file_id = i.file_id) AS available_offline,
+            EXISTS(SELECT 1 FROM offline_pin op WHERE op.kind = 'FILE' AND op.target_id = i.file_id)
+                AS offline_pinned
         FROM album_item i LEFT JOIN media m ON m.file_id = i.file_id
             LEFT JOIN media_probe p ON p.file_id = i.file_id AND p.etag = m.etag
             LEFT JOIN media_capture c ON c.file_id = i.file_id AND c.etag = m.etag
@@ -87,6 +91,9 @@ interface AlbumItemDao {
         """,
     )
     fun observeTimeline(albumId: Long): Flow<List<TimelineRow>>
+
+    @Query("SELECT file_id FROM album_item WHERE album_id = :albumId")
+    suspend fun fileIds(albumId: Long): List<Long>
 
     @Query("SELECT * FROM album_item WHERE album_id = :albumId AND file_id IN (:fileIds)")
     suspend fun items(albumId: Long, fileIds: List<Long>): List<AlbumItemEntity>

@@ -11,12 +11,14 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.ColorMode
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.LoadOriginals
+import com.nextcloud.photos.core.model.OfflineQuality
 import com.nextcloud.photos.core.model.ThemeMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -36,6 +38,12 @@ interface SettingsRepository {
     suspend fun setLibraryZoomLevel(level: LibraryZoomLevel)
 
     suspend fun setLoadOriginals(mode: LoadOriginals)
+
+    suspend fun setOfflineQuality(quality: OfflineQuality)
+
+    suspend fun setOfflineWifiOnly(enabled: Boolean)
+
+    suspend fun setPreviewCacheLimit(bytes: Long)
 }
 
 /** "settings" preferences: the one file Android backup may keep (data_extraction_rules.xml). */
@@ -52,6 +60,9 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
             stackSimilar = preferences[STACK_SIMILAR] ?: true,
             libraryZoomLevel = preferences[LIBRARY_ZOOM_LEVEL].toEnum(LibraryZoomLevel.ALL),
             loadOriginals = preferences[LOAD_ORIGINALS].toEnum(LoadOriginals.NEVER),
+            offlineQuality = preferences[OFFLINE_QUALITY].toEnum(OfflineQuality.ORIGINALS),
+            offlineWifiOnly = preferences[OFFLINE_WIFI_ONLY] ?: true,
+            previewCacheLimit = preferences[PREVIEW_CACHE_LIMIT] ?: AppSettings.DEFAULT_PREVIEW_CACHE_LIMIT,
         )
     }
 
@@ -75,6 +86,18 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
         context.settingsStore.edit { it[LOAD_ORIGINALS] = mode.name }
     }
 
+    override suspend fun setOfflineQuality(quality: OfflineQuality) {
+        context.settingsStore.edit { it[OFFLINE_QUALITY] = quality.name }
+    }
+
+    override suspend fun setOfflineWifiOnly(enabled: Boolean) {
+        context.settingsStore.edit { it[OFFLINE_WIFI_ONLY] = enabled }
+    }
+
+    override suspend fun setPreviewCacheLimit(bytes: Long) {
+        context.settingsStore.edit { it[PREVIEW_CACHE_LIMIT] = bytes }
+    }
+
     private inline fun <reified T : Enum<T>> String?.toEnum(default: T): T =
         enumValues<T>().firstOrNull { it.name == this } ?: default
 
@@ -84,5 +107,8 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
         val STACK_SIMILAR = booleanPreferencesKey("stack_similar")
         val LIBRARY_ZOOM_LEVEL = stringPreferencesKey("library_zoom_level")
         val LOAD_ORIGINALS = stringPreferencesKey("load_originals")
+        val OFFLINE_QUALITY = stringPreferencesKey("offline_quality")
+        val OFFLINE_WIFI_ONLY = booleanPreferencesKey("offline_wifi_only")
+        val PREVIEW_CACHE_LIMIT = longPreferencesKey("preview_cache_limit")
     }
 }

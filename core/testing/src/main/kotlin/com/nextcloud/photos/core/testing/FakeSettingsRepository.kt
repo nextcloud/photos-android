@@ -11,6 +11,7 @@ import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.ColorMode
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.LoadOriginals
+import com.nextcloud.photos.core.model.OfflineQuality
 import com.nextcloud.photos.core.model.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -29,4 +30,11 @@ class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRep
         settings.update { it.copy(libraryZoomLevel = level) }
 
     override suspend fun setLoadOriginals(mode: LoadOriginals) = settings.update { it.copy(loadOriginals = mode) }
+
+    override suspend fun setOfflineQuality(quality: OfflineQuality) =
+        settings.update { it.copy(offlineQuality = quality) }
+
+    override suspend fun setOfflineWifiOnly(enabled: Boolean) = settings.update { it.copy(offlineWifiOnly = enabled) }
+
+    override suspend fun setPreviewCacheLimit(bytes: Long) = settings.update { it.copy(previewCacheLimit = bytes) }
 }

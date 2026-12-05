@@ -10,6 +10,7 @@ import androidx.room.withTransaction
 import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
 import com.nextcloud.photos.core.data.accounts.AccountHealth
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
+import com.nextcloud.photos.core.data.offline.OfflineScheduler
 import com.nextcloud.photos.core.database.library.LibraryDatabase
 import com.nextcloud.photos.core.database.library.SyncStateEntity
 import com.nextcloud.photos.core.logging.PhotosLog
@@ -54,7 +55,8 @@ data class SyncStatus(
  *   what is gone, at most every 10 minutes unless the user asked;
  * - rows of files with queued operations (outbox) are never overwritten;
  * - the timeline folders (TL-7) are read from the server before each sync; items of folders that left are removed;
- * - the capture time zones of new photos are read afterwards ([CaptureOffsets], TL-2).
+ * - the capture time zones of new photos are read afterwards ([CaptureOffsets], TL-2);
+ * - then the offline files are brought in step: new versions downloaded, removed files deleted (SPEC §7.19).
  */
 @Singleton
 class LibrarySync @Inject constructor(
@@ -66,6 +68,8 @@ class LibrarySync @Inject constructor(
     private val clock: Clock,
     /** Started after a successful sync, in the background (TL-2); null in tests that do not need them. */
     private val captureOffsets: CaptureOffsets? = null,
+    /** Keeps the offline files in step with the index after a sync (SPEC §7.19); null in tests. */
+    private val offline: OfflineScheduler? = null,
 ) {
     private val statuses = MutableStateFlow<Map<AccountId, SyncStatus>>(emptyMap())
     private val locks = ConcurrentHashMap<AccountId, Mutex>()
@@ -77,7 +81,12 @@ class LibrarySync @Inject constructor(
      * successful sync the capture offsets of new photos are read in the background (TL-2).
      */
     suspend fun sync(account: Account, reason: SyncReason): Result<Unit> = syncIndex(account, reason)
-        .also { result -> if (result.isSuccess) captureOffsets?.start(account) }
+        .also { result ->
+            if (result.isSuccess) {
+                captureOffsets?.start(account)
+                offline?.librarySynced(account.id)
+            }
+        }
 
     private suspend fun syncIndex(account: Account, reason: SyncReason): Result<Unit> =
         locks.getOrPut(account.id) { Mutex() }.withLock {

@@ -15,6 +15,7 @@ import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.media.DeviceExport
 import com.nextcloud.photos.core.data.media.Originals
+import com.nextcloud.photos.core.data.offline.OfflineStore
 import com.nextcloud.photos.core.logging.PhotosLog
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -41,6 +42,8 @@ data class MediaActionsState(
     val share: ShareRequest? = null,
     /** Number of files saved to the device, for a message, once. */
     val saved: Int? = null,
+    /** Number of files made available offline (positive) or removed from offline (negative), for a message, once. */
+    val offline: Int? = null,
     val failed: Boolean = false,
 )
 
@@ -50,7 +53,8 @@ data class ShareRequest(val uris: List<Uri>, val mimeType: String)
 
 /**
  * Share (system share sheet with the originals) and "Save to device" (SPEC §7.3, VW-3), for the grid's selection
- * and the viewer. Originals are downloaded first, with progress and Cancel.
+ * and the viewer. Originals are downloaded first, with progress and Cancel. Also "Make available offline" and
+ * "Remove from offline" (SPEC §7.19).
  */
 @HiltViewModel
 class MediaActionsViewModel @Inject constructor(
@@ -59,6 +63,7 @@ class MediaActionsViewModel @Inject constructor(
     private val library: LibraryRepository,
     private val originals: Originals,
     private val export: DeviceExport,
+    private val offline: OfflineStore,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MediaActionsState())
@@ -75,12 +80,32 @@ class MediaActionsViewModel @Inject constructor(
         _state.update { it.copy(saved = items.size) }
     }
 
+    /** "Make available offline" (SPEC §7.19): downloaded in the background, within the Wi-Fi setting. */
+    fun makeOffline(fileIds: List<Long>) {
+        if (fileIds.isEmpty()) return
+        viewModelScope.launch {
+            val account = accounts.currentAccount.first() ?: return@launch
+            offline.pin(account.id, fileIds)
+            _state.update { it.copy(offline = fileIds.size) }
+        }
+    }
+
+    /** "Remove from offline": the copies are deleted at once. */
+    fun removeOffline(fileIds: List<Long>) {
+        if (fileIds.isEmpty()) return
+        viewModelScope.launch {
+            val account = accounts.currentAccount.first() ?: return@launch
+            offline.unpin(account.id, fileIds)
+            _state.update { it.copy(offline = -fileIds.size) }
+        }
+    }
+
     fun cancel() {
         job?.cancel()
         _state.update { it.copy(preparing = null) }
     }
 
-    fun consumed() = _state.update { it.copy(share = null, saved = null, failed = false) }
+    fun consumed() = _state.update { it.copy(share = null, saved = null, offline = null, failed = false) }
 
     private fun run(
         fileIds: List<Long>,

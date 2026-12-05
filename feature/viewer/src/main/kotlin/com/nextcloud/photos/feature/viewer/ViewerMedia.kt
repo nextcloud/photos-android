@@ -9,7 +9,16 @@ package com.nextcloud.photos.feature.viewer
 import com.nextcloud.photos.core.data.exif.ExifRepository
 import com.nextcloud.photos.core.data.media.MediaProbes
 import com.nextcloud.photos.core.data.media.Originals
+import com.nextcloud.photos.core.data.offline.OfflineStore
 import javax.inject.Inject
 
-/** What the viewer reads beyond the index: camera details, motion parts and originals (SPEC §5.4, §7.4). */
-class ViewerMedia @Inject constructor(val exif: ExifRepository, val probes: MediaProbes, val originals: Originals)
+/**
+ * What the viewer reads beyond the index: camera details, motion parts, originals and the copies kept offline
+ * (SPEC §5.4, §7.4, §7.19).
+ */
+class ViewerMedia @Inject constructor(
+    val exif: ExifRepository,
+    val probes: MediaProbes,
+    val originals: Originals,
+    val offline: OfflineStore,
+)

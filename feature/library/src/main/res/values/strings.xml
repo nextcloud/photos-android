@@ -42,6 +42,9 @@
     <string name="library_tile_video_duration">Video, %1$s, %2$s</string>
     <string name="library_tile_live">Live photo, %1$s</string>
     <string name="library_tile_favorite">favourite</string>
+    <string name="library_tile_offline">available offline</string>
+    <string name="library_make_offline">Make available offline</string>
+    <string name="library_remove_offline">Remove from offline</string>
     <plurals name="library_selected">
         <item quantity="one">%d selected</item>
         <item quantity="other">%d selected</item>

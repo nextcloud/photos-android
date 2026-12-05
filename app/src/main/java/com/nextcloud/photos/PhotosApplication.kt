@@ -15,11 +15,17 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.library.LibrarySyncWorker
+import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.images.AccountCallFactories
+import com.nextcloud.photos.images.ResizableDiskCache
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
@@ -39,6 +45,12 @@ class PhotosApplication :
     @Inject
     lateinit var callFactories: AccountCallFactories
 
+    @Inject
+    lateinit var settings: SettingsRepository
+
+    @Inject
+    lateinit var previewCache: dagger.Lazy<ResizableDiskCache>
+
     /** Coil's app-wide loader is the one with the Nextcloud components (android-common). */
     override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader.get()
 
@@ -56,5 +68,12 @@ class PhotosApplication :
         // New app passwords and removed accounts need new HTTP clients for images.
         @OptIn(DelicateCoroutinesApi::class)
         GlobalScope.launch { accounts.accounts.collect { callFactories.forget() } }
+        // A new preview cache limit (Settings › Storage) applies at once (SPEC §5.4).
+        @OptIn(DelicateCoroutinesApi::class)
+        GlobalScope.launch(Dispatchers.IO) {
+            settings.settings.map { it.previewCacheLimit }.distinctUntilChanged().drop(1).collect {
+                previewCache.get().resize(it)
+            }
+        }
     }
 }

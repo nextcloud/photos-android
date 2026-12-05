@@ -12,6 +12,7 @@ import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.media.AccountHttp
+import com.nextcloud.photos.core.data.offline.OfflineCopy
 import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.settings.SettingsRepository
@@ -24,6 +25,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -56,6 +58,9 @@ data class ViewerUiState(
 /** The photo the viewer opens with, and the album it pages through (AL-2); null: the timeline. */
 data class ViewerStart(val fileId: Long, val albumId: Long? = null)
 
+/** A file kept offline (SPEC §7.19): its copy on the device, and whether the user made it available offline. */
+data class OfflineState(val copy: OfflineCopy? = null, val pinned: Boolean = false)
+
 /** Where the motion of a Live Photo or motion photo is: a whole video file, or [clip] of the photo itself. */
 data class LiveMotion(val url: String, val clip: MotionVideo?)
 
@@ -70,6 +75,7 @@ sealed interface ExifState {
 }
 
 /** The full-screen viewer (SPEC §7.2) over the timeline. */
+@Suppress("TooManyFunctions") // one per viewer action; the screen has a single ViewModel (MVVM)
 @HiltViewModel(assistedFactory = ViewerViewModel.Factory::class)
 class ViewerViewModel @AssistedInject constructor(
     @Assisted private val start: ViewerStart,
@@ -129,8 +135,25 @@ class ViewerViewModel @AssistedInject constructor(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), ViewerUiState())
 
-    fun item(fileId: Long): kotlinx.coroutines.flow.Flow<MediaItem?> =
+    fun item(fileId: Long): Flow<MediaItem?> =
         account.flatMapLatest { if (it == null) flowOf(null) else library.item(it.id, fileId) }
+
+    /**
+     * [fileId] kept offline (SPEC §7.19): its copy, whatever its version (the page uses it when it is the current
+     * version, or any version while the device is offline), and whether the user pinned it (the menu offers to remove
+     * it then).
+     */
+    fun offline(fileId: Long): Flow<OfflineState> = account.flatMapLatest {
+        if (it == null) {
+            flowOf(OfflineState())
+        } else {
+            combine(
+                media.offline.observeCopy(it.id, fileId),
+                media.offline.observePinned(it.id, fileId),
+                ::OfflineState,
+            )
+        }
+    }
 
     suspend fun httpClient(): OkHttpClient? = account.first()?.let { http.client(it) }
 

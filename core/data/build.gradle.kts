@@ -30,4 +30,10 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.androidx.room.runtime)
+    testImplementation(libs.androidx.work.testing)
+}
+
+// Real-server tests run only with -Pphotos.testServer=<url> (scripts/test-server.sh).
+tasks.withType<Test>().configureEach {
+    systemProperty("photos.testServer", providers.gradleProperty("photos.testServer").getOrElse(""))
 }
