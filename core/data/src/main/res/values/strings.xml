@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<resources>
+    <string name="upload_channel">Uploads</string>
+    <plurals name="upload_progress_title">
+        <item quantity="one">Uploading %d file</item>
+        <item quantity="other">Uploading %d files</item>
+    </plurals>
+    <plurals name="upload_done_title">
+        <item quantity="one">%d file uploaded</item>
+        <item quantity="other">%d files uploaded</item>
+    </plurals>
+    <plurals name="upload_failed_title">
+        <item quantity="one">%d upload failed</item>
+        <item quantity="other">%d uploads failed</item>
+    </plurals>
+    <string name="upload_cancel_all">Cancel</string>
+</resources>

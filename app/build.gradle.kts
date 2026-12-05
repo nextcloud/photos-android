@@ -64,6 +64,7 @@ dependencies {
     implementation(projects.feature.settings)
     implementation(projects.feature.library)
     implementation(projects.feature.viewer)
+    implementation(projects.feature.upload)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.hilt.work)
     implementation(libs.nextcloud.android.common.ui)

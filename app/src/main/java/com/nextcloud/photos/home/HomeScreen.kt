@@ -65,11 +65,14 @@ fun HomeScreen(
     onRemoveAccount: (AccountId) -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onManageAccounts: () -> Unit = {},
+    /** Upload menu and transfers indicator (SPEC §7.17), before Settings. */
+    uploadActions: @Composable () -> Unit = {},
     content: @Composable (actions: @Composable () -> Unit) -> Unit = { actions -> Placeholder(current, actions) },
 ) {
     var showAccounts by rememberSaveable { mutableStateOf(false) }
     val items = accounts.map { it.toChooserItem(isCurrent = it.id == current.id) }
     val actions: @Composable () -> Unit = {
+        uploadActions()
         IconButton(onClick = onOpenSettings) {
             Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
         }

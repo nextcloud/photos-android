@@ -10,6 +10,8 @@ import android.content.Context
 import androidx.room.Room
 import com.nextcloud.photos.core.database.accounts.AccountDao
 import com.nextcloud.photos.core.database.accounts.AccountsDatabase
+import com.nextcloud.photos.core.database.uploads.UploadDao
+import com.nextcloud.photos.core.database.uploads.UploadsDatabase
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -27,4 +29,12 @@ object DatabaseModule {
 
     @Provides
     fun accountDao(database: AccountsDatabase): AccountDao = database.accountDao()
+
+    @Provides
+    @Singleton
+    fun uploadsDatabase(@ApplicationContext context: Context): UploadsDatabase =
+        Room.databaseBuilder(context, UploadsDatabase::class.java, UploadsDatabase.NAME).build()
+
+    @Provides
+    fun uploadDao(database: UploadsDatabase): UploadDao = database.uploadDao()
 }

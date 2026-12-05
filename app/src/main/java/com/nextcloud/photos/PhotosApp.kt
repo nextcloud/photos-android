@@ -44,6 +44,7 @@ import com.nextcloud.photos.core.ui.TileLocators
 import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.search.SearchRoute
 import com.nextcloud.photos.feature.settings.LicensesScreen
+import com.nextcloud.photos.feature.upload.UploadActions
 import com.nextcloud.photos.home.CollectionsPane
 import com.nextcloud.photos.home.CollectionsScreen
 import com.nextcloud.photos.home.HomeScreen
@@ -61,6 +62,7 @@ import com.nextcloud.photos.navigation.Route
 import com.nextcloud.photos.navigation.ServerInfoRoute
 import com.nextcloud.photos.navigation.SettingsRoute
 import com.nextcloud.photos.navigation.TimelineFoldersRoute
+import com.nextcloud.photos.navigation.UploadsRoute
 import com.nextcloud.photos.navigation.ViewerRoute
 import com.nextcloud.photos.navigation.coveredByOverlayDecorator
 import com.nextcloud.photos.navigation.openDetail
@@ -70,6 +72,7 @@ import com.nextcloud.photos.feature.settings.AccountsRoute as AccountsScreenRout
 import com.nextcloud.photos.feature.settings.ServerInfoRoute as ServerInfoScreenRoute
 import com.nextcloud.photos.feature.settings.SettingsRoute as SettingsScreenRoute
 import com.nextcloud.photos.feature.settings.TimelineFoldersRoute as TimelineFoldersScreenRoute
+import com.nextcloud.photos.feature.upload.UploadsRoute as UploadsScreenRoute
 import com.nextcloud.photos.feature.viewer.ViewerRoute as ViewerScreenRoute
 
 /**
@@ -168,6 +171,7 @@ private fun SignedInApp(
                         onRemoveAccount = onRemoveAccount,
                         onOpenSettings = { backStack.add(SettingsRoute) },
                         onManageAccounts = { backStack.add(AccountsRoute) },
+                        uploadActions = { UploadActions(onOpenUploads = { backStack.add(UploadsRoute) }) },
                     ) { actions ->
                         MainTabs { tab ->
                             // Each tab keeps its state (scroll position, open collection) while another one shows,
@@ -211,6 +215,9 @@ private fun SignedInApp(
                             }
                         }
                     }
+                }
+                entry<UploadsRoute> {
+                    UploadsScreenRoute(onBack = { backStack.removeLastOrNull() })
                 }
                 entry<ViewerRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
                     ViewerScreenRoute(fileId = route.fileId, image = viewerImage, onClose = {

@@ -36,5 +36,9 @@ data object AboutRoute : Route
 @Serializable
 data object LicensesRoute : Route
 
+/** The transfers view (SPEC §7.17). */
+@Serializable
+data object UploadsRoute : Route
+
 @Serializable
 data class ViewerRoute(val fileId: Long) : Route

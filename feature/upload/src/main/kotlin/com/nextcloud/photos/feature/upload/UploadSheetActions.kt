@@ -1,0 +1,21 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.upload
+
+import com.nextcloud.photos.core.model.AccountId
+
+/** Callbacks of the upload sheet. */
+data class UploadSheetActions(
+    val onAccount: (AccountId) -> Unit = {},
+    val onChangeFolder: () -> Unit = {},
+    val onBrowse: (String) -> Unit = {},
+    val onBrowseUp: () -> Unit = {},
+    val onUseFolder: () -> Unit = {},
+    val onCloseBrowser: () -> Unit = {},
+    val onUpload: () -> Unit = {},
+    val onDismiss: () -> Unit = {},
+)

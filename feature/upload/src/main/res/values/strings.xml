@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<resources>
+    <string name="upload">Upload</string>
+    <string name="upload_from_photos">Photos and videos</string>
+    <string name="upload_from_files">Browse files</string>
+    <plurals name="upload_sheet_title">
+        <item quantity="one">Upload %d item</item>
+        <item quantity="other">Upload %d items</item>
+    </plurals>
+    <string name="upload_sheet_photos_videos">%1$s · %2$s</string>
+    <plurals name="upload_photos">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
+    <plurals name="upload_videos">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
+    <string name="upload_account">Account</string>
+    <string name="upload_folder">Folder</string>
+    <string name="upload_folder_root">All files</string>
+    <string name="upload_change">Change</string>
+    <string name="upload_cancel">Cancel</string>
+    <string name="upload_start">Upload</string>
+    <string name="upload_names_note">Files with a name that is taken get a number, nothing is overwritten.</string>
+    <string name="upload_choose_folder">Choose folder</string>
+    <string name="upload_folder_up">Up</string>
+    <string name="upload_use_folder">Use this folder</string>
+    <string name="upload_no_subfolders">No subfolders</string>
+    <plurals name="upload_queued">
+        <item quantity="one">Uploading %d file</item>
+        <item quantity="other">Uploading %d files</item>
+    </plurals>
+    <string name="upload_nothing_readable">These files cannot be read</string>
+    <string name="uploads_title">Uploads</string>
+    <string name="uploads_back">Back</string>
+    <string name="uploads_indicator">Uploads, %1$d running, %2$d failed</string>
+    <string name="uploads_empty">No uploads</string>
+    <string name="uploads_empty_message">Photos and videos you upload show here while they go to your Nextcloud.</string>
+    <string name="uploads_clear_finished">Clear finished</string>
+    <string name="uploads_retry_failed">Try failed again</string>
+    <string name="uploads_cancel_all">Cancel all</string>
+    <string name="uploads_cancel">Cancel upload</string>
+    <string name="uploads_retry">Try again</string>
+    <string name="uploads_waiting">Waiting · %1$s</string>
+    <string name="uploads_progress">%1$s of %2$s</string>
+    <string name="uploads_done">Uploaded to %1$s</string>
+    <string name="uploads_cancelled">Cancelled</string>
+    <string name="uploads_error_source">The file on this device cannot be read any more</string>
+    <string name="uploads_error_unauthorized">Log in again to upload</string>
+    <string name="uploads_error_quota">Not enough space on the server</string>
+    <string name="uploads_error_rejected">The server does not accept this file</string>
+    <string name="uploads_error_other">Upload failed</string>
+    <string name="share_no_account">Log in to Nextcloud Photos to upload</string>
+    <string name="share_nothing">Nothing to upload</string>
+</resources>
