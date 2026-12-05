@@ -8,10 +8,12 @@ package com.nextcloud.photos.core.data.library
 
 import com.nextcloud.photos.core.data.albums.toMediaItem
 import com.nextcloud.photos.core.database.library.TimelineRow
+import com.nextcloud.photos.core.domain.albums.AlbumSorting
 import com.nextcloud.photos.core.domain.stacks.Stacks
 import com.nextcloud.photos.core.domain.timeline.Capture
 import com.nextcloud.photos.core.domain.timeline.CaptureTime
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineEntry
@@ -54,16 +56,17 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
     }
 
     /**
-     * An album's photos (AL-2) in the timeline's order and sections. Albums are not stacked (as on iOS): an album shows
-     * every copy it has.
+     * An album's photos (AL-2) in [order] (oldest or newest first), with the timeline's sections. Albums are not
+     * stacked (as on iOS): an album shows every copy it has.
      */
     fun albumTimeline(
         account: AccountId,
         albumId: Long,
+        order: AlbumPhotosSortOrder = AlbumPhotosSortOrder.NEWEST,
         zone: ZoneId = ZoneId.systemDefault(),
     ): Flow<List<TimelineEntry>> = databases.get(account).albumItemDao().observeTimeline(albumId)
         .distinctUntilChanged()
-        .map { rows -> CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone) }
+        .map { rows -> AlbumSorting.photos(CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone), order) }
 
     /** A file of the index, or one only known from an album (outside the timeline folders). */
     fun item(account: AccountId, fileId: Long): Flow<MediaItem?> {

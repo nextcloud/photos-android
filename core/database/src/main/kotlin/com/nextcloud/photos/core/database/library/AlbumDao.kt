@@ -17,27 +17,32 @@ import kotlinx.coroutines.flow.Flow
 @Dao
 interface AlbumDao {
     /**
-     * The albums, the latest photos first (an album without photos, such as a new one, before all), then by name. The
-     * count is that of the content once it was read (it has queued changes applied), else the server's. The cover is
-     * the server's `last-photo` while it is in the album, else the album's newest photo.
+     * The albums (the screen sorts them, AL-1). The count is that of the content once it was read (it has queued
+     * changes applied), else the server's. The cover (AL-7) is the first of: the one chosen in the covers file, the
+     * server's `nc:cover`, its `last-photo`, the album's newest photo, that is still in the album; before the content
+     * was read, the chosen one or the server's.
      */
     @Query(
         """
-        SELECT a.id, a.name, a.remote_name, a.location,
+        SELECT a.id, a.name, a.remote_name, a.location, a.description, a.last_modified,
             CASE WHEN a.content_fetched_at IS NULL
                 THEN MAX(a.item_count, (SELECT COUNT(*) FROM album_item i WHERE i.album_id = a.id))
                 ELSE (SELECT COUNT(*) FROM album_item i WHERE i.album_id = a.id) END AS item_count,
             a.date_start, a.date_end,
-            COALESCE(c.file_id, a.last_photo) AS cover_file_id,
+            COALESCE(c.file_id, a.chosen_cover, a.server_cover, a.last_photo) AS cover_file_id,
             COALESCE(m.etag, c.etag) AS cover_etag,
             COALESCE(m.blur_hash, c.blur_hash) AS cover_blur_hash,
+            COALESCE(COALESCE(c.file_id, a.chosen_cover, a.server_cover, a.last_photo)
+                IN (a.chosen_cover, a.server_cover), 0) AS cover_chosen,
             (SELECT COUNT(*) FROM outbox o WHERE o.album_id = a.id AND o.state != 'FAILED') AS pending,
             EXISTS(SELECT 1 FROM offline_pin op WHERE op.kind = 'ALBUM' AND op.target_id = a.id) AS offline
         FROM album a
             LEFT JOIN album_item c ON c.album_id = a.id AND c.file_id = COALESCE(
+                (SELECT i.file_id FROM album_item i WHERE i.album_id = a.id AND i.file_id = a.chosen_cover),
+                (SELECT i.file_id FROM album_item i WHERE i.album_id = a.id AND i.file_id = a.server_cover),
                 (SELECT i.file_id FROM album_item i WHERE i.album_id = a.id AND i.file_id = a.last_photo),
                 (SELECT i.file_id FROM album_item i WHERE i.album_id = a.id ORDER BY i.capture_time DESC LIMIT 1))
-            LEFT JOIN media m ON m.file_id = COALESCE(c.file_id, a.last_photo)
+            LEFT JOIN media m ON m.file_id = COALESCE(c.file_id, a.chosen_cover, a.server_cover, a.last_photo)
         WHERE a.deleted = 0
         ORDER BY a.date_end IS NOT NULL, a.date_end DESC, a.name COLLATE NOCASE
         """,
@@ -61,6 +66,13 @@ interface AlbumDao {
 
     @Query("DELETE FROM album WHERE id = :id")
     suspend fun delete(id: Long)
+
+    /** Sets the covers chosen in the shared covers file, by album name (AL-7); albums not in [covers] have none. */
+    @Query("UPDATE album SET chosen_cover = NULL WHERE chosen_cover IS NOT NULL")
+    suspend fun clearChosenCovers()
+
+    @Query("UPDATE album SET chosen_cover = :cover WHERE name = :name")
+    suspend fun setChosenCover(name: String, cover: Long)
 
     /** Other rows of the server's album [remoteName] (listed while this one's create was queued). */
     @Query("DELETE FROM album WHERE remote_name = :remoteName AND id != :keep")

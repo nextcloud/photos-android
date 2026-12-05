@@ -265,6 +265,7 @@ private fun SignedInApp(
                                                         onLogIn = { backStack.add(LoginRoute()) },
                                                         onAddToAlbum = onAddToAlbum,
                                                         drops = albumDrops.takeIf { onAddToAlbum != null },
+                                                        covers = albumCovers,
                                                     )
                                                 },
                                             )

@@ -505,6 +505,16 @@ private fun ViewerTopBarActions(
                             },
                         )
                     }
+                    // Paging through an album: this photo can become its cover (AL-7).
+                    if (viewModel.inAlbum) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.viewer_use_as_cover)) },
+                            onClick = {
+                                menu = false
+                                viewModel.useAsAlbumCover(item.fileId)
+                            },
+                        )
+                    }
                     // Available offline (SPEC §7.19): the original (or the 4096 preview) stays on the device.
                     DropdownMenuItem(
                         text = {

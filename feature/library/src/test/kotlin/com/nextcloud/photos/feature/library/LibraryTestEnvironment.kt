@@ -13,7 +13,9 @@ import com.nextcloud.photos.core.data.accounts.AccountHealth
 import com.nextcloud.photos.core.data.accounts.AccountStorage
 import com.nextcloud.photos.core.data.accounts.NewAccount
 import com.nextcloud.photos.core.data.accounts.OwnCredentials
+import com.nextcloud.photos.core.data.albums.AlbumCoverStore
 import com.nextcloud.photos.core.data.albums.AlbumRepository
+import com.nextcloud.photos.core.data.albums.AlbumSortOrders
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.library.LibraryDatabases
 import com.nextcloud.photos.core.data.library.LibraryRepository
@@ -30,6 +32,8 @@ import com.nextcloud.photos.core.testing.FakeAlbumService
 import com.nextcloud.photos.core.testing.FakeFileOperations
 import com.nextcloud.photos.core.testing.FakeNetworkMonitor
 import com.nextcloud.photos.core.testing.FakePhotoIndexService
+import com.nextcloud.photos.core.testing.FakeSettingsRepository
+import com.nextcloud.photos.core.testing.FakeSharedFileService
 import io.mockk.mockk
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -58,7 +62,11 @@ class LibraryTestEnvironment {
     val sync = LibrarySync(databases, features, credentials, server, health, Clock.systemUTC())
     val albumService = FakeAlbumService()
     val outbox = Outbox(databases, credentials, FakeFileOperations(), albumService, { }, Clock.systemUTC())
-    val albums = AlbumRepository(databases, credentials, albumService, { }, Clock.systemUTC())
+    val sharedFiles = FakeSharedFileService()
+    val covers = AlbumCoverStore(AccountStorage(context), databases, credentials, sharedFiles, Clock.systemUTC())
+    val albums = AlbumRepository(databases, credentials, albumService, { }, Clock.systemUTC(), covers)
+    val settings = FakeSettingsRepository()
+    val orders = AlbumSortOrders(settings, features, mockk(relaxed = true), credentials)
 
     /** File ids whose headers were read; every file is a 42-second MP4. */
     val probed = mutableListOf<Long>()

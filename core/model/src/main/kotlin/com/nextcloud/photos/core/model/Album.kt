@@ -12,10 +12,14 @@ package com.nextcloud.photos.core.model
  * @param id local id; stays the same when the album is renamed, also before the server has it
  * @param name the album's name, which is also its title for own albums
  * @param itemCount photos and videos in it
- * @param cover the photo shown on its card: the server's `nc:last-photo`, null for an empty album
+ * @param cover the photo shown on its card and header (AL-1, AL-7): the one chosen in the app (the shared covers file,
+ *   SPEC §11), else the server's `nc:cover`, else its `nc:last-photo`; null for an empty album
  * @param dateStart earliest modification time of its files (the server's `nc:dateRange`)
  * @param synced false while its creation, rename or other change has not reached the server yet
  * @param availableOffline the user made it available offline (AL-8, SPEC §7.19)
+ * @param description the album's description (AL-3, AL-7; Photos with the extended API only, else empty)
+ * @param lastModified when the album last changed (epoch seconds; Photos with the extended API only)
+ * @param coverChosen the cover was chosen by the user (in this app, on iOS or on the web), not picked by the server
  */
 data class Album(
     val id: Long,
@@ -27,6 +31,9 @@ data class Album(
     val dateEnd: Long? = null,
     val synced: Boolean = true,
     val availableOffline: Boolean = false,
+    val description: String = "",
+    val lastModified: Long? = null,
+    val coverChosen: Boolean = false,
 )
 
 /** The photo on an album's card; [etag] and [blurHash] are known once the photo is in the index or the album. */
@@ -34,3 +41,36 @@ data class AlbumCover(val fileId: Long, val etag: String = "", val blurHash: Str
 
 /** Why an add to an album left out some files (AL-4): only the user's own files can be added. */
 data class AlbumAddResult(val added: Int, val notOwn: Int)
+
+/**
+ * The order of the album list (AL-1, as iOS `AlbumSortOrder`); [key] is the value of the Photos user setting
+ * `albumsSortOrder` the web app shares.
+ */
+enum class AlbumSortOrder(val key: String) {
+    /** Recently changed albums first; needs the album modification times of Photos with the extended API. */
+    RECENT("recent"),
+    NAME("name"),
+
+    /** By the date of their newest photo, newest first. */
+    DATE("date"),
+    ;
+
+    companion object {
+        val DEFAULT = RECENT
+
+        fun fromKey(key: String?): AlbumSortOrder? = entries.firstOrNull { it.key == key }
+    }
+}
+
+/** The order of an album's photos (AL-2, Photos user setting `albumPhotosSortOrder`): oldest first by default. */
+enum class AlbumPhotosSortOrder(val key: String) {
+    OLDEST("oldest"),
+    NEWEST("newest"),
+    ;
+
+    companion object {
+        val DEFAULT = OLDEST
+
+        fun fromKey(key: String?): AlbumPhotosSortOrder? = entries.firstOrNull { it.key == key }
+    }
+}

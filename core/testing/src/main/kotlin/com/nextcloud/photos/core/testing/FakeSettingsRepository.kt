@@ -7,6 +7,8 @@
 package com.nextcloud.photos.core.testing
 
 import com.nextcloud.photos.core.data.settings.SettingsRepository
+import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
+import com.nextcloud.photos.core.model.AlbumSortOrder
 import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.ColorMode
 import com.nextcloud.photos.core.model.LibraryZoomLevel
@@ -37,4 +39,11 @@ class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRep
     override suspend fun setOfflineWifiOnly(enabled: Boolean) = settings.update { it.copy(offlineWifiOnly = enabled) }
 
     override suspend fun setPreviewCacheLimit(bytes: Long) = settings.update { it.copy(previewCacheLimit = bytes) }
+
+    override suspend fun setAlbumsSortOrder(order: AlbumSortOrder) = settings.update {
+        it.copy(albumsSortOrder = order)
+    }
+
+    override suspend fun setAlbumPhotosSortOrder(order: AlbumPhotosSortOrder) =
+        settings.update { it.copy(albumPhotosSortOrder = order) }
 }

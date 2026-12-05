@@ -110,4 +110,5 @@
     <string name="library_album_line">%1$s · %2$s</string>
     <string name="library_album_empty_title">No photos in this album yet</string>
     <string name="library_album_empty_message">Select photos in your library and choose Add to album.</string>
+    <string name="library_use_as_cover">Use as album cover</string>
 </resources>

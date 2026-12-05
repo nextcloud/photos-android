@@ -9,6 +9,7 @@ package com.nextcloud.photos.core.data.albums
 import androidx.room.withTransaction
 import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
 import com.nextcloud.photos.core.data.library.LibraryDatabases
+import com.nextcloud.photos.core.data.outbox.AlbumFields
 import com.nextcloud.photos.core.data.outbox.OutboxOperation
 import com.nextcloud.photos.core.data.outbox.OutboxScheduler
 import com.nextcloud.photos.core.data.outbox.PendingDelete
@@ -47,6 +48,7 @@ class AlbumRepository @Inject constructor(
     private val service: AlbumService,
     private val scheduler: OutboxScheduler,
     private val clock: Clock,
+    private val covers: AlbumCoverStore,
 ) : UploadAlbums {
     private val refreshedAt = ConcurrentHashMap<AccountId, Long>()
 
@@ -68,10 +70,14 @@ class AlbumRepository @Inject constructor(
      */
     suspend fun refresh(account: Account, force: Boolean = true) {
         val last = refreshedAt[account.id]
-        if (!force && last != null && clock.millis() - last < REFRESH_INTERVAL_MS) return
-        val remote = service.albums(credentials.credentials(account))
-        merge(databases.get(account.id), remote)
-        refreshedAt[account.id] = clock.millis()
+        if (force || last == null || clock.millis() - last >= REFRESH_INTERVAL_MS) {
+            val remote = service.albums(credentials.credentials(account))
+            merge(databases.get(account.id), remote)
+            refreshedAt[account.id] = clock.millis()
+        }
+        // The covers chosen on other devices (AL-7, read at most every 5 min); also puts the chosen covers on albums
+        // new here, and sends choices made offline.
+        covers.refresh(account, force)
     }
 
     /** Writes a listing over the albums, keeping queued changes. */
@@ -84,13 +90,18 @@ class AlbumRepository @Inject constructor(
         val creating = local.filter { it.remoteName == null }.map { it.name }.toSet()
         remote.filterNot { it.name !in byRemoteName && it.name in creating }.forEach { album ->
             val existing = byRemoteName[album.name]
+            // Queued changes (rename, location, description, cover) stay until the server has them.
+            val queued = existing?.takeIf { it.id in pending }
             val updated = (existing ?: AlbumEntity(name = album.name, remoteName = album.name)).copy(
-                name = if (existing != null && existing.id in pending) existing.name else album.name,
-                location = album.location.orEmpty(),
+                name = queued?.name ?: album.name,
+                location = queued?.location ?: album.location.orEmpty(),
+                description = queued?.description ?: album.description.orEmpty(),
+                serverCover = if (queued != null) queued.serverCover else album.coverFileId,
                 itemCount = album.itemCount ?: 0,
                 lastPhoto = album.lastPhotoFileId,
                 dateStart = album.dateStart,
                 dateEnd = album.dateEnd,
+                lastModified = album.lastModified,
             )
             if (existing == null) {
                 dao.insert(updated)
@@ -131,15 +142,24 @@ class AlbumRepository @Inject constructor(
         }
     }
 
-    /** Creates an album; it shows at once and is created on the server by the outbox. Returns its id. */
-    suspend fun create(account: AccountId, name: String, location: String = ""): Long {
+    /**
+     * Creates an album (AL-3; a [description] needs Photos with the extended API); it shows at once and is created on
+     * the server by the outbox. Returns its id.
+     */
+    suspend fun create(account: AccountId, name: String, location: String = "", description: String = ""): Long {
         val db = databases.get(account)
         val now = clock.millis()
         val id = db.withTransaction {
             val id = db.albumDao().insert(
-                AlbumEntity(name = name, remoteName = null, location = location, contentFetchedAt = now),
+                AlbumEntity(
+                    name = name,
+                    remoteName = null,
+                    location = location,
+                    description = description,
+                    contentFetchedAt = now,
+                ),
             )
-            queue(db, OutboxOperation.CreateAlbum(id, name, location), now)
+            queue(db, OutboxOperation.CreateAlbum(id, name, location, description), now)
             id
         }
         scheduler.schedule(delayMillis = 0)
@@ -148,13 +168,66 @@ class AlbumRepository @Inject constructor(
 
     suspend fun rename(account: AccountId, albumId: Long, name: String) {
         val db = databases.get(account)
-        db.withTransaction {
-            val album = db.albumDao().get(albumId) ?: return@withTransaction
-            if (album.name == name) return@withTransaction
+        val old = db.withTransaction {
+            val album = db.albumDao().get(albumId) ?: return@withTransaction null
+            if (album.name == name) return@withTransaction null
             db.albumDao().update(album.copy(name = name))
             queue(db, OutboxOperation.RenameAlbum(albumId, name), clock.millis())
-        }
+            album.name
+        } ?: return
+        // A chosen cover follows the album (AL-7).
+        covers.renamed(account, old, name)
         scheduler.schedule(delayMillis = 0)
+    }
+
+    /**
+     * "Edit album" (AL-3): name, location and description (Photos with the extended API); what changed is queued and
+     * shows at once.
+     */
+    suspend fun edit(account: AccountId, albumId: Long, name: String, location: String, description: String?) {
+        rename(account, albumId, name)
+        val db = databases.get(account)
+        val queued = db.withTransaction {
+            val album = db.albumDao().get(albumId) ?: return@withTransaction false
+            val newLocation = location.takeIf { it != album.location }
+            val newDescription = description?.takeIf { it != album.description }
+            if (newLocation == null && newDescription == null) return@withTransaction false
+            db.albumDao().update(
+                album.copy(location = newLocation ?: album.location, description = newDescription ?: album.description),
+            )
+            val before = AlbumFields(album.location, album.description, album.serverCover)
+            queue(
+                db,
+                OutboxOperation.UpdateAlbum(albumId, newLocation, newDescription, before = before),
+                clock.millis(),
+            )
+            true
+        }
+        if (queued) scheduler.schedule(delayMillis = 0)
+    }
+
+    /**
+     * "Use as album cover" (AL-7): [fileId] becomes the album's cover, or with null its own cover again. Kept in the
+     * covers file shared with iOS (SPEC §11) on every server; with [serverCover] (Photos with the extended API) also
+     * set as the album's cover on the server, so the web shows it.
+     */
+    suspend fun setCover(account: Account, albumId: Long, fileId: Long?, serverCover: Boolean) {
+        val db = databases.get(account.id)
+        val album = db.albumDao().get(albumId) ?: return
+        if (serverCover) {
+            db.withTransaction {
+                val current = db.albumDao().get(albumId) ?: return@withTransaction
+                db.albumDao().update(current.copy(serverCover = fileId))
+                val before = AlbumFields(current.location, current.description, current.serverCover)
+                queue(
+                    db,
+                    OutboxOperation.UpdateAlbum(albumId, cover = fileId ?: NO_COVER, before = before),
+                    clock.millis(),
+                )
+            }
+            scheduler.schedule(delayMillis = 0)
+        }
+        covers.choose(account, album.name, fileId)
     }
 
     /** Deletes the album (not its photos). One the server does not have yet is just dropped with its queue. */
@@ -256,11 +329,17 @@ class AlbumRepository @Inject constructor(
         dateEnd = dateEnd,
         synced = remoteName == name && pending == 0,
         availableOffline = offline,
+        description = description,
+        lastModified = lastModified,
+        coverChosen = coverChosen,
     )
 
     companion object {
         const val ORIGIN_USER = "user"
         const val ORIGIN_FILTERS = "filters"
+
+        /** `nc:cover` of an album without a chosen cover. */
+        private const val NO_COVER = -1L
 
         /** The album list is expensive for the server (it counts every album's photos). */
         const val REFRESH_INTERVAL_MS = 10 * 60 * 1000L

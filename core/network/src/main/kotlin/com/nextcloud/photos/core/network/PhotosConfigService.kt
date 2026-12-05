@@ -37,6 +37,10 @@ class PhotosConfigService @Inject constructor(
     suspend fun setUploadFolder(credentials: ClientCredentials, folder: String) =
         setConfig(credentials, UPLOAD_FOLDER, folder)
 
+    /** Writes `albumsSortOrder` or `albumPhotosSortOrder` (AL-1, AL-2), on servers that have them. */
+    suspend fun setAlbumSortOrder(credentials: ClientCredentials, photos: Boolean, value: String) =
+        setConfig(credentials, if (photos) ALBUM_PHOTOS_SORT_ORDER else ALBUMS_SORT_ORDER, value)
+
     private suspend fun setConfig(credentials: ClientCredentials, key: String, value: String) = certificates.retrying {
         withContext(Dispatchers.IO) {
             val client = clients.nextcloudClient(credentials)
@@ -79,6 +83,8 @@ class PhotosConfigService @Inject constructor(
     private companion object {
         const val SOURCE_FOLDERS = "photosSourceFolders"
         const val UPLOAD_FOLDER = "photosLocation"
+        const val ALBUMS_SORT_ORDER = "albumsSortOrder"
+        const val ALBUM_PHOTOS_SORT_ORDER = "albumPhotosSortOrder"
     }
 }
 

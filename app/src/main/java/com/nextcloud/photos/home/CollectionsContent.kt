@@ -17,6 +17,7 @@ import com.nextcloud.photos.feature.albums.AlbumCardActions
 import com.nextcloud.photos.feature.albums.AlbumCovers
 import com.nextcloud.photos.feature.albums.AlbumDialog
 import com.nextcloud.photos.feature.albums.AlbumDialogHost
+import com.nextcloud.photos.feature.albums.AlbumHeader
 import com.nextcloud.photos.feature.albums.AlbumMenu
 import com.nextcloud.photos.feature.albums.AlbumsViewModel
 import com.nextcloud.photos.feature.library.LibraryRoute
@@ -24,7 +25,7 @@ import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import com.nextcloud.photos.feature.upload.UploadDropTarget
 import com.nextcloud.photos.feature.upload.UploadViewModel
 
-/** The Collections list with the account's albums (AL-1, AL-3): new album, rename and delete from a card. */
+/** The Collections list with the account's albums (AL-1, AL-3): sorted, new album, edit and delete from a card. */
 @Composable
 fun CollectionsList(
     onOpen: (OpenCollection) -> Unit,
@@ -45,9 +46,10 @@ fun CollectionsList(
         covers = covers,
         albumActions = AlbumCardActions(
             onNew = { dialog = AlbumDialog.Create },
-            onRename = { dialog = AlbumDialog.Rename(it) },
+            onEdit = { dialog = AlbumDialog.Edit(it) },
             onDelete = { dialog = AlbumDialog.Delete(it) },
             onRetry = { viewModel.refresh() },
+            onSort = viewModel::setSortOrder,
         ),
     )
     AlbumDialogHost(
@@ -72,6 +74,7 @@ fun CollectionDetail(
     onLogIn: () -> Unit,
     onAddToAlbum: ((List<Long>) -> Unit)?,
     drops: AlbumDrops? = null,
+    covers: AlbumCovers = AlbumCovers.None,
 ) {
     when (open) {
         is OpenCollection.Filter -> LibraryRoute(
@@ -84,6 +87,7 @@ fun CollectionDetail(
         )
 
         is OpenCollection.Album -> {
+            val albums: AlbumsViewModel = hiltViewModel()
             val album = @Composable {
                 LibraryRoute(
                     images = images,
@@ -93,6 +97,8 @@ fun CollectionDetail(
                     album = open.id,
                     albumActions = { AlbumMenu(open.id, onDeleted = onBack) },
                     onAddToAlbum = onAddToAlbum,
+                    albumHeader = { AlbumHeader(it, covers) },
+                    onUseAsCover = albums::setCover,
                 )
             }
             if (drops == null) {

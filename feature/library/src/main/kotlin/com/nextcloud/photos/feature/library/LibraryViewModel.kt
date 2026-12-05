@@ -11,6 +11,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.albums.AlbumRepository
+import com.nextcloud.photos.core.data.albums.AlbumSortOrders
 import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.library.LibrarySync
@@ -27,6 +28,7 @@ import com.nextcloud.photos.core.domain.zoom.LibrarySummary
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.Album
+import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkFailure
@@ -149,6 +151,7 @@ sealed interface LibraryBanner {
 data class DeletedNotice(val count: Int, val pending: PendingDelete, val fromAlbum: Boolean = false)
 
 /** The Library tab: timeline with filters (TL-1), sections (TL-2) and pull to refresh with sync status (TL-5). */
+@Suppress("LongParameterList") // the Library, the collections and albums share this screen
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     accounts: AccountRepository,
@@ -160,6 +163,7 @@ class LibraryViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val savedState: SavedStateHandle,
     network: NetworkMonitor,
+    orders: AlbumSortOrders,
 ) : ViewModel() {
 
     private val online = network.online
@@ -184,6 +188,11 @@ class LibraryViewModel @Inject constructor(
     private val chosenZoom = MutableStateFlow<LibraryZoomLevel?>(null)
     private val zoom = combine(storedZoom, chosenZoom) { stored, chosen -> chosen ?: stored }.distinctUntilChanged()
 
+    /** An album's photos are oldest first unless the user chose otherwise (AL-2, `albumPhotosSortOrder`). */
+    private val photoOrder = account.flatMapLatest { account ->
+        if (account == null) flowOf(AlbumPhotosSortOrder.DEFAULT) else orders.photos(account.id)
+    }
+
     private val items = combine(account, filter, columns, stackSimilar, albumId) {
             account,
             filter,
@@ -192,7 +201,7 @@ class LibraryViewModel @Inject constructor(
             album,
         ->
         Query(account, filter, groupingFor(columns), stack, album)
-    }
+    }.combine(photoOrder) { query, order -> query.copy(photoOrder = order) }
         // Most column changes keep the grouping (days or months): the timeline stays as it is.
         .distinctUntilChanged()
         .flatMapLatest { query ->
@@ -201,7 +210,7 @@ class LibraryViewModel @Inject constructor(
                 flowOf(null)
             } else {
                 val entries = if (query.album != null) {
-                    library.albumTimeline(account.id, query.album)
+                    library.albumTimeline(account.id, query.album, query.photoOrder)
                 } else {
                     library.timeline(account.id, query.filter, query.stack)
                 }
@@ -386,6 +395,7 @@ class LibraryViewModel @Inject constructor(
         val grouping: Grouping,
         val stack: Boolean,
         val album: Long?,
+        val photoOrder: AlbumPhotosSortOrder = AlbumPhotosSortOrder.DEFAULT,
     )
 
     private companion object {

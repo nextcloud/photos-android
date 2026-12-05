@@ -310,6 +310,13 @@ private fun PhotoMenu(
                     onClick = { onTargets(remove) },
                 )
             }
+            // In an album, one photo can become its cover (AL-7).
+            selection.onUseAsCover?.takeIf { targets.size == 1 }?.let { useAsCover ->
+                DropdownMenuItem(text = { Text(stringResource(R.string.library_use_as_cover)) }, onClick = {
+                    onDismiss()
+                    useAsCover(id)
+                })
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.library_delete)) },
                 onClick = { onTargets(requestDelete) },

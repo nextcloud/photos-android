@@ -22,6 +22,10 @@ data class AppSettings(
     val offlineWifiOnly: Boolean = true,
     /** The preview cache's size limit in bytes (SPEC §5.4, Settings › Storage). */
     val previewCacheLimit: Long = DEFAULT_PREVIEW_CACHE_LIMIT,
+    /** The album list's order (AL-1), on the device; servers with the setting keep it there (`albumsSortOrder`). */
+    val albumsSortOrder: AlbumSortOrder = AlbumSortOrder.DEFAULT,
+    /** The order of an album's photos (AL-2), as [albumsSortOrder] (`albumPhotosSortOrder`). */
+    val albumPhotosSortOrder: AlbumPhotosSortOrder = AlbumPhotosSortOrder.DEFAULT,
 ) {
     companion object {
         /** Decimal, as Android shows sizes ("2 GB"). */

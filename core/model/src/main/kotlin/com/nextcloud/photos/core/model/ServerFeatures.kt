@@ -28,6 +28,12 @@ data class ServerFeatures(
     val systemTags: Boolean = false,
     /** Companion API: day counts for the timeline scrubber. */
     val timelineDays: Boolean = false,
+    /** Albums have a cover the owner chooses (`nc:cover`, Photos with the extended API). */
+    val albumCover: Boolean = false,
+    /** Albums have a description (`nc:description`, Photos with the extended API). */
+    val albumDescription: Boolean = false,
+    /** Albums report when they changed (`d:getlastmodified`, Photos with the extended API): "Recently changed". */
+    val albumLastModified: Boolean = false,
     /** Unified search knows Photos albums. */
     val unifiedSearchPhotos: Boolean = false,
     /** Task processing types (text2text, OCR, image analysis). */
@@ -57,6 +63,13 @@ data class PhotosConfig(
     val recognizeEnabled: Boolean = false,
     val mapsEnabled: Boolean = false,
     val systemTagsEnabled: Boolean = false,
+    /**
+     * The user's album list order (`albumsSortOrder`: recent, name, date) as the web app has it; null when the
+     * server does not have the setting (then it is kept on the device only).
+     */
+    val albumsSortOrder: String? = null,
+    /** The order of an album's photos (`albumPhotosSortOrder`: oldest, newest); null as [albumsSortOrder]. */
+    val albumPhotosSortOrder: String? = null,
 ) {
     companion object {
         const val DEFAULT_FOLDER = "/Photos"

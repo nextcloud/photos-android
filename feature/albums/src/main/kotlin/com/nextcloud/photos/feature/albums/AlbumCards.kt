@@ -26,13 +26,16 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.filled.OfflinePin
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -60,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import com.nextcloud.photos.core.designsystem.StateAction
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumCover
+import com.nextcloud.photos.core.model.AlbumSortOrder
 
 /** Draws an album's cover photo; the app provides it (Coil with the account's previews, SPEC §5.4). */
 fun interface AlbumCovers {
@@ -76,17 +80,20 @@ fun interface AlbumCovers {
 data class AlbumCardActions(
     val onOpen: (Album) -> Unit = {},
     val onNew: () -> Unit = {},
-    val onRename: (Album) -> Unit = {},
+    /** "Edit album": name, location, description (AL-3). */
+    val onEdit: (Album) -> Unit = {},
     val onDelete: (Album) -> Unit = {},
     val onRetry: () -> Unit = {},
+    /** The list's order (AL-1). */
+    val onSort: (AlbumSortOrder) -> Unit = {},
 )
 
 /** Horizontal padding of the grid the albums are in; full-width rows reach past it. */
 val AlbumGridPadding = 12.dp
 
 /**
- * The albums in a lazy grid (SPEC §7.5 AL-1, §6.1 Collections): a header with "New album", then a card per album, or
- * a hint when there is none. Hidden when the server has no Photos albums.
+ * The albums in a lazy grid (SPEC §7.5 AL-1, §6.1 Collections): a header with the order and "New album", then a card
+ * per album in that order, or a hint when there is none. Hidden when the server has no Photos albums.
  */
 fun LazyGridScope.albumsSection(
     state: AlbumsUiState,
@@ -96,7 +103,7 @@ fun LazyGridScope.albumsSection(
 ) {
     if (!state.available) return
     item(key = "albums-header", span = { GridItemSpan(maxLineSpan) }) {
-        AlbumsHeader(onNew = actions.onNew)
+        AlbumsHeader(state.sortOrder, state.sortChoices, onSort = actions.onSort, onNew = actions.onNew)
     }
     val failure = state.failure
     if (failure != null && state.albums.isEmpty()) {
@@ -126,7 +133,12 @@ fun Modifier.fullWidthRow(padding: Dp = AlbumGridPadding): Modifier = layout { m
 }
 
 @Composable
-private fun AlbumsHeader(onNew: () -> Unit) {
+private fun AlbumsHeader(
+    order: AlbumSortOrder,
+    choices: List<AlbumSortOrder>,
+    onSort: (AlbumSortOrder) -> Unit,
+    onNew: () -> Unit,
+) {
     Row(
         Modifier.fullWidthRow().padding(start = 16.dp, end = 8.dp, top = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -136,11 +148,53 @@ private fun AlbumsHeader(onNew: () -> Unit) {
             style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
+        AlbumSortMenu(order, choices, onSort)
         TextButton(onClick = onNew) {
             Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
             Text(stringResource(R.string.albums_new))
         }
     }
+}
+
+/** "Sort by": Recently changed, Name, Date of photos (AL-1), the current one checked. */
+@Composable
+fun AlbumSortMenu(order: AlbumSortOrder, choices: List<AlbumSortOrder>, onSort: (AlbumSortOrder) -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = stringResource(R.string.albums_sort))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            AlbumSortItems(order, choices) {
+                open = false
+                onSort(it)
+            }
+        }
+    }
+}
+
+/** The items of [AlbumSortMenu]. */
+@Composable
+fun AlbumSortItems(order: AlbumSortOrder, choices: List<AlbumSortOrder>, onSort: (AlbumSortOrder) -> Unit) {
+    Text(
+        stringResource(R.string.albums_sort),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+    )
+    choices.forEach { choice ->
+        DropdownMenuItem(
+            text = { Text(stringResource(choice.label())) },
+            leadingIcon = { RadioButton(selected = choice == order, onClick = null) },
+            onClick = { onSort(choice) },
+        )
+    }
+}
+
+private fun AlbumSortOrder.label() = when (this) {
+    AlbumSortOrder.RECENT -> R.string.albums_sort_recent
+    AlbumSortOrder.NAME -> R.string.albums_sort_name
+    AlbumSortOrder.DATE -> R.string.albums_sort_date
 }
 
 @Composable
@@ -151,7 +205,7 @@ private fun AlbumsHint(text: String, action: StateAction?) {
     }
 }
 
-/** A cover with the album's name, count and dates; long press (or TalkBack's actions) to rename or delete. */
+/** A cover with the album's name, count and dates; long press (or TalkBack's actions) to edit or delete. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AlbumCard(
@@ -162,7 +216,7 @@ fun AlbumCard(
     selected: Boolean = false,
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
-    val renameLabel = stringResource(R.string.albums_rename)
+    val editLabel = stringResource(R.string.albums_edit)
     val deleteLabel = stringResource(R.string.albums_delete)
     val subtitle = albumSubtitle(album)
     Box(modifier) {
@@ -174,7 +228,7 @@ fun AlbumCard(
                 .semantics {
                     this.selected = selected
                     customActions = listOf(
-                        CustomAccessibilityAction(renameLabel) { actions.onRename(album).let { true } },
+                        CustomAccessibilityAction(editLabel) { actions.onEdit(album).let { true } },
                         CustomAccessibilityAction(deleteLabel) { actions.onDelete(album).let { true } },
                     )
                 }
@@ -198,9 +252,9 @@ fun AlbumCard(
             )
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text(renameLabel) }, onClick = {
+            DropdownMenuItem(text = { Text(editLabel) }, onClick = {
                 menu = false
-                actions.onRename(album)
+                actions.onEdit(album)
             })
             DropdownMenuItem(text = { Text(deleteLabel) }, onClick = {
                 menu = false

@@ -35,6 +35,14 @@ data class AlbumEntity(
     val deleted: Boolean = false,
     /** When its content was last read from the server (epoch millis); null: [AlbumItemEntity] rows may be partial. */
     @ColumnInfo(name = "content_fetched_at") val contentFetchedAt: Long? = null,
+    /** `nc:description` (AL-3; Photos with the extended API). */
+    @ColumnInfo(defaultValue = "") val description: String = "",
+    /** `nc:cover`, the cover the owner chose on the server (AL-7; Photos with the extended API). */
+    @ColumnInfo(name = "server_cover") val serverCover: Long? = null,
+    /** The cover chosen in the shared covers file `/.nextcloud-photos/album-covers.json` (AL-7, SPEC §11). */
+    @ColumnInfo(name = "chosen_cover") val chosenCover: Long? = null,
+    /** `d:getlastmodified` in epoch seconds (Photos with the extended API), for "Recently changed" (AL-1). */
+    @ColumnInfo(name = "last_modified") val lastModified: Long? = null,
 )
 
 /**
@@ -101,4 +109,8 @@ data class AlbumRow(
     val pending: Int,
     /** Made available offline (AL-8, SPEC §7.19). */
     val offline: Boolean = false,
+    val description: String = "",
+    @ColumnInfo(name = "last_modified") val lastModified: Long? = null,
+    /** The cover is one the user chose (covers file or `nc:cover`), not the server's pick. */
+    @ColumnInfo(name = "cover_chosen") val coverChosen: Boolean = false,
 )

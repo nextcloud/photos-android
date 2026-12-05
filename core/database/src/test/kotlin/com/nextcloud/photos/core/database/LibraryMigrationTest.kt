@@ -133,6 +133,40 @@ class LibraryMigrationTest {
         }
     }
 
+    /** 5 → 6 adds an album's description, covers and change time (AL-3, AL-7, AL-1): albums stay, without them. */
+    @Test
+    fun version5To6KeepsAlbumsAndAddsDescriptionAndCovers() = runTest {
+        helper.createDatabase(NAME, 5).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO album (id, name, remote_name, location, item_count, last_photo, date_start, date_end,
+                    deleted, content_fetched_at)
+                VALUES (3, 'Lisbon', 'Lisbon', 'Portugal', 2, 11, 100, 200, 0, NULL)
+                """.trimIndent(),
+            )
+        }
+        helper.runMigrationsAndValidate(NAME, 6, true).close()
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val database = Room.databaseBuilder(context, LibraryDatabase::class.java, NAME).build()
+        try {
+            val album = database.albumDao().get(3)!!
+            assertEquals("", album.description)
+            assertNull(album.chosenCover)
+            assertNull(album.serverCover)
+            assertNull(album.lastModified)
+            val row = database.albumDao().observeAlbums().first().single()
+            assertEquals(11L, row.coverFileId)
+            assertEquals(false, row.coverChosen)
+            database.albumDao().setChosenCover("Lisbon", 12)
+            val chosen = database.albumDao().observeAlbums().first().single()
+            assertEquals(12L, chosen.coverFileId)
+            assertEquals(true, chosen.coverChosen)
+        } finally {
+            database.close()
+        }
+    }
+
     private companion object {
         const val NAME = "migration-test.db"
         const val OFFSET = 9 * 3600

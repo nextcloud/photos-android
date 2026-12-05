@@ -19,7 +19,7 @@
     <string name="albums_subtitle">%1$s · %2$s</string>
     <string name="albums_not_synced">Waiting to sync</string>
     <string name="albums_menu">Album options</string>
-    <string name="albums_rename">Rename</string>
+    <string name="albums_edit">Edit album</string>
     <string name="albums_delete">Delete album</string>
     <string name="albums_make_offline">Make available offline</string>
     <string name="albums_remove_offline">Remove from offline</string>
@@ -29,7 +29,21 @@
     <string name="albums_create">Create</string>
     <string name="albums_save">Save</string>
     <string name="albums_cancel">Cancel</string>
-    <string name="albums_rename_title">Rename album</string>
+    <string name="albums_edit_title">Edit album</string>
+    <string name="albums_description">Description (optional)</string>
+    <string name="albums_sort">Sort by</string>
+    <string name="albums_sort_recent">Recently changed</string>
+    <string name="albums_sort_name">Name</string>
+    <string name="albums_sort_date">Date of photos</string>
+    <string name="albums_photo_order">Photo order</string>
+    <string name="albums_oldest_first">Oldest first</string>
+    <string name="albums_newest_first">Newest first</string>
+    <string name="albums_use_as_cover">Use as album cover</string>
+    <string name="albums_reset_cover">Use automatic cover</string>
+    <!-- The album's header: "Shared with Anna, Family" -->
+    <string name="albums_shared_with">Shared with %s</string>
+    <string name="albums_public_link">Public link</string>
+    <string name="albums_cover">Album cover</string>
     <string name="albums_name_exists">An album with this name exists already</string>
     <string name="albums_name_invalid">Names can\'t contain / or \\</string>
     <string name="albums_delete_title">Delete \"%s\"?</string>

@@ -46,6 +46,8 @@ object InitialStateParser {
             recognizeEnabled = state["recognize"].boolean() ?: defaults.recognizeEnabled,
             mapsEnabled = state["maps"].boolean() ?: defaults.mapsEnabled,
             systemTagsEnabled = state["systemtags"].boolean() ?: defaults.systemTagsEnabled,
+            albumsSortOrder = state["albumsSortOrder"].string(),
+            albumPhotosSortOrder = state["albumPhotosSortOrder"].string(),
         )
     }
 

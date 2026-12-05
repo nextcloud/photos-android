@@ -6,9 +6,9 @@
 # combined on the branch integration/photos-android for JitPack until they are merged (issue #12)
 androidCommon = "d31a3ab7d9468adca5a8cbe9bf4ab3fee4448edd"
 # android-library PRs #2227 (Login Flow v2), #2228 (photos SEARCH), #2229 (file operations on NextcloudClient),
-# #2230 (albums), #2231 (upload), combined on the branch integration/photos-android for JitPack until they are merged
-# (issue #12)
-androidLibrary = "c9206e4c8c5e4f20d202adeb948eb9db193a26eb"
+# #2230 (albums), #2231 (upload), #2232 (album sharing), #2233 (shared file read/write with ETag), combined on the
+# branch integration/photos-android for JitPack until they are merged (issue #12)
+androidLibrary = "72745930a0896d1970771a4f5284d6f040c35166"
 singleSignOn = "1.3.5"
 
 # Build

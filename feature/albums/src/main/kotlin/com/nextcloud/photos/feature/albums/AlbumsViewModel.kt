@@ -10,11 +10,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.albums.AlbumRepository
+import com.nextcloud.photos.core.data.albums.AlbumSortOrders
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.offline.OfflineStore
+import com.nextcloud.photos.core.domain.albums.AlbumSorting
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumAddResult
+import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
+import com.nextcloud.photos.core.model.AlbumSortOrder
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -44,6 +48,14 @@ data class AlbumsUiState(
     val failure: NetworkFailure? = null,
     /** "3 items added to Lisbon", once (AL-4). */
     val added: AddedNotice? = null,
+    /** The list's order (AL-1); [albums] are in it. */
+    val sortOrder: AlbumSortOrder = AlbumSortOrder.DATE,
+    /** The orders offered ("Recently changed" only where the server reports album changes). */
+    val sortChoices: List<AlbumSortOrder> = AlbumSorting.choices(hasLastModified = false),
+    /** Albums have descriptions on this server (Photos with the extended API, AL-7). */
+    val descriptions: Boolean = false,
+    /** The order of an album's photos (AL-2). */
+    val photoOrder: AlbumPhotosSortOrder = AlbumPhotosSortOrder.DEFAULT,
 )
 
 /** What an add to an album did, for a message. */
@@ -62,21 +74,45 @@ class AlbumsViewModel @Inject constructor(
     features: ServerFeaturesRepository,
     private val repository: AlbumRepository,
     private val offline: OfflineStore,
+    private val orders: AlbumSortOrders,
 ) : ViewModel() {
     private val account = accounts.currentAccount
     private val ui = MutableStateFlow(AlbumsUiState())
 
-    private val available = account.flatMapLatest { account ->
-        if (account == null) flowOf(false) else features.observe(account.id).map { it?.photosDav == true }
+    private val serverFeatures = account.flatMapLatest { account ->
+        if (account == null) flowOf(null) else features.observe(account.id)
     }.distinctUntilChanged()
+
+    private val available = serverFeatures.map { it?.photosDav == true }.distinctUntilChanged()
 
     private val albums = account.flatMapLatest { account ->
         if (account == null) flowOf(null) else repository.albums(account.id)
     }
 
-    val state: StateFlow<AlbumsUiState> = combine(ui, available, albums) { ui, available, albums ->
-        ui.copy(available = available, albums = albums.orEmpty(), loaded = albums != null)
+    private val order = account.flatMapLatest { account ->
+        if (account == null) flowOf(AlbumSortOrder.DEFAULT) else orders.albums(account.id)
+    }
+
+    private val photoOrder = account.flatMapLatest { account ->
+        if (account == null) flowOf(AlbumPhotosSortOrder.DEFAULT) else orders.photos(account.id)
+    }
+
+    val state: StateFlow<AlbumsUiState> = combine(ui, serverFeatures, albums, order) { ui, features, albums, order ->
+        val lastModified = features?.albumLastModified == true
+        ui.copy(
+            available = features?.photosDav == true,
+            albums = albums?.let { AlbumSorting.sorted(it, order, lastModified) }.orEmpty(),
+            loaded = albums != null,
+            sortOrder = AlbumSorting.effective(order, lastModified),
+            sortChoices = AlbumSorting.choices(lastModified),
+            descriptions = features?.albumDescription == true,
+        )
+    }.combine(photoOrder) { state, photoOrder ->
+        state.copy(photoOrder = photoOrder)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), AlbumsUiState())
+
+    /** The server keeps a chosen cover too (Photos with the extended API, AL-7), so the web shows it. */
+    private suspend fun serverCovers(): Boolean = serverFeatures.first()?.albumCover == true
 
     init {
         viewModelScope.launch { available.collect { if (it) refresh(force = false) } }
@@ -106,15 +142,43 @@ class AlbumsViewModel @Inject constructor(
         state.value.albums.filter { it.id != albumId }.map { it.name },
     )
 
-    fun create(name: String, location: String = "", then: (Long) -> Unit = {}) {
+    fun create(name: String, location: String = "", description: String = "", then: (Long) -> Unit = {}) {
         viewModelScope.launch {
             val current = account.first() ?: return@launch
-            then(repository.create(current.id, name.trim(), location.trim()))
+            then(repository.create(current.id, name.trim(), location.trim(), description.trim()))
         }
     }
 
-    fun rename(albumId: Long, name: String) {
-        viewModelScope.launch { account.first()?.let { repository.rename(it.id, albumId, name.trim()) } }
+    /** "Edit album" (AL-3): the description only where the server keeps it. */
+    fun edit(albumId: Long, input: AlbumFieldsInput) {
+        viewModelScope.launch {
+            val current = account.first() ?: return@launch
+            repository.edit(
+                current.id,
+                albumId,
+                input.name.trim(),
+                input.location.trim(),
+                input.description.trim().takeIf { input.withDescription },
+            )
+        }
+    }
+
+    /** The album list's order (AL-1); remembered, and on servers with the setting shared with the web app. */
+    fun setSortOrder(order: AlbumSortOrder) {
+        viewModelScope.launch { account.first()?.let { orders.setAlbums(it, order) } }
+    }
+
+    /** The order of an album's photos (AL-2); remembered, and shared with the web app where the server keeps it. */
+    fun setPhotoOrder(order: AlbumPhotosSortOrder) {
+        viewModelScope.launch { account.first()?.let { orders.setPhotos(it, order) } }
+    }
+
+    /** "Use as album cover" (AL-7), or with null the album's own cover again. */
+    fun setCover(albumId: Long, fileId: Long?) {
+        viewModelScope.launch {
+            val current = account.first() ?: return@launch
+            repository.setCover(current, albumId, fileId, serverCover = serverCovers())
+        }
     }
 
     fun delete(albumId: Long) {
