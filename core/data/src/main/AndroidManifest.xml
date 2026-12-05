@@ -8,8 +8,20 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- The offline banner (SPEC §6.3) -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Manual uploads run as a foreground service with a progress notification (SPEC §7.17) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <application>
+    <application xmlns:tools="http://schemas.android.com/tools">
+        <!-- WorkManager's foreground service runs the uploads -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+        <receiver
+            android:name="com.nextcloud.photos.core.data.upload.UploadCancelReceiver"
+            android:exported="false" />
         <!-- Originals for drag and drop to other apps (SPEC §6.6), downloaded when opened -->
         <provider
             android:name="com.nextcloud.photos.core.data.media.OriginalsProvider"

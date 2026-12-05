@@ -1,0 +1,184 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.upload
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.core.model.UploadSummary
+
+/**
+ * The upload entry points for a top bar (SPEC §7.17): the transfers indicator while uploads run or some failed, and the
+ * Upload menu (photo picker, or the system file picker for files the picker does not show).
+ */
+@Composable
+fun UploadActions(onOpenUploads: () -> Unit, viewModel: UploadViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val resolver = context.contentResolver
+    val open: (List<Uri>) -> Unit = { uris ->
+        viewModel.open(uris.map(Uri::toString), uris.map { resolver.getType(it) }, copy = false)
+    }
+    val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(), open)
+    val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), open)
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    UploadEvents(viewModel)
+
+    TransfersIndicator(state.summary, onClick = onOpenUploads)
+    UploadMenuButton(
+        onPhotos = {
+            pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+        },
+        onFiles = { pickFiles.launch(arrayOf(IMAGES, VIDEOS)) },
+    )
+    state.sheet?.let { sheet ->
+        UploadSheet(
+            sheet,
+            sheetActions(viewModel) {
+                // The progress notification needs the permission on Android 13+ (asked once, when it is first used).
+                if (needsNotificationPermission(
+                        context,
+                    )
+                ) {
+                    askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            },
+        )
+    }
+}
+
+/** The sheet's callbacks on [viewModel]; [beforeUpload] runs when the user taps Upload. */
+fun sheetActions(viewModel: UploadViewModel, beforeUpload: () -> Unit = {}) = UploadSheetActions(
+    onAccount = viewModel::chooseAccount,
+    onChangeFolder = viewModel::openBrowser,
+    onBrowse = viewModel::browse,
+    onBrowseUp = viewModel::browseUp,
+    onUseFolder = viewModel::useBrowsed,
+    onCloseBrowser = viewModel::closeBrowser,
+    onUpload = {
+        beforeUpload()
+        viewModel.confirm()
+    },
+    onDismiss = viewModel::dismiss,
+)
+
+/** Shows what the queue did with the files as a toast (the sheet is gone by then). */
+@Composable
+fun UploadEvents(viewModel: UploadViewModel, onEvent: (UploadEvent) -> Unit = {}) {
+    val context = LocalContext.current
+    val resources = LocalResources.current
+    LaunchedEffect(viewModel) {
+        viewModel.event.collect { event ->
+            val text = when (event) {
+                is UploadEvent.Queued -> resources.getQuantityString(R.plurals.upload_queued, event.count, event.count)
+                UploadEvent.NothingReadable -> resources.getString(R.string.upload_nothing_readable)
+                UploadEvent.NoAccount -> resources.getString(R.string.share_no_account)
+            }
+            Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+            onEvent(event)
+        }
+    }
+}
+
+@Composable
+fun UploadMenuButton(onPhotos: () -> Unit, onFiles: () -> Unit, modifier: Modifier = Modifier) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Box(modifier) {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Outlined.Upload, contentDescription = stringResource(R.string.upload))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.upload_from_photos)) },
+                leadingIcon = { Icon(Icons.Outlined.PhotoLibrary, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onPhotos()
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.upload_from_files)) },
+                leadingIcon = { Icon(Icons.Outlined.FolderOpen, contentDescription = null) },
+                onClick = {
+                    open = false
+                    onFiles()
+                },
+            )
+        }
+    }
+}
+
+/** Shown only while uploads run (with their progress) or when some failed (as iOS TransfersIndicatorState). */
+@Composable
+fun TransfersIndicator(summary: UploadSummary, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    if (!summary.visible) return
+    val description = stringResource(R.string.uploads_indicator, summary.active, summary.failed)
+    IconButton(onClick = onClick, modifier = modifier.semantics { contentDescription = description }) {
+        Box(contentAlignment = Alignment.Center) {
+            if (summary.active > 0) {
+                val progress = summary.progress
+                if (progress != null) {
+                    CircularProgressIndicator(progress = { progress }, modifier = Modifier.size(INDICATOR.dp))
+                } else {
+                    CircularProgressIndicator(Modifier.size(INDICATOR.dp))
+                }
+                Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(ICON.dp))
+            } else {
+                Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+            }
+        }
+    }
+}
+
+private fun needsNotificationPermission(context: Context): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+        PackageManager.PERMISSION_GRANTED
+
+private const val IMAGES = "image/*"
+private const val VIDEOS = "video/*"
+private const val INDICATOR = 28
+private const val ICON = 16

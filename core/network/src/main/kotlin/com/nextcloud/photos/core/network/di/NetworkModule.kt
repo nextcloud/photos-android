@@ -10,6 +10,8 @@ import com.nextcloud.photos.core.network.FileOperations
 import com.nextcloud.photos.core.network.LibraryFileOperations
 import com.nextcloud.photos.core.network.index.LibraryPhotoIndexService
 import com.nextcloud.photos.core.network.index.PhotoIndexService
+import com.nextcloud.photos.core.network.upload.LibraryUploadService
+import com.nextcloud.photos.core.network.upload.UploadService
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -23,4 +25,7 @@ abstract class NetworkModule {
 
     @Binds
     abstract fun fileOperations(impl: LibraryFileOperations): FileOperations
+
+    @Binds
+    abstract fun uploadService(impl: LibraryUploadService): UploadService
 }
