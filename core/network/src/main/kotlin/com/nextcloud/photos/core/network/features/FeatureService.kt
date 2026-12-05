@@ -11,6 +11,7 @@ import com.nextcloud.common.NextcloudClient
 import com.nextcloud.common.OkHttpMethodBase
 import com.nextcloud.operations.GetMethod
 import com.nextcloud.photos.core.logging.PhotosLog
+import com.nextcloud.photos.core.model.FilenameRules
 import com.nextcloud.photos.core.model.PhotosConfig
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.network.CertificateTrust
@@ -31,6 +32,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.net.HttpURLConnection
@@ -83,6 +85,13 @@ class FeatureService @Inject constructor(
                 configSource = configSource,
                 photos = config,
                 capabilitiesEtag = capability.etag?.takeIf { it.isNotBlank() },
+                filenameRules = FilenameRules(
+                    forbiddenCharacters = FeatureParsers.stringList(capability.forbiddenFilenameCharactersJson),
+                    forbiddenExtensions = FeatureParsers.stringList(capability.forbiddenFilenameExtensionJson),
+                    forbiddenNames = FeatureParsers.stringList(capability.forbiddenFilenamesJson),
+                    forbiddenBaseNames = FeatureParsers.stringList(capability.forbiddenFilenameBaseNamesJson),
+                    windowsCompatible = capability.isWCFEnabled.isTrue,
+                ),
             )
         }
     }
@@ -166,6 +175,12 @@ object FeatureParsers {
     /** The companion config API (iOS SERVER-COMPANION §S1) has the same keys as the initial state. */
     fun configFromApi(data: JsonObject): PhotosConfig? =
         data.takeIf { it.isNotEmpty() }?.let { InitialStateParser.toConfig(it) }
+
+    /** A JSON array of strings as android-library keeps the `files.forbidden_filename*` capabilities; else empty. */
+    fun stringList(json: String?): List<String> = runCatching {
+        if (json.isNullOrBlank()) return emptyList()
+        (this.json.parseToJsonElement(json) as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
+    }.getOrDefault(emptyList())
 
     private const val OCS_OK_V1 = 100
     private const val OCS_OK_V2 = 200

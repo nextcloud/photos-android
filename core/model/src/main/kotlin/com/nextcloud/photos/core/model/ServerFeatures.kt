@@ -37,6 +37,8 @@ data class ServerFeatures(
     val photos: PhotosConfig = PhotosConfig(),
     /** ETag of the capabilities response, to notice changes. */
     val capabilitiesEtag: String? = null,
+    /** Names the server forbids, for Files-compatible backup paths (SPEC §7.18.2). */
+    val filenameRules: FilenameRules = FilenameRules(),
 ) {
     val version: ServerVersion? get() = ServerVersion.parse(serverVersion)
 
