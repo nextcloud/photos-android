@@ -76,6 +76,9 @@ import com.nextcloud.photos.images.rememberTileImageLoader
 import com.nextcloud.photos.images.rememberViewerImage
 import com.nextcloud.photos.navigation.AboutRoute
 import com.nextcloud.photos.navigation.AccountsRoute
+import com.nextcloud.photos.navigation.BackupFolderRoute
+import com.nextcloud.photos.navigation.BackupSettingsRoute
+import com.nextcloud.photos.navigation.BackupSetupRoute
 import com.nextcloud.photos.navigation.FullScreenOverlaySceneStrategy
 import com.nextcloud.photos.navigation.HomeRoute
 import com.nextcloud.photos.navigation.LicensesRoute
@@ -90,6 +93,9 @@ import com.nextcloud.photos.navigation.ViewerRoute
 import com.nextcloud.photos.navigation.coveredByOverlayDecorator
 import com.nextcloud.photos.navigation.openDetail
 import kotlinx.coroutines.launch
+import com.nextcloud.photos.feature.backup.BackupFolderRoute as BackupFolderScreenRoute
+import com.nextcloud.photos.feature.backup.BackupSettingsRoute as BackupSettingsScreenRoute
+import com.nextcloud.photos.feature.backup.BackupSetupRoute as BackupSetupScreenRoute
 import com.nextcloud.photos.feature.login.LoginRoute as LoginScreen
 import com.nextcloud.photos.feature.settings.AboutRoute as AboutScreenRoute
 import com.nextcloud.photos.feature.settings.AccountsRoute as AccountsScreenRoute
@@ -113,6 +119,7 @@ fun PhotosApp(
     viewModel: AppViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val backupOffer by viewModel.backupOffer.collectAsStateWithLifecycle()
     val wipedAccount by viewModel.wipedAccount.collectAsStateWithLifecycle()
     wipedAccount?.let { label ->
         AlertDialog(
@@ -139,6 +146,7 @@ fun PhotosApp(
 
             is AppUiState.SignedIn -> SignedInApp(
                 state = current,
+                backupOffer = backupOffer,
                 loginLink = loginLink,
                 onLoginLinkConsumed = onLoginLinkConsumed,
                 onSwitchAccount = viewModel::switchTo,
@@ -152,6 +160,7 @@ fun PhotosApp(
 @Composable
 private fun SignedInApp(
     state: AppUiState.SignedIn,
+    backupOffer: Boolean,
     loginLink: String?,
     onLoginLinkConsumed: () -> Unit,
     onSwitchAccount: (AccountId) -> Unit,
@@ -178,6 +187,10 @@ private fun SignedInApp(
             backStack.add(LoginRoute(loginLink))
             onLoginLinkConsumed()
         }
+    }
+    // The backup step after the first login (SPEC §7.18.1); it stores that it was shown when it closes.
+    LaunchedEffect(backupOffer) {
+        if (backupOffer && backStack.none { it is BackupSetupRoute }) backStack.add(BackupSetupRoute)
     }
     // The viewer is drawn over the screen it was opened from (SPEC §6.2); settings are list-detail (§6.1).
     val overlayShown = remember { derivedStateOf { backStack.lastOrNull() is ViewerRoute } }
@@ -287,7 +300,20 @@ private fun SignedInApp(
                             onOpenAbout = { openSettingsDetail(AboutRoute) },
                             onOpenTimelineFolders = { openSettingsDetail(TimelineFoldersRoute) },
                             onOpenStorage = { openSettingsDetail(StorageRoute) },
+                            onOpenBackup = { openSettingsDetail(BackupSettingsRoute) },
                         )
+                    }
+                    entry<BackupSetupRoute> {
+                        BackupSetupScreenRoute(onFinished = { backStack.remove(BackupSetupRoute) })
+                    }
+                    entry<BackupSettingsRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
+                        BackupSettingsScreenRoute(
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenFolder = { backStack.add(BackupFolderRoute(it)) },
+                        )
+                    }
+                    entry<BackupFolderRoute>(metadata = ListDetailSceneStrategy.detailPane()) { route ->
+                        BackupFolderScreenRoute(folderKey = route.folderKey, onBack = { backStack.removeLastOrNull() })
                     }
                     entry<StorageRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
                         StorageScreenRoute(onBack = { backStack.removeLastOrNull() })

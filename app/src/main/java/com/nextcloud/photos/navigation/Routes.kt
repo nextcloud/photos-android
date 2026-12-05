@@ -40,6 +40,18 @@ data object AboutRoute : Route
 @Serializable
 data object LicensesRoute : Route
 
+/** "Back up the photos of this phone?" after the first login (SPEC §7.18.1). */
+@Serializable
+data object BackupSetupRoute : Route
+
+/** Settings › Backup (SPEC §7.18.2). */
+@Serializable
+data object BackupSettingsRoute : Route
+
+/** Settings of one device folder; [folderKey] is the feature's `folderKey(volume, relativePath)`. */
+@Serializable
+data class BackupFolderRoute(val folderKey: String) : Route
+
 /** The transfers view (SPEC §7.17). */
 @Serializable
 data object UploadsRoute : Route

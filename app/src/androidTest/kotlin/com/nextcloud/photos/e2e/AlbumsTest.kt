@@ -50,6 +50,7 @@ class AlbumsTest {
         )
         compose.waitUntilAtLeastOneExists(hasText("Log in?"), TIMEOUT)
         compose.onNode(hasText("Log in") and hasAnyAncestor(isDialog())).performClick()
+        compose.skipBackupOffer()
         return scenario
     }
 

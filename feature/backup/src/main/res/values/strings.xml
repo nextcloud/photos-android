@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<resources>
+    <!-- Setup step after the first login (SPEC §7.18.1) -->
+    <string name="backup_offer_title">Back up the photos of this phone?</string>
+    <string name="backup_offer_message">Nextcloud Photos can upload the photos and videos of this phone to your Nextcloud, into the same folders the Nextcloud Files app uses, so nothing is uploaded twice.</string>
+    <string name="backup_offer_start">Start backup</string>
+    <string name="backup_not_now">Not now</string>
+    <string name="backup_later_version">Backup will start in a later version of the app. Nothing is uploaded yet; your choices are saved.</string>
+
+    <string name="backup_permission_title">Allow access to photos and videos</string>
+    <string name="backup_permission_message">Backup needs to read the photos and videos on this phone. The location in your photos is kept in the uploads.</string>
+    <string name="backup_permission_partial_explained">On Android 14 and newer you can also choose \"Select photos\": then only the photos you pick are backed up, and new photos only when you add them.</string>
+    <string name="backup_permission_allow">Allow access</string>
+    <string name="backup_permission_partial_title">Only selected photos</string>
+    <string name="backup_permission_partial_message">Backup can only see the photos and videos you selected. New photos are not backed up until you select them too, or allow all.</string>
+    <string name="backup_permission_allow_all">Allow all photos</string>
+    <string name="backup_permission_select_more">Select more photos</string>
+    <string name="backup_permission_continue_selected">Continue with selected photos</string>
+    <string name="backup_permission_denied_title">No access to photos</string>
+    <string name="backup_permission_denied_message">Without access to your photos and videos, nothing can be backed up. You can allow it in the system settings.</string>
+    <string name="backup_permission_try_again">Try again</string>
+    <string name="backup_permission_open_settings">Open settings</string>
+    <string name="backup_permission_location_off">Photo locations are removed from the uploads. Allow access again to keep them.</string>
+
+    <string name="backup_folders_title">Folders to back up</string>
+    <string name="backup_folders_message">Camera is backed up by default. Each folder goes to the same server folder the Files app uses.</string>
+    <string name="backup_folders_loading">Looking for photos on this phone…</string>
+    <string name="backup_folders_none">No photos or videos on this phone yet.</string>
+    <string name="backup_folders_later">You can change folders and options later in Settings › Backup.</string>
+    <string name="backup_save">Save</string>
+    <string name="backup_done_title">Your choices are saved</string>
+    <string name="backup_done">Done</string>
+    <plurals name="backup_folder_counts">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="backup_folder_off">Not backed up</string>
+    <string name="backup_folder_included">Included in %1$s</string>
+    <string name="backup_folder_to">To %1$s</string>
+
+    <!-- The Files app's auto upload (SPEC §7.18.2) -->
+    <string name="backup_files_found">The Files app\'s auto upload uses %1$s</string>
+    <string name="backup_files_use_same">Use the same folder</string>
+    <string name="backup_files_same">Same folder as the Files app</string>
+    <string name="backup_files_turn_off">Turn off auto upload for this folder in the Files app, so only one app uploads it.</string>
+    <string name="backup_files_hint">If the Nextcloud Files app also backs up these folders, turn its auto upload off for them, so only one app uploads.</string>
+    <string name="backup_files_open">Open Files</string>
+    <string name="backup_files_check_failed">Could not check the server for the Files app\'s folders.</string>
+
+    <!-- Settings › Backup -->
+    <string name="backup_title">Backup</string>
+    <string name="backup_back">Back</string>
+    <string name="backup_wanted">Back up this phone</string>
+    <string name="backup_managed_off">Your organisation has turned backup off.</string>
+    <string name="backup_section_folders">Folders</string>
+    <string name="backup_section_options">Options</string>
+    <string name="backup_wifi_only_videos">Videos only on Wi-Fi</string>
+    <string name="backup_wifi_only_photos">Photos only on Wi-Fi</string>
+    <string name="backup_charging_only">Only while charging</string>
+    <string name="backup_upload_existing">Back up existing photos</string>
+    <string name="backup_upload_existing_summary">Off: only photos taken from now on</string>
+    <string name="backup_include_edited">Include edited copies</string>
+    <string name="backup_include_edited_summary">Edits made in other apps are saved as new files</string>
+
+    <!-- Settings of one folder -->
+    <string name="backup_folder_enabled">Back up this folder</string>
+    <string name="backup_folder_photos">Photos</string>
+    <string name="backup_folder_videos">Videos</string>
+    <string name="backup_folder_remote">Server folder</string>
+    <string name="backup_folder_remote_default">Use the default folder %1$s</string>
+    <string name="backup_folder_date_subfolders">Subfolders by date</string>
+    <string name="backup_date_none">None</string>
+    <string name="backup_date_year">Year</string>
+    <string name="backup_date_year_month">Year/month</string>
+    <string name="backup_date_year_month_day">Year/month/day</string>
+    <string name="backup_folder_example">Example: %1$s</string>
+    <string name="backup_folder_not_found">This folder is no longer on the phone.</string>
+    <string name="backup_picker_root">All files</string>
+    <string name="backup_picker_use">Use this folder</string>
+    <string name="backup_picker_no_subfolders">No subfolders</string>
+</resources>

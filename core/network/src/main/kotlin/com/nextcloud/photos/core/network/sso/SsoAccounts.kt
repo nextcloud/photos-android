@@ -42,6 +42,11 @@ class SsoAccounts @Inject constructor(@param:ApplicationContext private val cont
         runCatching { context.packageManager.getPackageInfo(packageName, 0) }.isSuccess
     }
 
+    /** Opens the installed Files app, for example to turn its auto upload off (SPEC §7.18.2); null without it. */
+    fun filesAppLaunchIntent(): Intent? = FILES_PACKAGES.firstNotNullOfOrNull { packageName ->
+        runCatching { context.packageManager.getLaunchIntentForPackage(packageName) }.getOrNull()
+    }
+
     /** Lets the user choose a Files account and grant access; null when cancelled. */
     suspend fun pick(activity: Activity): SsoAccount? {
         val deferred = CompletableDeferred<SsoAccount?>()
