@@ -12,6 +12,10 @@
     <string name="settings_section_library">Library</string>
     <string name="settings_stack_similar">Stack similar photos</string>
     <string name="settings_stack_similar_summary">Show RAW+JPEG, edited copies and camera bursts as one photo</string>
+    <string name="settings_load_originals">Load originals automatically</string>
+    <string name="settings_load_originals_wifi">On Wi-Fi</string>
+    <string name="settings_load_originals_always">Always</string>
+    <string name="settings_load_originals_never">Never</string>
     <string name="settings_timeline_folders">Timeline folders</string>
     <string name="timeline_folders_title">Timeline folders</string>
     <string name="timeline_folders_summary">Photos and videos in these folders on Nextcloud appear in your library. The web app uses the same folders.</string>

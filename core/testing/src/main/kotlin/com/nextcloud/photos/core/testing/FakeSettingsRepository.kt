@@ -10,6 +10,7 @@ import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.ColorMode
 import com.nextcloud.photos.core.model.LibraryZoomLevel
+import com.nextcloud.photos.core.model.LoadOriginals
 import com.nextcloud.photos.core.model.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -26,4 +27,6 @@ class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRep
 
     override suspend fun setLibraryZoomLevel(level: LibraryZoomLevel) =
         settings.update { it.copy(libraryZoomLevel = level) }
+
+    override suspend fun setLoadOriginals(mode: LoadOriginals) = settings.update { it.copy(loadOriginals = mode) }
 }

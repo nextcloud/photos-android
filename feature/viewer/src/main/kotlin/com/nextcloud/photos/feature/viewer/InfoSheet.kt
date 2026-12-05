@@ -7,18 +7,34 @@
 package com.nextcloud.photos.feature.viewer
 
 import android.text.format.Formatter
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -49,6 +65,31 @@ fun InfoSheet(item: MediaItem, exif: ExifState, onDismiss: () -> Unit) {
     }
 }
 
+/**
+ * The viewer with the info pane beside the photo on expanded windows (SPEC §6.1, §7.4): [content] takes the rest of
+ * the width; without [pane] it takes all of it.
+ */
+@Composable
+fun ViewerInfoLayout(pane: (@Composable () -> Unit)?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Row(modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f).fillMaxHeight()) { content() }
+        if (pane != null) pane()
+    }
+}
+
+/** The info pane as a side panel, with its own close button (the photo stays usable beside it). */
+@Composable
+fun InfoPane(item: MediaItem, exif: ExifState, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(modifier.width(INFO_PANE_WIDTH).fillMaxHeight(), tonalElevation = 1.dp) {
+        Box(Modifier.windowInsetsPadding(WindowInsets.systemBars.only(PANE_INSETS))) {
+            InfoContent(item, exif, Modifier.fillMaxSize())
+            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.viewer_close_info))
+            }
+        }
+    }
+}
+
 /** The pane's rows; the camera rows appear once the server answered. */
 @Composable
 fun InfoContent(item: MediaItem, exif: ExifState, modifier: Modifier = Modifier) {
@@ -63,7 +104,7 @@ fun InfoContent(item: MediaItem, exif: ExifState, modifier: Modifier = Modifier)
         if (exif == ExifState.Loading && item.kind == MediaKind.IMAGE) {
             LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
         }
-        Row(R.string.info_taken, captureDate(item.captureTime, details))
+        InfoRow(R.string.info_taken, captureDate(item.captureTime, details))
         CameraRows(details)
         FileRows(item, context)
     }
@@ -84,39 +125,41 @@ private fun captureDate(captureTime: Long, exif: PhotoExif): String {
 
 @Composable
 private fun CameraRows(exif: PhotoExif) {
-    exif.camera?.let { Row(R.string.info_camera, it) }
-    exif.lens?.let { Row(R.string.info_lens, it) }
-    ExifFormat.exposure(exif)?.let { Row(R.string.info_exposure, it) }
+    exif.camera?.let { InfoRow(R.string.info_camera, it) }
+    exif.lens?.let { InfoRow(R.string.info_lens, it) }
+    ExifFormat.exposure(exif)?.let { InfoRow(R.string.info_exposure, it) }
     exif.flashFired?.let {
-        Row(R.string.info_flash, stringResource(if (it) R.string.info_flash_fired else R.string.info_flash_off))
+        InfoRow(R.string.info_flash, stringResource(if (it) R.string.info_flash_fired else R.string.info_flash_off))
     }
 }
 
 @Composable
 private fun FileRows(item: MediaItem, context: android.content.Context) {
-    Row(R.string.info_name, item.name)
-    Row(R.string.info_folder, item.path.substringBeforeLast('/').ifEmpty { "/" })
+    InfoRow(R.string.info_name, item.name)
+    InfoRow(R.string.info_folder, item.path.substringBeforeLast('/').ifEmpty { "/" })
     if (item.width != null && item.height != null) {
         val megapixels = String.format(Locale.getDefault(), "%.1f", item.width!! * item.height!! / MEGA)
-        Row(
+        InfoRow(
             R.string.info_resolution,
             stringResource(R.string.info_dimensions, item.width!!, item.height!!, megapixels),
         )
     }
-    Row(R.string.info_size, Formatter.formatFileSize(context, item.size))
-    Row(R.string.info_type, item.mimeType)
+    InfoRow(R.string.info_size, Formatter.formatFileSize(context, item.size))
+    InfoRow(R.string.info_type, item.mimeType)
     item.place?.let { place ->
-        Row(R.string.info_place, listOfNotNull(place, item.placeCountry).joinToString(", "))
+        InfoRow(R.string.info_place, listOfNotNull(place, item.placeCountry).joinToString(", "))
     }
     if (item.latitude != null && item.longitude != null) {
-        Row(R.string.info_location, String.format(Locale.ROOT, "%.5f, %.5f", item.latitude, item.longitude))
+        InfoRow(R.string.info_location, String.format(Locale.ROOT, "%.5f, %.5f", item.latitude, item.longitude))
     }
-    item.caption?.let { Row(R.string.info_caption, it) }
+    item.caption?.let { InfoRow(R.string.info_caption, it) }
 }
 
 @Composable
-private fun Row(label: Int, value: String) {
+private fun InfoRow(label: Int, value: String) {
     ListItem(overlineContent = { Text(stringResource(label)) }, headlineContent = { Text(value) })
 }
 
 private const val MEGA = 1_000_000.0
+private val INFO_PANE_WIDTH = 360.dp
+private val PANE_INSETS = WindowInsetsSides.Top + WindowInsetsSides.End + WindowInsetsSides.Bottom

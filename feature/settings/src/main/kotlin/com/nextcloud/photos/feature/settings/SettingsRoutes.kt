@@ -47,6 +47,7 @@ fun SettingsRoute(
         onExportDiagnostics = { viewModel.exportDiagnostics(context.appVersion()) },
         onStackSimilar = viewModel::setStackSimilar,
         onOpenTimelineFolders = onOpenTimelineFolders,
+        onLoadOriginals = viewModel::setLoadOriginals,
         modifier = modifier,
     )
 }

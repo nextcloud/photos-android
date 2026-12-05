@@ -21,6 +21,9 @@
     <string name="viewer_key_next">Next photo</string>
     <string name="viewer_key_favorite">Add to or remove from favourites</string>
     <string name="viewer_live">Live</string>
+    <string name="viewer_show_original">Show original</string>
+    <string name="viewer_loading_original">Loading original…</string>
+    <string name="viewer_close_info">Close info</string>
     <string name="viewer_live_hint">Touch and hold to play</string>
     <string name="info_title">Info</string>
     <string name="info_taken">Taken</string>

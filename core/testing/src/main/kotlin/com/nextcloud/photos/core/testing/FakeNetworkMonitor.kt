@@ -10,6 +10,7 @@ import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** A network that tests switch on and off. */
-class FakeNetworkMonitor(online: Boolean = true) : NetworkMonitor {
+class FakeNetworkMonitor(online: Boolean = true, metered: Boolean = false) : NetworkMonitor {
     override val online = MutableStateFlow(online)
+    override val metered = MutableStateFlow(metered)
 }
