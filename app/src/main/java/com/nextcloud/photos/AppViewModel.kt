@@ -8,6 +8,7 @@ package com.nextcloud.photos
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nextcloud.photos.core.backup.BackupSettingsStore
 import com.nextcloud.photos.core.data.accounts.AccountHealth
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.accounts.UnauthorizedOutcome
@@ -20,6 +21,7 @@ import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.ManagedConfiguration
 import com.nextcloud.photos.core.model.ServerFeatures
+import com.nextcloud.photos.core.model.isDemo
 import com.nextcloud.photos.core.network.CertificateDetails
 import com.nextcloud.photos.core.network.CertificateTrust
 import com.nextcloud.photos.core.network.NetworkException
@@ -64,6 +66,7 @@ class AppViewModel @Inject constructor(
     managed: ManagedConfigurationRepository,
     private val certificates: CertificateTrust,
     network: NetworkMonitor,
+    backupSettings: BackupSettingsStore,
 ) : ViewModel() {
 
     /** A server certificate waiting for "Trust this certificate?" (SPEC §5.1). */
@@ -78,6 +81,18 @@ class AppViewModel @Inject constructor(
     /** Theme and colour settings for the whole app. */
     val settings: StateFlow<AppSettings> =
         settingsRepository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
+
+    /**
+     * "Back up the photos of this phone?" is due: once per device after the first login, unless an organisation turned
+     * backup off (SPEC §7.18.1, §5.1); never for the benchmarks' demo account.
+     */
+    val backupOffer: StateFlow<Boolean> = combine(
+        backupSettings.offerShown,
+        managed.configuration,
+        accounts.currentAccount,
+    ) { shown, configuration, account ->
+        account != null && !account.isDemo && !shown && !configuration.disableBackup
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
 
     private val _wipedAccount = MutableStateFlow<String?>(null)
 

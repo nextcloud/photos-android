@@ -49,8 +49,11 @@ class SignInTest {
         compose.onNode(inDialog("Log in")).performClick()
     }
 
-    /** Signed in: the Library tab shows. */
-    private fun waitForLibrary() = compose.waitUntilAtLeastOneExists(hasText("Library"), TIMEOUT)
+    /** Signed in: the Library tab shows (after "Not now" on the backup step of the first login). */
+    private fun waitForLibrary() {
+        compose.skipBackupOffer()
+        compose.waitUntilAtLeastOneExists(hasText("Library"), TIMEOUT)
+    }
 
     /** The current account, as Settings shows it. */
     private fun assertCurrentAccount(server: String) {

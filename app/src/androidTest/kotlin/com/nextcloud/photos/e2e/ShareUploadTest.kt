@@ -55,6 +55,7 @@ class ShareUploadTest {
         ).use {
             compose.waitUntilAtLeastOneExists(hasText("Log in?"), TIMEOUT)
             compose.onNode(hasText("Log in") and hasAnyAncestor(isDialog())).performClick()
+            compose.skipBackupOffer()
             compose.waitUntilAtLeastOneExists(hasText("Library"), TIMEOUT)
         }
 
