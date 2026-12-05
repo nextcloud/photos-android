@@ -11,6 +11,7 @@
 #
 # Environment: NEXTCLOUD_IMAGE (default nextcloud:33-apache), TLS_HOST (address the HTTPS proxy's certificate is for,
 # default 127.0.0.1; 10.0.2.2 for the Android emulator, which reaches the host there).
+# Users: admin / admin and bob / bob-Photos-2026 (group "family"), to share with.
 # Then run: ./gradlew :core:network:testDebugUnitTest -Pphotos.testServer=http://127.0.0.1:<port>
 set -eu
 
@@ -62,6 +63,13 @@ occ app:enable photos >/dev/null
 curl -fsS -o /dev/null -u admin:admin -X PROPFIND -H "Depth: 0" "$URL/remote.php/dav/files/admin/"
 # EXIF and sizes of the sample photos, for the info pane tests (usually already read while copying).
 occ files:scan admin --generate-metadata >/dev/null
+# A second user and a group to share albums with (SH-1).
+if ! occ user:info bob >/dev/null 2>&1; then
+    docker exec -u www-data -e OC_PASS=bob-Photos-2026 "$NAME" \
+        php occ user:add --password-from-env --display-name "Bob Example" bob >/dev/null
+fi
+occ group:add family >/dev/null 2>&1 || true
+occ group:adduser family bob >/dev/null 2>&1 || true
 
 if ! docker ps --format '{{.Names}}' | grep -qx "$PROXY"; then
     docker rm -f "$PROXY" >/dev/null 2>&1 || true

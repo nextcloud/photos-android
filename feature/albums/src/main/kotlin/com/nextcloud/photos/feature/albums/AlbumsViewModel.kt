@@ -40,6 +40,8 @@ import javax.inject.Inject
 data class AlbumsUiState(
     /** The server has the Photos app's albums (SPEC §5.2); without it the albums are hidden, not disabled. */
     val available: Boolean = false,
+    /** Own albums can be shared (SH-1, SH-2): albums are available and sharing is on on the server. */
+    val sharingAvailable: Boolean = false,
     val albums: List<Album> = emptyList(),
     /** False until the index answered. */
     val loaded: Boolean = false,
@@ -106,6 +108,7 @@ class AlbumsViewModel @Inject constructor(
             sortOrder = AlbumSorting.effective(order, lastModified),
             sortChoices = AlbumSorting.choices(lastModified),
             descriptions = features?.albumDescription == true,
+            sharingAvailable = albumSharingAvailable(features),
         )
     }.combine(photoOrder) { state, photoOrder ->
         state.copy(photoOrder = photoOrder)

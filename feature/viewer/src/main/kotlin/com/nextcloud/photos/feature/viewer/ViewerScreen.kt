@@ -204,10 +204,10 @@ private fun ViewerContent(
                     onClose = close,
                     viewModel = viewModel,
                     files = ViewerFileActions(
-                        onShare = { item -> media.share(listOf(item.fileId)) },
+                        onShare = { item: MediaItem -> media.share(listOf(item.fileId)) }.takeIf { media.canShare },
                         onSave = { item -> media.save(listOf(item.fileId)) },
                         onExport = { item -> media.export(listOf(item.fileId)) },
-                        onOpenWith = { item -> media.openWith(item.fileId) },
+                        onOpenWith = { item: MediaItem -> media.openWith(item.fileId) }.takeIf { media.canShare },
                         onOffline = { item, keep ->
                             if (keep) {
                                 media.makeOffline(
@@ -395,12 +395,15 @@ private fun DeletedSnackbar(snackbar: SnackbarHostState, deleted: Boolean, viewM
     }
 }
 
-/** What the viewer does with the photo's file: share, save, export and "Open with" (VW-3, SPEC §7.24). */
+/**
+ * What the viewer does with the photo's file: share, save, export and "Open with" (VW-3, SPEC §7.24). Share and "Open
+ * with" are null when the organization turned sharing to other apps off (`disableExternalSharing`, SPEC §5.1).
+ */
 internal class ViewerFileActions(
-    val onShare: (MediaItem) -> Unit,
+    val onShare: ((MediaItem) -> Unit)?,
     val onSave: (MediaItem) -> Unit,
     val onExport: (MediaItem) -> Unit,
-    val onOpenWith: (MediaItem) -> Unit,
+    val onOpenWith: ((MediaItem) -> Unit)?,
     /** "Make available offline" (true) or "Remove from offline" (SPEC §7.19). */
     val onOffline: (MediaItem, Boolean) -> Unit,
 )
@@ -461,8 +464,10 @@ private fun ViewerTopBarActions(
                         ),
                     )
                 }
-                IconButton(onClick = { files.onShare(item) }) {
-                    Icon(Icons.Default.Share, contentDescription = stringResource(R.string.viewer_share))
+                files.onShare?.let { share ->
+                    IconButton(onClick = { share(item) }) {
+                        Icon(Icons.Default.Share, contentDescription = stringResource(R.string.viewer_share))
+                    }
                 }
                 IconButton(onClick = { viewModel.showInfo(true) }) {
                     Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.viewer_info))
@@ -474,13 +479,15 @@ private fun ViewerTopBarActions(
                     Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.viewer_more))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.viewer_open_with)) },
-                        onClick = {
-                            menu = false
-                            files.onOpenWith(item)
-                        },
-                    )
+                    files.onOpenWith?.let { openWith ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.viewer_open_with)) },
+                            onClick = {
+                                menu = false
+                                openWith(item)
+                            },
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.viewer_save)) },
                         onClick = {

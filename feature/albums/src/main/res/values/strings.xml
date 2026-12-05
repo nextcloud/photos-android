@@ -58,4 +58,35 @@
         <item quantity="one">%d shared item can\'t be added: only your own files can be in your albums</item>
         <item quantity="other">%d shared items can\'t be added: only your own files can be in your albums</item>
     </plurals>
+    <!-- Album sharing (SH-1, SH-2) -->
+    <string name="albums_share">Share album</string>
+    <string name="albums_share_title">Share \"%s\"</string>
+    <string name="albums_share_people">People and groups</string>
+    <string name="albums_share_search">Search users or groups</string>
+    <string name="albums_share_add">Share with %s</string>
+    <string name="albums_share_added">Shared already</string>
+    <string name="albums_share_remove">Stop sharing with %s</string>
+    <string name="albums_share_user">User</string>
+    <string name="albums_share_group">Group</string>
+    <string name="albums_share_shared_with">Shared with</string>
+    <string name="albums_share_nobody">Not shared with anyone yet.</string>
+    <string name="albums_share_people_note">Albums can be shared with people and groups on this server and by public link. The Photos app on your server cannot share an album with people on other servers, by email or in Talk.</string>
+    <string name="albums_share_public_link">Public link</string>
+    <string name="albums_share_link_note">Anyone with the link can view the photos of this album without an account.</string>
+    <string name="albums_share_link_managed">Your organization turned off public links in this app.</string>
+    <string name="albums_share_link_server_off">Your server does not allow public links.</string>
+    <string name="albums_share_link_protection">Your server requires a password or an expiry date for public links. Album links can have neither, so albums can\'t be shared by link.</string>
+    <string name="albums_share_http">This server is reached without encryption (http): the link can be read on the way.</string>
+    <string name="albums_share_copy">Copy link</string>
+    <string name="albums_share_link">Share link</string>
+    <string name="albums_share_qr">QR code of the link</string>
+    <string name="albums_share_waiting">This album is waiting to sync. You can share it once it is on your server.</string>
+    <string name="albums_share_failed">Couldn\'t load who this album is shared with.</string>
+    <string name="albums_share_retry">Try again</string>
+    <string name="albums_share_offline">You\'re offline. Sharing changes need a connection to your server.</string>
+    <string name="albums_share_refused">The server didn\'t accept the change.</string>
+    <string name="albums_share_remove_title">Stop sharing with %s?</string>
+    <string name="albums_share_remove_message">Photos this person added to the album are removed from it.</string>
+    <string name="albums_share_remove_group_message">Its members can no longer see the album or add photos to it.</string>
+    <string name="albums_share_stop">Stop sharing</string>
 </resources>

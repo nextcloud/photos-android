@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.library.LibraryRepository
+import com.nextcloud.photos.core.data.managed.ManagedConfigurationRepository
 import com.nextcloud.photos.core.data.media.DeviceExport
 import com.nextcloud.photos.core.data.media.FolderExport
 import com.nextcloud.photos.core.data.media.OriginalUris
@@ -51,6 +52,8 @@ data class MediaActionsState(
     /** An original to hand to another app ("Open with"), once. */
     val open: OpenRequest? = null,
     val failed: Boolean = false,
+    /** Sharing to other apps is allowed: not turned off by the device's management (`disableExternalSharing`). */
+    val shareAllowed: Boolean = true,
 )
 
 data class Preparing(val done: Int, val total: Int, val progress: Float)
@@ -74,15 +77,27 @@ class MediaActionsViewModel @Inject constructor(
     private val export: DeviceExport,
     private val offline: OfflineStore,
     private val folderExport: FolderExport,
+    managed: ManagedConfigurationRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MediaActionsState())
     val state: StateFlow<MediaActionsState> = _state.asStateFlow()
     private var job: Job? = null
 
-    fun share(fileIds: List<Long>) = run(fileIds) { items, files ->
-        val uris = files.map { FileProvider.getUriForFile(context, context.packageName + PROVIDER_SUFFIX, it) }
-        _state.update { it.copy(share = ShareRequest(uris, shareMimeType(items.map { it.mimeType }))) }
+    init {
+        viewModelScope.launch {
+            managed.configuration.collect { config ->
+                _state.update { it.copy(shareAllowed = !config.disableExternalSharing) }
+            }
+        }
+    }
+
+    fun share(fileIds: List<Long>) {
+        if (!_state.value.shareAllowed) return
+        run(fileIds) { items, files ->
+            val uris = files.map { FileProvider.getUriForFile(context, context.packageName + PROVIDER_SUFFIX, it) }
+            _state.update { it.copy(share = ShareRequest(uris, shareMimeType(items.map { it.mimeType }))) }
+        }
     }
 
     fun save(fileIds: List<Long>) = run(fileIds) { items, files ->
@@ -100,10 +115,15 @@ class MediaActionsViewModel @Inject constructor(
      * "Open with" (SPEC §7.24): downloads the original with progress, then hands another app a content URI of
      * [OriginalUris], which serves the downloaded file.
      */
-    fun openWith(fileId: Long) = run(listOf(fileId)) { items, _ ->
-        val item = items.single()
-        val account = accounts.currentAccount.first() ?: return@run
-        _state.update { it.copy(open = OpenRequest(OriginalUris.of(context, account.id, item.fileId), item.mimeType)) }
+    fun openWith(fileId: Long) {
+        if (!_state.value.shareAllowed) return
+        run(listOf(fileId)) { items, _ ->
+            val item = items.single()
+            val account = accounts.currentAccount.first() ?: return@run
+            _state.update {
+                it.copy(open = OpenRequest(OriginalUris.of(context, account.id, item.fileId), item.mimeType))
+            }
+        }
     }
 
     /** "Make available offline" (SPEC §7.19): downloaded in the background, within the Wi-Fi setting. */
