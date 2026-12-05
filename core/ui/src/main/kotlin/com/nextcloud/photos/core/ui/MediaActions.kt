@@ -38,10 +38,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
  * Share, save, export, "Open with" and offline for a screen: call them with file ids; progress and results are shown
- * here (SPEC §7.3, §7.19, §7.24).
+ * here (SPEC §7.3, §7.19, §7.24). Without [canShare] (external sharing turned off by the device's management, SPEC
+ * §5.1) Share, "Open with" and dragging photos out to other apps are hidden.
  */
 class MediaActions internal constructor(
     private val viewModel: MediaActionsViewModel,
+    val canShare: Boolean,
     private val saveWithPermission: (List<Long>) -> Unit,
     private val chooseFolder: (List<Long>) -> Unit,
 ) {
@@ -121,7 +123,7 @@ fun rememberMediaActions(
         pendingExport = ArrayList(ids)
         folder.launch(null)
     }
-    return MediaActions(viewModel, chooseFolder = chooseFolder, saveWithPermission = { ids ->
+    val saveWithPermission: (List<Long>) -> Unit = { ids ->
         val needsPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
             PackageManager.PERMISSION_GRANTED
@@ -131,7 +133,8 @@ fun rememberMediaActions(
         } else {
             viewModel.save(ids)
         }
-    })
+    }
+    return MediaActions(viewModel, state.shareAllowed, saveWithPermission, chooseFolder)
 }
 
 /** Hands shared and opened originals to other apps, and tells what save and export did. */

@@ -36,6 +36,8 @@ import javax.inject.Inject
 data class AlbumsUiState(
     /** The server has the Photos app's albums (SPEC §5.2); without it the albums are hidden, not disabled. */
     val available: Boolean = false,
+    /** Own albums can be shared (SH-1, SH-2): albums are available and sharing is on on the server. */
+    val sharingAvailable: Boolean = false,
     val albums: List<Album> = emptyList(),
     /** False until the index answered. */
     val loaded: Boolean = false,
@@ -66,16 +68,25 @@ class AlbumsViewModel @Inject constructor(
     private val account = accounts.currentAccount
     private val ui = MutableStateFlow(AlbumsUiState())
 
-    private val available = account.flatMapLatest { account ->
-        if (account == null) flowOf(false) else features.observe(account.id).map { it?.photosDav == true }
-    }.distinctUntilChanged()
+    private val serverFeatures = account.flatMapLatest { account ->
+        if (account == null) flowOf(null) else features.observe(account.id)
+    }
+
+    private val available = serverFeatures.map { it?.photosDav == true }.distinctUntilChanged()
+
+    private val sharingAvailable = serverFeatures.map { albumSharingAvailable(it) }.distinctUntilChanged()
 
     private val albums = account.flatMapLatest { account ->
         if (account == null) flowOf(null) else repository.albums(account.id)
     }
 
-    val state: StateFlow<AlbumsUiState> = combine(ui, available, albums) { ui, available, albums ->
-        ui.copy(available = available, albums = albums.orEmpty(), loaded = albums != null)
+    val state: StateFlow<AlbumsUiState> = combine(ui, available, sharingAvailable, albums) {
+            ui,
+            available,
+            sharing,
+            albums,
+        ->
+        ui.copy(available = available, sharingAvailable = sharing, albums = albums.orEmpty(), loaded = albums != null)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), AlbumsUiState())
 
     init {

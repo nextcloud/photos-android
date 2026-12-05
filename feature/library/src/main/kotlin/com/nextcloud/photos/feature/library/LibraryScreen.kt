@@ -154,9 +154,13 @@ fun LibraryRoute(
             removesMore = { viewModel.selectionFileCount() > viewModel.state.value.selection.size },
             onUndoDelete = viewModel::undoDelete,
             onDeletedDismissed = viewModel::dismissDeleted,
-            onShare = {
-                media.share(viewModel.selectedFileIds())
-                viewModel.setSelection(emptySet())
+            onShare = if (media.canShare) {
+                {
+                    media.share(viewModel.selectedFileIds())
+                    viewModel.setSelection(emptySet())
+                }
+            } else {
+                null
             },
             onSave = {
                 media.save(viewModel.selectedFileIds())
@@ -198,7 +202,11 @@ data class SelectionActions(
     val removesMore: () -> Boolean = { false },
     val onUndoDelete: () -> Unit = {},
     val onDeletedDismissed: () -> Unit = {},
-    val onShare: () -> Unit = {},
+    /**
+     * Share sheet with the originals; null when sharing to other apps is turned off (managed configuration), which
+     * also stops dragging photos out to other apps.
+     */
+    val onShare: (() -> Unit)? = {},
     val onSave: () -> Unit = {},
     /** "Export to folder" (SPEC §7.3, §7.24): the system folder picker, then the originals. */
     val onExport: () -> Unit = {},
@@ -388,8 +396,10 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions, reque
                     ),
                 )
             }
-            IconButton(onClick = actions.onShare) {
-                Icon(Icons.Default.Share, contentDescription = stringResource(R.string.library_share))
+            actions.onShare?.let { share ->
+                IconButton(onClick = share) {
+                    Icon(Icons.Default.Share, contentDescription = stringResource(R.string.library_share))
+                }
             }
             val removeAction = actions.onRemoveFromAlbum
             val addAction = actions.onAddToAlbum
@@ -414,20 +424,20 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions, reque
             }
             // Save, in an album "Add to album", available offline (SPEC §7.19) and export (§7.24) in the overflow; the
             // bar keeps room for the count (360 dp).
-            val more = buildList {
-                if (removeAction != null && addAction != null) add(R.string.library_add_to_album to addAction)
-                if (removeAction != null || addAction != null) add(R.string.library_save to actions.onSave)
-                if (selectedPhotos.any { !it.entry.offlinePinned }) {
-                    add(R.string.library_make_offline to actions.onMakeOffline)
-                }
-                if (selectedPhotos.any { it.entry.offlinePinned }) {
-                    add(R.string.library_remove_offline to actions.onRemoveOffline)
-                }
-                add(R.string.library_export to actions.onExport)
-            }
+            val more = overflowEntries(actions, selectedPhotos)
             OverflowMenu(more)
         },
     )
+}
+
+private fun overflowEntries(actions: SelectionActions, selectedPhotos: List<GridItem.Photo>) = buildList {
+    val removeAction = actions.onRemoveFromAlbum
+    val addAction = actions.onAddToAlbum
+    if (removeAction != null && addAction != null) add(R.string.library_add_to_album to addAction)
+    if (removeAction != null || addAction != null) add(R.string.library_save to actions.onSave)
+    if (selectedPhotos.any { !it.entry.offlinePinned }) add(R.string.library_make_offline to actions.onMakeOffline)
+    if (selectedPhotos.any { it.entry.offlinePinned }) add(R.string.library_remove_offline to actions.onRemoveOffline)
+    add(R.string.library_export to actions.onExport)
 }
 
 @Composable
