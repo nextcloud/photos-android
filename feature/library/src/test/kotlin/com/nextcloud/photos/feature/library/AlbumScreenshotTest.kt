@@ -90,6 +90,26 @@ class AlbumScreenshotTest {
     @Test
     fun albumEmpty() = capture(LibraryUiState(loaded = true, sync = SyncStatus(lastSuccess = 1), album = album))
 
+    /** An empty album offers "Add photos" (AL-4). */
+    @Test
+    fun albumEmptyWithAddPhotos() {
+        compose.setContent {
+            PhotosTheme {
+                LibraryScreen(
+                    state = LibraryUiState(loaded = true, sync = SyncStatus(lastSuccess = 1), album = album),
+                    images = TileImageLoader.None,
+                    onFilter = {},
+                    onColumns = {},
+                    onRefresh = {},
+                    onOpenPhoto = {},
+                    onBack = {},
+                    onAddPhotos = {},
+                )
+            }
+        }
+        compose.onRoot().captureRoboImage()
+    }
+
     /** The Library's selection with "Add to album" (AL-4); Save moves to the overflow. */
     @Test
     fun librarySelectionWithAddToAlbum() {

@@ -53,6 +53,34 @@ class UploadScreenshotTest {
         )
     }
 
+    private val albums = listOf(AlbumChoice(1, "Lisbon 2025"), AlbumChoice(2, "Garden"), AlbumChoice(3, "Kids"))
+    private val withAlbum = sheet.copy(albums = albums, album = UploadAlbum.Existing(1, "Lisbon 2025"))
+
+    /** AL-4: "From this device" in an album, or an album chosen for a share. */
+    @Test
+    fun sheetWithAlbum() = capture { UploadSheetContent(withAlbum, UploadSheetActions()) }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun sheetWithAlbumDark() = capture(darkTheme = true) { UploadSheetContent(withAlbum, UploadSheetActions()) }
+
+    @Test
+    fun sheetWithNewAlbum() = capture {
+        UploadSheetContent(
+            sheet.copy(accounts = previewAccounts.take(1), albums = albums, album = UploadAlbum.New("Summer")),
+            UploadSheetActions(),
+        )
+    }
+
+    @Test
+    fun albumChooser() = capture { AlbumChoices(albums, withAlbum.album, UploadSheetActions(), onNew = {}) }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun albumChooserDark() = capture(darkTheme = true) {
+        AlbumChoices(albums, null, UploadSheetActions(), onNew = {})
+    }
+
     @Test
     fun uploads() = capture { UploadsScreen(previewUploads, onBack = {}, actions = UploadsActions()) }
 

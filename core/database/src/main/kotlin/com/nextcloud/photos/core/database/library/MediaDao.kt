@@ -50,6 +50,7 @@ data class ReconcileRow(
     val place: String?,
 )
 
+@Suppress("TooManyFunctions") // the queries of the media index
 @Dao
 interface MediaDao {
     /**
@@ -74,6 +75,32 @@ interface MediaDao {
         """,
     )
     fun observeTimeline(kind: String?, favoritesOnly: Boolean): Flow<List<TimelineRow>>
+
+    /**
+     * What can be added to the album [albumId] (AL-4): the timeline's own files (the server refuses shared ones,
+     * `nc:mount-type`) that are not in the album yet, newest first as [observeTimeline].
+     */
+    @Query(
+        """
+        SELECT m.file_id, m.capture_time, m.kind, m.mime_type, m.etag, m.width, m.height, m.favorite,
+            m.live_photo_peer, m.blur_hash, m.path, m.has_preview, p.duration_ms, p.motion_length,
+            c.local_time, c.capture_offset,
+            EXISTS(SELECT 1 FROM offline_file o WHERE o.file_id = m.file_id) AS available_offline,
+            EXISTS(SELECT 1 FROM offline_pin op WHERE op.kind = 'FILE' AND op.target_id = m.file_id)
+                AS offline_pinned
+        FROM media m LEFT JOIN media_probe p ON p.file_id = m.file_id AND p.etag = m.etag
+            LEFT JOIN media_capture c ON c.file_id = m.file_id AND c.etag = m.etag
+        WHERE m.is_live_photo_video = 0
+          AND (m.mount_type IS NULL OR m.mount_type = '')
+          AND NOT EXISTS(SELECT 1 FROM album_item i WHERE i.album_id = :albumId AND i.file_id = m.file_id)
+        ORDER BY m.capture_time DESC, m.file_id DESC
+        """,
+    )
+    fun observeAlbumCandidates(albumId: Long): Flow<List<TimelineRow>>
+
+    /** How many of the timeline's files are shared with the user (they can't be added to albums, AL-4). */
+    @Query("SELECT COUNT(*) FROM media WHERE is_live_photo_video = 0 AND mount_type IS NOT NULL AND mount_type != ''")
+    fun observeSharedCount(): Flow<Int>
 
     @Query("SELECT * FROM media WHERE file_id = :fileId")
     suspend fun get(fileId: Long): MediaEntity?
