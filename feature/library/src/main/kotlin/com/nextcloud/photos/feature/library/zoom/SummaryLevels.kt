@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -165,25 +167,25 @@ internal fun DayCard(bucket: SummaryBucket, images: TileImageLoader, labels: Hea
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        DayMosaic(bucket, images, actions::openPhoto)
+        DayMosaic(bucket, images, labels.day(bucket.date), actions::openPhoto)
     }
 }
 
 /** One large photo and up to two small ones; the last says "+N" when the day has more. */
 @Composable
-private fun DayMosaic(bucket: SummaryBucket, images: TileImageLoader, onPhoto: (TimelineEntry) -> Unit) {
+private fun DayMosaic(bucket: SummaryBucket, images: TileImageLoader, day: String, onPhoto: (TimelineEntry) -> Unit) {
     val photos = bucket.highlights.ifEmpty { listOf(bucket.key) }
     val more = bucket.count - photos.size
     Row(
         Modifier.fillMaxWidth().aspectRatio(MOSAIC_ASPECT).clip(RoundedCornerShape(DAY_CORNER)),
         horizontalArrangement = Arrangement.spacedBy(MOSAIC_GAP),
     ) {
-        MosaicPhoto(photos[0], images, onPhoto, if (photos.size == 1) more else 0, Modifier.weight(LARGE_WEIGHT))
+        MosaicPhoto(photos[0], images, day, onPhoto, if (photos.size == 1) more else 0, Modifier.weight(LARGE_WEIGHT))
         if (photos.size > 1) {
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(MOSAIC_GAP)) {
                 photos.drop(1).forEachIndexed { index, entry ->
                     val last = index == photos.size - 2
-                    MosaicPhoto(entry, images, onPhoto, if (last) more else 0, Modifier.weight(1f))
+                    MosaicPhoto(entry, images, day, onPhoto, if (last) more else 0, Modifier.weight(1f))
                 }
             }
         }
@@ -194,11 +196,14 @@ private fun DayMosaic(bucket: SummaryBucket, images: TileImageLoader, onPhoto: (
 private fun MosaicPhoto(
     entry: TimelineEntry,
     images: TileImageLoader,
+    day: String,
     onPhoto: (TimelineEntry) -> Unit,
     more: Int,
     modifier: Modifier,
 ) {
-    Box(modifier.fillMaxSize().clickable { onPhoto(entry) }) {
+    // A tap opens the photo in the viewer (SPEC §6.4); TalkBack says which day's photo it is.
+    val description = stringResource(R.string.library_tile_photo, day)
+    Box(modifier.fillMaxSize().semantics { contentDescription = description }.clickable { onPhoto(entry) }) {
         EntryImage(entry, images, Modifier.fillMaxSize().zoomPhoto(entry))
         if (more > 0) {
             Box(
