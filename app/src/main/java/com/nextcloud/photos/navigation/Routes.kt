@@ -41,4 +41,4 @@ data object LicensesRoute : Route
 data object UploadsRoute : Route
 
 @Serializable
-data class ViewerRoute(val fileId: Long) : Route
+data class ViewerRoute(val fileId: Long, val albumId: Long? = null) : Route

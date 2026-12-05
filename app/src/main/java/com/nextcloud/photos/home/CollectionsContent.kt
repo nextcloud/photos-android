@@ -1,0 +1,90 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.home
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.feature.albums.AlbumCardActions
+import com.nextcloud.photos.feature.albums.AlbumCovers
+import com.nextcloud.photos.feature.albums.AlbumDialog
+import com.nextcloud.photos.feature.albums.AlbumDialogHost
+import com.nextcloud.photos.feature.albums.AlbumMenu
+import com.nextcloud.photos.feature.albums.AlbumsViewModel
+import com.nextcloud.photos.feature.library.LibraryRoute
+import com.nextcloud.photos.feature.library.grid.TileImageLoader
+
+/** The Collections list with the account's albums (AL-1, AL-3): new album, rename and delete from a card. */
+@Composable
+fun CollectionsList(
+    onOpen: (OpenCollection) -> Unit,
+    online: Boolean,
+    actions: @Composable () -> Unit,
+    selected: OpenCollection?,
+    covers: AlbumCovers,
+    viewModel: AlbumsViewModel = hiltViewModel(),
+) {
+    val albums by viewModel.state.collectAsStateWithLifecycle()
+    var dialog by remember { mutableStateOf<AlbumDialog?>(null) }
+    CollectionsScreen(
+        onOpen = onOpen,
+        online = online,
+        actions = actions,
+        selected = selected,
+        albums = albums,
+        covers = covers,
+        albumActions = AlbumCardActions(
+            onNew = { dialog = AlbumDialog.Create },
+            onRename = { dialog = AlbumDialog.Rename(it) },
+            onDelete = { dialog = AlbumDialog.Delete(it) },
+            onRetry = { viewModel.refresh() },
+        ),
+    )
+    AlbumDialogHost(
+        dialog = dialog,
+        onDismiss = { dialog = null },
+        // A new album opens, ready for photos.
+        onCreated = { onOpen(OpenCollection.Album(it)) },
+        viewModel = viewModel,
+    )
+}
+
+/** A collection's or an album's photos next to or instead of the list (SPEC §6.1, AL-2). */
+@Composable
+fun CollectionDetail(
+    open: OpenCollection,
+    images: TileImageLoader,
+    onOpenPhoto: (fileId: Long, albumId: Long?) -> Unit,
+    onBack: () -> Unit,
+    onLogIn: () -> Unit,
+    onAddToAlbum: ((List<Long>) -> Unit)?,
+) {
+    when (open) {
+        is OpenCollection.Filter -> LibraryRoute(
+            images = images,
+            onOpenPhoto = { onOpenPhoto(it, null) },
+            fixedFilter = open.filter,
+            onBack = onBack,
+            onLogIn = onLogIn,
+            onAddToAlbum = onAddToAlbum,
+        )
+
+        is OpenCollection.Album -> LibraryRoute(
+            images = images,
+            onOpenPhoto = { onOpenPhoto(it, open.id) },
+            onBack = onBack,
+            onLogIn = onLogIn,
+            album = open.id,
+            albumActions = { AlbumMenu(open.id, onDeleted = onBack) },
+            onAddToAlbum = onAddToAlbum,
+        )
+    }
+}

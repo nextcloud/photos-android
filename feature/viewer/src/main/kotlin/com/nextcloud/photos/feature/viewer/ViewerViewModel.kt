@@ -39,7 +39,7 @@ import okhttp3.OkHttpClient
 
 data class ViewerUiState(
     val account: Account? = null,
-    /** The pager's context (VW-1): the timeline, newest first; stacks are one page (VW-6). */
+    /** The pager's context (VW-1): the timeline or an album, newest first; stacks are one page (VW-6). */
     val fileIds: List<Long> = emptyList(),
     /** Copies of each stack leader, leader first (VW-6). */
     val stacks: Map<Long, List<Long>> = emptyMap(),
@@ -52,6 +52,9 @@ data class ViewerUiState(
     /** Zooming beyond the 4096 preview loads the original without asking ("Load originals automatically", §5.4). */
     val autoOriginals: Boolean = false,
 )
+
+/** The photo the viewer opens with, and the album it pages through (AL-2); null: the timeline. */
+data class ViewerStart(val fileId: Long, val albumId: Long? = null)
 
 /** Where the motion of a Live Photo or motion photo is: a whole video file, or [clip] of the photo itself. */
 data class LiveMotion(val url: String, val clip: MotionVideo?)
@@ -69,7 +72,7 @@ sealed interface ExifState {
 /** The full-screen viewer (SPEC §7.2) over the timeline. */
 @HiltViewModel(assistedFactory = ViewerViewModel.Factory::class)
 class ViewerViewModel @AssistedInject constructor(
-    @Assisted val initialFileId: Long,
+    @Assisted private val start: ViewerStart,
     accounts: AccountRepository,
     private val library: LibraryRepository,
     private val outbox: Outbox,
@@ -79,11 +82,14 @@ class ViewerViewModel @AssistedInject constructor(
     network: NetworkMonitor,
 ) : ViewModel() {
 
-    /** Creates the viewer for the photo it opens with; the pager starts there. */
+    /** Creates the viewer for the photo it opens with; the pager starts there and pages the timeline or [albumId]. */
     @AssistedFactory
     interface Factory {
-        fun create(initialFileId: Long): ViewerViewModel
+        fun create(start: ViewerStart): ViewerViewModel
     }
+
+    val initialFileId: Long get() = start.fileId
+    private val albumId = start.albumId
 
     private val ui = MutableStateFlow(ViewerUiState())
     private val account = accounts.currentAccount
@@ -92,7 +98,14 @@ class ViewerViewModel @AssistedInject constructor(
 
     private val entries = combine(account, stackSimilar) { account, stack -> account to stack }
         .flatMapLatest { (account, stack) ->
-            if (account == null) flowOf(null) else library.timeline(account.id, TimelineFilter.ALL, stack)
+            when {
+                account == null -> flowOf(null)
+
+                // An album's photos, in the order its grid shows them (AL-2).
+                albumId != null -> library.albumTimeline(account.id, albumId)
+
+                else -> library.timeline(account.id, TimelineFilter.ALL, stack)
+            }
         }
 
     private val autoOriginals = combine(settings.settings, network.metered) { settings, metered ->

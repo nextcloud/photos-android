@@ -1,0 +1,102 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.core.database.library
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
+
+/**
+ * An own album (SPEC §5.3 `album`, as iOS `album`). [id] is local, so an album keeps it when renamed and has one before
+ * the server knows it.
+ */
+@Entity(tableName = "album", indices = [Index(value = ["remote_name"])])
+data class AlbumEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** The name the user sees, also while a rename is queued. */
+    val name: String,
+    /** The name on the server; null until a queued create reached it. */
+    @ColumnInfo(name = "remote_name") val remoteName: String?,
+    val location: String = "",
+    /** `nc:nbItems` from the last listing. */
+    @ColumnInfo(name = "item_count") val itemCount: Int = 0,
+    /** `nc:last-photo`. */
+    @ColumnInfo(name = "last_photo") val lastPhoto: Long? = null,
+    @ColumnInfo(name = "date_start") val dateStart: Long? = null,
+    @ColumnInfo(name = "date_end") val dateEnd: Long? = null,
+    /** A queued delete hides it until it reached the server. */
+    val deleted: Boolean = false,
+    /** When its content was last read from the server (epoch millis); null: [AlbumItemEntity] rows may be partial. */
+    @ColumnInfo(name = "content_fetched_at") val contentFetchedAt: Long? = null,
+)
+
+/**
+ * A photo or video in an album (SPEC §5.3 `album_item`), with what a tile and the viewer need, because an album can
+ * hold files outside the timeline folders (they are not in `media`).
+ */
+@Serializable
+@Entity(
+    tableName = "album_item",
+    primaryKeys = ["album_id", "file_id"],
+    indices = [Index(value = ["file_id"])],
+    foreignKeys = [
+        ForeignKey(
+            entity = AlbumEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["album_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class AlbumItemEntity(
+    @ColumnInfo(name = "album_id") val albumId: Long,
+    @ColumnInfo(name = "file_id") val fileId: Long,
+    /** `<fileid>-<filename>` on the server; removes it from the album. */
+    @ColumnInfo(name = "child_name") val childName: String,
+    /** "user", or "filters" when a smart filter pulled it in (it cannot be removed). */
+    val origin: String?,
+    /** Below the user's files root. */
+    val path: String,
+    val name: String,
+    @ColumnInfo(name = "mime_type") val mimeType: String,
+    /** "IMAGE" or "VIDEO" */
+    val kind: String,
+    val size: Long,
+    val etag: String,
+    @ColumnInfo(name = "modified_time") val modifiedTime: Long,
+    @ColumnInfo(name = "capture_time") val captureTime: Long,
+    val width: Int?,
+    val height: Int?,
+    val latitude: Double?,
+    val longitude: Double?,
+    val place: String?,
+    val favorite: Boolean,
+    val permissions: String?,
+    @ColumnInfo(name = "has_preview") val hasPreview: Boolean,
+    @ColumnInfo(name = "blur_hash") val blurHash: String?,
+    @ColumnInfo(name = "live_photo_peer") val livePhotoPeer: Long?,
+    @ColumnInfo(name = "is_live_photo_video") val isLivePhotoVideo: Boolean,
+)
+
+/** An album's card: the album and what is known about its cover photo. */
+data class AlbumRow(
+    val id: Long,
+    val name: String,
+    @ColumnInfo(name = "remote_name") val remoteName: String?,
+    val location: String,
+    @ColumnInfo(name = "item_count") val itemCount: Int,
+    @ColumnInfo(name = "date_start") val dateStart: Long?,
+    @ColumnInfo(name = "date_end") val dateEnd: Long?,
+    @ColumnInfo(name = "cover_file_id") val coverFileId: Long?,
+    @ColumnInfo(name = "cover_etag") val coverEtag: String?,
+    @ColumnInfo(name = "cover_blur_hash") val coverBlurHash: String?,
+    /** Operations of this album still in the outbox. */
+    val pending: Int,
+)

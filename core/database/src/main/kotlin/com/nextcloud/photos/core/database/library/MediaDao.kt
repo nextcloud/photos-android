@@ -207,6 +207,23 @@ interface OutboxDao {
     @Query("SELECT * FROM outbox WHERE id = :id")
     suspend fun get(id: Long): OutboxEntity?
 
+    @Query("SELECT * FROM outbox WHERE album_id = :albumId AND state != 'FAILED' ORDER BY id")
+    suspend fun pendingForAlbum(albumId: Long): List<OutboxEntity>
+
+    /** Files whose delete is still queued. */
+    @Query("SELECT file_id FROM outbox WHERE kind = 'Delete' AND file_id IS NOT NULL AND state != 'FAILED'")
+    suspend fun pendingDeleteFileIds(): List<Long>
+
+    @Query("SELECT DISTINCT album_id FROM outbox WHERE album_id IS NOT NULL AND state != 'FAILED'")
+    suspend fun pendingAlbumIds(): List<Long>
+
+    @Query("DELETE FROM outbox WHERE album_id = :albumId")
+    suspend fun deleteForAlbum(albumId: Long)
+
+    /** Operations queued earlier for the same album (they run first: create before add, rename before delete). */
+    @Query("SELECT COUNT(*) FROM outbox WHERE album_id = :albumId AND id < :id AND state != 'FAILED'")
+    suspend fun earlierForAlbum(albumId: Long, id: Long): Int
+
     /** Operations queued earlier for the same file (they run first, iOS §5.4.5). */
     @Query("SELECT COUNT(*) FROM outbox WHERE file_id = :fileId AND id < :id AND state != 'FAILED'")
     suspend fun earlierFor(fileId: Long, id: Long): Int

@@ -13,6 +13,7 @@ import com.nextcloud.photos.core.data.accounts.AccountHealth
 import com.nextcloud.photos.core.data.accounts.AccountStorage
 import com.nextcloud.photos.core.data.accounts.NewAccount
 import com.nextcloud.photos.core.data.accounts.OwnCredentials
+import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.library.LibraryDatabases
 import com.nextcloud.photos.core.data.library.LibraryRepository
@@ -25,6 +26,7 @@ import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.PhotosConfig
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.testing.FakeAccountRepository
+import com.nextcloud.photos.core.testing.FakeAlbumService
 import com.nextcloud.photos.core.testing.FakeFileOperations
 import com.nextcloud.photos.core.testing.FakeNetworkMonitor
 import com.nextcloud.photos.core.testing.FakePhotoIndexService
@@ -54,7 +56,9 @@ class LibraryTestEnvironment {
     private val health = AccountHealth(accounts, credentials, mockk(relaxed = true))
     val repository = LibraryRepository(databases)
     val sync = LibrarySync(databases, features, credentials, server, health, Clock.systemUTC())
-    val outbox = Outbox(databases, credentials, FakeFileOperations(), { }, Clock.systemUTC())
+    val albumService = FakeAlbumService()
+    val outbox = Outbox(databases, credentials, FakeFileOperations(), albumService, { }, Clock.systemUTC())
+    val albums = AlbumRepository(databases, credentials, albumService, { }, Clock.systemUTC())
 
     /** File ids whose headers were read; every file is a 42-second MP4. */
     val probed = mutableListOf<Long>()

@@ -110,6 +110,34 @@ object TestServer {
         client.newCall(request).execute().close()
     }
 
+    /** How many files the album [name] has, or null when there is no such album (AL-1). */
+    fun albumItemCount(name: String): Int? {
+        val request = Request.Builder()
+            .url("$url/remote.php/dav/photos/$USER/albums/" + Uri.encode(name))
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .header("Depth", "1")
+            .method("PROPFIND", ALLPROP.toRequestBody("application/xml".toMediaType()))
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (response.code == HTTP_NOT_FOUND) return null
+            // The album itself and one response per file.
+            return Regex("<d:response>").findAll(response.body.string()).count() - 1
+        }
+    }
+
+    /** Deletes the album [name] if it is there (the photos stay). */
+    fun deleteAlbum(name: String) {
+        val request = Request.Builder()
+            .url("$url/remote.php/dav/photos/$USER/albums/" + Uri.encode(name))
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .delete()
+            .build()
+        client.newCall(request).execute().close()
+    }
+
+    private const val HTTP_NOT_FOUND = 404
+    private const val ALLPROP = """<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:allprop/></d:propfind>"""
+
     /** "admin@10.0.2.2:8089", as the app labels the account. */
     fun label(server: String) = "$USER@" + server.substringAfter("://")
 }

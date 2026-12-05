@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.core.data.library
 
+import com.nextcloud.photos.core.data.albums.toMediaItem
 import com.nextcloud.photos.core.database.library.TimelineRow
 import com.nextcloud.photos.core.domain.stacks.Stacks
 import com.nextcloud.photos.core.domain.timeline.Capture
@@ -16,6 +17,7 @@ import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.core.model.TimelineFilter
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.time.ZoneId
@@ -51,11 +53,42 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
             }
     }
 
-    fun item(account: AccountId, fileId: Long): Flow<MediaItem?> =
-        databases.get(account).mediaDao().observe(fileId).map { it?.toMediaItem() }
+    /**
+     * An album's photos (AL-2) in the timeline's order and sections. Albums are not stacked (as on iOS): an album shows
+     * every copy it has.
+     */
+    fun albumTimeline(
+        account: AccountId,
+        albumId: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Flow<List<TimelineEntry>> = databases.get(account).albumItemDao().observeTimeline(albumId)
+        .distinctUntilChanged()
+        .map { rows -> CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone) }
 
-    suspend fun items(account: AccountId, fileIds: List<Long>): List<MediaItem> =
-        databases.get(account).mediaDao().getAll(fileIds).map { it.toMediaItem() }
+    /** A file of the index, or one only known from an album (outside the timeline folders). */
+    fun item(account: AccountId, fileId: Long): Flow<MediaItem?> {
+        val db = databases.get(account)
+        return combine(db.mediaDao().observe(fileId), db.albumItemDao().observeAnyItem(fileId)) { media, album ->
+            media?.toMediaItem() ?: album?.toMediaItem()
+        }
+    }
+
+    /** Files of the index, and files only known from albums. */
+    suspend fun items(account: AccountId, fileIds: List<Long>): List<MediaItem> {
+        val db = databases.get(account)
+        val media = db.mediaDao().getAll(fileIds).map { it.toMediaItem() }
+        val known = media.map { it.fileId }.toSet()
+        val missing = fileIds.filterNot { it in known }
+        val others = if (missing.isEmpty()) {
+            emptyList()
+        } else {
+            db.albumItemDao().anyItems(missing).map {
+                it.toMediaItem()
+            }
+        }
+        val byId = (media + others).associateBy { it.fileId }
+        return fileIds.distinct().mapNotNull { byId[it] }
+    }
 
     /**
      * Local search over name, folder, place, country and caption (SPEC §7.7, basic part): every word must match the

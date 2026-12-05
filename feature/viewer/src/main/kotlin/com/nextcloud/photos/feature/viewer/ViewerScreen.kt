@@ -103,8 +103,12 @@ fun ViewerRoute(
     image: ViewerImage,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    albumId: Long? = null,
+    onAddToAlbum: ((fileIds: List<Long>) -> Unit)? = null,
     transition: ViewerTransition = rememberViewerTransition(),
-    viewModel: ViewerViewModel = hiltViewModel<ViewerViewModel, ViewerViewModel.Factory> { it.create(fileId) },
+    viewModel: ViewerViewModel = hiltViewModel<ViewerViewModel, ViewerViewModel.Factory> {
+        it.create(ViewerStart(fileId, albumId))
+    },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     if (!state.loaded) return
@@ -114,7 +118,7 @@ fun ViewerRoute(
         LaunchedEffect(Unit) { onClose() }
         return
     }
-    ViewerContent(state, startPage, image, onClose, viewModel, transition, modifier)
+    ViewerContent(state, startPage, image, onClose, viewModel, transition, modifier, onAddToAlbum)
 }
 
 @Composable
@@ -126,6 +130,7 @@ private fun ViewerContent(
     viewModel: ViewerViewModel,
     transition: ViewerTransition,
     modifier: Modifier = Modifier,
+    onAddToAlbum: ((List<Long>) -> Unit)? = null,
 ) {
     val ids = state.fileIds
     val pager = rememberPagerState(initialPage = startPage) { ids.size }
@@ -198,6 +203,7 @@ private fun ViewerContent(
                     onShare = { item -> media.share(listOf(item.fileId)) },
                     onSave = { item -> media.save(listOf(item.fileId)) },
                     online = state.online,
+                    onAddToAlbum = onAddToAlbum,
                 )
             }
             SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp))
@@ -382,9 +388,10 @@ private fun ViewerTopBar(
     onShare: (MediaItem) -> Unit,
     onSave: (MediaItem) -> Unit,
     online: Boolean,
+    onAddToAlbum: ((List<Long>) -> Unit)? = null,
 ) {
     Column {
-        ViewerTopBarActions(current, leaderId, onClose, viewModel, onShare, onSave)
+        ViewerTopBarActions(current, leaderId, onClose, viewModel, onShare, onSave, onAddToAlbum)
         // Full-size previews and videos need the server; saved previews still show (SPEC §6.3).
         if (!online) OfflineBanner()
     }
@@ -399,6 +406,7 @@ private fun ViewerTopBarActions(
     viewModel: ViewerViewModel,
     onShare: (MediaItem) -> Unit,
     onSave: (MediaItem) -> Unit,
+    onAddToAlbum: ((List<Long>) -> Unit)?,
 ) {
     var menu by remember { mutableStateOf(false) }
     TopAppBar(
@@ -443,6 +451,16 @@ private fun ViewerTopBarActions(
                             onSave(item)
                         },
                     )
+                    // Only the user's own files can be in albums (AL-4).
+                    if (onAddToAlbum != null && item.mountType.isNullOrEmpty()) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.viewer_add_to_album)) },
+                            onClick = {
+                                menu = false
+                                onAddToAlbum(listOf(item.fileId))
+                            },
+                        )
+                    }
                 }
             }
         },

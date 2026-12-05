@@ -1,0 +1,120 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.core.testing
+
+import com.nextcloud.photos.core.network.AlbumService
+import com.nextcloud.photos.core.network.ClientCredentials
+import com.nextcloud.photos.core.network.NetworkException
+import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.network.RemoteAlbum
+import com.nextcloud.photos.core.network.RemoteAlbumItem
+
+/**
+ * An in-memory Photos album tree that answers like Nextcloud 33 (405 for an existing name, 409 for a file in the album
+ * already, 412 for a rename onto another album, 404 for what is gone). [files] are the user's files by path;
+ * [failure] makes every call fail. [calls] records what was asked.
+ */
+class FakeAlbumService(var files: Map<String, RemoteAlbumItem> = emptyMap()) : AlbumService {
+    val albums = linkedMapOf<String, MutableList<RemoteAlbumItem>>()
+    val locations = mutableMapOf<String, String>()
+    val calls = mutableListOf<String>()
+    var failure: NetworkException? = null
+
+    override suspend fun albums(credentials: ClientCredentials): List<RemoteAlbum> {
+        record("albums")
+        return albums.map { (name, items) ->
+            RemoteAlbum(
+                name = name,
+                location = locations[name].orEmpty(),
+                itemCount = items.size,
+                lastPhotoFileId = items.lastOrNull()?.fileId,
+                dateStart = items.minOfOrNull { it.modifiedTime },
+                dateEnd = items.maxOfOrNull { it.modifiedTime },
+            )
+        }
+    }
+
+    override suspend fun items(credentials: ClientCredentials, album: String): List<RemoteAlbumItem> {
+        record("items $album")
+        return albums[album]?.toList() ?: throw status(HTTP_NOT_FOUND)
+    }
+
+    override suspend fun create(credentials: ClientCredentials, album: String, location: String?) {
+        record("create $album")
+        if (album in albums) throw status(HTTP_METHOD_NOT_ALLOWED)
+        albums[album] = mutableListOf()
+        location?.let { locations[album] = it }
+    }
+
+    override suspend fun rename(credentials: ClientCredentials, album: String, newName: String) {
+        record("rename $album $newName")
+        if (newName in albums) throw status(HTTP_PRECONDITION_FAILED)
+        val items = albums.remove(album) ?: throw status(HTTP_NOT_FOUND)
+        albums[newName] = items
+    }
+
+    override suspend fun delete(credentials: ClientCredentials, album: String) {
+        record("delete $album")
+        albums.remove(album) ?: throw status(HTTP_NOT_FOUND)
+    }
+
+    override suspend fun add(credentials: ClientCredentials, album: String, path: String) {
+        record("add $album $path")
+        val items = albums[album] ?: throw status(HTTP_CONFLICT)
+        val file = files[path] ?: throw status(HTTP_NOT_FOUND)
+        if (items.any { it.fileId == file.fileId }) throw status(HTTP_CONFLICT)
+        items += file
+    }
+
+    override suspend fun remove(credentials: ClientCredentials, album: String, childName: String) {
+        record("remove $album $childName")
+        val items = albums[album] ?: throw status(HTTP_NOT_FOUND)
+        if (!items.removeIf { it.childName == childName }) throw status(HTTP_NOT_FOUND)
+    }
+
+    private fun record(call: String) {
+        failure?.let { throw it }
+        calls += call
+    }
+
+    private fun status(code: Int) = NetworkException(NetworkFailure.OTHER, "HTTP $code", httpStatus = code)
+
+    private companion object {
+        const val HTTP_NOT_FOUND = 404
+        const val HTTP_METHOD_NOT_ALLOWED = 405
+        const val HTTP_CONFLICT = 409
+        const val HTTP_PRECONDITION_FAILED = 412
+    }
+}
+
+/** A file of the user as an album lists it. */
+fun albumFile(fileId: Long, path: String = "/Photos/IMG_$fileId.jpg", modifiedTime: Long = ALBUM_FILE_TIME + fileId) =
+    RemoteAlbumItem(
+        fileId = fileId,
+        childName = "$fileId-${path.substringAfterLast('/')}",
+        name = path.substringAfterLast('/'),
+        ownerPath = path,
+        origin = "user",
+        mimeType = "image/jpeg",
+        size = 1000,
+        etag = "etag$fileId",
+        modifiedTime = modifiedTime,
+        originalDateTime = modifiedTime,
+        width = 4000,
+        height = 3000,
+        latitude = null,
+        longitude = null,
+        place = null,
+        favorite = false,
+        permissions = "RGDNVW",
+        hasPreview = true,
+        hidden = false,
+        blurHash = null,
+        livePhotoPeer = null,
+    )
+
+private const val ALBUM_FILE_TIME = 1_700_000_000L

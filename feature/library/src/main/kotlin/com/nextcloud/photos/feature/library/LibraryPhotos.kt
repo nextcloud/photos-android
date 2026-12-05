@@ -265,6 +265,18 @@ private fun PhotoMenu(
                 text = { Text(stringResource(R.string.library_save)) },
                 onClick = { onTargets(selection.onSave) },
             )
+            selection.onAddToAlbum?.let { add ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.library_add_to_album)) },
+                    onClick = { onTargets(add) },
+                )
+            }
+            selection.onRemoveFromAlbum?.let { remove ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.library_remove_from_album)) },
+                    onClick = { onTargets(remove) },
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.library_delete)) },
                 onClick = { onTargets(requestDelete) },

@@ -66,6 +66,7 @@ class LibraryViewModelTest {
                 LibraryViewModel(
                     env.accounts,
                     env.repository,
+                    env.albums,
                     env.sync,
                     env.outbox,
                     env.probes,

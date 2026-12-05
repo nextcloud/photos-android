@@ -21,6 +21,7 @@ import com.nextcloud.android.common.ui.image.view.loadNextcloudPreview
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.TimelineEntry
+import com.nextcloud.photos.feature.albums.AlbumCovers
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import com.nextcloud.photos.feature.viewer.ViewerImage
 
@@ -48,6 +49,31 @@ fun rememberTileImageLoader(account: Account, imageLoader: ImageLoader): TileIma
             }
         }
     }
+
+/** Album covers (AL-1): square previews sized for a card, BlurHash while loading. */
+@Composable
+fun rememberAlbumCovers(account: Account, imageLoader: ImageLoader): AlbumCovers =
+    remember(account.id, account.serverUrl, imageLoader) {
+        AlbumCovers { cover, modifier ->
+            NextcloudPreviewImage(
+                request = NextcloudPreviewRequest(
+                    accountKey = account.id.value,
+                    serverUrl = account.serverUrl,
+                    fileId = cover.fileId,
+                    etag = cover.etag,
+                    size = PreviewSize.forPixels(COVER_PIXELS, PreviewCrop.SQUARE),
+                    crop = PreviewCrop.SQUARE,
+                    mimeFallback = true,
+                ),
+                contentDescription = null,
+                blurHash = cover.blurHash,
+                imageLoader = imageLoader,
+                modifier = modifier,
+            )
+        }
+    }
+
+private const val COVER_PIXELS = 512
 
 /**
  * Viewer photos, progressive (SPEC §5.4): BlurHash, then the 1024 preview, then the 4096 preview on top once zoomed.

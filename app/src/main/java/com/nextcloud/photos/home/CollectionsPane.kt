@@ -34,26 +34,49 @@ data object CollectionsListKey : NavKey
 @Serializable
 data class CollectionKey(val filter: TimelineFilter) : NavKey
 
+@Serializable
+data class AlbumKey(val id: Long) : NavKey
+
+/** What the Collections list opens next to it or instead of it. */
+sealed interface OpenCollection {
+    /** Favourites, Photos or Videos. */
+    data class Filter(val filter: TimelineFilter) : OpenCollection
+
+    /** An album (AL-2), by its local id. */
+    data class Album(val id: Long) : OpenCollection
+}
+
+private fun OpenCollection.key(): NavKey = when (this) {
+    is OpenCollection.Filter -> CollectionKey(filter)
+    is OpenCollection.Album -> AlbumKey(id)
+}
+
+private fun NavKey.opened(): OpenCollection? = when (this) {
+    is CollectionKey -> OpenCollection.Filter(filter)
+    is AlbumKey -> OpenCollection.Album(id)
+    else -> null
+}
+
 /**
  * The Collections tab as list-detail (SPEC §6.1): on expanded windows the list stays on the left and the open
  * collection's grid fills the rest; on compact and medium windows the collection replaces the list, under the same
  * navigation bar or rail. Navigation 3 with Material 3's list-detail scene.
  *
- * @param list the collections, with the one open next to them selected
- * @param detail a collection's photos; its back arrow closes it
+ * @param list the collections and albums, with the one open next to them selected
+ * @param detail a collection's or album's photos; its back arrow closes it
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun CollectionsPane(
-    list: @Composable (selected: TimelineFilter?, onOpen: (TimelineFilter) -> Unit) -> Unit,
-    detail: @Composable (filter: TimelineFilter, onBack: () -> Unit) -> Unit,
+    list: @Composable (selected: OpenCollection?, onOpen: (OpenCollection) -> Unit) -> Unit,
+    detail: @Composable (open: OpenCollection, onBack: () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
-    initial: TimelineFilter? = null,
+    initial: OpenCollection? = null,
 ) {
     val backStack = if (initial == null) {
         rememberNavBackStack(CollectionsListKey)
     } else {
-        rememberNavBackStack(CollectionsListKey, CollectionKey(initial))
+        rememberNavBackStack(CollectionsListKey, initial.key())
     }
     val strategy = rememberListDetailSceneStrategy<NavKey>(
         // Back closes the detail next to the list, as on a phone.
@@ -72,11 +95,14 @@ fun CollectionsPane(
             entry<CollectionsListKey>(
                 metadata = ListDetailSceneStrategy.listPane(detailPlaceholder = { CollectionsPlaceholder() }),
             ) {
-                val selected = (backStack.lastOrNull() as? CollectionKey)?.filter
-                list(selected) { filter -> backStack.openDetail(CollectionKey(filter)) { it is CollectionsListKey } }
+                val selected = backStack.lastOrNull()?.opened()
+                list(selected) { open -> backStack.openDetail(open.key()) { it is CollectionsListKey } }
             }
             entry<CollectionKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-                detail(key.filter) { backStack.removeLastOrNull() }
+                detail(OpenCollection.Filter(key.filter)) { backStack.removeLastOrNull() }
+            }
+            entry<AlbumKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                detail(OpenCollection.Album(key.id)) { backStack.removeLastOrNull() }
             }
         },
     )

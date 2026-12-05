@@ -6,7 +6,9 @@
  */
 package com.nextcloud.photos.core.network.di
 
+import com.nextcloud.photos.core.network.AlbumService
 import com.nextcloud.photos.core.network.FileOperations
+import com.nextcloud.photos.core.network.LibraryAlbumService
 import com.nextcloud.photos.core.network.LibraryFileOperations
 import com.nextcloud.photos.core.network.index.LibraryPhotoIndexService
 import com.nextcloud.photos.core.network.index.PhotoIndexService
@@ -22,6 +24,9 @@ import dagger.hilt.components.SingletonComponent
 abstract class NetworkModule {
     @Binds
     abstract fun photoIndexService(impl: LibraryPhotoIndexService): PhotoIndexService
+
+    @Binds
+    abstract fun albumService(impl: LibraryAlbumService): AlbumService
 
     @Binds
     abstract fun fileOperations(impl: LibraryFileOperations): FileOperations

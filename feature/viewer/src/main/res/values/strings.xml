@@ -45,4 +45,5 @@
     <string name="viewer_video_failed_title">Can\'t play this video</string>
     <string name="viewer_video_failed_message">Videos stream from your server. Check your connection and try again.</string>
     <string name="viewer_try_again">Try again</string>
+    <string name="viewer_add_to_album">Add to album</string>
 </resources>

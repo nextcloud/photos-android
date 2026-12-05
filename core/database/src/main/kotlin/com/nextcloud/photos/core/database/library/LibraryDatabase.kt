@@ -21,11 +21,18 @@ import androidx.room.TypeConverters
         OutboxEntity::class,
         MediaProbeEntity::class,
         MediaCaptureEntity::class,
+        AlbumEntity::class,
+        AlbumItemEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
-    // 2: media_probe (video durations, motion photos); 3: media_capture (capture time zones, TL-2)
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    // 2: media_probe (video durations, motion photos); 3: media_capture (capture time zones, TL-2);
+    // 4: album, album_item, outbox.album_id (AL-1, AL-2)
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2),
+        AutoMigration(from = 2, to = 3),
+        AutoMigration(from = 3, to = 4),
+    ],
 )
 @TypeConverters(LibraryConverters::class)
 abstract class LibraryDatabase : RoomDatabase() {
@@ -38,6 +45,10 @@ abstract class LibraryDatabase : RoomDatabase() {
     abstract fun syncStateDao(): SyncStateDao
 
     abstract fun outboxDao(): OutboxDao
+
+    abstract fun albumDao(): AlbumDao
+
+    abstract fun albumItemDao(): AlbumItemDao
 
     companion object {
         const val FILE_NAME = "library.db"
