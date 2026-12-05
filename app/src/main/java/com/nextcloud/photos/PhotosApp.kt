@@ -51,9 +51,9 @@ import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.ui.LocalTileLocators
 import com.nextcloud.photos.core.ui.TileLocators
+import com.nextcloud.photos.demo.LocalComposeGrid
 import com.nextcloud.photos.feature.albums.AddToAlbumSheet
 import com.nextcloud.photos.feature.albums.AlbumMessages
-import com.nextcloud.photos.demo.LocalComposeGrid
 import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.grid.LocalLazyGridTiles
 import com.nextcloud.photos.feature.library.search.SearchRoute
