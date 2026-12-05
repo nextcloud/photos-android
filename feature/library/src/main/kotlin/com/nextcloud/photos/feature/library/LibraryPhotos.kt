@@ -9,6 +9,7 @@ package com.nextcloud.photos.feature.library
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.Context
+import android.os.PersistableBundle
 import androidx.activity.compose.ReportDrawn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -282,9 +283,20 @@ private fun PhotoMenu(
                 text = { Text(stringResource(R.string.library_share)) },
                 onClick = { onTargets(selection.onShare) },
             )
+            // "Open with" hands one file to another app (SPEC §7.24).
+            if (targets.size == 1) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.library_open_with)) }, onClick = {
+                    onDismiss()
+                    selection.onOpenWith(id)
+                })
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.library_save)) },
                 onClick = { onTargets(selection.onSave) },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.library_export)) },
+                onClick = { onTargets(selection.onExport) },
             )
             selection.onAddToAlbum?.let { add ->
                 DropdownMenuItem(
@@ -314,7 +326,10 @@ internal fun dragClip(context: Context, account: AccountId, photos: List<GridIte
     if (photos.isEmpty()) return null
     val uris = photos.map { OriginalUris.of(context, account, it.entry.fileId) }
     val mimeTypes = photos.map { it.entry.mimeType }.distinct().toTypedArray()
-    return ClipData(ClipDescription(label, mimeTypes), ClipData.Item(uris.first())).apply {
+    val description = ClipDescription(label, mimeTypes).apply {
+        extras = PersistableBundle().apply { putString(OriginalUris.EXTRA_ACCOUNT, account.value) }
+    }
+    return ClipData(description, ClipData.Item(uris.first())).apply {
         uris.drop(1).forEach { addItem(ClipData.Item(it)) }
     }
 }

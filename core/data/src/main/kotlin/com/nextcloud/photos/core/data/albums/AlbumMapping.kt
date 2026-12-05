@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.core.data.albums
 
+import com.nextcloud.photos.core.data.upload.UploadedMedia
 import com.nextcloud.photos.core.database.library.AlbumItemEntity
 import com.nextcloud.photos.core.database.library.MediaEntity
 import com.nextcloud.photos.core.model.MediaItem
@@ -45,6 +46,33 @@ internal fun RemoteAlbumItem.toEntity(albumId: Long): AlbumItemEntity? {
         isLivePhotoVideo = hidden && kind == MediaKind.VIDEO,
     )
 }
+
+/** A file just uploaded into the album; the album's next refresh fills in what the server knows of it. */
+internal fun UploadedMedia.toAlbumItem(albumId: Long) = AlbumItemEntity(
+    albumId = albumId,
+    fileId = fileId,
+    childName = "$fileId-$name",
+    origin = AlbumRepository.ORIGIN_USER,
+    path = path,
+    name = name,
+    mimeType = mimeType,
+    kind = if (mimeType.startsWith("video/")) MediaKind.VIDEO.name else MediaKind.IMAGE.name,
+    size = size,
+    etag = etag.orEmpty(),
+    modifiedTime = captureTime,
+    captureTime = captureTime,
+    width = null,
+    height = null,
+    latitude = null,
+    longitude = null,
+    place = null,
+    favorite = false,
+    permissions = null,
+    hasPreview = true,
+    blurHash = null,
+    livePhotoPeer = null,
+    isLivePhotoVideo = false,
+)
 
 /** An index row as it shows in an album, until the album's content is read; named as the server names children. */
 internal fun MediaEntity.toAlbumItem(albumId: Long) = AlbumItemEntity(

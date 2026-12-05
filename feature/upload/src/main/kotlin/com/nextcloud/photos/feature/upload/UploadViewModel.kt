@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -76,7 +77,8 @@ sealed interface UploadEvent {
     data object NoAccount : UploadEvent
 }
 
-/** Picking, the upload sheet and the transfers view (SPEC §7.17). */
+/** Picking, the upload sheet and the transfers view (SPEC §7.17), and drops (SPEC §7.24). */
+@Suppress("TooManyFunctions") // the actions of the sheet and the transfers view
 @HiltViewModel
 class UploadViewModel @Inject constructor(
     private val accounts: AccountRepository,
@@ -91,6 +93,33 @@ class UploadViewModel @Inject constructor(
     val state: StateFlow<UploadUiState> = combine(sheet, queue.uploads) { sheet, uploads ->
         UploadUiState(sheet = sheet, uploads = uploads, summary = UploadSummary.of(uploads))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), UploadUiState())
+
+    /** The account drops go to; this app's own photos of it are told apart from files of other apps (SPEC §7.24). */
+    val account: StateFlow<AccountId?> = accounts.currentAccount.map { it?.id }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /**
+     * Files dropped onto the app (SPEC §6.6, §7.24): uploaded at once to the upload folder (the one chosen last, as the
+     * sheet would suggest), into [albumId] when they were dropped onto an album. They are copied into the app first,
+     * because the drop's read permission ends with the window; [onRead] runs once that is done.
+     */
+    fun uploadDropped(uris: List<String>, albumId: Long? = null, onRead: () -> Unit = {}) {
+        if (uris.isEmpty()) return onRead()
+        viewModelScope.launch {
+            val account = accounts.currentAccount.first()
+            if (account == null) {
+                onRead()
+                events.send(UploadEvent.NoAccount)
+                return@launch
+            }
+            val added = try {
+                queue.enqueue(account.id, uris, queue.destination(account), copy = true, albumId = albumId)
+            } finally {
+                onRead()
+            }
+            events.send(if (added > 0) UploadEvent.Queued(added) else UploadEvent.NothingReadable)
+        }
+    }
 
     /**
      * Opens the sheet for [uris] with their MIME types (photo or video). [copy] for shared files. Nothing happens

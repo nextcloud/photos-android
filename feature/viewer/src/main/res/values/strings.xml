@@ -13,6 +13,9 @@
     <string name="viewer_delete">Delete</string>
     <string name="viewer_share">Share</string>
     <string name="viewer_save">Save to device</string>
+    <string name="viewer_export">Export to folder…</string>
+    <string name="viewer_open_with">Open with…</string>
+    <string name="viewer_upload">Upload to Nextcloud</string>
     <string name="viewer_more">More</string>
     <string name="viewer_make_offline">Make available offline</string>
     <string name="viewer_remove_offline">Remove from offline</string>

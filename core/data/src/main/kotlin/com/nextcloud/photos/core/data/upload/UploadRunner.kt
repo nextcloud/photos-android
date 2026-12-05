@@ -42,6 +42,7 @@ fun interface UploadedFilesRefresher {
  * asks WorkManager to retry with backoff, up to [MAX_ATTEMPTS] times per file.
  */
 @Singleton
+@Suppress("LongParameterList") // injected collaborators
 class UploadRunner @Inject constructor(
     private val dao: UploadDao,
     private val accounts: AccountRepository,
@@ -51,6 +52,7 @@ class UploadRunner @Inject constructor(
     private val sources: UploadSources,
     private val cancellations: UploadCancellations,
     private val refresher: UploadedFilesRefresher,
+    private val albums: UploadAlbums,
     private val clock: Clock,
 ) {
     /** Runs until the queue is empty; true when some files wait for a retry. */
@@ -169,6 +171,7 @@ class UploadRunner @Inject constructor(
                         finishedAt = now,
                     ),
                 )
+                row.albumId?.let { addToAlbum(row, it, outcome) }
                 Result.DONE
             }
 
@@ -197,6 +200,25 @@ class UploadRunner @Inject constructor(
                 }
             }
         }
+    }
+
+    /** A file dropped onto an album goes into it once it is on the server (SPEC §7.24, AL-4). */
+    private suspend fun addToAlbum(row: UploadEntity, albumId: Long, outcome: UploadOutcome.Done) {
+        val fileId = outcome.fileId
+        if (fileId == null) {
+            PhotosLog.w(TAG, "Uploaded file has no id; not added to the album")
+            return
+        }
+        val file = UploadedMedia(
+            fileId = fileId,
+            path = outcome.remotePath,
+            mimeType = row.mimeType,
+            size = row.size,
+            captureTime = row.modifiedAt,
+            etag = outcome.etag,
+        )
+        runCatching { albums.addUploaded(AccountId(row.accountId), albumId, file) }
+            .onFailure { PhotosLog.w(TAG, "Adding an upload to its album failed", it) }
     }
 
     private suspend fun refresh(account: Account) {

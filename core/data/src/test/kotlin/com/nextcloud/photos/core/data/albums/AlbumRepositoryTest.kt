@@ -16,6 +16,7 @@ import com.nextcloud.photos.core.data.library.LibraryDatabases
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.library.toEntityForTest
 import com.nextcloud.photos.core.data.outbox.Outbox
+import com.nextcloud.photos.core.data.upload.UploadedMedia
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AlbumAddResult
 import com.nextcloud.photos.core.network.NetworkException
@@ -155,6 +156,32 @@ class AlbumRepositoryTest {
         assertEquals(listOf(1L, 2L), server.albums.getValue("Porto 2025").map { it.fileId })
         assertEquals("Porto", server.locations["Trip"])
         assertTrue(list().single().synced)
+    }
+
+    @Test
+    fun anUploadDroppedOntoTheAlbumIsAddedAndSent() = runTest {
+        server.albums["Lisbon"] = mutableListOf()
+        server.files = server.files + ("/Photos/new.jpg" to albumFile(40, "/Photos/new.jpg"))
+        albums.refresh(account)
+        val id = list().single().id
+        val uploaded = UploadedMedia(40, "/Photos/new.jpg", "image/jpeg", 1000, 1_700_000_000, "e40")
+
+        albums.addUploaded(account.id, id, uploaded)
+        // Twice (a retried upload) adds it once.
+        albums.addUploaded(account.id, id, uploaded)
+
+        val shown = library.albumTimeline(account.id, id).first().single()
+        assertEquals(40L, shown.fileId)
+        outbox.run(account)
+        assertEquals(listOf("add Lisbon /Photos/new.jpg"), server.calls.filter { it.startsWith("add") })
+        assertEquals(listOf(40L), server.albums.getValue("Lisbon").map { it.fileId })
+    }
+
+    @Test
+    fun anUploadForAnAlbumThatIsGoneIsNotAdded() = runTest {
+        albums.addUploaded(account.id, 99, UploadedMedia(40, "/Photos/new.jpg", "image/jpeg", 1000, 0, null))
+        outbox.run(account)
+        assertTrue(server.calls.none { it.startsWith("add") })
     }
 
     @Test

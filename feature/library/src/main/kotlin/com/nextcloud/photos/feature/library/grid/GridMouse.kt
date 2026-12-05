@@ -94,7 +94,8 @@ internal class GridMouse(
         return child.startDragAndDrop(
             clip,
             View.DragShadowBuilder(child),
-            null,
+            // Tells this window's drop targets that the drag is from here (an album takes drags from other windows).
+            photos,
             View.DRAG_FLAG_GLOBAL or View.DRAG_FLAG_GLOBAL_URI_READ,
         )
     }

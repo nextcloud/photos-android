@@ -14,6 +14,8 @@ import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.media.DeviceExport
+import com.nextcloud.photos.core.data.media.FolderExport
+import com.nextcloud.photos.core.data.media.OriginalUris
 import com.nextcloud.photos.core.data.media.Originals
 import com.nextcloud.photos.core.data.offline.OfflineStore
 import com.nextcloud.photos.core.logging.PhotosLog
@@ -44,12 +46,19 @@ data class MediaActionsState(
     val saved: Int? = null,
     /** Number of files made available offline (positive) or removed from offline (negative), for a message, once. */
     val offline: Int? = null,
+    /** Number of files exported to a folder, for a message, once. */
+    val exported: Int? = null,
+    /** An original to hand to another app ("Open with"), once. */
+    val open: OpenRequest? = null,
     val failed: Boolean = false,
 )
 
 data class Preparing(val done: Int, val total: Int, val progress: Float)
 
 data class ShareRequest(val uris: List<Uri>, val mimeType: String)
+
+/** "Open with" (SPEC §7.24): a content URI of `OriginalsProvider`, which serves the downloaded original. */
+data class OpenRequest(val uri: Uri, val mimeType: String)
 
 /**
  * Share (system share sheet with the originals) and "Save to device" (SPEC §7.3, VW-3), for the grid's selection
@@ -64,6 +73,7 @@ class MediaActionsViewModel @Inject constructor(
     private val originals: Originals,
     private val export: DeviceExport,
     private val offline: OfflineStore,
+    private val folderExport: FolderExport,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MediaActionsState())
@@ -78,6 +88,22 @@ class MediaActionsViewModel @Inject constructor(
     fun save(fileIds: List<Long>) = run(fileIds) { items, files ->
         items.zip(files).forEach { (item, file) -> export.save(item, file) }
         _state.update { it.copy(saved = items.size) }
+    }
+
+    /** "Export to folder": the originals, unchanged, into [tree] (a folder from the system folder picker). */
+    fun export(tree: Uri, fileIds: List<Long>) = run(fileIds) { items, files ->
+        items.zip(files).forEach { (item, file) -> folderExport.save(tree, item, file) }
+        _state.update { it.copy(exported = items.size) }
+    }
+
+    /**
+     * "Open with" (SPEC §7.24): downloads the original with progress, then hands another app a content URI of
+     * [OriginalUris], which serves the downloaded file.
+     */
+    fun openWith(fileId: Long) = run(listOf(fileId)) { items, _ ->
+        val item = items.single()
+        val account = accounts.currentAccount.first() ?: return@run
+        _state.update { it.copy(open = OpenRequest(OriginalUris.of(context, account.id, item.fileId), item.mimeType)) }
     }
 
     /** "Make available offline" (SPEC §7.19): downloaded in the background, within the Wi-Fi setting. */
@@ -105,7 +131,9 @@ class MediaActionsViewModel @Inject constructor(
         _state.update { it.copy(preparing = null) }
     }
 
-    fun consumed() = _state.update { it.copy(share = null, saved = null, offline = null, failed = false) }
+    fun consumed() = _state.update {
+        it.copy(share = null, saved = null, offline = null, exported = null, open = null, failed = false)
+    }
 
     private fun run(
         fileIds: List<Long>,

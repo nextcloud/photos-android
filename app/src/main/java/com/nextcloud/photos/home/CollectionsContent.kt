@@ -21,6 +21,8 @@ import com.nextcloud.photos.feature.albums.AlbumMenu
 import com.nextcloud.photos.feature.albums.AlbumsViewModel
 import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
+import com.nextcloud.photos.feature.upload.UploadDropTarget
+import com.nextcloud.photos.feature.upload.UploadViewModel
 
 /** The Collections list with the account's albums (AL-1, AL-3): new album, rename and delete from a card. */
 @Composable
@@ -57,7 +59,10 @@ fun CollectionsList(
     )
 }
 
-/** A collection's or an album's photos next to or instead of the list (SPEC §6.1, AL-2). */
+/**
+ * A collection's or an album's photos next to or instead of the list (SPEC §6.1, AL-2). Photos and videos dropped onto
+ * an album are uploaded into it, this app's own photos added to it (SPEC §7.24), when [drops] is given.
+ */
 @Composable
 fun CollectionDetail(
     open: OpenCollection,
@@ -66,6 +71,7 @@ fun CollectionDetail(
     onBack: () -> Unit,
     onLogIn: () -> Unit,
     onAddToAlbum: ((List<Long>) -> Unit)?,
+    drops: AlbumDrops? = null,
 ) {
     when (open) {
         is OpenCollection.Filter -> LibraryRoute(
@@ -77,14 +83,31 @@ fun CollectionDetail(
             onAddToAlbum = onAddToAlbum,
         )
 
-        is OpenCollection.Album -> LibraryRoute(
-            images = images,
-            onOpenPhoto = { onOpenPhoto(it, open.id) },
-            onBack = onBack,
-            onLogIn = onLogIn,
-            album = open.id,
-            albumActions = { AlbumMenu(open.id, onDeleted = onBack) },
-            onAddToAlbum = onAddToAlbum,
-        )
+        is OpenCollection.Album -> {
+            val album = @Composable {
+                LibraryRoute(
+                    images = images,
+                    onOpenPhoto = { onOpenPhoto(it, open.id) },
+                    onBack = onBack,
+                    onLogIn = onLogIn,
+                    album = open.id,
+                    albumActions = { AlbumMenu(open.id, onDeleted = onBack) },
+                    onAddToAlbum = onAddToAlbum,
+                )
+            }
+            if (drops == null) {
+                album()
+            } else {
+                UploadDropTarget(
+                    albumId = open.id,
+                    onOwnPhotos = { ids -> drops.onAddOwn(open.id, ids) },
+                    viewModel = drops.uploads,
+                    content = album,
+                )
+            }
+        }
     }
 }
+
+/** Drops onto an album (SPEC §7.24): files are uploaded by [uploads], this app's own photos added by [onAddOwn]. */
+class AlbumDrops(val uploads: UploadViewModel, val onAddOwn: (albumId: Long, fileIds: List<Long>) -> Unit)

@@ -22,7 +22,7 @@ import javax.inject.Inject
 
 /** How one upload attempt ended. */
 sealed interface UploadOutcome {
-    data class Done(val remotePath: String, val fileId: Long?) : UploadOutcome
+    data class Done(val remotePath: String, val fileId: Long?, val etag: String? = null) : UploadOutcome
 
     /** Failed for good: the user has to do something ("Try again", free space, log in). */
     data class Failed(val error: UploadError) : UploadOutcome
@@ -75,7 +75,7 @@ class Uploader(private val service: UploadService, private val newUploadId: () -
             val path = pathOf(current)
             try {
                 val file = service.put(credentials, path, content, item.modifiedAt.takeIf { it > 0 }, onBytes)
-                return UploadOutcome.Done(path, file.fileId)
+                return UploadOutcome.Done(path, file.fileId, file.etag)
             } catch (e: NetworkException) {
                 if (!e.nameTaken() || current.attempt >= MAX_NAME_ATTEMPTS) throw e
                 current = current.copy(attempt = current.attempt + 1)
@@ -135,7 +135,7 @@ class Uploader(private val service: UploadService, private val newUploadId: () -
             try {
                 val modifiedAt = item.modifiedAt.takeIf { it > 0 }
                 val file = service.assemble(credentials, uploadId, path, item.size, modifiedAt)
-                return UploadOutcome.Done(path, file.fileId)
+                return UploadOutcome.Done(path, file.fileId, file.etag)
             } catch (e: NetworkException) {
                 when {
                     e.nameTaken() && current.attempt < MAX_NAME_ATTEMPTS -> {

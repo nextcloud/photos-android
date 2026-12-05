@@ -7,8 +7,10 @@
 package com.nextcloud.photos.core.data.di
 
 import com.nextcloud.photos.core.data.accounts.AccountCleanup
+import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.upload.ContentResolverUploadSources
 import com.nextcloud.photos.core.data.upload.LibrarySyncRefresher
+import com.nextcloud.photos.core.data.upload.UploadAlbums
 import com.nextcloud.photos.core.data.upload.UploadCleanup
 import com.nextcloud.photos.core.data.upload.UploadScheduler
 import com.nextcloud.photos.core.data.upload.UploadSources
@@ -33,6 +35,9 @@ abstract class UploadModule {
 
     @Binds
     abstract fun uploadSources(impl: ContentResolverUploadSources): UploadSources
+
+    @Binds
+    abstract fun uploadAlbums(impl: AlbumRepository): UploadAlbums
 
     @Binds
     abstract fun uploadedFilesRefresher(impl: LibrarySyncRefresher): UploadedFilesRefresher
