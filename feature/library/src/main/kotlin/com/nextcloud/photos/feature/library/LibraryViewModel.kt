@@ -69,8 +69,15 @@ data class LibraryUiState(
     val summary: LibrarySummary = LibrarySummary.EMPTY,
     /** False while the device has no network (SPEC §6.3 offline banner). */
     val online: Boolean = true,
-    /** The album shown, when this is an album (AL-2); [sync] then is the reading of its content. */
+    /**
+     * The album shown, when this is an album (AL-2); [sync] then is the reading of its content. While [picking], the
+     * album the photos are picked for.
+     */
     val album: Album? = null,
+    /** The picker inside an album (AL-4): the library's own photos not in [album] yet, always selecting. */
+    val picking: Boolean = false,
+    /** While [picking]: photos of the library left out because they are shared with the user. */
+    val sharedLeftOut: Int = 0,
 ) {
     val photoCount: Int get() = items.count { it is GridItem.Photo }
 
@@ -151,7 +158,8 @@ sealed interface LibraryBanner {
 data class DeletedNotice(val count: Int, val pending: PendingDelete, val fromAlbum: Boolean = false)
 
 /** The Library tab: timeline with filters (TL-1), sections (TL-2) and pull to refresh with sync status (TL-5). */
-@Suppress("LongParameterList") // the Library, the collections and albums share this screen
+// The Library, the collections, albums and the album picker share this screen.
+@Suppress("LongParameterList", "TooManyFunctions")
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
     accounts: AccountRepository,
@@ -173,6 +181,7 @@ class LibraryViewModel @Inject constructor(
 
     private val filter = MutableStateFlow(savedState[KEY_FILTER] ?: TimelineFilter.ALL)
     private val albumId = MutableStateFlow<Long?>(savedState[KEY_ALBUM])
+    private val pickerAlbum = MutableStateFlow<Long?>(savedState[KEY_PICKER])
     private val columns = MutableStateFlow(savedState[KEY_COLUMNS] ?: LibraryUiState.DEFAULT_COLUMNS)
     private val account = accounts.currentAccount
     private val albumContent = AlbumContentLoader(viewModelScope, albums, account)
@@ -202,6 +211,7 @@ class LibraryViewModel @Inject constructor(
         ->
         Query(account, filter, groupingFor(columns), stack, album)
     }.combine(photoOrder) { query, order -> query.copy(photoOrder = order) }
+        .combine(pickerAlbum) { query, picker -> query.copy(pickFor = picker) }
         // Most column changes keep the grouping (days or months): the timeline stays as it is.
         .distinctUntilChanged()
         .flatMapLatest { query ->
@@ -209,10 +219,10 @@ class LibraryViewModel @Inject constructor(
             if (account == null) {
                 flowOf(null)
             } else {
-                val entries = if (query.album != null) {
-                    library.albumTimeline(account.id, query.album, query.photoOrder)
-                } else {
-                    library.timeline(account.id, query.filter, query.stack)
+                val entries = when {
+                    query.pickFor != null -> library.albumCandidates(account.id, query.pickFor)
+                    query.album != null -> library.albumTimeline(account.id, query.album, query.photoOrder)
+                    else -> library.timeline(account.id, query.filter, query.stack)
                 }
                 entries.map { entries ->
                     val zone = ZoneId.systemDefault()
@@ -240,9 +250,17 @@ class LibraryViewModel @Inject constructor(
             }
         }
 
-    private val album = combine(account, albumId) { account, album -> account to album }
+    private val album = combine(account, albumId, pickerAlbum) { account, album, picker ->
+        account to (album ?: picker)
+    }
         .flatMapLatest { (account, album) ->
             if (account == null || album == null) flowOf(null) else albums.album(account.id, album)
+        }
+
+    /** Whether this picks for an album, and how many shared photos it leaves out (AL-4). */
+    private val picking = combine(account, pickerAlbum) { account, picker -> account.takeIf { picker != null } }
+        .flatMapLatest { account ->
+            if (account == null) flowOf(false to 0) else library.sharedCount(account.id).map { true to it }
         }
 
     val state: StateFlow<LibraryUiState> = combine(account, filter, columns, items, syncStatus) {
@@ -273,6 +291,8 @@ class LibraryViewModel @Inject constructor(
         state.copy(deleted = deleted)
     }.combine(album) { state, album ->
         state.copy(album = album)
+    }.combine(picking) { state, (picking, shared) ->
+        state.copy(picking = picking, sharedLeftOut = shared)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState())
 
     /** Tiles on screen whose header is read: video duration badge, motion photos (SPEC §6.4). */
@@ -301,6 +321,13 @@ class LibraryViewModel @Inject constructor(
         savedState[KEY_ALBUM] = id
         albumId.value = id
         albumContent.refresh(id)
+    }
+
+    /** Shows the library's photos that can be added to the album [id] (AL-4), for picking. */
+    fun setPicker(id: Long) {
+        if (pickerAlbum.value == id) return
+        savedState[KEY_PICKER] = id
+        pickerAlbum.value = id
     }
 
     fun setFilter(value: TimelineFilter) {
@@ -396,12 +423,14 @@ class LibraryViewModel @Inject constructor(
         val stack: Boolean,
         val album: Long?,
         val photoOrder: AlbumPhotosSortOrder = AlbumPhotosSortOrder.DEFAULT,
+        val pickFor: Long? = null,
     )
 
     private companion object {
         const val KEY_FILTER = "filter"
         const val KEY_COLUMNS = "columns"
         const val KEY_ALBUM = "album"
+        const val KEY_PICKER = "picker"
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }

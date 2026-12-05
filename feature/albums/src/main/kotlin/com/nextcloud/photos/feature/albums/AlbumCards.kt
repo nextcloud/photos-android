@@ -94,12 +94,15 @@ val AlbumGridPadding = 12.dp
 /**
  * The albums in a lazy grid (SPEC §7.5 AL-1, §6.1 Collections): a header with the order and "New album", then a card
  * per album in that order, or a hint when there is none. Hidden when the server has no Photos albums.
+ *
+ * @param dropTarget wraps each card, for drops onto it (AL-4, SPEC §7.24; the app provides it)
  */
 fun LazyGridScope.albumsSection(
     state: AlbumsUiState,
     covers: AlbumCovers,
     actions: AlbumCardActions,
     selectedId: Long? = null,
+    dropTarget: AlbumDropTarget = AlbumDropTarget.None,
 ) {
     if (!state.available) return
     item(key = "albums-header", span = { GridItemSpan(maxLineSpan) }) {
@@ -119,7 +122,17 @@ fun LazyGridScope.albumsSection(
         }
     }
     items(state.albums, key = { "album-${it.id}" }) { album ->
-        AlbumCard(album, covers, actions, selected = album.id == selectedId)
+        dropTarget.Wrap(album) { AlbumCard(album, covers, actions, selected = album.id == selectedId) }
+    }
+}
+
+/** Makes an album card a drop target (AL-4); the app provides it (uploads live in another feature). */
+fun interface AlbumDropTarget {
+    @Composable
+    fun Wrap(album: Album, card: @Composable () -> Unit)
+
+    companion object {
+        val None = AlbumDropTarget { _, card -> card() }
     }
 }
 

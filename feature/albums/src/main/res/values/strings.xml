@@ -58,4 +58,8 @@
         <item quantity="one">%d shared item can\'t be added: only your own files can be in your albums</item>
         <item quantity="other">%d shared items can\'t be added: only your own files can be in your albums</item>
     </plurals>
+    <!-- AL-4: adding photos inside an album -->
+    <string name="albums_add_photos">Add photos</string>
+    <string name="albums_add_from_library">From your library</string>
+    <string name="albums_add_from_device">From this device</string>
 </resources>

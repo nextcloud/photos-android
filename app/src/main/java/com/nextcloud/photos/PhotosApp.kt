@@ -55,6 +55,7 @@ import com.nextcloud.photos.demo.LocalComposeGrid
 import com.nextcloud.photos.feature.albums.AddToAlbumSheet
 import com.nextcloud.photos.feature.albums.AlbumMessages
 import com.nextcloud.photos.feature.albums.AlbumsViewModel
+import com.nextcloud.photos.feature.library.AlbumPickerRoute
 import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.grid.LocalLazyGridTiles
 import com.nextcloud.photos.feature.library.search.SearchRoute
@@ -62,8 +63,9 @@ import com.nextcloud.photos.feature.settings.LicensesScreen
 import com.nextcloud.photos.feature.upload.UploadActions
 import com.nextcloud.photos.feature.upload.UploadDropTarget
 import com.nextcloud.photos.feature.upload.UploadEvents
+import com.nextcloud.photos.feature.upload.UploadSheetHost
 import com.nextcloud.photos.feature.upload.UploadViewModel
-import com.nextcloud.photos.home.AlbumDrops
+import com.nextcloud.photos.home.AlbumAdding
 import com.nextcloud.photos.home.CollectionDetail
 import com.nextcloud.photos.home.CollectionsList
 import com.nextcloud.photos.home.CollectionsPane
@@ -76,6 +78,7 @@ import com.nextcloud.photos.images.rememberTileImageLoader
 import com.nextcloud.photos.images.rememberViewerImage
 import com.nextcloud.photos.navigation.AboutRoute
 import com.nextcloud.photos.navigation.AccountsRoute
+import com.nextcloud.photos.navigation.AddPhotosRoute
 import com.nextcloud.photos.navigation.BackupFolderRoute
 import com.nextcloud.photos.navigation.BackupSettingsRoute
 import com.nextcloud.photos.navigation.BackupSetupRoute
@@ -180,7 +183,9 @@ private fun SignedInApp(
     // into it, and this app's own photos are added to it.
     val uploads: UploadViewModel = hiltViewModel()
     val albums: AlbumsViewModel = hiltViewModel()
-    val albumDrops = remember(uploads, albums) { AlbumDrops(uploads, albums::add) }
+    val albumAdding = remember(uploads, albums, backStack) {
+        AlbumAdding(uploads, albums::add, onPickPhotos = { backStack.add(AddPhotosRoute(it)) })
+    }
     UploadEvents(uploads)
     LaunchedEffect(loginLink) {
         if (loginLink != null) {
@@ -252,6 +257,7 @@ private fun SignedInApp(
                                                         actions = actions,
                                                         selected = selected,
                                                         covers = albumCovers,
+                                                        adding = albumAdding.takeIf { onAddToAlbum != null },
                                                     )
                                                 },
                                                 detail = { open, onBack ->
@@ -264,7 +270,7 @@ private fun SignedInApp(
                                                         onBack = onBack,
                                                         onLogIn = { backStack.add(LoginRoute()) },
                                                         onAddToAlbum = onAddToAlbum,
-                                                        drops = albumDrops.takeIf { onAddToAlbum != null },
+                                                        adding = albumAdding.takeIf { onAddToAlbum != null },
                                                         covers = albumCovers,
                                                     )
                                                 },
@@ -278,6 +284,15 @@ private fun SignedInApp(
                                 }
                             }
                         }
+                    }
+                    entry<AddPhotosRoute> { route ->
+                        AlbumPickerRoute(
+                            albumId = route.albumId,
+                            images = tileImages,
+                            onPicked = { albums.add(route.albumId, it) },
+                            onClose = { backStack.removeLastOrNull() },
+                            onLogIn = { backStack.add(LoginRoute()) },
+                        )
                     }
                     entry<UploadsRoute> {
                         UploadsScreenRoute(onBack = { backStack.removeLastOrNull() })
@@ -350,6 +365,8 @@ private fun SignedInApp(
                 },
             )
         }
+        // "From this device" in an album (AL-4) opens the upload sheet with the album chosen.
+        UploadSheetHost(uploads)
         addToAlbum?.let { ids ->
             AddToAlbumSheet(fileIds = ids, covers = albumCovers, onDismiss = { addToAlbum = null })
         }

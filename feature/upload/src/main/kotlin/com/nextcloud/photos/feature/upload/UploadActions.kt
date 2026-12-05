@@ -64,7 +64,6 @@ fun UploadActions(onOpenUploads: () -> Unit, viewModel: UploadViewModel = hiltVi
     }
     val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(), open)
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), open)
-    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     UploadEvents(viewModel)
 
     TransfersIndicator(state.summary, onClick = onOpenUploads)
@@ -74,6 +73,15 @@ fun UploadActions(onOpenUploads: () -> Unit, viewModel: UploadViewModel = hiltVi
         },
         onFiles = { pickFiles.launch(arrayOf(IMAGES, VIDEOS)) },
     )
+    UploadSheetHost(viewModel)
+}
+
+/** The upload sheet of [viewModel] while it is open (SPEC §7.17). */
+@Composable
+fun UploadSheetHost(viewModel: UploadViewModel) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     state.sheet?.let { sheet ->
         UploadSheet(
             sheet,
@@ -90,6 +98,26 @@ fun UploadActions(onOpenUploads: () -> Unit, viewModel: UploadViewModel = hiltVi
     }
 }
 
+/**
+ * "Add from this device" in an album (AL-4): the system photo picker, then the upload sheet with the album chosen;
+ * once uploaded, the files are added to it. Returns what starts it for an album id. The sheet shows in
+ * [UploadSheetHost] of the same [viewModel].
+ */
+@Composable
+fun rememberAddFromDevice(viewModel: UploadViewModel): (albumId: Long) -> Unit {
+    val resolver = LocalContext.current.contentResolver
+    var albumId by rememberSaveable { mutableStateOf<Long?>(null) }
+    val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        val album = albumId
+        albumId = null
+        viewModel.open(uris.map(Uri::toString), uris.map { resolver.getType(it) }, copy = false, albumId = album)
+    }
+    return { id ->
+        albumId = id
+        pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+    }
+}
+
 /** The sheet's callbacks on [viewModel]; [beforeUpload] runs when the user taps Upload. */
 fun sheetActions(viewModel: UploadViewModel, beforeUpload: () -> Unit = {}) = UploadSheetActions(
     onAccount = viewModel::chooseAccount,
@@ -98,6 +126,11 @@ fun sheetActions(viewModel: UploadViewModel, beforeUpload: () -> Unit = {}) = Up
     onBrowseUp = viewModel::browseUp,
     onUseFolder = viewModel::useBrowsed,
     onCloseBrowser = viewModel::closeBrowser,
+    onChangeAlbum = viewModel::openAlbums,
+    onAlbum = viewModel::chooseAlbum,
+    onNewAlbum = viewModel::newAlbum,
+    onCloseAlbums = viewModel::closeAlbums,
+    albumNameError = viewModel::albumNameError,
     onUpload = {
         beforeUpload()
         viewModel.confirm()

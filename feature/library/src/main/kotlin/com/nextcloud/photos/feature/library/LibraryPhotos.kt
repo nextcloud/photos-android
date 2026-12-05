@@ -121,12 +121,18 @@ internal fun LibraryPhotos(
                 selection = state.selection,
                 onSelectionChange = selection.onChange,
                 zoom = zoom,
-                pointer = GridPointer(
-                    cursor = cursor,
-                    onCursorChange = { cursor = it },
-                    onContextMenu = { photo, x, y -> menu = PhotoMenuRequest(photo, x, y) },
-                    onDragOut = { photos -> state.account?.let { dragClip(context, it.id, photos, dragLabel) } },
-                ),
+                pointer = if (state.picking) {
+                    // Picking for an album (AL-4): no context menu, nothing dragged out.
+                    GridPointer(cursor = cursor, onCursorChange = { cursor = it })
+                } else {
+                    GridPointer(
+                        cursor = cursor,
+                        onCursorChange = { cursor = it },
+                        onContextMenu = { photo, x, y -> menu = PhotoMenuRequest(photo, x, y) },
+                        onDragOut = { photos -> state.account?.let { dragClip(context, it.id, photos, dragLabel) } },
+                    )
+                },
+                alwaysSelecting = state.picking,
             )
             menu?.let { request ->
                 PhotoMenu(request, state, onOpenPhoto, selection, requestDelete, onDismiss = { menu = null })

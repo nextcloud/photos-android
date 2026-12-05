@@ -68,6 +68,22 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
         .distinctUntilChanged()
         .map { rows -> AlbumSorting.photos(CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone), order) }
 
+    /**
+     * The photos that can be added to the album (AL-4, the picker inside an album): the timeline's own files that are
+     * not in it yet, in timeline order. Not stacked, so every copy can be picked.
+     */
+    fun albumCandidates(
+        account: AccountId,
+        albumId: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Flow<List<TimelineEntry>> = databases.get(account).mediaDao().observeAlbumCandidates(albumId)
+        .distinctUntilChanged()
+        .map { rows -> CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone) }
+
+    /** How many photos of the timeline are shared with the user; only own files can be in albums (AL-4). */
+    fun sharedCount(account: AccountId): Flow<Int> =
+        databases.get(account).mediaDao().observeSharedCount().distinctUntilChanged()
+
     /** A file of the index, or one only known from an album (outside the timeline folders). */
     fun item(account: AccountId, fileId: Long): Flow<MediaItem?> {
         val db = databases.get(account)

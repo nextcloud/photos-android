@@ -13,7 +13,9 @@ import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.albums.AlbumSortOrders
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.offline.OfflineStore
+import com.nextcloud.photos.core.domain.albums.AlbumNameError
 import com.nextcloud.photos.core.domain.albums.AlbumSorting
+import com.nextcloud.photos.core.domain.albums.albumNameError
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumAddResult
@@ -60,9 +62,6 @@ data class AlbumsUiState(
 
 /** What an add to an album did, for a message. */
 data class AddedNotice(val album: String, val result: AlbumAddResult)
-
-/** Why a name can't be an album's name. */
-enum class AlbumNameError { EMPTY, INVALID, EXISTS }
 
 /**
  * The albums of the current account (SPEC §7.5 AL-1, AL-3, AL-4): the list in Collections, the add-to-album sheet and
@@ -218,16 +217,5 @@ class AlbumsViewModel @Inject constructor(
     private companion object {
         const val TAG = "Albums"
         const val STOP_TIMEOUT_MS = 5_000L
-    }
-}
-
-/** Album names are path segments on the server: not blank, no slashes, unique among the user's albums. */
-fun albumNameError(name: String, others: List<String>): AlbumNameError? {
-    val trimmed = name.trim()
-    return when {
-        trimmed.isEmpty() -> AlbumNameError.EMPTY
-        trimmed.any { it == '/' || it == '\\' } -> AlbumNameError.INVALID
-        trimmed in others -> AlbumNameError.EXISTS
-        else -> null
     }
 }

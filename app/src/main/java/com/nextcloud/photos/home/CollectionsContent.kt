@@ -13,19 +13,26 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.feature.albums.AlbumAddPhotosButton
 import com.nextcloud.photos.feature.albums.AlbumCardActions
 import com.nextcloud.photos.feature.albums.AlbumCovers
 import com.nextcloud.photos.feature.albums.AlbumDialog
 import com.nextcloud.photos.feature.albums.AlbumDialogHost
+import com.nextcloud.photos.feature.albums.AlbumDropTarget
 import com.nextcloud.photos.feature.albums.AlbumHeader
 import com.nextcloud.photos.feature.albums.AlbumMenu
 import com.nextcloud.photos.feature.albums.AlbumsViewModel
 import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
+import com.nextcloud.photos.feature.upload.AlbumCardDropTarget
 import com.nextcloud.photos.feature.upload.UploadDropTarget
 import com.nextcloud.photos.feature.upload.UploadViewModel
+import com.nextcloud.photos.feature.upload.rememberAddFromDevice
 
-/** The Collections list with the account's albums (AL-1, AL-3): sorted, new album, edit and delete from a card. */
+/**
+ * The Collections list with the account's albums (AL-1, AL-3): sorted, new album, edit and delete from a card. With
+ * [adding], photos and videos dropped onto a card go into that album (AL-4, SPEC §7.24).
+ */
 @Composable
 fun CollectionsList(
     onOpen: (OpenCollection) -> Unit,
@@ -33,6 +40,7 @@ fun CollectionsList(
     actions: @Composable () -> Unit,
     selected: OpenCollection?,
     covers: AlbumCovers,
+    adding: AlbumAdding? = null,
     viewModel: AlbumsViewModel = hiltViewModel(),
 ) {
     val albums by viewModel.state.collectAsStateWithLifecycle()
@@ -51,6 +59,16 @@ fun CollectionsList(
             onRetry = { viewModel.refresh() },
             onSort = viewModel::setSortOrder,
         ),
+        albumDrops = adding?.let { add ->
+            AlbumDropTarget { album, card ->
+                AlbumCardDropTarget(
+                    albumId = album.id,
+                    onOwnPhotos = { ids -> add.onAddOwn(album.id, ids) },
+                    viewModel = add.uploads,
+                    content = card,
+                )
+            }
+        } ?: AlbumDropTarget.None,
     )
     AlbumDialogHost(
         dialog = dialog,
@@ -62,8 +80,9 @@ fun CollectionsList(
 }
 
 /**
- * A collection's or an album's photos next to or instead of the list (SPEC §6.1, AL-2). Photos and videos dropped onto
- * an album are uploaded into it, this app's own photos added to it (SPEC §7.24), when [drops] is given.
+ * A collection's or an album's photos next to or instead of the list (SPEC §6.1, AL-2). With [adding] (servers with
+ * albums), an album has "Add photos" from the library or the device, and photos and videos dropped onto it are uploaded
+ * into it, this app's own photos added to it (AL-4, SPEC §7.24).
  */
 @Composable
 fun CollectionDetail(
@@ -73,7 +92,7 @@ fun CollectionDetail(
     onBack: () -> Unit,
     onLogIn: () -> Unit,
     onAddToAlbum: ((List<Long>) -> Unit)?,
-    drops: AlbumDrops? = null,
+    adding: AlbumAdding? = null,
     covers: AlbumCovers = AlbumCovers.None,
 ) {
     when (open) {
@@ -88,6 +107,7 @@ fun CollectionDetail(
 
         is OpenCollection.Album -> {
             val albums: AlbumsViewModel = hiltViewModel()
+            val fromDevice = adding?.let { rememberAddFromDevice(it.uploads) }
             val album = @Composable {
                 LibraryRoute(
                     images = images,
@@ -95,19 +115,28 @@ fun CollectionDetail(
                     onBack = onBack,
                     onLogIn = onLogIn,
                     album = open.id,
-                    albumActions = { AlbumMenu(open.id, onDeleted = onBack) },
+                    albumActions = {
+                        if (adding != null && fromDevice != null) {
+                            AlbumAddPhotosButton(
+                                onFromLibrary = { adding.onPickPhotos(open.id) },
+                                onFromDevice = { fromDevice(open.id) },
+                            )
+                        }
+                        AlbumMenu(open.id, onDeleted = onBack)
+                    },
+                    onAddPhotos = adding?.let { { it.onPickPhotos(open.id) } },
                     onAddToAlbum = onAddToAlbum,
                     albumHeader = { AlbumHeader(it, covers) },
                     onUseAsCover = albums::setCover,
                 )
             }
-            if (drops == null) {
+            if (adding == null) {
                 album()
             } else {
                 UploadDropTarget(
                     albumId = open.id,
-                    onOwnPhotos = { ids -> drops.onAddOwn(open.id, ids) },
-                    viewModel = drops.uploads,
+                    onOwnPhotos = { ids -> adding.onAddOwn(open.id, ids) },
+                    viewModel = adding.uploads,
                     content = album,
                 )
             }
@@ -115,5 +144,12 @@ fun CollectionDetail(
     }
 }
 
-/** Drops onto an album (SPEC §7.24): files are uploaded by [uploads], this app's own photos added by [onAddOwn]. */
-class AlbumDrops(val uploads: UploadViewModel, val onAddOwn: (albumId: Long, fileIds: List<Long>) -> Unit)
+/**
+ * Adding photos to an album (AL-4): files from the device or dropped from other apps are uploaded by [uploads] (into
+ * the album), this app's own photos added by [onAddOwn], and [onPickPhotos] opens the picker over the library.
+ */
+class AlbumAdding(
+    val uploads: UploadViewModel,
+    val onAddOwn: (albumId: Long, fileIds: List<Long>) -> Unit,
+    val onPickPhotos: (albumId: Long) -> Unit,
+)

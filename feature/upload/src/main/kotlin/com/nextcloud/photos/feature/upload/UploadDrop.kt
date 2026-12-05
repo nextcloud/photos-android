@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudUpload
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -54,6 +56,8 @@ import com.nextcloud.photos.core.model.AccountId
  *
  * @param permissions asks for read access to the drop's URIs (`Activity.requestDragAndDropPermissions`); the result
  *   gives it back
+ * @param ownFromThisWindow this app's photos dragged in this window are taken too (an album card in the list: dragged
+ *   from the album open next to it, AL-4); elsewhere only drags from other windows
  */
 class DropHandler(
     private val context: Context,
@@ -62,13 +66,14 @@ class DropHandler(
     private val albumId: Long?,
     private val onOwnPhotos: ((List<Long>) -> Unit)?,
     private val upload: (uris: List<String>, albumId: Long?, onRead: () -> Unit) -> Unit,
+    private val ownFromThisWindow: Boolean = false,
 ) {
     /** Whether to take a drag that starts, and so show the drop highlight. */
     fun accepts(event: DragEvent): Boolean = DropIntake.accepts(
         event.clipDescription,
         ownAccepted = onOwnPhotos != null,
         // A drag's local state reaches only the activity it started in.
-        fromThisWindow = event.localState != null,
+        fromThisWindow = !ownFromThisWindow && event.localState != null,
     )
 
     /** Returns whether the drop was taken. */
@@ -132,8 +137,44 @@ fun UploadDropTarget(
     )
 }
 
-/** What the highlight says a drop does. */
-enum class DropHint { UPLOAD, ALBUM }
+/**
+ * An album card in the Collections list as a drop target (AL-4, SPEC §7.24): files from other apps are uploaded into
+ * the album, this app's photos (also from the album open next to the list) added to it with [onOwnPhotos]. The card is
+ * framed while a drag it takes is over it.
+ */
+@Composable
+fun AlbumCardDropTarget(
+    albumId: Long,
+    onOwnPhotos: (List<Long>) -> Unit,
+    viewModel: UploadViewModel,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val ownPhotos by rememberUpdatedState(onOwnPhotos)
+    val handler = remember(viewModel, albumId, activity) {
+        DropHandler(
+            context = context,
+            permissions = DropHandler.permissionsOf(activity),
+            account = { viewModel.account.value },
+            albumId = albumId,
+            onOwnPhotos = { ids -> ownPhotos(ids) },
+            upload = viewModel::uploadDropped,
+            ownFromThisWindow = true,
+        )
+    }
+    UploadDropZone(
+        accepts = handler::accepts,
+        onDrop = handler::drop,
+        hint = DropHint.ALBUM_CARD,
+        modifier = modifier,
+        content = content,
+    )
+}
+
+/** What the highlight says a drop does; [ALBUM_CARD] is a frame around one card, without the text. */
+enum class DropHint { UPLOAD, ALBUM, ALBUM_CARD }
 
 /** A drop target with its highlight; [accepts] decides on a drag when it starts, [onDrop] takes the drop. */
 @Composable
@@ -168,7 +209,37 @@ fun UploadDropZone(
     }
     Box(modifier.dragAndDropTarget(shouldStartDragAndDrop = { accepts(it.toAndroidDragEvent()) }, target = target)) {
         content()
-        if (over) DropHighlight(hint, Modifier.fillMaxSize())
+        if (over) {
+            if (hint ==
+                DropHint.ALBUM_CARD
+            ) {
+                CardDropHighlight(Modifier.matchParentSize())
+            } else {
+                DropHighlight(hint, Modifier.fillMaxSize())
+            }
+        }
+    }
+}
+
+/** A card under a drag: tinted and framed, with the add icon; TalkBack hears "Drop to add to this album". */
+@Composable
+fun CardDropHighlight(modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(CORNER.dp)
+    val description = stringResource(R.string.drop_album)
+    Box(
+        modifier
+            .background(colors.primary.copy(alpha = CARD_TINT), shape)
+            .border(FRAME.dp, colors.primary, shape)
+            .semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = description
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(color = colors.primaryContainer, contentColor = colors.onPrimaryContainer, shape = CircleShape) {
+            Icon(Icons.Outlined.LibraryAdd, contentDescription = null, modifier = Modifier.padding(12.dp))
+        }
     }
 }
 
@@ -186,7 +257,7 @@ fun DropHighlight(hint: DropHint, modifier: Modifier = Modifier) {
     ) {
         val (icon: ImageVector, text) = when (hint) {
             DropHint.UPLOAD -> Icons.Outlined.CloudUpload to stringResource(R.string.drop_upload)
-            DropHint.ALBUM -> Icons.Outlined.LibraryAdd to stringResource(R.string.drop_album)
+            DropHint.ALBUM, DropHint.ALBUM_CARD -> Icons.Outlined.LibraryAdd to stringResource(R.string.drop_album)
         }
         Surface(
             color = colors.primaryContainer,
@@ -211,4 +282,5 @@ private const val CORNER = 16
 private const val INSET = 8
 private const val FRAME = 3
 private const val TINT = 0.12f
+private const val CARD_TINT = 0.24f
 private const val PILL = 50

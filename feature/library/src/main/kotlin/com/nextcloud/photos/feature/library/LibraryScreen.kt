@@ -122,6 +122,7 @@ fun LibraryRoute(
     onAddToAlbum: ((fileIds: List<Long>) -> Unit)? = null,
     albumHeader: @Composable (Album) -> Unit = {},
     onUseAsCover: ((albumId: Long, fileId: Long) -> Unit)? = null,
+    onAddPhotos: (() -> Unit)? = null,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -136,6 +137,7 @@ fun LibraryRoute(
     val tiles = remember(images, viewModel) { images.alsoOnBind(viewModel.tileProbes::shown) }
     LibraryScreen(
         state = state,
+        onAddPhotos = onAddPhotos,
         images = tiles,
         onFilter = viewModel::setFilter,
         onColumns = viewModel::setColumns,
@@ -199,6 +201,53 @@ fun LibraryRoute(
     )
 }
 
+/**
+ * "Add photos" inside the album [albumId] (AL-4): the library's own photos that are not in it yet, to pick; [onPicked]
+ * gets the picked files (stacks with all their copies) and [onClose] closes the picker.
+ */
+@Composable
+fun AlbumPickerRoute(
+    albumId: Long,
+    images: TileImageLoader,
+    onPicked: (fileIds: List<Long>) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    onLogIn: () -> Unit = {},
+    viewModel: LibraryViewModel = hiltViewModel(),
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(albumId) { viewModel.setPicker(albumId) }
+    val tiles = remember(images, viewModel) { images.alsoOnBind(viewModel.tileProbes::shown) }
+    AlbumPickerScreen(
+        state = state,
+        images = tiles,
+        onColumns = viewModel::setColumns,
+        onZoom = viewModel::setZoom,
+        actions = PickerActions(
+            onSelection = viewModel::setSelection,
+            onClose = onClose,
+            onAdd = {
+                val ids = viewModel.selectedFileIds()
+                if (ids.isNotEmpty()) onPicked(ids)
+                onClose()
+            },
+            onRefresh = viewModel::refresh,
+            onLogIn = onLogIn,
+        ),
+        modifier = modifier,
+    )
+}
+
+/** Callbacks of the picker inside an album (AL-4). */
+data class PickerActions(
+    val onSelection: (Set<Long>) -> Unit = {},
+    val onClose: () -> Unit = {},
+    /** "Add": the picked photos go into the album. */
+    val onAdd: () -> Unit = {},
+    val onRefresh: () -> Unit = {},
+    val onLogIn: () -> Unit = {},
+)
+
 /** Callbacks of selection mode (SPEC §7.3). */
 data class SelectionActions(
     val onChange: (Set<Long>) -> Unit = {},
@@ -245,6 +294,7 @@ fun LibraryScreen(
     onLogIn: () -> Unit = {},
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     albumHeader: @Composable (Album) -> Unit = {},
+    onAddPhotos: (() -> Unit)? = null,
 ) {
     val deletedText = state.deleted?.let {
         val text = if (it.fromAlbum) R.plurals.library_removed_from_album else R.plurals.library_deleted
@@ -302,6 +352,7 @@ fun LibraryScreen(
                             onLogIn = onLogIn,
                             // In the Library tab a filter can be reset; a collection (fixedFilter) cannot.
                             onShowAll = if (fixedFilter == null) ({ onFilter(TimelineFilter.ALL) }) else null,
+                            onAddPhotos = onAddPhotos,
                         ),
                     )
                 }
@@ -318,7 +369,13 @@ private fun WithAlbumHeader(album: Album?, header: @Composable (Album) -> Unit, 
 }
 
 /** What the empty, offline and error states can do (SPEC §6.3). */
-private class StateActions(val onRefresh: () -> Unit, val onLogIn: () -> Unit, val onShowAll: (() -> Unit)?)
+private class StateActions(
+    val onRefresh: () -> Unit,
+    val onLogIn: () -> Unit,
+    val onShowAll: (() -> Unit)?,
+    /** An empty album offers "Add photos" (AL-4). */
+    val onAddPhotos: (() -> Unit)? = null,
+)
 
 @Composable
 private fun LibraryBody(
@@ -342,10 +399,14 @@ private fun LibraryBody(
             FailureMessage(content.failure, onRetry = actions.onRefresh, onLogIn = actions.onLogIn)
 
         LibraryContent.Empty -> if (state.album != null) {
+            val add = actions.onAddPhotos
             StateMessage(
                 icon = Icons.Outlined.PhotoAlbum,
                 title = stringResource(R.string.library_album_empty_title),
-                message = stringResource(R.string.library_album_empty_message),
+                message = stringResource(
+                    if (add != null) R.string.library_album_empty_add_message else R.string.library_album_empty_message,
+                ),
+                action = add?.let { StateAction(stringResource(R.string.library_add_photos), it) },
             )
         } else {
             EmptyState(state.filter, actions)
@@ -625,7 +686,7 @@ internal fun TimelineFilter.label() = when (this) {
  * with how many items were found so far.
  */
 @Composable
-private fun LibrarySkeleton(sync: SyncStatus, columns: Int) {
+internal fun LibrarySkeleton(sync: SyncStatus, columns: Int) {
     Column(Modifier.fillMaxSize()) {
         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         Text(

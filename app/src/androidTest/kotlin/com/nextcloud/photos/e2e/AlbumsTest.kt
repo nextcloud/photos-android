@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.longClick
 import androidx.test.espresso.matcher.ViewMatchers.withContentDescription
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -88,6 +89,31 @@ class AlbumsTest {
             compose.onNode(hasText("Delete album")).performClick()
             compose.onNode(hasText("Delete album") and hasAnyAncestor(isDialog())).performClick()
             eventually { TestServer.albumItemCount(album) == null }
+        }
+    }
+
+    /** AL-4: a new, empty album gets a photo from the picker inside it. */
+    @Test
+    fun addPhotosFromTheLibraryPicker() {
+        signedIn().use {
+            compose.onNode(hasText("Collections")).performClick()
+            compose.waitUntilAtLeastOneExists(hasText("New album"), TIMEOUT)
+            compose.onNode(hasText("New album")).performClick()
+            compose.waitUntilAtLeastOneExists(hasSetTextAction() and hasAnyAncestor(isDialog()), TIMEOUT)
+            compose.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog()))[0].performTextInput(album)
+            compose.onNode(hasText("Create") and hasAnyAncestor(isDialog())).performClick()
+            eventually { TestServer.albumItemCount(album) == 0 }
+
+            // The new album opens empty and offers "Add photos" from the library.
+            compose.waitUntilAtLeastOneExists(hasText("Add photos"), TIMEOUT)
+            compose.onNode(hasText("Add photos")).performClick()
+            compose.waitUntilAtLeastOneExists(hasText("Select photos to add"), TIMEOUT)
+            // The picker is always selecting: a tap picks the photo.
+            waitForView(anyPhotoTile).perform(click())
+            compose.waitUntilAtLeastOneExists(hasText("Add 1"), TIMEOUT)
+            compose.onNode(hasText("Add 1")).performClick()
+
+            eventually { TestServer.albumItemCount(album) == 1 }
         }
     }
 
