@@ -16,10 +16,12 @@ import android.provider.MediaStore
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -89,7 +91,9 @@ class BackupSetupTest {
             compose.waitUntilAtLeastOneExists(hasText("Library"), TIMEOUT)
 
             compose.onNode(hasContentDescription("Settings")).performClick()
-            compose.waitUntilAtLeastOneExists(hasText("Backup"), TIMEOUT)
+            // The row is below the fold of the settings list on a phone.
+            compose.waitUntilAtLeastOneExists(hasScrollAction(), TIMEOUT)
+            compose.onNode(hasScrollAction()).performScrollToNode(hasText("Backup"))
             compose.onNode(hasText("Backup")).performClick()
             compose.waitUntilAtLeastOneExists(hasText("Back up this phone"), TIMEOUT)
             compose.waitUntilAtLeastOneExists(hasText("To /InstantUpload/Camera", substring = true), TIMEOUT)
