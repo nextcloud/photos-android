@@ -94,6 +94,7 @@ internal fun LibraryZoomContent(
     onColumns: (Int) -> Unit,
     onZoom: (LibraryZoomLevel) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenPhoto: (Long) -> Unit = {},
     navigator: ZoomNavigator = remember { ZoomNavigator() },
     grid: ZoomGrid,
 ) {
@@ -102,6 +103,7 @@ internal fun LibraryZoomContent(
     navigator.state = state
     navigator.onColumns = onColumns
     navigator.onZoom = onZoom
+    navigator.onOpenPhoto = onOpenPhoto
     navigator.tick = { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
     val pickerSpace = with(LocalDensity.current) { PICKER_SPACE.roundToPx() }
     val morph = navigator.morph
@@ -158,7 +160,7 @@ internal interface SummaryActions {
     /** A day's date: All Photos at the day. */
     fun openDay(bucket: SummaryBucket)
 
-    /** A day's photo: All Photos at the photo. */
+    /** A day's photo: opens it in the viewer; the Days level stays underneath. */
     fun openPhoto(entry: TimelineEntry)
 }
 
@@ -168,6 +170,7 @@ internal class ZoomNavigator : SummaryActions {
     var state by mutableStateOf(LibraryUiState())
     var onColumns: (Int) -> Unit = {}
     var onZoom: (LibraryZoomLevel) -> Unit = {}
+    var onOpenPhoto: (Long) -> Unit = {}
     var tick: () -> Unit = {}
 
     val ladder = LibraryZoomLadder(MIN_COLUMNS..MAX_COLUMNS, LibraryUiState.DEFAULT_COLUMNS)
@@ -252,8 +255,10 @@ internal class ZoomNavigator : SummaryActions {
     override fun openDay(bucket: SummaryBucket) =
         go(gridFromDays, bucket.range.first, 0f, withHeader = true, hero = bucket.key)
 
-    override fun openPhoto(entry: TimelineEntry) =
-        go(gridFromDays, state.summary.indexOf(entry.fileId), null, hero = entry)
+    override fun openPhoto(entry: TimelineEntry) = onOpenPhoto(entry.fileId)
+
+    /** All Photos at [entry], its photo travelling from the day's mosaic to its tile. */
+    fun showInGrid(entry: TimelineEntry) = go(gridFromDays, state.summary.indexOf(entry.fileId), null, hero = entry)
 
     /** A pinch out of the densest grid: the day of the photo under the fingers. */
     fun pinchOutOfGrid(fileId: Long?, focusY: Float): Boolean {

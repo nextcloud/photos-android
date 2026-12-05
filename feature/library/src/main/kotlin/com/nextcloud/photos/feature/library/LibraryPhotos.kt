@@ -120,6 +120,7 @@ internal fun LibraryPhotos(
         onColumns = onColumns,
         onZoom = onZoom,
         modifier = Modifier.fillMaxSize(),
+        onOpenPhoto = onOpenPhoto,
         navigator = navigator,
         grid = grid,
     )

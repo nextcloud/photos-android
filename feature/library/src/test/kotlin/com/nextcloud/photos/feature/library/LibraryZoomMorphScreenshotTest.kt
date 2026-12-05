@@ -74,7 +74,7 @@ class LibraryZoomMorphScreenshotTest {
     private fun dayIntoGrid(afterMs: Long) {
         state = state.copy(zoom = LibraryZoomLevel.DAYS)
         show()
-        morph(afterMs) { navigator.openPhoto(state.summary.days[1].highlights[1]) }
+        morph(afterMs) { navigator.showInGrid(state.summary.days[1].highlights[1]) }
         assertEquals(LibraryZoomLevel.ALL, state.zoom)
     }
 
