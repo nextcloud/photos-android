@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.library.LibraryRepository
+import com.nextcloud.photos.core.data.managed.ManagedConfigurationRepository
 import com.nextcloud.photos.core.data.media.DeviceExport
 import com.nextcloud.photos.core.data.media.Originals
 import com.nextcloud.photos.core.data.offline.OfflineStore
@@ -45,6 +46,8 @@ data class MediaActionsState(
     /** Number of files made available offline (positive) or removed from offline (negative), for a message, once. */
     val offline: Int? = null,
     val failed: Boolean = false,
+    /** Sharing to other apps is allowed: not turned off by the device's management (`disableExternalSharing`). */
+    val shareAllowed: Boolean = true,
 )
 
 data class Preparing(val done: Int, val total: Int, val progress: Float)
@@ -64,15 +67,28 @@ class MediaActionsViewModel @Inject constructor(
     private val originals: Originals,
     private val export: DeviceExport,
     private val offline: OfflineStore,
+    managed: ManagedConfigurationRepository,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MediaActionsState())
     val state: StateFlow<MediaActionsState> = _state.asStateFlow()
     private var job: Job? = null
 
-    fun share(fileIds: List<Long>) = run(fileIds) { items, files ->
-        val uris = files.map { FileProvider.getUriForFile(context, context.packageName + PROVIDER_SUFFIX, it) }
-        _state.update { it.copy(share = ShareRequest(uris, shareMimeType(items.map { it.mimeType }))) }
+    init {
+        viewModelScope.launch {
+            managed.configuration.collect { config ->
+                _state.update { it.copy(shareAllowed = !config.disableExternalSharing) }
+            }
+        }
+    }
+
+    fun share(fileIds: List<Long>) = if (!_state.value.shareAllowed) {
+        Unit
+    } else {
+        run(fileIds) { items, files ->
+            val uris = files.map { FileProvider.getUriForFile(context, context.packageName + PROVIDER_SUFFIX, it) }
+            _state.update { it.copy(share = ShareRequest(uris, shareMimeType(items.map { it.mimeType }))) }
+        }
     }
 
     fun save(fileIds: List<Long>) = run(fileIds) { items, files ->

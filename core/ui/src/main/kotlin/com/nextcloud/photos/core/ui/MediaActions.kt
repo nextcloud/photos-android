@@ -35,10 +35,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
  * Share, save and offline for a screen: call [share], [save], [makeOffline] or [removeOffline] with file ids; progress
- * and results are shown here.
+ * and results are shown here. Without [canShare] (external sharing turned off by the device's management, SPEC §5.1)
+ * share actions and dragging photos out to other apps are hidden.
  */
 class MediaActions internal constructor(
     private val viewModel: MediaActionsViewModel,
+    val canShare: Boolean,
     private val saveWithPermission: (List<Long>) -> Unit,
 ) {
     fun share(fileIds: List<Long>) = viewModel.share(fileIds)
@@ -121,7 +123,7 @@ fun rememberMediaActions(
             dismissButton = { TextButton(onClick = viewModel::cancel) { Text(stringResource(R.string.media_cancel)) } },
         )
     }
-    return MediaActions(viewModel) { ids ->
+    return MediaActions(viewModel, state.shareAllowed) { ids ->
         val needsPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
             PackageManager.PERMISSION_GRANTED

@@ -124,7 +124,10 @@ internal fun LibraryPhotos(
                     cursor = cursor,
                     onCursorChange = { cursor = it },
                     onContextMenu = { photo, x, y -> menu = PhotoMenuRequest(photo, x, y) },
-                    onDragOut = { photos -> state.account?.let { dragClip(context, it.id, photos, dragLabel) } },
+                    onDragOut = { photos ->
+                        state.account?.takeIf { selection.onShare != null }
+                            ?.let { dragClip(context, it.id, photos, dragLabel) }
+                    },
                 ),
             )
             menu?.let { request ->
@@ -278,10 +281,12 @@ private fun PhotoMenu(
                 },
                 onClick = { onTargets(selection.onFavorite) },
             )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.library_share)) },
-                onClick = { onTargets(selection.onShare) },
-            )
+            selection.onShare?.let { share ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.library_share)) },
+                    onClick = { onTargets(share) },
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.library_save)) },
                 onClick = { onTargets(selection.onSave) },

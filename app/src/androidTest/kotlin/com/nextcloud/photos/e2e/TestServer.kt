@@ -135,8 +135,32 @@ object TestServer {
         client.newCall(request).execute().close()
     }
 
+    /** Creates an empty album [name]. */
+    fun createAlbum(name: String) {
+        val request = Request.Builder()
+            .url("$url/remote.php/dav/photos/$USER/albums/" + Uri.encode(name))
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .method("MKCOL", null)
+            .build()
+        client.newCall(request).execute().close()
+    }
+
+    /** The album's `nc:collaborators` as the server sends them (XML), for checks with `contains`. */
+    fun albumCollaborators(name: String): String {
+        val request = Request.Builder()
+            .url("$url/remote.php/dav/photos/$USER/albums/" + Uri.encode(name))
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .header("Depth", "0")
+            .method("PROPFIND", COLLABORATORS.toRequestBody("application/xml".toMediaType()))
+            .build()
+        return client.newCall(request).execute().use { it.body.string() }
+    }
+
     private const val HTTP_NOT_FOUND = 404
     private const val ALLPROP = """<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:allprop/></d:propfind>"""
+    private const val COLLABORATORS =
+        """<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:nc="http://nextcloud.org/ns">""" +
+            "<d:prop><nc:collaborators/></d:prop></d:propfind>"
 
     /** "admin@10.0.2.2:8089", as the app labels the account. */
     fun label(server: String) = "$USER@" + server.substringAfter("://")
