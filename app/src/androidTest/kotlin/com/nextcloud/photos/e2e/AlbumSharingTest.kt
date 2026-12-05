@@ -11,11 +11,13 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -73,12 +75,14 @@ class AlbumSharingTest {
             eventually { TestServer.albumCollaborators(album).contains("<id>bob</id>") }
 
             // A public link: its address shows and the server has it.
-            compose.waitUntilAtLeastOneExists(isToggleable(), TIMEOUT)
+            // The sheet's list composes only what is on screen: scroll to the switch.
+            compose.onNode(hasTestTag(SHARE_LIST)).performScrollToNode(isToggleable())
             compose.onNode(isToggleable()).performClick()
-            compose.waitUntilAtLeastOneExists(hasText("/index.php/apps/photos/public/", substring = true), TIMEOUT)
             eventually { TestServer.albumCollaborators(album).contains("<type>3</type>") }
+            compose.waitUntilAtLeastOneExists(hasText("/index.php/apps/photos/public/", substring = true), TIMEOUT)
 
             // Stop sharing with bob; the link stays.
+            compose.onNode(hasTestTag(SHARE_LIST)).performScrollToNode(hasContentDescription("Stop sharing with Bob Example"))
             compose.onNode(hasContentDescription("Stop sharing with Bob Example")).performClick()
             compose.onNode(hasText("Stop sharing") and hasAnyAncestor(isDialog())).performClick()
             eventually {
@@ -90,5 +94,6 @@ class AlbumSharingTest {
 
     private companion object {
         const val TIMEOUT = 60_000L
+        const val SHARE_LIST = "albumShareList"
     }
 }
