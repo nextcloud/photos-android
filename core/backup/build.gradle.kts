@@ -10,10 +10,15 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// Backup (SPEC §7.18): media permissions, device folders, settings, Files app detection. The engine (ledger,
-// duplicate protection, runs) follows in later M3 pull requests.
+// Backup (SPEC §7.18): media permissions, device folders, settings, Files app detection, the ledger and its MediaStore
+// scanner. The rest of the engine (duplicate protection, runs) follows in later M3 pull requests.
 dependencies {
     api(projects.core.data)
+    implementation(projects.core.database)
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
@@ -21,4 +26,5 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.androidx.work.testing)
 }

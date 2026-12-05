@@ -12,8 +12,8 @@ import kotlinx.serialization.Serializable
  * What the user chose for backup of one account (SPEC §7.18.1, §7.18.2). Stored per account on the device as JSON;
  * unknown fields are ignored when reading.
  *
- * Nothing reads these settings to upload yet: the backup engine (ledger, duplicate protection, runs) comes with later
- * M3 pull requests. Until then [wanted] only records the user's answer.
+ * Nothing reads these settings to upload yet: the ledger (SPEC §7.18.3) reads them to know which files to keep, and
+ * duplicate protection and runs come with later M3 pull requests.
  *
  * @param wanted the user chose "Start backup" in the setup or turned backup on in Settings
  * @param setUp the setup step was gone through (or skipped with "Not now") for this account

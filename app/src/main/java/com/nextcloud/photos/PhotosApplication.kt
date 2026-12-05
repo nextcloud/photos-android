@@ -13,6 +13,7 @@ import androidx.work.WorkManager
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
+import com.nextcloud.photos.core.backup.BackupScanWorker
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.library.LibrarySyncWorker
 import com.nextcloud.photos.core.data.settings.SettingsRepository
@@ -65,6 +66,8 @@ class PhotosApplication :
         PhotosLog.init(File(filesDir, "logs"))
         PhotosLog.i("App", "Started ${BuildConfig.VERSION_NAME} (${BuildConfig.FLAVOR})")
         LibrarySyncWorker.schedule(WorkManager.getInstance(this))
+        // Backup ledger passes (SPEC §7.18.3); nothing is scheduled while BackupEngine.AVAILABLE is false.
+        BackupScanWorker.schedule(WorkManager.getInstance(this))
         // New app passwords and removed accounts need new HTTP clients for images.
         @OptIn(DelicateCoroutinesApi::class)
         GlobalScope.launch { accounts.accounts.collect { callFactories.forget() } }
