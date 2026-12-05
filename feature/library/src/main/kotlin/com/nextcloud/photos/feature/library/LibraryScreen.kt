@@ -154,9 +154,13 @@ fun LibraryRoute(
             removesMore = { viewModel.selectionFileCount() > viewModel.state.value.selection.size },
             onUndoDelete = viewModel::undoDelete,
             onDeletedDismissed = viewModel::dismissDeleted,
-            onShare = {
-                media.share(viewModel.selectedFileIds())
-                viewModel.setSelection(emptySet())
+            onShare = if (media.canShare) {
+                {
+                    media.share(viewModel.selectedFileIds())
+                    viewModel.setSelection(emptySet())
+                }
+            } else {
+                null
             },
             onSave = {
                 media.save(viewModel.selectedFileIds())
@@ -193,7 +197,11 @@ data class SelectionActions(
     val removesMore: () -> Boolean = { false },
     val onUndoDelete: () -> Unit = {},
     val onDeletedDismissed: () -> Unit = {},
-    val onShare: () -> Unit = {},
+    /**
+     * Share sheet with the originals; null when sharing to other apps is turned off (managed configuration), which
+     * also stops dragging photos out to other apps.
+     */
+    val onShare: (() -> Unit)? = {},
     val onSave: () -> Unit = {},
     /** Opens "Add to album" for the selection (AL-4); null where albums are not available. */
     val onAddToAlbum: (() -> Unit)? = null,
@@ -379,8 +387,10 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions, reque
                     ),
                 )
             }
-            IconButton(onClick = actions.onShare) {
-                Icon(Icons.Default.Share, contentDescription = stringResource(R.string.library_share))
+            actions.onShare?.let { share ->
+                IconButton(onClick = share) {
+                    Icon(Icons.Default.Share, contentDescription = stringResource(R.string.library_share))
+                }
             }
             val removeAction = actions.onRemoveFromAlbum
             val addAction = actions.onAddToAlbum

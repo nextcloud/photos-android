@@ -13,4 +13,5 @@ dependencies {
     implementation(projects.core.ui)
     implementation(projects.core.network)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.zxing.core)
 }

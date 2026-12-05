@@ -203,7 +203,11 @@ private fun ViewerContent(
                     leaderId = currentId,
                     onClose = close,
                     viewModel = viewModel,
-                    onShare = { item -> media.share(listOf(item.fileId)) },
+                    onShare = if (media.canShare) {
+                        { item -> media.share(listOf(item.fileId)) }
+                    } else {
+                        null
+                    },
                     onSave = { item -> media.save(listOf(item.fileId)) },
                     onOffline = { item, keep ->
                         if (keep) media.makeOffline(listOf(item.fileId)) else media.removeOffline(listOf(item.fileId))
@@ -393,7 +397,7 @@ private fun ViewerTopBar(
     leaderId: Long?,
     onClose: () -> Unit,
     viewModel: ViewerViewModel,
-    onShare: (MediaItem) -> Unit,
+    onShare: ((MediaItem) -> Unit)?,
     onSave: (MediaItem) -> Unit,
     onOffline: (MediaItem, Boolean) -> Unit,
     online: Boolean,
@@ -413,7 +417,7 @@ private fun ViewerTopBarActions(
     leaderId: Long?,
     onClose: () -> Unit,
     viewModel: ViewerViewModel,
-    onShare: (MediaItem) -> Unit,
+    onShare: ((MediaItem) -> Unit)?,
     onSave: (MediaItem) -> Unit,
     onAddToAlbum: ((List<Long>) -> Unit)?,
     onOffline: (MediaItem, Boolean) -> Unit,
@@ -445,8 +449,10 @@ private fun ViewerTopBarActions(
                         ),
                     )
                 }
-                IconButton(onClick = { onShare(item) }) {
-                    Icon(Icons.Default.Share, contentDescription = stringResource(R.string.viewer_share))
+                onShare?.let { share ->
+                    IconButton(onClick = { share(item) }) {
+                        Icon(Icons.Default.Share, contentDescription = stringResource(R.string.viewer_share))
+                    }
                 }
                 IconButton(onClick = { viewModel.showInfo(true) }) {
                     Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.viewer_info))
