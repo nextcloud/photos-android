@@ -31,6 +31,7 @@ import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.feature.albums.AlbumCovers
+import com.nextcloud.photos.feature.library.grid.LazyGridTiles
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import com.nextcloud.photos.feature.viewer.ViewerImage
 import java.io.File
@@ -41,16 +42,7 @@ fun rememberTileImageLoader(account: Account, imageLoader: ImageLoader): TileIma
     remember(account.id, account.serverUrl, imageLoader) {
         object : TileImageLoader {
             override fun load(view: ImageView, entry: TimelineEntry, sizePx: Int) {
-                val request = NextcloudPreviewRequest(
-                    accountKey = account.id.value,
-                    serverUrl = account.serverUrl,
-                    fileId = entry.fileId,
-                    etag = entry.etag,
-                    size = PreviewSize.forPixels(sizePx, PreviewCrop.SQUARE),
-                    crop = PreviewCrop.SQUARE,
-                    mimeFallback = true,
-                )
-                view.loadNextcloudPreview(request, imageLoader, blurHash = entry.blurHash)
+                view.loadNextcloudPreview(tileRequest(account, entry, sizePx), imageLoader, blurHash = entry.blurHash)
             }
 
             override fun clear(view: ImageView) {
@@ -83,7 +75,33 @@ fun rememberAlbumCovers(account: Account, imageLoader: ImageLoader): AlbumCovers
         }
     }
 
+/** The same tiles for the experimental Compose grid of the benchmark builds (SPEC §13). */
+@Composable
+fun rememberLazyGridTiles(account: Account, imageLoader: ImageLoader): LazyGridTiles =
+    remember(account.id, account.serverUrl, imageLoader) {
+        LazyGridTiles { entry, sizePx, modifier ->
+            NextcloudPreviewImage(
+                request = tileRequest(account, entry, sizePx),
+                contentDescription = null,
+                blurHash = entry.blurHash,
+                imageLoader = imageLoader,
+                modifier = modifier,
+            )
+        }
+    }
+
 private const val COVER_PIXELS = 512
+
+/** A square preview in the bucket that fits the tile. */
+private fun tileRequest(account: Account, entry: TimelineEntry, sizePx: Int) = NextcloudPreviewRequest(
+    accountKey = account.id.value,
+    serverUrl = account.serverUrl,
+    fileId = entry.fileId,
+    etag = entry.etag,
+    size = PreviewSize.forPixels(sizePx, PreviewCrop.SQUARE),
+    crop = PreviewCrop.SQUARE,
+    mimeFallback = true,
+)
 
 /**
  * Viewer photos, progressive (SPEC §5.4): BlurHash, then the 1024 preview, then the 4096 preview on top once zoomed.

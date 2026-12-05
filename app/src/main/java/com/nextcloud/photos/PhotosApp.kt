@@ -51,9 +51,11 @@ import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.ui.LocalTileLocators
 import com.nextcloud.photos.core.ui.TileLocators
+import com.nextcloud.photos.demo.LocalComposeGrid
 import com.nextcloud.photos.feature.albums.AddToAlbumSheet
 import com.nextcloud.photos.feature.albums.AlbumMessages
 import com.nextcloud.photos.feature.library.LibraryRoute
+import com.nextcloud.photos.feature.library.grid.LocalLazyGridTiles
 import com.nextcloud.photos.feature.library.search.SearchRoute
 import com.nextcloud.photos.feature.settings.LicensesScreen
 import com.nextcloud.photos.feature.upload.UploadActions
@@ -64,6 +66,7 @@ import com.nextcloud.photos.home.HomeScreen
 import com.nextcloud.photos.home.MainTab
 import com.nextcloud.photos.home.MainTabs
 import com.nextcloud.photos.images.rememberAlbumCovers
+import com.nextcloud.photos.images.rememberLazyGridTiles
 import com.nextcloud.photos.images.rememberTileImageLoader
 import com.nextcloud.photos.images.rememberViewerImage
 import com.nextcloud.photos.navigation.AboutRoute
@@ -173,7 +176,12 @@ private fun SignedInApp(
     )
     val openSettingsDetail: (Route) -> Unit = { route -> backStack.openDetail(route) { it is SettingsRoute } }
     val tabStates = rememberSaveableStateHolder()
-    CompositionLocalProvider(LocalTileLocators provides remember { TileLocators() }) {
+    // Benchmark builds only: the Compose grid instead of the RecyclerView (SPEC §13).
+    val lazyGridTiles = if (LocalComposeGrid.current) rememberLazyGridTiles(state.current, imageLoader) else null
+    CompositionLocalProvider(
+        LocalTileLocators provides remember { TileLocators() },
+        LocalLazyGridTiles provides lazyGridTiles,
+    ) {
         NavDisplay(
             backStack = backStack,
             onBack = { backStack.removeLastOrNull() },

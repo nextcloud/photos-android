@@ -12,6 +12,7 @@ import com.nextcloud.photos.core.database.accounts.AccountDao
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.ServerFeatures
+import com.nextcloud.photos.core.model.isDemo
 import com.nextcloud.photos.core.network.features.FeatureService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -52,6 +53,10 @@ class DefaultServerFeaturesRepository @Inject constructor(
         val stored = row?.serverFeatures?.let(::decode)
         val checkedAt = row?.featuresCheckedAt ?: 0L
         if (!force && stored != null && clock.millis() - checkedAt < MAX_AGE.toMillis()) return Result.success(stored)
+        // The benchmarks' synthetic library has no server to ask (SPEC §13).
+        if (account.isDemo) {
+            return stored?.let { Result.success(it) } ?: Result.failure(IllegalStateException("Demo account"))
+        }
         return runCatching {
             val features = featureService.detect(credentials.credentials(account))
             dao.updateServerFeatures(

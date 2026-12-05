@@ -19,6 +19,7 @@ import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.MotionVideo
+import com.nextcloud.photos.core.model.isDemo
 import com.nextcloud.photos.core.network.media.HttpByteSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
@@ -56,7 +57,7 @@ class MediaProbes(
      * the results in one write (the timeline then shows them).
      */
     suspend fun probe(account: Account, fileIds: Collection<Long>) {
-        if (fileIds.isEmpty()) return
+        if (fileIds.isEmpty() || account.isDemo) return
         val database = databases.get(account.id)
         val known = database.mediaProbeDao().probes(fileIds.toList()).associate { it.fileId to it.etag }
         val todo = database.mediaDao().getAll(fileIds.toList())
@@ -70,7 +71,7 @@ class MediaProbes(
 
     /** The embedded video of a motion photo, read once per version of the photo; null for other photos. */
     suspend fun motionVideo(account: Account, item: MediaItem): MotionVideo? {
-        if (!isJpeg(item.mimeType)) return null
+        if (!isJpeg(item.mimeType) || account.isDemo) return null
         val database = databases.get(account.id)
         val stored = database.mediaProbeDao().probes(listOf(item.fileId)).firstOrNull { it.etag == item.etag }
             ?: database.mediaDao().get(item.fileId)

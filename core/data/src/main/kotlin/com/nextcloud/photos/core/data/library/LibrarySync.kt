@@ -17,6 +17,7 @@ import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.PhotosConfig
+import com.nextcloud.photos.core.model.isDemo
 import com.nextcloud.photos.core.network.ClientCredentials
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
@@ -80,13 +81,17 @@ class LibrarySync @Inject constructor(
      * Runs one sync; a second call while one runs waits for it. Failures are reported in [status], not thrown. After a
      * successful sync the capture offsets of new photos are read in the background (TL-2).
      */
-    suspend fun sync(account: Account, reason: SyncReason): Result<Unit> = syncIndex(account, reason)
-        .also { result ->
+    suspend fun sync(account: Account, reason: SyncReason): Result<Unit> = if (account.isDemo) {
+        // The benchmarks' synthetic library has no server (SPEC §13).
+        Result.success(Unit)
+    } else {
+        syncIndex(account, reason).also { result ->
             if (result.isSuccess) {
                 captureOffsets?.start(account)
                 offline?.librarySynced(account.id)
             }
         }
+    }
 
     private suspend fun syncIndex(account: Account, reason: SyncReason): Result<Unit> =
         locks.getOrPut(account.id) { Mutex() }.withLock {

@@ -10,11 +10,14 @@ import android.content.Context
 import coil3.ImageLoader
 import com.nextcloud.android.common.ui.image.NextcloudAccountCallFactory
 import com.nextcloud.android.common.ui.image.coil.NextcloudImageLoader
+import com.nextcloud.photos.BuildConfig
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.media.AccountHttp
 import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.data.storage.PreviewCache
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.isDemo
+import com.nextcloud.photos.demo.DemoPreviews
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -44,7 +47,12 @@ class AccountCallFactories @Inject constructor(
 
     // Coil calls this on its own IO threads, so a short blocking lookup is fine.
     override fun callFactory(accountKey: String): Call.Factory = clients.getOrPut(accountKey) {
-        runBlocking { accounts.get(AccountId(accountKey))?.let { http.client(it) } } ?: NO_ACCOUNT
+        runBlocking {
+            accounts.get(AccountId(accountKey))?.let { account ->
+                // The benchmarks' synthetic library draws its previews on the device (SPEC §13).
+                if (BuildConfig.DEMO_MODE && account.isDemo) DemoPreviews.client else http.client(account)
+            }
+        } ?: NO_ACCOUNT
     }
 
     fun forget() = clients.clear()
