@@ -424,20 +424,20 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions, reque
             }
             // Save, in an album "Add to album", available offline (SPEC §7.19) and export (§7.24) in the overflow; the
             // bar keeps room for the count (360 dp).
-            val more = buildList {
-                if (removeAction != null && addAction != null) add(R.string.library_add_to_album to addAction)
-                if (removeAction != null || addAction != null) add(R.string.library_save to actions.onSave)
-                if (selectedPhotos.any { !it.entry.offlinePinned }) {
-                    add(R.string.library_make_offline to actions.onMakeOffline)
-                }
-                if (selectedPhotos.any { it.entry.offlinePinned }) {
-                    add(R.string.library_remove_offline to actions.onRemoveOffline)
-                }
-                add(R.string.library_export to actions.onExport)
-            }
+            val more = overflowEntries(actions, selectedPhotos)
             OverflowMenu(more)
         },
     )
+}
+
+private fun overflowEntries(actions: SelectionActions, selectedPhotos: List<GridItem.Photo>) = buildList {
+    val removeAction = actions.onRemoveFromAlbum
+    val addAction = actions.onAddToAlbum
+    if (removeAction != null && addAction != null) add(R.string.library_add_to_album to addAction)
+    if (removeAction != null || addAction != null) add(R.string.library_save to actions.onSave)
+    if (selectedPhotos.any { !it.entry.offlinePinned }) add(R.string.library_make_offline to actions.onMakeOffline)
+    if (selectedPhotos.any { it.entry.offlinePinned }) add(R.string.library_remove_offline to actions.onRemoveOffline)
+    add(R.string.library_export to actions.onExport)
 }
 
 @Composable

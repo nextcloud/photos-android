@@ -82,7 +82,9 @@ class AlbumSharingTest {
             compose.waitUntilAtLeastOneExists(hasText("/index.php/apps/photos/public/", substring = true), TIMEOUT)
 
             // Stop sharing with bob; the link stays.
-            compose.onNode(hasTestTag(SHARE_LIST)).performScrollToNode(hasContentDescription("Stop sharing with Bob Example"))
+            compose.onNode(
+                hasTestTag(SHARE_LIST),
+            ).performScrollToNode(hasContentDescription("Stop sharing with Bob Example"))
             compose.onNode(hasContentDescription("Stop sharing with Bob Example")).performClick()
             compose.onNode(hasText("Stop sharing") and hasAnyAncestor(isDialog())).performClick()
             eventually {
