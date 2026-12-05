@@ -8,6 +8,8 @@ package com.nextcloud.photos.core.ui
 
 import android.Manifest
 import android.content.ClipData
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -24,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -34,31 +37,57 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
- * Share, save and offline for a screen: call [share], [save], [makeOffline] or [removeOffline] with file ids; progress
- * and results are shown here.
+ * Share, save, export, "Open with" and offline for a screen: call them with file ids; progress and results are shown
+ * here (SPEC §7.3, §7.19, §7.24).
  */
 class MediaActions internal constructor(
     private val viewModel: MediaActionsViewModel,
     private val saveWithPermission: (List<Long>) -> Unit,
+    private val chooseFolder: (List<Long>) -> Unit,
 ) {
     fun share(fileIds: List<Long>) = viewModel.share(fileIds)
 
     fun save(fileIds: List<Long>) = saveWithPermission(fileIds)
+
+    /** Asks for a folder (system folder picker), then copies the originals into it. */
+    fun export(fileIds: List<Long>) = chooseFolder(fileIds)
+
+    fun openWith(fileId: Long) = viewModel.openWith(fileId)
 
     fun makeOffline(fileIds: List<Long>) = viewModel.makeOffline(fileIds)
 
     fun removeOffline(fileIds: List<Long>) = viewModel.removeOffline(fileIds)
 }
 
-/** "3 items saved …", "3 items will be available offline", or null. */
+/** "3 items saved …", "3 items exported", "3 items will be available offline", or null. */
 @Composable
 private fun resultText(state: MediaActionsState): String? {
     state.saved?.let { return pluralStringResource(R.plurals.media_saved, it, it) }
+    state.exported?.let { return pluralStringResource(R.plurals.media_exported, it, it) }
     val count = state.offline ?: return null
     return if (count > 0) {
         pluralStringResource(R.plurals.media_offline_added, count, count)
     } else {
         pluralStringResource(R.plurals.media_offline_removed, -count, -count)
+    }
+}
+
+/**
+ * The intent for "Open with" (SPEC §7.24): `ACTION_VIEW` of the original with read access, in a chooser without this
+ * app's own viewer for local files. Null when no other app can open it.
+ */
+fun openWithIntent(context: Context, request: OpenRequest, title: String): Intent? {
+    val view = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(request.uri, request.mimeType)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    view.clipData = ClipData.newRawUri(null, request.uri)
+    @Suppress("DEPRECATION") // the flags overload needs API 33
+    val handlers = context.packageManager.queryIntentActivities(view, PackageManager.MATCH_DEFAULT_ONLY)
+    val (own, others) = handlers.partition { it.activityInfo.packageName == context.packageName }
+    if (others.isEmpty()) return null
+    val excluded = own.map { ComponentName(it.activityInfo.packageName, it.activityInfo.name) }
+    return Intent.createChooser(view, title).apply {
+        if (excluded.isNotEmpty()) putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, excluded.toTypedArray())
     }
 }
 
@@ -79,24 +108,50 @@ fun rememberMediaActions(
         pendingSave?.let { if (granted) viewModel.save(it) }
         pendingSave = null
     }
+    // "Export to folder": the folder first, then the downloads.
+    var pendingExport by rememberSaveable { mutableStateOf<ArrayList<Long>?>(null) }
+    val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        val ids = pendingExport
+        pendingExport = null
+        if (tree != null && ids != null) viewModel.export(tree, ids)
+    }
+    MediaHandOffs(state, viewModel, onMessage)
+    state.preparing?.let { PreparingDialog(it, onCancel = viewModel::cancel) }
+    val chooseFolder: (List<Long>) -> Unit = { ids ->
+        pendingExport = ArrayList(ids)
+        folder.launch(null)
+    }
+    return MediaActions(viewModel, chooseFolder = chooseFolder, saveWithPermission = { ids ->
+        val needsPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
+            PackageManager.PERMISSION_GRANTED
+        if (needsPermission) {
+            pendingSave = ids
+            permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            viewModel.save(ids)
+        }
+    })
+}
+
+/** Hands shared and opened originals to other apps, and tells what save and export did. */
+@Composable
+private fun MediaHandOffs(state: MediaActionsState, viewModel: MediaActionsViewModel, onMessage: (String) -> Unit) {
+    val context = LocalContext.current
     val shareTitle = stringResource(R.string.media_share_title)
+    val openTitle = stringResource(R.string.media_open_with)
+    val noAppText = stringResource(R.string.media_no_app)
     val failedText = stringResource(R.string.media_failed)
     val savedText = resultText(state)
     LaunchedEffect(state.share) {
         val request = state.share ?: return@LaunchedEffect
-        val intent = if (request.uris.size == 1) {
-            Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, request.uris.first())
-        } else {
-            Intent(
-                Intent.ACTION_SEND_MULTIPLE,
-            ).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(request.uris))
-        }
-        intent.type = request.mimeType
-        intent.clipData = ClipData.newRawUri(null, request.uris.first()).apply {
-            request.uris.drop(1).forEach { addItem(ClipData.Item(it)) }
-        }
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        context.startActivity(Intent.createChooser(intent, shareTitle))
+        context.startActivity(Intent.createChooser(shareIntent(request), shareTitle))
+        viewModel.consumed()
+    }
+    LaunchedEffect(state.open) {
+        val request = state.open ?: return@LaunchedEffect
+        val intent = openWithIntent(context, request, openTitle)
+        if (intent == null) onMessage(noAppText) else context.startActivity(intent)
         viewModel.consumed()
     }
     LaunchedEffect(savedText, state.failed) {
@@ -107,29 +162,35 @@ fun rememberMediaActions(
         }
         viewModel.consumed()
     }
-    state.preparing?.let { preparing ->
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text(pluralStringResource(R.plurals.media_preparing, preparing.total, preparing.total)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    LinearProgressIndicator(progress = { preparing.progress })
-                    Text(stringResource(R.string.media_progress, preparing.done + 1, preparing.total))
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = viewModel::cancel) { Text(stringResource(R.string.media_cancel)) } },
-        )
+}
+
+private fun shareIntent(request: ShareRequest): Intent {
+    val intent = if (request.uris.size == 1) {
+        Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, request.uris.first())
+    } else {
+        Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(request.uris))
     }
-    return MediaActions(viewModel) { ids ->
-        val needsPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
-            PackageManager.PERMISSION_GRANTED
-        if (needsPermission) {
-            pendingSave = ids
-            permission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-        } else {
-            viewModel.save(ids)
-        }
+    intent.type = request.mimeType
+    intent.clipData = ClipData.newRawUri(null, request.uris.first()).apply {
+        request.uris.drop(1).forEach { addItem(ClipData.Item(it)) }
     }
+    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    return intent
+}
+
+/** While originals download: progress and Cancel. */
+@Composable
+private fun PreparingDialog(preparing: Preparing, onCancel: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = {},
+        title = { Text(pluralStringResource(R.plurals.media_preparing, preparing.total, preparing.total)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LinearProgressIndicator(progress = { preparing.progress })
+                Text(stringResource(R.string.media_progress, preparing.done + 1, preparing.total))
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.media_cancel)) } },
+    )
 }

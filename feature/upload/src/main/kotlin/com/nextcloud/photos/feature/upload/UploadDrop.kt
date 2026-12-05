@@ -1,0 +1,214 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.upload
+
+import android.app.Activity
+import android.content.Context
+import android.view.DragEvent
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.draganddrop.dragAndDropTarget
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.LibraryAdd
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draganddrop.DragAndDropEvent
+import androidx.compose.ui.draganddrop.DragAndDropTarget
+import androidx.compose.ui.draganddrop.toAndroidDragEvent
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import com.nextcloud.photos.core.model.AccountId
+
+/**
+ * Handles a drop (SPEC §6.6, §7.24): read access to the dropped URIs for this window, then photos and videos of other
+ * apps are uploaded (into [albumId] when dropped onto an album), and this app's own photos are given to [onOwnPhotos]
+ * (an album adds them; elsewhere they are left alone, they are on the server already).
+ *
+ * @param permissions asks for read access to the drop's URIs (`Activity.requestDragAndDropPermissions`); the result
+ *   gives it back
+ */
+class DropHandler(
+    private val context: Context,
+    private val permissions: (DragEvent) -> (() -> Unit),
+    private val account: () -> AccountId?,
+    private val albumId: Long?,
+    private val onOwnPhotos: ((List<Long>) -> Unit)?,
+    private val upload: (uris: List<String>, albumId: Long?, onRead: () -> Unit) -> Unit,
+) {
+    /** Whether to take a drag that starts, and so show the drop highlight. */
+    fun accepts(event: DragEvent): Boolean = DropIntake.accepts(
+        event.clipDescription,
+        ownAccepted = onOwnPhotos != null,
+        // A drag's local state reaches only the activity it started in.
+        fromThisWindow = event.localState != null,
+    )
+
+    /** Returns whether the drop was taken. */
+    fun drop(event: DragEvent): Boolean {
+        val clip = event.clipData ?: return false
+        val release = permissions(event)
+        val dropped = DropIntake.read(context, clip, account()) { context.contentResolver.getType(it) }
+        val own = dropped.own.takeIf { onOwnPhotos != null }.orEmpty()
+        if (own.isNotEmpty()) onOwnPhotos?.invoke(own)
+        if (dropped.files.isEmpty()) {
+            release()
+            return own.isNotEmpty()
+        }
+        upload(dropped.files, albumId, release)
+        return true
+    }
+
+    companion object {
+        /** Read access for this activity, until given back or the activity ends. */
+        fun permissionsOf(activity: Activity?): (DragEvent) -> (() -> Unit) = { event ->
+            val granted = activity?.requestDragAndDropPermissions(event)
+            ({ granted?.release() })
+        }
+    }
+}
+
+/**
+ * The app window, the Library or an album as a place to drop photos and videos from other apps and windows (SPEC
+ * §6.6, §7.24): highlighted while a drag it takes is over it; a drop uploads (and, onto an album, adds).
+ *
+ * @param albumId files dropped here are uploaded into this album; this app's own photos are added to it with
+ *   [onOwnPhotos]
+ */
+@Composable
+fun UploadDropTarget(
+    modifier: Modifier = Modifier,
+    albumId: Long? = null,
+    onOwnPhotos: ((List<Long>) -> Unit)? = null,
+    viewModel: UploadViewModel = hiltViewModel(),
+    content: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val ownPhotos by rememberUpdatedState(onOwnPhotos)
+    val handler = remember(viewModel, albumId, activity, onOwnPhotos != null) {
+        DropHandler(
+            context = context,
+            permissions = DropHandler.permissionsOf(activity),
+            account = { viewModel.account.value },
+            albumId = albumId,
+            onOwnPhotos = if (onOwnPhotos != null) ({ ids -> ownPhotos?.invoke(ids) }) else null,
+            upload = viewModel::uploadDropped,
+        )
+    }
+    UploadDropZone(
+        accepts = handler::accepts,
+        onDrop = handler::drop,
+        hint = if (albumId != null) DropHint.ALBUM else DropHint.UPLOAD,
+        modifier = modifier,
+        content = content,
+    )
+}
+
+/** What the highlight says a drop does. */
+enum class DropHint { UPLOAD, ALBUM }
+
+/** A drop target with its highlight; [accepts] decides on a drag when it starts, [onDrop] takes the drop. */
+@Composable
+fun UploadDropZone(
+    accepts: (DragEvent) -> Boolean,
+    onDrop: (DragEvent) -> Boolean,
+    hint: DropHint,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    var over by remember { mutableStateOf(false) }
+    val drop by rememberUpdatedState(onDrop)
+    val target = remember {
+        object : DragAndDropTarget {
+            override fun onEntered(event: DragAndDropEvent) {
+                over = true
+            }
+
+            override fun onExited(event: DragAndDropEvent) {
+                over = false
+            }
+
+            override fun onEnded(event: DragAndDropEvent) {
+                over = false
+            }
+
+            override fun onDrop(event: DragAndDropEvent): Boolean {
+                over = false
+                return drop(event.toAndroidDragEvent())
+            }
+        }
+    }
+    Box(modifier.dragAndDropTarget(shouldStartDragAndDrop = { accepts(it.toAndroidDragEvent()) }, target = target)) {
+        content()
+        if (over) DropHighlight(hint, Modifier.fillMaxSize())
+    }
+}
+
+/** Over a drop target while something it takes is dragged over it: a tinted frame and what a drop does. */
+@Composable
+fun DropHighlight(hint: DropHint, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(CORNER.dp)
+    Box(
+        modifier
+            .padding(INSET.dp)
+            .background(colors.primary.copy(alpha = TINT), shape)
+            .border(FRAME.dp, colors.primary, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        val (icon: ImageVector, text) = when (hint) {
+            DropHint.UPLOAD -> Icons.Outlined.CloudUpload to stringResource(R.string.drop_upload)
+            DropHint.ALBUM -> Icons.Outlined.LibraryAdd to stringResource(R.string.drop_album)
+        }
+        Surface(
+            color = colors.primaryContainer,
+            contentColor = colors.onPrimaryContainer,
+            shape = RoundedCornerShape(percent = PILL),
+            shadowElevation = 4.dp,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+            ) {
+                Icon(icon, contentDescription = null)
+                Text(text, style = MaterialTheme.typography.titleMedium)
+            }
+        }
+    }
+}
+
+private const val CORNER = 16
+private const val INSET = 8
+private const val FRAME = 3
+private const val TINT = 0.12f
+private const val PILL = 50

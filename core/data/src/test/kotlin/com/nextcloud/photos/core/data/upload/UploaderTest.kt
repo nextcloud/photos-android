@@ -56,7 +56,7 @@ class UploaderTest {
 
         val outcome = upload(item("content://picker/IMG_1.jpg", SMALL.toLong()))
 
-        assertEquals(UploadOutcome.Done("/Photos/IMG_1.jpg", 100), outcome)
+        assertEquals(UploadOutcome.Done("/Photos/IMG_1.jpg", 100), (outcome as UploadOutcome.Done).copy(etag = null))
         assertArrayEquals(data, server.files["/Photos/IMG_1.jpg"])
         assertEquals(FakeUploadSources.MODIFIED, server.modifiedTimes["/Photos/IMG_1.jpg"])
         assertEquals(listOf("PUT /Photos/IMG_1.jpg"), server.calls)

@@ -33,7 +33,8 @@ import androidx.media3.common.MediaItem as Media3Item
 
 /**
  * Plays a video from the server with the account's OkHttp client, so trusted certificates and SSO apply (SPEC §5.4),
- * or a copy kept offline from its file:// URL (SPEC §7.19).
+ * or a copy kept offline from its file:// URL (SPEC §7.19), or a file on the device without a client ("Open with",
+ * §7.24).
  * Only the visible page holds a player; it is released when the page leaves.
  *
  * @param controls Material controls for videos; off for the motion part of a Live Photo
@@ -44,7 +45,7 @@ import androidx.media3.common.MediaItem as Media3Item
 @Composable
 fun VideoPlayer(
     url: String,
-    client: OkHttpClient,
+    client: OkHttpClient?,
     playing: Boolean,
     modifier: Modifier = Modifier,
     controls: Boolean = true,
@@ -58,8 +59,10 @@ fun VideoPlayer(
     val context = LocalContext.current
     var player by remember { mutableStateOf<ExoPlayer?>(null) }
     DisposableEffect(url, client, clip) {
-        // Files kept offline (file://, SPEC §7.19) and the server (https) through the account's client.
-        val http: DataSource.Factory = DefaultDataSource.Factory(context, OkHttpDataSource.Factory(client))
+        // Files kept offline and opened from other apps (file://, content://, SPEC §7.19, §7.24) and the server
+        // (https) through the account's client, when there is one.
+        val http: DataSource.Factory = client?.let { DefaultDataSource.Factory(context, OkHttpDataSource.Factory(it)) }
+            ?: DefaultDataSource.Factory(context)
         val source = clip?.let { ClippedDataSource.Factory(http, it) } ?: http
         val exo = ExoPlayer.Builder(context)
             .setMediaSourceFactory(DefaultMediaSourceFactory(source))

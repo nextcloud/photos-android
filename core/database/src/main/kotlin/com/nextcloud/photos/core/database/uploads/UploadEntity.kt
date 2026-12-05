@@ -22,6 +22,8 @@ import androidx.room.PrimaryKey
  * @param chunkUploadId the chunked upload folder on the server, kept to resume (iOS ChunkedUploadDriver)
  * @param chunkSize the chunk size the upload was started with; a resume keeps it
  * @param attempt name attempt for collisions (1 = the original name, 2 = "name (2)", …)
+ * @param albumId the album (its id in the account's library database) the file is added to once uploaded (AL-4, a
+ *   drop onto an album, SPEC §7.24); null for a plain upload
  */
 @Entity(tableName = "uploads", indices = [Index("account_id"), Index("state")])
 data class UploadEntity(
@@ -45,6 +47,7 @@ data class UploadEntity(
     @ColumnInfo(name = "file_id") val fileId: Long? = null,
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "finished_at") val finishedAt: Long? = null,
+    @ColumnInfo(name = "album_id") val albumId: Long? = null,
 )
 
 /** The upload folder last chosen for an account (SPEC §7.17: default the Photos upload folder, then remembered). */

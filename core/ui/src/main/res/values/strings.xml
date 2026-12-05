@@ -19,6 +19,12 @@
         <item quantity="one">%d item saved to Pictures/Nextcloud Photos</item>
         <item quantity="other">%d items saved to Pictures/Nextcloud Photos</item>
     </plurals>
+    <string name="media_open_with">Open with…</string>
+    <plurals name="media_exported">
+        <item quantity="one">%d item exported</item>
+        <item quantity="other">%d items exported</item>
+    </plurals>
+    <string name="media_no_app">No app can open this file</string>
     <string name="media_failed">Could not download the original. Try again.</string>
     <!-- Available offline (SPEC §7.19) -->
     <string name="media_make_offline">Make available offline</string>

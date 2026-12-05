@@ -32,6 +32,12 @@ object OriginalUris {
     private const val AUTHORITY_SUFFIX = ".originals"
     private const val SEGMENTS = 2
 
+    /**
+     * In the `ClipDescription` extras of a drag out of this app: the account of its photos. A drop target of this app
+     * tells its own photos by it before the drop (SPEC §7.24: dropped onto an album they are added, not uploaded).
+     */
+    const val EXTRA_ACCOUNT = "com.nextcloud.photos.extra.ACCOUNT"
+
     /** A file of an account: content://<package>.originals/<account>/<fileId>. */
     data class Ref(val account: AccountId, val fileId: Long)
 

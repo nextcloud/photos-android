@@ -14,6 +14,8 @@ import com.nextcloud.photos.core.data.outbox.OutboxScheduler
 import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.outbox.operation
 import com.nextcloud.photos.core.data.outbox.outboxEntity
+import com.nextcloud.photos.core.data.upload.UploadAlbums
+import com.nextcloud.photos.core.data.upload.UploadedMedia
 import com.nextcloud.photos.core.database.library.AlbumEntity
 import com.nextcloud.photos.core.database.library.AlbumItemEntity
 import com.nextcloud.photos.core.database.library.AlbumRow
@@ -37,6 +39,7 @@ import javax.inject.Singleton
  * The user's own albums (SPEC §7.5 AL-1…AL-5): read from the index, refreshed from the server on request, changed
  * through the outbox (SPEC §4.2), so everything works offline and shows at once.
  */
+@Suppress("TooManyFunctions") // one function per album operation (AL-1…AL-5)
 @Singleton
 class AlbumRepository @Inject constructor(
     private val databases: LibraryDatabases,
@@ -44,7 +47,7 @@ class AlbumRepository @Inject constructor(
     private val service: AlbumService,
     private val scheduler: OutboxScheduler,
     private val clock: Clock,
-) {
+) : UploadAlbums {
     private val refreshedAt = ConcurrentHashMap<AccountId, Long>()
 
     fun albums(account: AccountId): Flow<List<Album>> =
@@ -192,6 +195,24 @@ class AlbumRepository @Inject constructor(
         }
         if (result.added > 0) scheduler.schedule(delayMillis = 0)
         return result
+    }
+
+    /**
+     * A file uploaded into the album (files dropped onto it, SPEC §7.24): added as the server described it after the
+     * upload, or as the index knows it when a sync already brought it. A file already in the album is left alone.
+     */
+    override suspend fun addUploaded(account: AccountId, albumId: Long, file: UploadedMedia) {
+        val db = databases.get(account)
+        val added = db.withTransaction {
+            if (db.albumDao().get(albumId) == null) return@withTransaction false
+            if (db.albumItemDao().items(albumId, listOf(file.fileId)).isNotEmpty()) return@withTransaction false
+            val item = db.mediaDao().getAll(listOf(file.fileId)).firstOrNull()?.toAlbumItem(albumId)
+                ?: file.toAlbumItem(albumId)
+            db.albumItemDao().upsertItems(listOf(item))
+            queue(db, OutboxOperation.AddToAlbum(albumId, item), clock.millis(), fileId = item.fileId)
+            true
+        }
+        if (added) scheduler.schedule(delayMillis = 0)
     }
 
     /**

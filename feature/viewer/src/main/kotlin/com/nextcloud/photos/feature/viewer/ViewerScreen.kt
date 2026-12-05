@@ -203,11 +203,21 @@ private fun ViewerContent(
                     leaderId = currentId,
                     onClose = close,
                     viewModel = viewModel,
-                    onShare = { item -> media.share(listOf(item.fileId)) },
-                    onSave = { item -> media.save(listOf(item.fileId)) },
-                    onOffline = { item, keep ->
-                        if (keep) media.makeOffline(listOf(item.fileId)) else media.removeOffline(listOf(item.fileId))
-                    },
+                    files = ViewerFileActions(
+                        onShare = { item -> media.share(listOf(item.fileId)) },
+                        onSave = { item -> media.save(listOf(item.fileId)) },
+                        onExport = { item -> media.export(listOf(item.fileId)) },
+                        onOpenWith = { item -> media.openWith(item.fileId) },
+                        onOffline = { item, keep ->
+                            if (keep) {
+                                media.makeOffline(
+                                    listOf(item.fileId),
+                                )
+                            } else {
+                                media.removeOffline(listOf(item.fileId))
+                            }
+                        },
+                    ),
                     online = state.online,
                     onAddToAlbum = onAddToAlbum,
                 )
@@ -385,6 +395,16 @@ private fun DeletedSnackbar(snackbar: SnackbarHostState, deleted: Boolean, viewM
     }
 }
 
+/** What the viewer does with the photo's file: share, save, export and "Open with" (VW-3, SPEC §7.24). */
+internal class ViewerFileActions(
+    val onShare: (MediaItem) -> Unit,
+    val onSave: (MediaItem) -> Unit,
+    val onExport: (MediaItem) -> Unit,
+    val onOpenWith: (MediaItem) -> Unit,
+    /** "Make available offline" (true) or "Remove from offline" (SPEC §7.19). */
+    val onOffline: (MediaItem, Boolean) -> Unit,
+)
+
 /** Close, favourite, info and delete over the photo (VW-3). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -393,14 +413,12 @@ private fun ViewerTopBar(
     leaderId: Long?,
     onClose: () -> Unit,
     viewModel: ViewerViewModel,
-    onShare: (MediaItem) -> Unit,
-    onSave: (MediaItem) -> Unit,
-    onOffline: (MediaItem, Boolean) -> Unit,
+    files: ViewerFileActions,
     online: Boolean,
     onAddToAlbum: ((List<Long>) -> Unit)? = null,
 ) {
     Column {
-        ViewerTopBarActions(current, leaderId, onClose, viewModel, onShare, onSave, onAddToAlbum, onOffline)
+        ViewerTopBarActions(current, leaderId, onClose, viewModel, files, onAddToAlbum)
         // Full-size previews and videos need the server; saved previews still show (SPEC §6.3).
         if (!online) OfflineBanner()
     }
@@ -413,10 +431,8 @@ private fun ViewerTopBarActions(
     leaderId: Long?,
     onClose: () -> Unit,
     viewModel: ViewerViewModel,
-    onShare: (MediaItem) -> Unit,
-    onSave: (MediaItem) -> Unit,
+    files: ViewerFileActions,
     onAddToAlbum: ((List<Long>) -> Unit)?,
-    onOffline: (MediaItem, Boolean) -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     val offline by remember(current?.fileId) {
@@ -445,7 +461,7 @@ private fun ViewerTopBarActions(
                         ),
                     )
                 }
-                IconButton(onClick = { onShare(item) }) {
+                IconButton(onClick = { files.onShare(item) }) {
                     Icon(Icons.Default.Share, contentDescription = stringResource(R.string.viewer_share))
                 }
                 IconButton(onClick = { viewModel.showInfo(true) }) {
@@ -459,10 +475,24 @@ private fun ViewerTopBarActions(
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
+                        text = { Text(stringResource(R.string.viewer_open_with)) },
+                        onClick = {
+                            menu = false
+                            files.onOpenWith(item)
+                        },
+                    )
+                    DropdownMenuItem(
                         text = { Text(stringResource(R.string.viewer_save)) },
                         onClick = {
                             menu = false
-                            onSave(item)
+                            files.onSave(item)
+                        },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.viewer_export)) },
+                        onClick = {
+                            menu = false
+                            files.onExport(item)
                         },
                     )
                     // Only the user's own files can be in albums (AL-4).
@@ -486,7 +516,7 @@ private fun ViewerTopBarActions(
                         },
                         onClick = {
                             menu = false
-                            onOffline(item, !pinned)
+                            files.onOffline(item, !pinned)
                         },
                     )
                 }

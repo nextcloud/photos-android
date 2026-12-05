@@ -31,6 +31,25 @@ import java.time.Clock
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** A file that was uploaded, as an album needs it (SPEC §7.24: files dropped onto an album are uploaded into it). */
+data class UploadedMedia(
+    val fileId: Long,
+    /** Below the user's files root, for example /Photos/a.jpg. */
+    val path: String,
+    val mimeType: String,
+    val size: Long,
+    /** Epoch seconds; 0 when unknown. */
+    val captureTime: Long,
+    val etag: String?,
+) {
+    val name: String get() = path.substringAfterLast('/')
+}
+
+/** Adds uploaded files to the album they were meant for (AL-4). */
+fun interface UploadAlbums {
+    suspend fun addUploaded(account: AccountId, albumId: Long, file: UploadedMedia)
+}
+
 /** Schedules the upload worker. */
 fun interface UploadScheduler {
     fun schedule()
@@ -73,14 +92,21 @@ class UploadQueue @Inject constructor(
     /**
      * Adds [uris] for [account] to the queue and starts the worker. Picker and document URIs are read where they are
      * (their permission is kept); [copy] copies them into the app first (shared files, whose permission ends with the
-     * share). Returns how many files were added; unreadable ones are left out.
+     * share). [albumId] adds the files to that album once uploaded (a drop onto an album, SPEC §7.24). Returns how many
+     * files were added; unreadable ones are left out.
      */
-    suspend fun enqueue(account: AccountId, uris: List<String>, folder: String, copy: Boolean): Int {
+    suspend fun enqueue(
+        account: AccountId,
+        uris: List<String>,
+        folder: String,
+        copy: Boolean,
+        albumId: Long? = null,
+    ): Int {
         val target = UploadNames.normalizeFolder(folder)
         dao.setDestination(UploadDestinationEntity(account.value, target))
         val now = clock.millis()
         val rows = uris.mapNotNull { uri ->
-            runCatching { entity(account, uri, target, copy, now) }
+            runCatching { entity(account, uri, target, copy, now).copy(albumId = albumId) }
                 .onFailure { PhotosLog.w(TAG, "Not uploading a file that cannot be read", it) }
                 .getOrNull()
         }

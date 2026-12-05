@@ -61,6 +61,20 @@
                 <data android:mimeType="video/*" />
             </intent-filter>
         </activity>
+        <!-- "Open with" from other apps: a viewer for a local image or video (SPEC §7.24) -->
+        <activity
+            android:name=".OpenWithActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
         <meta-data
             android:name="android.content.APP_RESTRICTIONS"
             android:resource="@xml/app_restrictions" />

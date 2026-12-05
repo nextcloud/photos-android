@@ -162,6 +162,11 @@ fun LibraryRoute(
                 media.save(viewModel.selectedFileIds())
                 viewModel.setSelection(emptySet())
             },
+            onExport = {
+                media.export(viewModel.selectedFileIds())
+                viewModel.setSelection(emptySet())
+            },
+            onOpenWith = media::openWith,
             onAddToAlbum = onAddToAlbum?.let { add ->
                 {
                     add(viewModel.selectedFileIds())
@@ -195,6 +200,10 @@ data class SelectionActions(
     val onDeletedDismissed: () -> Unit = {},
     val onShare: () -> Unit = {},
     val onSave: () -> Unit = {},
+    /** "Export to folder" (SPEC §7.3, §7.24): the system folder picker, then the originals. */
+    val onExport: () -> Unit = {},
+    /** "Open with" for one photo (SPEC §7.24). */
+    val onOpenWith: (fileId: Long) -> Unit = {},
     /** Opens "Add to album" for the selection (AL-4); null where albums are not available. */
     val onAddToAlbum: (() -> Unit)? = null,
     /** In an album: takes the selection out of it (AL-5). */
@@ -403,8 +412,8 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions, reque
             IconButton(onClick = requestDelete) {
                 Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.library_delete))
             }
-            // Save, in an album "Add to album", and available offline (SPEC §7.19) in the overflow; the bar keeps room
-            // for the count (360 dp).
+            // Save, in an album "Add to album", available offline (SPEC §7.19) and export (§7.24) in the overflow; the
+            // bar keeps room for the count (360 dp).
             val more = buildList {
                 if (removeAction != null && addAction != null) add(R.string.library_add_to_album to addAction)
                 if (removeAction != null || addAction != null) add(R.string.library_save to actions.onSave)
@@ -414,8 +423,9 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions, reque
                 if (selectedPhotos.any { it.entry.offlinePinned }) {
                     add(R.string.library_remove_offline to actions.onRemoveOffline)
                 }
+                add(R.string.library_export to actions.onExport)
             }
-            if (more.isNotEmpty()) OverflowMenu(more)
+            OverflowMenu(more)
         },
     )
 }

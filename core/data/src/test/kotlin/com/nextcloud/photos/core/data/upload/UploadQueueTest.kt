@@ -48,6 +48,7 @@ class UploadQueueTest {
     private val accounts = FakeAccountRepository()
     private val cancellations = UploadCancellations()
     private val refreshed = mutableListOf<AccountId>()
+    private val addedToAlbums = mutableListOf<Triple<AccountId, Long, UploadedMedia>>()
     private var scheduled = 0
     private val clock = Clock.fixed(Instant.parse("2026-12-05T10:00:00Z"), ZoneOffset.UTC)
     private lateinit var database: UploadsDatabase
@@ -79,6 +80,7 @@ class UploadQueueTest {
             sources,
             cancellations,
             { refreshed += it.id },
+            { accountId, album, file -> addedToAlbums += Triple(accountId, album, file) },
             clock,
         )
         account =
@@ -112,6 +114,24 @@ class UploadQueueTest {
         assertEquals(listOf(false, true, true), rows.map { it.staged })
         assertEquals("file:///staging/b.jpg", rows[1].sourceUri)
         assertEquals(2, scheduled)
+    }
+
+    @Test
+    fun filesDroppedOntoAnAlbumGoIntoItOnceUploaded() = runTest {
+        sources.add("content://drop/a.jpg", SIZE, persist = false)
+        sources.add("content://picker/b.jpg", SIZE)
+        queue.enqueue(account.id, listOf("content://drop/a.jpg"), "/Photos", copy = true, albumId = ALBUM)
+        queue.enqueue(account.id, listOf("content://picker/b.jpg"), "/Photos", copy = false)
+
+        runner.run()
+
+        val (accountId, album, file) = addedToAlbums.single()
+        assertEquals(account.id, accountId)
+        assertEquals(ALBUM, album)
+        assertEquals("/Photos/a.jpg", file.path)
+        assertEquals("a.jpg", file.name)
+        assertEquals("image/jpeg", file.mimeType)
+        assertTrue(file.fileId > 0)
     }
 
     @Test
@@ -208,5 +228,6 @@ class UploadQueueTest {
 
     private companion object {
         const val SIZE = 2048
+        const val ALBUM = 7L
     }
 }
