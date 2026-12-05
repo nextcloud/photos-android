@@ -21,6 +21,15 @@ data class ServerFeatures(
     val trashbin: Boolean = false,
     val notifications: Boolean = false,
     val publicLinks: Boolean = false,
+    /**
+     * Sharing is on (`files_sharing.api_enabled`). True when unknown, as for features stored before it was detected:
+     * the server refuses what it does not allow anyway.
+     */
+    val sharing: Boolean = true,
+    /** Public links need a password (`files_sharing.public.password.enforced`). */
+    val publicLinkPasswordEnforced: Boolean = false,
+    /** Public links need an expiry date (`files_sharing.public.expire_date.enforced`). */
+    val publicLinkExpiryEnforced: Boolean = false,
     /** The Photos WebDAV root (albums, places) answers. */
     val photosDav: Boolean = false,
     val places: Boolean = false,
