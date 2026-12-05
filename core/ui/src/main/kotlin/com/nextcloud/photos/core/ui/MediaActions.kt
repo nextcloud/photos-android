@@ -123,7 +123,7 @@ fun rememberMediaActions(
         pendingExport = ArrayList(ids)
         folder.launch(null)
     }
-    return MediaActions(viewModel, canShare = state.shareAllowed, chooseFolder = chooseFolder, saveWithPermission = { ids ->
+    val saveWithPermission: (List<Long>) -> Unit = { ids ->
         val needsPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) !=
             PackageManager.PERMISSION_GRANTED
@@ -133,7 +133,8 @@ fun rememberMediaActions(
         } else {
             viewModel.save(ids)
         }
-    })
+    }
+    return MediaActions(viewModel, state.shareAllowed, saveWithPermission, chooseFolder)
 }
 
 /** Hands shared and opened originals to other apps, and tells what save and export did. */
