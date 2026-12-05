@@ -145,6 +145,7 @@ class TimelineAdapter(
                     favorite = entry.favorite,
                     stackSize = entry.allFileIds.size,
                     duration = entry.durationMs?.let(DurationText::format),
+                    offline = entry.availableOffline,
                 )
                 view.contentDescription = describe(item)
                 view.setOnClickListener { onPhotoClick(item, holder.bindingAdapterPosition) }

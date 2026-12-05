@@ -32,4 +32,8 @@ class AccountHttp @Inject constructor(
     /** Preview of a photo as the Photos app serves it, also for photos in albums shared by others (iOS §5.5.1). */
     fun previewUrl(account: Account, fileId: Long, size: Int): String =
         "${account.serverUrl}/index.php/apps/photos/api/v1/preview/$fileId?x=$size&y=$size"
+
+    /** Preview from the core endpoint, for servers or files the Photos app has none for. */
+    fun corePreviewUrl(account: Account, fileId: Long, size: Int): String =
+        "${account.serverUrl}/index.php/core/preview?fileId=$fileId&x=$size&y=$size&a=1"
 }

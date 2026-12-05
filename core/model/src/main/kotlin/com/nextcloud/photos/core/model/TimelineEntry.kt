@@ -33,6 +33,10 @@ data class TimelineEntry(
      * TL-2): its day is then the date there. Null: this device's time zone.
      */
     val captureOffset: Int? = null,
+    /** A copy is on the device for offline use (SPEC §7.19): the tile shows the "available offline" badge. */
+    val availableOffline: Boolean = false,
+    /** The user made this file available offline ("Remove from offline" applies to it, SPEC §7.19). */
+    val offlinePinned: Boolean = false,
 ) {
     /** This entry and the copies stacked under it. */
     val allFileIds: List<Long> get() = listOf(fileId) + stackMembers

@@ -141,5 +141,7 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
         hasPreview = hasPreview,
         durationMs = durationMs,
         isMotionPhoto = motionLength != null,
+        availableOffline = availableOffline,
+        offlinePinned = offlinePinned,
     )
 }

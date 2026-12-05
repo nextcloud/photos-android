@@ -169,6 +169,14 @@ fun LibraryRoute(
                 }
             },
             onRemoveFromAlbum = if (album != null) viewModel::removeSelectionFromAlbum else null,
+            onMakeOffline = {
+                media.makeOffline(viewModel.selectedFileIds())
+                viewModel.setSelection(emptySet())
+            },
+            onRemoveOffline = {
+                media.removeOffline(viewModel.selectedFileIds())
+                viewModel.setSelection(emptySet())
+            },
         ),
         snackbar = snackbar,
     )
@@ -191,6 +199,9 @@ data class SelectionActions(
     val onAddToAlbum: (() -> Unit)? = null,
     /** In an album: takes the selection out of it (AL-5). */
     val onRemoveFromAlbum: (() -> Unit)? = null,
+    /** "Make available offline" and "Remove from offline" (SPEC §7.19). */
+    val onMakeOffline: () -> Unit = {},
+    val onRemoveOffline: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -392,10 +403,17 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions, reque
             IconButton(onClick = requestDelete) {
                 Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.library_delete))
             }
-            // Save, and in an album "Add to album", in the overflow; the bar keeps room for the count (360 dp).
+            // Save, in an album "Add to album", and available offline (SPEC §7.19) in the overflow; the bar keeps room
+            // for the count (360 dp).
             val more = buildList {
                 if (removeAction != null && addAction != null) add(R.string.library_add_to_album to addAction)
                 if (removeAction != null || addAction != null) add(R.string.library_save to actions.onSave)
+                if (selectedPhotos.any { !it.entry.offlinePinned }) {
+                    add(R.string.library_make_offline to actions.onMakeOffline)
+                }
+                if (selectedPhotos.any { it.entry.offlinePinned }) {
+                    add(R.string.library_remove_offline to actions.onRemoveOffline)
+                }
             }
             if (more.isNotEmpty()) OverflowMenu(more)
         },
@@ -472,7 +490,9 @@ internal fun describe(
         entry.isLivePhoto || entry.isMotionPhoto -> resources.getString(R.string.library_tile_live, date)
         else -> resources.getString(R.string.library_tile_photo, date)
     }
-    return if (entry.favorite) text + ", " + resources.getString(R.string.library_tile_favorite) else text
+    val favorite = if (entry.favorite) ", " + resources.getString(R.string.library_tile_favorite) else ""
+    val offline = if (entry.availableOffline) ", " + resources.getString(R.string.library_tile_offline) else ""
+    return text + favorite + offline
 }
 
 /** "1 minute, 5 seconds" in the device's language. */

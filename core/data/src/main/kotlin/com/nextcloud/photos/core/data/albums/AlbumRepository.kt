@@ -234,6 +234,7 @@ class AlbumRepository @Inject constructor(
         dateStart = dateStart,
         dateEnd = dateEnd,
         synced = remoteName == name && pending == 0,
+        availableOffline = offline,
     )
 
     companion object {

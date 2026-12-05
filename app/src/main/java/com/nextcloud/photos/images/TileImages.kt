@@ -8,10 +8,19 @@ package com.nextcloud.photos.images
 
 import android.widget.ImageView
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import coil3.ImageLoader
+import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import coil3.util.CoilUtils
 import com.nextcloud.android.common.ui.image.compose.NextcloudPreviewImage
 import com.nextcloud.android.common.ui.image.model.NextcloudPreviewRequest
@@ -24,6 +33,7 @@ import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.feature.albums.AlbumCovers
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import com.nextcloud.photos.feature.viewer.ViewerImage
+import java.io.File
 
 /** Grid tiles: square previews in the bucket that fits the tile, BlurHash while loading (SPEC §5.4, §6.4). */
 @Composable
@@ -77,12 +87,13 @@ private const val COVER_PIXELS = 512
 
 /**
  * Viewer photos, progressive (SPEC §5.4): BlurHash, then the 1024 preview, then the 4096 preview on top once zoomed.
- * Originals beyond 4096 come with the subsampled decoder.
+ * Originals beyond 4096 come with the subsampled decoder. A copy kept offline (SPEC §7.19) is drawn over the 1024
+ * preview, at the screen's size and, once zoomed, at up to 4096 px, instead of the server's 4096 preview.
  */
 @Composable
 fun rememberViewerImage(account: Account, imageLoader: ImageLoader): ViewerImage =
     remember(account.id, account.serverUrl, imageLoader) {
-        ViewerImage { item, zoomed, modifier ->
+        ViewerImage { item, zoomed, local, modifier ->
             Box(modifier) {
                 NextcloudPreviewImage(
                     request = item.request(account, PreviewSize.LARGE),
@@ -91,7 +102,10 @@ fun rememberViewerImage(account: Account, imageLoader: ImageLoader): ViewerImage
                     imageLoader = imageLoader,
                     modifier = Modifier.matchParentSize(),
                 )
-                if (zoomed) {
+                if (local != null) {
+                    LocalImage(local, zoomed = false, imageLoader)
+                    if (zoomed) LocalImage(local, zoomed = true, imageLoader)
+                } else if (zoomed) {
                     NextcloudPreviewImage(
                         request = item.request(account, PreviewSize.FULL),
                         contentDescription = null,
@@ -102,6 +116,31 @@ fun rememberViewerImage(account: Account, imageLoader: ImageLoader): ViewerImage
             }
         }
     }
+
+/** A file on the device: decoded for the screen, or at most as large as the 4096 preview when [zoomed]. */
+@Composable
+private fun BoxScope.LocalImage(file: File, zoomed: Boolean, imageLoader: ImageLoader) {
+    val context = LocalPlatformContext.current
+    val request = remember(file, zoomed) {
+        ImageRequest.Builder(context)
+            .data(file)
+            .apply { if (zoomed) size(PreviewSize.FULL.pixels) }
+            .build()
+    }
+    // Tagged once drawn, so the emulator test sees the photo came from the device.
+    var loaded by remember(file) { mutableStateOf(false) }
+    AsyncImage(
+        model = request,
+        contentDescription = null,
+        imageLoader = imageLoader,
+        contentScale = ContentScale.Fit,
+        onSuccess = { loaded = true },
+        modifier = Modifier.matchParentSize().then(if (loaded) Modifier.testTag(LOCAL_IMAGE_TAG) else Modifier),
+    )
+}
+
+/** Test tag of a viewer photo drawn from a copy kept offline (emulator test, SPEC §7.19). */
+const val LOCAL_IMAGE_TAG = "viewer-offline-image"
 
 private fun MediaItem.request(account: Account, size: PreviewSize) = NextcloudPreviewRequest(
     accountKey = account.id.value,

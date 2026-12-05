@@ -16,7 +16,30 @@ data class AppSettings(
     val libraryZoomLevel: LibraryZoomLevel = LibraryZoomLevel.ALL,
     /** "Load originals automatically" beyond the 4096 preview (SPEC §5.4, as iOS §7.25); off by default. */
     val loadOriginals: LoadOriginals = LoadOriginals.NEVER,
-)
+    /** What "Make available offline" keeps of a photo (SPEC §7.19, as iOS §7.19); videos are always originals. */
+    val offlineQuality: OfflineQuality = OfflineQuality.ORIGINALS,
+    /** Offline files download only on networks that are not metered (SPEC §7.19, as iOS "Download only on Wi-Fi"). */
+    val offlineWifiOnly: Boolean = true,
+    /** The preview cache's size limit in bytes (SPEC §5.4, Settings › Storage). */
+    val previewCacheLimit: Long = DEFAULT_PREVIEW_CACHE_LIMIT,
+) {
+    companion object {
+        /** Decimal, as Android shows sizes ("2 GB"). */
+        private const val GB = 1_000_000_000L
+
+        /** SPEC §5.4: 2 GB by default. */
+        const val DEFAULT_PREVIEW_CACHE_LIMIT = 2 * GB
+
+        /** The limits Settings › Storage offers. */
+        val PREVIEW_CACHE_LIMITS = listOf(GB / 2, GB, 2 * GB, 5 * GB, 10 * GB)
+    }
+}
+
+/**
+ * What "Make available offline" downloads of a photo (SPEC §7.19): the original, or the 4096 px preview, which is far
+ * smaller and fills any screen. Videos are kept as originals either way: a still would not play offline.
+ */
+enum class OfflineQuality { ORIGINALS, LARGE_PREVIEWS }
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 

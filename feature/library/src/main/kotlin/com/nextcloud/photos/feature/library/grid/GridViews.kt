@@ -24,7 +24,8 @@ import com.nextcloud.photos.feature.library.R
 data class GridColors(val placeholder: Int, val headerText: Int, val background: Int, val selection: Int)
 
 /**
- * A square tile: the photo plus badges for video (with its duration), Live/motion photo and favourite (SPEC §6.4).
+ * A square tile: the photo plus badges for video (with its duration), Live/motion photo, available offline and
+ * favourite (SPEC §6.4).
  * With a mouse it lifts under the pointer and shows its check, which selects it (SPEC §6.6, as iOS `GridHoverLift`);
  * the keyboard cursor is a ring around it.
  */
@@ -107,15 +108,24 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
             .apply { setMargins(0, dp(BADGE_MARGIN_DP), dp(BADGE_MARGIN_DP), 0) }
         visibility = GONE
     }
-    private val favoriteBadge = badge(Gravity.BOTTOM or Gravity.END).apply {
-        setImageResource(R.drawable.ic_tile_favorite)
+    private val favoriteBadge = endBadge(R.drawable.ic_tile_favorite)
+
+    /** A copy is on the device (SPEC §6.4, §7.19), left of the favourite heart. */
+    private val offlineBadge = endBadge(R.drawable.ic_tile_offline)
+    private val endBadges = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        layoutParams =
+            LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END)
+                .apply { setMargins(dp(BADGE_MARGIN_DP), 0, dp(BADGE_MARGIN_DP), dp(BADGE_MARGIN_DP)) }
+        addView(offlineBadge)
+        addView(favoriteBadge)
     }
 
     init {
         addView(image, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(selectionOverlay, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         addView(kindBadge)
-        addView(favoriteBadge)
+        addView(endBadges)
         addView(stackBadge)
         addView(check)
         isFocusable = true
@@ -156,8 +166,19 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         check.visibility = if (selectionMode) VISIBLE else GONE
     }
 
-    /** @param duration the video's duration as text ("0:42"), null while unknown or for photos */
-    fun bindBadges(video: Boolean, live: Boolean, favorite: Boolean, stackSize: Int = 1, duration: String? = null) {
+    /**
+     * @param duration the video's duration as text ("0:42"), null while unknown or for photos
+     * @param offline a copy is kept on the device (SPEC §7.19)
+     */
+    @Suppress("LongParameterList")
+    fun bindBadges(
+        video: Boolean,
+        live: Boolean,
+        favorite: Boolean,
+        stackSize: Int = 1,
+        duration: String? = null,
+        offline: Boolean = false,
+    ) {
         stackBadge.visibility = if (stackSize > 1) VISIBLE else GONE
         stackBadge.text = stackSize.toString()
         kindBadge.visibility = if (video || live) VISIBLE else GONE
@@ -165,6 +186,7 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         this.duration = duration?.takeIf { video }
         showDuration()
         favoriteBadge.visibility = if (favorite) VISIBLE else GONE
+        offlineBadge.visibility = if (offline) VISIBLE else GONE
     }
 
     /** The duration only fits on tiles of at least 64 dp; smaller ones keep the glyph (as iOS §17.2). */
@@ -182,13 +204,12 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         if (duration != null) post { showDuration() }
     }
 
-    private fun badge(gravity: Int) = ImageView(context).apply {
+    private fun endBadge(icon: Int) = ImageView(context).apply {
         val size = dp(BADGE_DP)
-        layoutParams =
-            LayoutParams(size, size, gravity).apply {
-                setMargins(dp(BADGE_MARGIN_DP), 0, dp(BADGE_MARGIN_DP), dp(BADGE_MARGIN_DP))
-            }
+        layoutParams = LinearLayout.LayoutParams(size, size).apply { marginStart = dp(BADGE_GAP_DP) }
+        setImageResource(icon)
         setShadowLayer()
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         visibility = GONE
     }
 
@@ -213,6 +234,7 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         const val STACK_SHADOW_RADIUS = 4f
         const val CHECK_DP = 22
         const val BADGE_MARGIN_DP = 4
+        const val BADGE_GAP_DP = 2
         const val SELECTED_SCALE = 0.88f
         const val UNSELECTED_CHECK_ALPHA = 0.6f
         const val SELECTION_ALPHA_MASK = 0x40FFFFFF

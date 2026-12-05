@@ -76,4 +76,44 @@
     <string name="about_licenses">Open source licences</string>
     <string name="about_privacy">No analytics, ads or trackers. Your photos only go to your Nextcloud.</string>
     <string name="export_share_title">Share diagnostics</string>
+    <!-- Settings › Storage (SPEC §7.19) -->
+    <string name="settings_storage_summary">Cache and photos available offline</string>
+    <string name="storage_title">Storage</string>
+    <string name="storage_section_cache">Cache</string>
+    <string name="storage_previews">Previews</string>
+    <string name="storage_previews_usage">%1$s of %2$s</string>
+    <string name="storage_previews_limit">Preview cache size</string>
+    <string name="storage_originals">Originals</string>
+    <string name="storage_originals_usage">%1$s, up to %2$s · for sharing and zooming in</string>
+    <string name="storage_clear_cache">Clear cache</string>
+    <string name="storage_clear_cache_summary">Previews and originals load again when needed. Photos available offline stay.</string>
+    <string name="storage_section_offline">Available offline</string>
+    <string name="storage_offline_items">Photos and videos</string>
+    <string name="storage_offline_none">Photos, videos and albums you make available offline appear here.</string>
+    <plurals name="storage_offline_usage">
+        <item quantity="one">%1$d item · %2$s</item>
+        <item quantity="other">%1$d items · %2$s</item>
+    </plurals>
+    <string name="storage_offline_up_to_date">Up to date</string>
+    <string name="storage_offline_downloading">Downloading %1$d of %2$d</string>
+    <plurals name="storage_offline_waiting_wifi">
+        <item quantity="one">%d item waiting for Wi-Fi</item>
+        <item quantity="other">%d items waiting for Wi-Fi</item>
+    </plurals>
+    <plurals name="storage_offline_waiting">
+        <item quantity="one">%d item waiting to download</item>
+        <item quantity="other">%d items waiting to download</item>
+    </plurals>
+    <string name="storage_offline_wifi_only">Download only on Wi-Fi</string>
+    <string name="storage_offline_wifi_only_summary">Not on mobile data, hotspots or with Data Saver</string>
+    <string name="storage_offline_quality">Keep offline</string>
+    <string name="storage_offline_quality_originals">Originals</string>
+    <string name="storage_offline_quality_previews">Large previews (4096 px, much smaller; videos stay originals)</string>
+    <string name="storage_offline_remove_all">Remove all offline files</string>
+    <string name="storage_offline_remove_all_title">Remove all offline files?</string>
+    <plurals name="storage_offline_remove_all_message">
+        <item quantity="one">%1$d file (%2$s) is removed from this device. Nothing is deleted on the server.</item>
+        <item quantity="other">%1$d files (%2$s) are removed from this device. Nothing is deleted on the server.</item>
+    </plurals>
+    <string name="storage_offline_remove">Remove</string>
 </resources>

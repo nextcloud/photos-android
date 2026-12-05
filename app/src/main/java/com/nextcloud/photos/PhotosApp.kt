@@ -75,6 +75,7 @@ import com.nextcloud.photos.navigation.LoginRoute
 import com.nextcloud.photos.navigation.Route
 import com.nextcloud.photos.navigation.ServerInfoRoute
 import com.nextcloud.photos.navigation.SettingsRoute
+import com.nextcloud.photos.navigation.StorageRoute
 import com.nextcloud.photos.navigation.TimelineFoldersRoute
 import com.nextcloud.photos.navigation.UploadsRoute
 import com.nextcloud.photos.navigation.ViewerRoute
@@ -86,6 +87,7 @@ import com.nextcloud.photos.feature.settings.AboutRoute as AboutScreenRoute
 import com.nextcloud.photos.feature.settings.AccountsRoute as AccountsScreenRoute
 import com.nextcloud.photos.feature.settings.ServerInfoRoute as ServerInfoScreenRoute
 import com.nextcloud.photos.feature.settings.SettingsRoute as SettingsScreenRoute
+import com.nextcloud.photos.feature.settings.StorageRoute as StorageScreenRoute
 import com.nextcloud.photos.feature.settings.TimelineFoldersRoute as TimelineFoldersScreenRoute
 import com.nextcloud.photos.feature.upload.UploadsRoute as UploadsScreenRoute
 import com.nextcloud.photos.feature.viewer.ViewerRoute as ViewerScreenRoute
@@ -263,7 +265,11 @@ private fun SignedInApp(
                         onOpenServerInfo = { openSettingsDetail(ServerInfoRoute) },
                         onOpenAbout = { openSettingsDetail(AboutRoute) },
                         onOpenTimelineFolders = { openSettingsDetail(TimelineFoldersRoute) },
+                        onOpenStorage = { openSettingsDetail(StorageRoute) },
                     )
+                }
+                entry<StorageRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
+                    StorageScreenRoute(onBack = { backStack.removeLastOrNull() })
                 }
                 entry<TimelineFoldersRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
                     TimelineFoldersScreenRoute(onBack = { backStack.removeLastOrNull() })

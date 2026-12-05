@@ -20,6 +20,17 @@
         <item quantity="other">%d items saved to Pictures/Nextcloud Photos</item>
     </plurals>
     <string name="media_failed">Could not download the original. Try again.</string>
+    <!-- Available offline (SPEC §7.19) -->
+    <string name="media_make_offline">Make available offline</string>
+    <string name="media_remove_offline">Remove from offline</string>
+    <plurals name="media_offline_added">
+        <item quantity="one">%d item will be available offline</item>
+        <item quantity="other">%d items will be available offline</item>
+    </plurals>
+    <plurals name="media_offline_removed">
+        <item quantity="one">%d item removed from offline</item>
+        <item quantity="other">%d items removed from offline</item>
+    </plurals>
     <!-- Empty, loading and error states (SPEC §6.3) -->
     <string name="state_try_again">Try again</string>
     <string name="state_log_in">Log in again</string>

@@ -23,7 +23,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-/** The open album's top bar menu (AL-3): rename, delete; after a delete the album closes ([onDeleted]). */
+/**
+ * The open album's top bar menu (AL-3): rename, delete, available offline (AL-8); after a delete the album closes
+ * ([onDeleted]).
+ */
 @Composable
 fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -42,6 +45,13 @@ fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel =
             DropdownMenuItem(text = { Text(stringResource(R.string.albums_delete)) }, onClick = {
                 open = false
                 dialog = AlbumDialog.Delete(album)
+            })
+            // AL-8: its photos stay on the device and follow the album (SPEC §7.19).
+            val offlineLabel =
+                if (album.availableOffline) R.string.albums_remove_offline else R.string.albums_make_offline
+            DropdownMenuItem(text = { Text(stringResource(offlineLabel)) }, onClick = {
+                open = false
+                viewModel.setOffline(album.id, keep = !album.availableOffline)
             })
         }
     }

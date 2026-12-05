@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.OfflinePin
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material3.DropdownMenu
@@ -43,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -179,7 +181,7 @@ fun AlbumCard(
                 .padding(4.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            AlbumCoverBox(album.cover, covers, selected)
+            AlbumCoverBox(album.cover, covers, selected, offline = album.availableOffline)
             Text(
                 album.name,
                 style = MaterialTheme.typography.titleSmall,
@@ -210,7 +212,13 @@ fun AlbumCard(
 
 /** The cover, or an album glyph for an empty album; ringed when the album is open next to the list. */
 @Composable
-fun AlbumCoverBox(cover: AlbumCover?, covers: AlbumCovers, selected: Boolean = false, modifier: Modifier = Modifier) {
+fun AlbumCoverBox(
+    cover: AlbumCover?,
+    covers: AlbumCovers,
+    selected: Boolean = false,
+    modifier: Modifier = Modifier,
+    offline: Boolean = false,
+) {
     val shape = RoundedCornerShape(COVER_CORNER)
     val ring = if (selected) {
         Modifier.border(SELECTED_RING, MaterialTheme.colorScheme.primary, shape)
@@ -235,6 +243,15 @@ fun AlbumCoverBox(cover: AlbumCover?, covers: AlbumCovers, selected: Boolean = f
             )
         } else {
             covers.Cover(cover, Modifier.fillMaxSize())
+        }
+        // Available offline (AL-8, SPEC §7.19), as on the grid's tiles.
+        if (offline) {
+            Icon(
+                Icons.Filled.OfflinePin,
+                contentDescription = stringResource(R.string.albums_offline),
+                tint = Color.White,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).size(OFFLINE_ICON),
+            )
         }
     }
 }
@@ -269,3 +286,4 @@ private val CARD_CORNER = 16.dp
 private val COVER_CORNER = 12.dp
 private val SELECTED_RING = 3.dp
 private val EMPTY_ICON = 40.dp
+private val OFFLINE_ICON = 18.dp

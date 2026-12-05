@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.feature.viewer
 
+import android.net.Uri
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -86,6 +87,7 @@ import com.nextcloud.photos.core.designsystem.StateAction
 import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
+import com.nextcloud.photos.core.model.OfflineQuality
 import com.nextcloud.photos.core.ui.OfflineBanner
 import com.nextcloud.photos.core.ui.rememberMediaActions
 import kotlinx.coroutines.launch
@@ -174,6 +176,7 @@ private fun ViewerContent(
                 image = image,
                 viewModel = viewModel,
                 autoOriginals = state.autoOriginals,
+                online = state.online,
                 onZoomChanged = { anyZoomed = it },
                 onClose = close,
                 modifier = Modifier.viewerTransition(
@@ -202,6 +205,9 @@ private fun ViewerContent(
                     viewModel = viewModel,
                     onShare = { item -> media.share(listOf(item.fileId)) },
                     onSave = { item -> media.save(listOf(item.fileId)) },
+                    onOffline = { item, keep ->
+                        if (keep) media.makeOffline(listOf(item.fileId)) else media.removeOffline(listOf(item.fileId))
+                    },
                     online = state.online,
                     onAddToAlbum = onAddToAlbum,
                 )
@@ -246,6 +252,7 @@ private fun ViewerPager(
     image: ViewerImage,
     viewModel: ViewerViewModel,
     autoOriginals: Boolean,
+    online: Boolean,
     onZoomChanged: (Boolean) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -267,6 +274,7 @@ private fun ViewerPager(
                 image = image,
                 viewModel = viewModel,
                 autoOriginals = autoOriginals,
+                online = online,
                 onTap = viewModel::toggleChrome,
                 onZoomChanged = { zoomed -> if (page == pager.currentPage) onZoomChanged(zoomed) },
                 onClose = onClose,
@@ -387,11 +395,12 @@ private fun ViewerTopBar(
     viewModel: ViewerViewModel,
     onShare: (MediaItem) -> Unit,
     onSave: (MediaItem) -> Unit,
+    onOffline: (MediaItem, Boolean) -> Unit,
     online: Boolean,
     onAddToAlbum: ((List<Long>) -> Unit)? = null,
 ) {
     Column {
-        ViewerTopBarActions(current, leaderId, onClose, viewModel, onShare, onSave, onAddToAlbum)
+        ViewerTopBarActions(current, leaderId, onClose, viewModel, onShare, onSave, onAddToAlbum, onOffline)
         // Full-size previews and videos need the server; saved previews still show (SPEC §6.3).
         if (!online) OfflineBanner()
     }
@@ -407,8 +416,13 @@ private fun ViewerTopBarActions(
     onShare: (MediaItem) -> Unit,
     onSave: (MediaItem) -> Unit,
     onAddToAlbum: ((List<Long>) -> Unit)?,
+    onOffline: (MediaItem, Boolean) -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
+    val offline by remember(current?.fileId) {
+        current?.let { viewModel.offline(it.fileId) } ?: kotlinx.coroutines.flow.flowOf(OfflineState())
+    }.collectAsState(initial = OfflineState())
+    val pinned = offline.pinned
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = Color.Black.copy(alpha = CHROME_ALPHA),
@@ -461,6 +475,20 @@ private fun ViewerTopBarActions(
                             },
                         )
                     }
+                    // Available offline (SPEC §7.19): the original (or the 4096 preview) stays on the device.
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(
+                                    if (pinned) R.string.viewer_remove_offline else R.string.viewer_make_offline,
+                                ),
+                            )
+                        },
+                        onClick = {
+                            menu = false
+                            onOffline(item, !pinned)
+                        },
+                    )
                 }
             }
         },
@@ -499,7 +527,7 @@ private fun StackStrip(
                         selected = id == shownId
                     },
             ) {
-                member?.let { image.Content(it, zoomed = false, modifier = Modifier.fillMaxSize()) }
+                member?.let { image.Content(it, zoomed = false, local = null, modifier = Modifier.fillMaxSize()) }
             }
         }
     }
@@ -512,38 +540,21 @@ private fun Page(
     image: ViewerImage,
     viewModel: ViewerViewModel,
     autoOriginals: Boolean,
+    online: Boolean,
     onTap: () -> Unit,
     onZoomChanged: (Boolean) -> Unit,
     onClose: () -> Unit,
 ) {
     val zoom = remember(item.fileId) { ZoomState() }
+    // A copy kept offline (SPEC §7.19) comes first: the current version, or any version while offline.
+    val offline by remember(item.fileId) { viewModel.offline(item.fileId) }.collectAsState(initial = OfflineState())
+    val local = offline.copy?.takeIf { it.etag == item.etag || !online }
+    val localOriginal = local?.takeIf { it.quality == OfflineQuality.ORIGINALS }?.file
     LaunchedEffect(isCurrent) { if (!isCurrent) zoom.reset() }
     LaunchedEffect(zoom.isZoomed) { onZoomChanged(zoom.isZoomed) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         if (item.kind == MediaKind.VIDEO) {
-            val client by produceState<okhttp3.OkHttpClient?>(null) { value = viewModel.httpClient() }
-            val url by produceState<String?>(null, item.fileId) { value = viewModel.davUrl(item) }
-            val http = client
-            val src = url
-            // A failed video (offline, server error) offers "Try again", which starts a new player.
-            var attempt by remember(item.fileId) { mutableIntStateOf(0) }
-            var failed by remember(item.fileId) { mutableStateOf(false) }
-            if (failed) {
-                VideoUnavailable(onRetry = {
-                    failed = false
-                    attempt++
-                })
-            } else if (http != null && src != null) {
-                key(attempt) {
-                    VideoPlayer(
-                        url = src,
-                        client = http,
-                        playing = isCurrent,
-                        modifier = Modifier.fillMaxSize(),
-                        onError = { failed = true },
-                    )
-                }
-            }
+            VideoContent(item, localOriginal, isCurrent, viewModel)
         } else {
             var playingLive by remember(item.fileId) { mutableStateOf(false) }
             // The motion part is looked up once the page is shown (a motion photo's header is read then, SPEC §5.4).
@@ -551,9 +562,16 @@ private fun Page(
             LaunchedEffect(item.fileId, item.etag, isCurrent) {
                 if (isCurrent && motion == null) motion = viewModel.liveMotion(item)
             }
-            val live = motion
-            // Beyond the 4096 preview the original's visible part is drawn over it (SPEC §5.4).
-            val original = rememberOriginal(item, zoom, isCurrent, autoOriginals, viewModel::original)
+            val live = motion?.fromCopy(localOriginal)
+            // Beyond the 4096 preview the original's visible part is drawn over it (SPEC §5.4); one kept offline is
+            // there without downloading, so it is used by itself.
+            val original = rememberOriginal(
+                item = item,
+                zoom = zoom,
+                current = isCurrent,
+                automatic = autoOriginals || localOriginal != null,
+                load = { photo, progress -> localOriginal ?: viewModel.original(photo, progress) },
+            )
             Box(
                 Modifier
                     .fillMaxSize()
@@ -566,7 +584,7 @@ private fun Page(
                         onPinchClose = onClose.takeIf { isCurrent },
                     ),
             ) {
-                image.Content(item, zoom.isZoomed, Modifier.fillMaxSize())
+                image.Content(item, zoom.isZoomed, local?.file, Modifier.fillMaxSize())
                 val source = original.source
                 if (source != null && original.needed) OriginalImage(source, zoom, Modifier.fillMaxSize())
             }
@@ -577,6 +595,43 @@ private fun Page(
                     Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp),
                 )
             }
+        }
+    }
+}
+
+/** The motion of a motion photo kept offline plays from the copy (SPEC §7.19). */
+private fun LiveMotion.fromCopy(localOriginal: java.io.File?): LiveMotion =
+    if (clip != null && localOriginal != null) copy(url = Uri.fromFile(localOriginal).toString()) else this
+
+/** A video page: from the copy kept offline, else from the server; "Try again" after a failure. */
+@Composable
+private fun VideoContent(
+    item: MediaItem,
+    localOriginal: java.io.File?,
+    isCurrent: Boolean,
+    viewModel: ViewerViewModel,
+) {
+    val client by produceState<okhttp3.OkHttpClient?>(null) { value = viewModel.httpClient() }
+    val url by produceState<String?>(null, item.fileId) { value = viewModel.davUrl(item) }
+    val http = client
+    val src = localOriginal?.let { Uri.fromFile(it).toString() } ?: url
+    // A failed video (offline, server error) offers "Try again", which starts a new player.
+    var attempt by remember(item.fileId) { mutableIntStateOf(0) }
+    var failed by remember(item.fileId) { mutableStateOf(false) }
+    if (failed) {
+        VideoUnavailable(onRetry = {
+            failed = false
+            attempt++
+        })
+    } else if (http != null && src != null) {
+        key(attempt) {
+            VideoPlayer(
+                url = src,
+                client = http,
+                playing = isCurrent,
+                modifier = Modifier.fillMaxSize(),
+                onError = { failed = true },
+            )
         }
     }
 }

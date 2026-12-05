@@ -14,6 +14,8 @@
     <string name="viewer_share">Share</string>
     <string name="viewer_save">Save to device</string>
     <string name="viewer_more">More</string>
+    <string name="viewer_make_offline">Make available offline</string>
+    <string name="viewer_remove_offline">Remove from offline</string>
     <string name="viewer_deleted">Moved to Recently deleted</string>
     <string name="viewer_undo">Undo</string>
     <string name="viewer_keys_title">Viewer</string>

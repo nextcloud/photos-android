@@ -33,7 +33,10 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-/** Share and save for a screen: call [share] or [save] with file ids; progress and results are shown here. */
+/**
+ * Share, save and offline for a screen: call [share], [save], [makeOffline] or [removeOffline] with file ids; progress
+ * and results are shown here.
+ */
 class MediaActions internal constructor(
     private val viewModel: MediaActionsViewModel,
     private val saveWithPermission: (List<Long>) -> Unit,
@@ -41,6 +44,22 @@ class MediaActions internal constructor(
     fun share(fileIds: List<Long>) = viewModel.share(fileIds)
 
     fun save(fileIds: List<Long>) = saveWithPermission(fileIds)
+
+    fun makeOffline(fileIds: List<Long>) = viewModel.makeOffline(fileIds)
+
+    fun removeOffline(fileIds: List<Long>) = viewModel.removeOffline(fileIds)
+}
+
+/** "3 items saved …", "3 items will be available offline", or null. */
+@Composable
+private fun resultText(state: MediaActionsState): String? {
+    state.saved?.let { return pluralStringResource(R.plurals.media_saved, it, it) }
+    val count = state.offline ?: return null
+    return if (count > 0) {
+        pluralStringResource(R.plurals.media_offline_added, count, count)
+    } else {
+        pluralStringResource(R.plurals.media_offline_removed, -count, -count)
+    }
 }
 
 /**
@@ -62,7 +81,7 @@ fun rememberMediaActions(
     }
     val shareTitle = stringResource(R.string.media_share_title)
     val failedText = stringResource(R.string.media_failed)
-    val savedText = state.saved?.let { pluralStringResource(R.plurals.media_saved, it, it) }
+    val savedText = resultText(state)
     LaunchedEffect(state.share) {
         val request = state.share ?: return@LaunchedEffect
         val intent = if (request.uris.size == 1) {

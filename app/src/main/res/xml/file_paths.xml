@@ -10,4 +10,6 @@
     <cache-path name="diagnostics" path="diagnostics/" />
     <!-- Originals for sharing (SPEC §7.3): cache/accounts/<id>/originals -->
     <cache-path name="originals" path="accounts/" />
+    <!-- Originals kept offline, shared from there (SPEC §7.19): files/accounts/<id>/offline -->
+    <files-path name="offline" path="accounts/" />
 </paths>

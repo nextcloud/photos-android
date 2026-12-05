@@ -99,4 +99,6 @@ data class AlbumRow(
     @ColumnInfo(name = "cover_blur_hash") val coverBlurHash: String?,
     /** Operations of this album still in the outbox. */
     val pending: Int,
+    /** Made available offline (AL-8, SPEC §7.19). */
+    val offline: Boolean = false,
 )
