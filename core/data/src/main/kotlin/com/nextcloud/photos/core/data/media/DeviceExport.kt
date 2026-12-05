@@ -65,8 +65,9 @@ class DeviceExport @Inject constructor(@param:ApplicationContext private val con
         "external"
     }
 
-    private companion object {
+    companion object {
+        /** Below Pictures and Movies; backup leaves these folders out (SPEC §7.18.2). */
         const val FOLDER = "Nextcloud Photos"
-        const val MILLIS = 1000L
+        private const val MILLIS = 1000L
     }
 }

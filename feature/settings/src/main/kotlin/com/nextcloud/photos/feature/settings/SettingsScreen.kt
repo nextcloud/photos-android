@@ -13,6 +13,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Dns
@@ -62,6 +63,7 @@ fun SettingsScreen(
     onOpenTimelineFolders: () -> Unit = {},
     onLoadOriginals: (LoadOriginals) -> Unit = {},
     onOpenStorage: () -> Unit = {},
+    onOpenBackup: (() -> Unit)? = null,
 ) {
     var themeDialog by rememberSaveable { mutableStateOf(false) }
     var originalsDialog by rememberSaveable { mutableStateOf(false) }
@@ -121,6 +123,16 @@ fun SettingsScreen(
                 leadingContent = { Icon(Icons.Outlined.Storage, contentDescription = null) },
                 modifier = Modifier.clickable(onClick = onOpenStorage),
             )
+        }
+        onOpenBackup?.let { open ->
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_backup)) },
+                    supportingContent = { Text(stringResource(R.string.settings_backup_summary)) },
+                    leadingContent = { Icon(Icons.Outlined.Backup, contentDescription = null) },
+                    modifier = Modifier.clickable(onClick = open),
+                )
+            }
         }
         sectionHeader(R.string.settings_section_appearance)
         item {

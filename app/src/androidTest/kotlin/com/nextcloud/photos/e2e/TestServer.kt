@@ -135,6 +135,17 @@ object TestServer {
         client.newCall(request).execute().close()
     }
 
+    /** Whether [path] (below the user's files, "/InstantUpload/Camera") exists on the server. */
+    fun exists(path: String): Boolean {
+        val request = Request.Builder()
+            .url("$url/remote.php/dav/files/$USER" + path.split('/').joinToString("/") { Uri.encode(it) })
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .header("Depth", "0")
+            .method("PROPFIND", ALLPROP.toRequestBody("application/xml".toMediaType()))
+            .build()
+        client.newCall(request).execute().use { response -> return response.code != HTTP_NOT_FOUND }
+    }
+
     private const val HTTP_NOT_FOUND = 404
     private const val ALLPROP = """<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:allprop/></d:propfind>"""
 

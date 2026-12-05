@@ -78,6 +78,8 @@
     <string name="export_share_title">Share diagnostics</string>
     <!-- Settings › Storage (SPEC §7.19) -->
     <string name="settings_storage_summary">Cache and photos available offline</string>
+    <string name="settings_backup">Backup</string>
+    <string name="settings_backup_summary">Photos and videos of this phone</string>
     <string name="storage_title">Storage</string>
     <string name="storage_section_cache">Cache</string>
     <string name="storage_previews">Previews</string>

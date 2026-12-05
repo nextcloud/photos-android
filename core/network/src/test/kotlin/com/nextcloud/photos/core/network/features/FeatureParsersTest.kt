@@ -67,4 +67,14 @@ class FeatureParsersTest {
         )
         assertEquals(setOf("core:text2text", "core:image2text:ocr"), FeatureParsers.taskTypes(withTypes))
     }
+
+    /** android-library keeps the `files.forbidden_filename*` capabilities as JSON arrays (SPEC §7.18.2). */
+    @Test
+    fun forbiddenFilenameLists() {
+        assertEquals(listOf("<", ">", "\\", "/"), FeatureParsers.stringList("""["<", ">", "\\", "/"]"""))
+        assertEquals(emptyList<String>(), FeatureParsers.stringList(null))
+        assertEquals(emptyList<String>(), FeatureParsers.stringList(""))
+        assertEquals(emptyList<String>(), FeatureParsers.stringList("not json"))
+        assertEquals(emptyList<String>(), FeatureParsers.stringList("""{"a":1}"""))
+    }
 }
