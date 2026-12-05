@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   qa:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest-max
     steps:
       - name: Check if secrets are available
         run: echo "ok=${{ secrets.KS_PASS != '' }}" >> "$GITHUB_OUTPUT"
@@ -39,11 +39,6 @@ jobs:
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-        with:
-            # Test: pull requests also write the Gradle cache, so later runs of the same PR reuse its build.
-            cache-read-only: false
-            # Lets setup-gradle save the configuration cache.
-            cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
         if: ${{ steps.check-secrets.outputs.ok == 'true' }}
 
       - name: Build QA
