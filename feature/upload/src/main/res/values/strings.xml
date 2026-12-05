@@ -29,6 +29,16 @@
     <string name="upload_cancel">Cancel</string>
     <string name="upload_start">Upload</string>
     <string name="upload_names_note">Files with a name that is taken get a number, nothing is overwritten.</string>
+    <!-- AL-4: the album uploaded files are added to -->
+    <string name="upload_album">Album</string>
+    <string name="upload_album_none">None</string>
+    <string name="upload_choose_album">Add to album</string>
+    <string name="upload_album_new">New album</string>
+    <string name="upload_album_new_note">New album, created with the upload</string>
+    <string name="upload_album_name">Name</string>
+    <string name="upload_album_create">Create</string>
+    <string name="upload_album_name_invalid">Names can\'t contain / or \\</string>
+    <string name="upload_album_name_exists">An album with this name exists already</string>
     <string name="upload_choose_folder">Choose folder</string>
     <string name="upload_folder_up">Up</string>
     <string name="upload_use_folder">Use this folder</string>

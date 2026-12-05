@@ -242,6 +242,21 @@ class AlbumRepositoryTest {
     }
 
     @Test
+    fun thePickerOffersOwnPhotosThatAreNotInTheAlbum() = runTest {
+        // AL-4: the picker inside an album leaves out shared files and what the album has (also queued adds).
+        val id = albums.create(account.id, "Mine")
+        assertEquals(listOf(3L, 2L, 1L), library.albumCandidates(account.id, id).first().map { it.fileId })
+        assertEquals(1, library.sharedCount(account.id).first())
+
+        albums.add(account.id, id, listOf(2))
+
+        assertEquals(listOf(3L, 1L), library.albumCandidates(account.id, id).first().map { it.fileId })
+        // Another album's content does not matter.
+        val other = albums.create(account.id, "Other")
+        assertEquals(listOf(3L, 2L, 1L), library.albumCandidates(account.id, other).first().map { it.fileId })
+    }
+
+    @Test
     fun removalIsSentAfterTheUndoWindowAndUndoKeepsIt() = runTest {
         server.albums["Lisbon"] = mutableListOf(albumFile(1), albumFile(2))
         albums.refresh(account)

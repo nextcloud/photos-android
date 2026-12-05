@@ -111,4 +111,21 @@
     <string name="library_album_empty_title">No photos in this album yet</string>
     <string name="library_album_empty_message">Select photos in your library and choose Add to album.</string>
     <string name="library_use_as_cover">Use as album cover</string>
+    <string name="library_album_empty_add_message">Add photos from your library or from this device.</string>
+    <string name="library_add_photos">Add photos</string>
+    <string name="library_picker_title">Add to “%1$s”</string>
+    <string name="library_picker_cancel">Cancel</string>
+    <string name="library_picker_hint">Select photos to add</string>
+    <string name="library_picker_deselect">Deselect all</string>
+    <string name="library_picker_add">Add</string>
+    <plurals name="library_picker_add_count">
+        <item quantity="one">Add %d</item>
+        <item quantity="other">Add %d</item>
+    </plurals>
+    <string name="library_picker_empty_title">No photos to add</string>
+    <string name="library_picker_empty_message">All your own photos are in this album already.</string>
+    <plurals name="library_picker_shared">
+        <item quantity="one">%d photo shared with you is not shown: only your own files can be in your albums.</item>
+        <item quantity="other">%d photos shared with you are not shown: only your own files can be in your albums.</item>
+    </plurals>
 </resources>

@@ -125,6 +125,7 @@ fun TimelineGrid(
     onSelectionChange: (Set<Long>) -> Unit = {},
     zoom: GridZoom = GridZoom(),
     pointer: GridPointer = GridPointer(),
+    alwaysSelecting: Boolean = false,
 ) {
     val colors = GridColors(
         placeholder = MaterialTheme.colorScheme.surfaceVariant.toArgb(),
@@ -171,7 +172,7 @@ fun TimelineGrid(
             zoom.controller?.layout = layout
             layout.images = images
             layout.show(items, columns, zoom.scrollTo)
-            layout.select(selection)
+            layout.select(selection, alwaysSelecting)
             layout.pointer = pointer
             layout.showCursor(pointer.cursor)
             layout.cover(zoom.covered || obscured, zoom.bottomPaddingPx)
@@ -415,7 +416,9 @@ internal class TimelineGridLayout(
         })
     }
 
-    fun select(selection: Set<Long>) = adapter.updateSelection(selection.isNotEmpty(), selection)
+    /** Shows [selection]; selection mode while something is selected, or always with [always] (a picker, AL-4). */
+    fun select(selection: Set<Long>, always: Boolean = false) =
+        adapter.updateSelection(always || selection.isNotEmpty(), selection)
 
     /** A click: Ctrl selects or deselects one photo, Shift the photos from the last click (SPEC §6.6). */
     private fun onTileClick(photo: GridItem.Photo) {

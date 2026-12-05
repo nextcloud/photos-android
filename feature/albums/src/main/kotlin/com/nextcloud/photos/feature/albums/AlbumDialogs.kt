@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.core.domain.albums.AlbumNameError
 import com.nextcloud.photos.core.model.Album
 
 /** What the album dialog shows and starts with (AL-3). */

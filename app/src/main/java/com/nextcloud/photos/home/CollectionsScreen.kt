@@ -41,6 +41,7 @@ import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.ui.OfflineBanner
 import com.nextcloud.photos.feature.albums.AlbumCardActions
 import com.nextcloud.photos.feature.albums.AlbumCovers
+import com.nextcloud.photos.feature.albums.AlbumDropTarget
 import com.nextcloud.photos.feature.albums.AlbumGridPadding
 import com.nextcloud.photos.feature.albums.AlbumsUiState
 import com.nextcloud.photos.feature.albums.albumsSection
@@ -63,6 +64,7 @@ fun CollectionsScreen(
     albums: AlbumsUiState = AlbumsUiState(),
     covers: AlbumCovers = AlbumCovers.None,
     albumActions: AlbumCardActions = AlbumCardActions(),
+    albumDrops: AlbumDropTarget = AlbumDropTarget.None,
 ) {
     val rows = listOf(
         Row(TimelineFilter.FAVORITES, R.string.collection_favorites, Icons.Outlined.FavoriteBorder),
@@ -106,6 +108,7 @@ fun CollectionsScreen(
                     covers = covers,
                     actions = albumActions.copy(onOpen = { onOpen(OpenCollection.Album(it.id)) }),
                     selectedId = (selected as? OpenCollection.Album)?.id,
+                    dropTarget = albumDrops,
                 )
             }
         }

@@ -41,7 +41,11 @@ class DropHandlerTest {
     private var requested = 0
     private var released = 0
 
-    private fun handler(albumId: Long? = null, ownAccepted: Boolean = albumId != null) = DropHandler(
+    private fun handler(
+        albumId: Long? = null,
+        ownAccepted: Boolean = albumId != null,
+        ownFromThisWindow: Boolean = false,
+    ) = DropHandler(
         context = context,
         permissions = {
             requested++
@@ -54,6 +58,7 @@ class DropHandlerTest {
             uploads += uris to album
             onRead()
         },
+        ownFromThisWindow = ownFromThisWindow,
     )
 
     private fun description(vararg mimeTypes: String, account: AccountId? = null) =
@@ -98,6 +103,23 @@ class DropHandlerTest {
             .setLocalState(listOf(11L))
             .build()
         assertFalse(handler(albumId = 3).accepts(local))
+    }
+
+    @Test
+    fun albumCardsTakeOwnPhotosFromThisWindowToo() {
+        // AL-4: from the album open next to the list onto another album's card.
+        val local = DragEventBuilder.newBuilder()
+            .setAction(DragEvent.ACTION_DRAG_STARTED)
+            .setClipDescription(description("image/jpeg", account = alice))
+            .setLocalState(listOf(11L))
+            .build()
+        assertTrue(handler(albumId = 4, ownFromThisWindow = true).accepts(local))
+        val dropped = clip(description("image/jpeg", account = alice), OriginalUris.of(context, alice, 11))
+
+        assertTrue(dropHandled(handler(albumId = 4, ownFromThisWindow = true), dropped))
+
+        assertEquals(listOf(listOf(11L)), own)
+        assertTrue(uploads.isEmpty())
     }
 
     @Test

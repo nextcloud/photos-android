@@ -89,4 +89,8 @@
     <string name="albums_share_remove_message">Photos this person added to the album are removed from it.</string>
     <string name="albums_share_remove_group_message">Its members can no longer see the album or add photos to it.</string>
     <string name="albums_share_stop">Stop sharing</string>
+    <!-- AL-4: adding photos inside an album -->
+    <string name="albums_add_photos">Add photos</string>
+    <string name="albums_add_from_library">From your library</string>
+    <string name="albums_add_from_device">From this device</string>
 </resources>
