@@ -61,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -90,7 +91,11 @@ fun AlbumShareSheet(albumId: Long, onDismiss: () -> Unit, viewModel: AlbumShareV
             onDismiss = { confirmRemove = null },
         )
     }
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
+    // Fully open: the search field and its results need the room (and the keyboard pushes a half sheet away).
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
         AlbumShareContent(
             state = state,
             actions = AlbumShareActions(
@@ -114,7 +119,7 @@ fun AlbumShareSheet(albumId: Long, onDismiss: () -> Unit, viewModel: AlbumShareV
 /** The sheet's content; stateless for previews and screenshots. */
 @Composable
 fun AlbumShareContent(state: AlbumShareUiState, actions: AlbumShareActions, modifier: Modifier = Modifier) {
-    LazyColumn(modifier.fillMaxWidth().navigationBarsPadding()) {
+    LazyColumn(modifier.fillMaxWidth().navigationBarsPadding().testTag(ALBUM_SHARE_LIST_TAG)) {
         item {
             Text(
                 stringResource(R.string.albums_share_title, state.albumName),
@@ -382,6 +387,9 @@ fun RemoveCollaboratorDialog(collaborator: AlbumCollaborator, onConfirm: () -> U
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.albums_cancel)) } },
     )
 }
+
+/** The sheet's list, for tests that scroll it. */
+const val ALBUM_SHARE_LIST_TAG = "albumShareList"
 
 private val QR_SIZE = 160.dp
 private val TRAILING_SIZE = 48.dp
