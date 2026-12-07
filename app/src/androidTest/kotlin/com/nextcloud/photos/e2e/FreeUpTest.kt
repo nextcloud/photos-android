@@ -139,8 +139,8 @@ class FreeUpTest {
             // Android's own question (MediaStore.createTrashRequest). For a file the app itself wrote (as here) the
             // system may not ask, so the question is answered when it shows.
             val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-            eventually(TIMEOUT) {
-                device.findObject(By.text(Pattern.compile("(?i)allow")))?.click()
+            eventually(SYSTEM_TIMEOUT) {
+                (device.findObject(By.res("android:id/button1")) ?: device.findObject(By.text(ALLOW)))?.click()
                 done()
             }
             compose.waitUntilAtLeastOneExists(hasTestTag(FREE_UP_DONE_TAG), TIMEOUT)
@@ -152,7 +152,10 @@ class FreeUpTest {
         }
     }
 
-    private fun done() = compose.onAllNodes(hasTestTag(FREE_UP_DONE_TAG)).fetchSemanticsNodes().isNotEmpty()
+    /** The result shows; false while the system's question covers the app (no Compose hierarchy then). */
+    private fun done() =
+        runCatching { compose.onAllNodes(hasTestTag(FREE_UP_DONE_TAG)).fetchSemanticsNodes().isNotEmpty() }
+            .getOrDefault(false)
 
     private fun visible(uri: Uri): Boolean =
         context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)
@@ -175,6 +178,8 @@ class FreeUpTest {
     private companion object {
         const val TIMEOUT = 30_000L
         const val UPLOAD_TIMEOUT = 120_000L
+        const val SYSTEM_TIMEOUT = 60_000L
+        val ALLOW: Pattern = Pattern.compile("(?i)allow|move to trash")
         const val SIZE = 64
         const val QUALITY = 90
     }
