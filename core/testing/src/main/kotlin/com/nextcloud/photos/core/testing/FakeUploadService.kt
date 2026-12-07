@@ -23,6 +23,7 @@ class FakeUploadService : UploadService {
     val chunkUploads = mutableMapOf<String, MutableMap<Int, ByteArray>>()
     val calls = mutableListOf<String>()
     val modifiedTimes = mutableMapOf<String, Long?>()
+    val createdTimes = mutableMapOf<String, Long?>()
     var failChunk: Int? = null
     var failure: NetworkException? = null
     private var nextFileId = 100L
@@ -32,6 +33,7 @@ class FakeUploadService : UploadService {
         remotePath: String,
         content: UploadContent,
         modifiedAt: Long?,
+        createdAt: Long?,
         onProgress: (Long) -> Unit,
     ): UploadedFile {
         calls += "PUT $remotePath"
@@ -39,7 +41,7 @@ class FakeUploadService : UploadService {
         if (remotePath in files) throw status(PRECONDITION_FAILED)
         val bytes = content.open(0).use { it.readBytes() }
         onProgress(bytes.size.toLong())
-        return store(remotePath, bytes, modifiedAt)
+        return store(remotePath, bytes, modifiedAt, createdAt)
     }
 
     override suspend fun createFolder(credentials: ClientCredentials, path: String) {
@@ -94,6 +96,7 @@ class FakeUploadService : UploadService {
         remotePath: String,
         totalLength: Long,
         modifiedAt: Long?,
+        createdAt: Long?,
     ): UploadedFile {
         calls += "MOVE $remotePath"
         failure?.let { throw it }
@@ -103,7 +106,7 @@ class FakeUploadService : UploadService {
         val bytes = chunks.toSortedMap().values.fold(ByteArray(0)) { all, chunk -> all + chunk }
         check(bytes.size.toLong() == totalLength) { "Assembled ${bytes.size} of $totalLength bytes" }
         chunkUploads.remove(uploadId)
-        return store(remotePath, bytes, modifiedAt)
+        return store(remotePath, bytes, modifiedAt, createdAt)
     }
 
     override suspend fun cancelChunked(credentials: ClientCredentials, uploadId: String) {
@@ -111,9 +114,10 @@ class FakeUploadService : UploadService {
         chunkUploads.remove(uploadId)
     }
 
-    private fun store(path: String, bytes: ByteArray, modifiedAt: Long?): UploadedFile {
+    private fun store(path: String, bytes: ByteArray, modifiedAt: Long?, createdAt: Long?): UploadedFile {
         files[path] = bytes
         modifiedTimes[path] = modifiedAt
+        createdTimes[path] = createdAt
         return UploadedFile(nextFileId++, "etag-$path")
     }
 

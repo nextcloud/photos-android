@@ -68,6 +68,7 @@ class FakeMediaStore : ContentProvider() {
         dateTaken: Long? = dateModified * MILLIS,
         bytes: ByteArray? = null,
         pending: Boolean = false,
+        data: String = "/storage/emulated/0/$relativePath$displayName",
     ): Long {
         generation++
         val values = ContentValues().apply {
@@ -82,7 +83,7 @@ class FakeMediaStore : ContentProvider() {
             put("date_added", dateAdded)
             put("generation_added", generation)
             put("generation_modified", generation)
-            put("_data", "/storage/emulated/0/$relativePath$displayName")
+            put("_data", data)
             put("is_pending", if (pending) 1 else 0)
         }
         val id = db.insert("files", null, values)

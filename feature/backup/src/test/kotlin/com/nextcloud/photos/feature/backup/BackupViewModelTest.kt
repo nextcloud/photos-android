@@ -11,6 +11,8 @@ import android.content.Intent
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nextcloud.photos.core.backup.AndroidMediaPermissionSource
+import com.nextcloud.photos.core.backup.BackupAvailability
+import com.nextcloud.photos.core.backup.BackupCommands
 import com.nextcloud.photos.core.backup.BackupEngine
 import com.nextcloud.photos.core.backup.BackupSettingsStore
 import com.nextcloud.photos.core.backup.FilesAutoUploadDetector
@@ -22,7 +24,9 @@ import com.nextcloud.photos.core.data.managed.ManagedConfigurationRepository
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.AccountKind
+import com.nextcloud.photos.core.model.BackupPhase
 import com.nextcloud.photos.core.model.BackupSettings
+import com.nextcloud.photos.core.model.BackupStatus
 import com.nextcloud.photos.core.model.DateSubfolders
 import com.nextcloud.photos.core.model.DeviceFolder
 import com.nextcloud.photos.core.model.ManagedConfiguration
@@ -64,6 +68,9 @@ class BackupViewModelTest {
         Account(AccountId("1"), AccountKind.OWN, "https://cloud.example.com", "alice", "alice", "Alice")
     private val accounts = FakeAccountRepository(listOf(account))
     private val store = FakeBackupSettingsStore()
+    private var availability = FakeBackupAvailability()
+    private val commands = RecordingBackupCommands()
+    private var status = BackupStatus(BackupPhase.UP_TO_DATE)
     private val camera = DeviceFolder(relativePath = "DCIM/Camera/", name = "Camera", photoCount = 120, videoCount = 4)
     private val trip = DeviceFolder(relativePath = "DCIM/Camera/Trip/", name = "Trip", photoCount = 8)
     private val screenshots =
@@ -102,6 +109,9 @@ class BackupViewModelTest {
 
             override fun current() = managed
         },
+        availability = availability,
+        statuses = { flowOf(status) },
+        commands = commands,
     )
 
     @Before
@@ -247,6 +257,34 @@ class BackupViewModelTest {
         assertTrue(vm.state.value.managedOff)
     }
 
+    @Test
+    fun releaseBuildsHaveNoDeveloperSwitch() = runTest {
+        val vm = viewModel()
+        backgroundCollect(vm)
+        vm.setDeveloperEngine(true)
+        assertFalse(vm.state.value.developerSwitch)
+        assertFalse(vm.state.value.engineAvailable)
+        assertNull("No status while the engine is off", vm.state.value.status)
+    }
+
+    @Test
+    fun developerSwitchRunsTheEngineAndShowsItsStatus() = runTest {
+        availability = FakeBackupAvailability(developerSwitch = true)
+        status = BackupStatus(BackupPhase.UPLOADING, done = 2, total = 5)
+        val vm = viewModel()
+        backgroundCollect(vm)
+        assertTrue(vm.state.value.developerSwitch)
+        assertFalse(vm.state.value.engineAvailable)
+        vm.setDeveloperEngine(true)
+        assertTrue(vm.state.value.engineAvailable)
+        assertTrue(vm.state.value.developerEngine)
+        assertEquals(status, vm.state.value.status)
+        vm.backUpNow()
+        vm.pause()
+        vm.resume()
+        assertEquals(listOf("now", "pause", "resume"), commands.calls)
+    }
+
     /** The state is shared while someone collects it, as the screen does. */
     private fun TestScope.backgroundCollect(vm: BackupViewModel) {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect {} }
@@ -270,4 +308,37 @@ class FakeBackupSettingsStore : BackupSettingsStore {
     }
 
     override suspend fun remove(account: AccountId) = all.update { it - account }
+
+    override val developerEngine = MutableStateFlow(false)
+
+    override suspend fun setDeveloperEngine(on: Boolean) {
+        developerEngine.value = on
+    }
+}
+
+/** A debuggable build's developer switch, in memory. */
+class FakeBackupAvailability(override val developerSwitch: Boolean = false) : BackupAvailability {
+    override val developerEngine = MutableStateFlow(false)
+    override val enabled: Flow<Boolean> get() = developerEngine
+
+    override suspend fun setDeveloperEngine(on: Boolean) {
+        if (developerSwitch) developerEngine.value = on
+    }
+}
+
+/** Records what Settings › Backup asked the runs to do. */
+class RecordingBackupCommands : BackupCommands {
+    val calls = mutableListOf<String>()
+
+    override suspend fun pause(account: AccountId) {
+        calls += "pause"
+    }
+
+    override suspend fun resume(account: AccountId) {
+        calls += "resume"
+    }
+
+    override suspend fun backUpNow(account: AccountId) {
+        calls += "now"
+    }
 }

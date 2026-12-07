@@ -34,11 +34,12 @@ an unreachable server, MDM).
 ## What needs the real Files app on a device
 
 Two things cannot be simulated on the server: the Files app's own auto upload (its paths, times and conflict handling
-as it really runs), and the Files app's reaction to files Photos uploaded. Photos does not upload yet
-(`BackupEngine.AVAILABLE = false`), so the second part is only possible with the upload pull request (§7.18.5).
+as it really runs), and the Files app's reaction to files Photos uploaded. Backup is not on for users yet
+(`BackupEngine.AVAILABLE = false`); a QA build (debuggable) runs it with Settings › Backup › "Run backup (testing)".
+`BackupRunServerIntegrationTest` checks that Photos' uploads carry the times Files' conflict check compares.
 
-Setup: a phone with the Files app (current release) and a Photos build with backup switched on (`AVAILABLE = true` in
-a local build until it ships), one account on a test server, 20 new photos in `DCIM/Camera`.
+Setup: a phone with the Files app (current release) and a Photos QA build with "Run backup (testing)" on, one account
+on a test server, 20 new photos in `DCIM/Camera`.
 
 1. **Files first, then Photos.** In Files, turn auto upload on for Camera (default settings: `/InstantUpload/Camera`, no
    subfolders, "Ask" on conflicts). Take 10 photos and wait until Files uploaded them. Turn Files' auto upload off.
@@ -49,7 +50,7 @@ a local build until it ships), one account on a test server, 20 new photos in `D
 3. **Photos first, then Files.** With Photos backup on, take 5 photos and let Photos upload them. Turn Files' auto
    upload on for Camera, same folder, with "Upload existing files". Expected: Files reports nothing to upload and
    makes no "(2)" copies. Files' "Ask" policy compares size, modification time and creation time
-   (`RemoteFile.isSame`), so the Photos uploader has to send `X-OC-MTime` and `X-OC-CTime` as the Files app does;
+   (`RemoteFile.isSame`), so the Photos uploader sends `X-OC-MTime` and `X-OC-CTime` as the Files app does;
    with Files' "Rename" policy it would upload a copy, which is why the setup recommends turning Files' auto upload off.
 4. **Both on at the same time.** Both apps on for Camera, same folder. Take 10 photos. Expected: 10 files on the server;
    whichever app comes second finds the file (Photos: layer 5 or `If-None-Match` → `DESTINATION`).

@@ -16,7 +16,9 @@ import com.nextcloud.photos.core.backup.MediaAccess
 import com.nextcloud.photos.core.backup.MediaPermissionState
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.model.BackupFolder
+import com.nextcloud.photos.core.model.BackupPhase
 import com.nextcloud.photos.core.model.BackupSettings
+import com.nextcloud.photos.core.model.BackupStatus
 import com.nextcloud.photos.core.model.DateSubfolders
 import com.nextcloud.photos.core.model.DeviceFolder
 import org.junit.Rule
@@ -134,6 +136,37 @@ class BackupScreenshotTest {
     @Test
     fun settingsManagedOff() = capture {
         BackupSettingsScreen(state().copy(managedOff = true), BackupSettingsActions())
+    }
+
+    /** A test build with the developer switch on: the status of the run with pause and "Back up now" (§7.18.5). */
+    @Test
+    fun settingsRunning() = capture {
+        BackupSettingsScreen(
+            state(settings = sameAsFiles.copy(wanted = true)).copy(
+                developerSwitch = true,
+                developerEngine = true,
+                engineAvailable = true,
+                status = BackupStatus(
+                    BackupPhase.UPLOADING,
+                    done = 11,
+                    total = 340,
+                    current = "IMG_20261215_120000.jpg",
+                ),
+            ),
+            BackupSettingsActions(),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun settingsPausedDark() = capture(dark = true) {
+        BackupSettingsScreen(
+            state(settings = sameAsFiles.copy(wanted = true, paused = true)).copy(
+                engineAvailable = true,
+                status = BackupStatus(BackupPhase.PAUSED, total = 12),
+            ),
+            BackupSettingsActions(),
+        )
     }
 
     private val cameraKey = folderKey(camera.volume, camera.relativePath)

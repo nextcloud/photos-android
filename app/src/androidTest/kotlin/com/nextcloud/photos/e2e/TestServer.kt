@@ -156,6 +156,16 @@ object TestServer {
         client.newCall(request).execute().close()
     }
 
+    /** Deletes [path] (below the user's files) if it is there. */
+    fun deletePath(path: String) {
+        val request = Request.Builder()
+            .url("$url/remote.php/dav/files/$USER" + path.split('/').joinToString("/") { Uri.encode(it) })
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .delete()
+            .build()
+        client.newCall(request).execute().close()
+    }
+
     /** The album's `nc:collaborators` as the server sends them (XML), for checks with `contains`. */
     fun albumCollaborators(name: String): String {
         val request = Request.Builder()

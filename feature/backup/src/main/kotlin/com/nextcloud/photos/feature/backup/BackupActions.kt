@@ -35,6 +35,10 @@ data class BackupSettingsActions(
     val onUploadExisting: (Boolean) -> Unit = {},
     val onIncludeEdited: (Boolean) -> Unit = {},
     val onOpenFiles: (() -> Unit)? = null,
+    val onDeveloperEngine: (Boolean) -> Unit = {},
+    val onBackUpNow: () -> Unit = {},
+    val onPause: () -> Unit = {},
+    val onResume: () -> Unit = {},
 )
 
 /** The actions of one folder's settings. */

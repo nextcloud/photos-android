@@ -38,6 +38,11 @@ interface BackupSettingsStore {
     suspend fun setOfferShown()
 
     suspend fun remove(account: AccountId)
+
+    /** The developer switch that runs the backup engine in debuggable builds ([BackupAvailability]); off by default. */
+    val developerEngine: Flow<Boolean>
+
+    suspend fun setDeveloperEngine(on: Boolean)
 }
 
 /** "backup" preferences: not part of Android backup (only "settings" is, data_extraction_rules.xml). */
@@ -71,6 +76,13 @@ class DataStoreBackupSettingsStore @Inject constructor(@param:ApplicationContext
         context.backupStore.edit { it.remove(key(account)) }
     }
 
+    override val developerEngine: Flow<Boolean> =
+        context.backupStore.data.map { it[DEVELOPER_ENGINE] == true }.distinctUntilChanged()
+
+    override suspend fun setDeveloperEngine(on: Boolean) {
+        context.backupStore.edit { it[DEVELOPER_ENGINE] = on }
+    }
+
     private fun decode(value: String?): BackupSettings = value?.let {
         runCatching { json.decodeFromString(BackupSettings.serializer(), it) }
             .onFailure { error -> PhotosLog.w(TAG, "Unreadable backup settings, using defaults", error) }
@@ -82,6 +94,7 @@ class DataStoreBackupSettingsStore @Inject constructor(@param:ApplicationContext
     private companion object {
         const val TAG = "BackupSettings"
         val OFFER_SHOWN = booleanPreferencesKey("offer_shown")
+        val DEVELOPER_ENGINE = booleanPreferencesKey("developer_engine")
     }
 }
 

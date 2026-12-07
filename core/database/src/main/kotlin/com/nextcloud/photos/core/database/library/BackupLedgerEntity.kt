@@ -18,7 +18,7 @@ import androidx.room.PrimaryKey
  *
  * [mediaStoreId] is unique while MediaStore keeps its version; when the media database is rebuilt, rows of files on
  * the server lose it (null) until the same file shows again. [generation] is MediaStore's `GENERATION_MODIFIED`
- * (Android 11+).
+ * (Android 11+). [chunkUploadId], [chunkSize] and [uploadedBytes] belong to the upload in progress (§7.18.5).
  */
 @Entity(
     tableName = "backup_ledger",
@@ -56,6 +56,11 @@ data class BackupLedgerEntity(
     val present: Boolean,
     @ColumnInfo(name = "first_seen") val firstSeen: Long,
     @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    /** The chunked upload (v2) in progress for this file, so it resumes after the process died (SPEC §7.18.5). */
+    @ColumnInfo(name = "chunk_upload_id") val chunkUploadId: String? = null,
+    @ColumnInfo(name = "chunk_size") val chunkSize: Long? = null,
+    /** Bytes the server has of the upload in progress, for the progress after a resume. */
+    @ColumnInfo(name = "uploaded_bytes", defaultValue = "0") val uploadedBytes: Long = 0,
 )
 
 /** Where the backup passes over one MediaStore volume stand (SPEC §7.18.3). */

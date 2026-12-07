@@ -65,7 +65,7 @@ class UploadServerIntegrationTest {
         val data = Random.nextBytes(SMALL)
         service.createFolder(credentials, folder)
 
-        val file = service.put(credentials, "$folder/IMG 1.jpg", content(data), MODIFIED) {}
+        val file = service.put(credentials, "$folder/IMG 1.jpg", content(data), MODIFIED, MODIFIED) {}
 
         assertNotNull(file.fileId)
         assertArrayEquals(data, download("$folder/IMG 1.jpg"))
@@ -74,10 +74,10 @@ class UploadServerIntegrationTest {
 
     @Test
     fun putNeverOverwritesAndCreatesFolders() = runTest {
-        service.put(credentials, "$folder/a/b/x.jpg", content(byteArrayOf(1)), null) {}
+        service.put(credentials, "$folder/a/b/x.jpg", content(byteArrayOf(1)), null, null) {}
 
         val taken = assertThrows(NetworkException::class.java) {
-            runBlocking { service.put(credentials, "$folder/a/b/x.jpg", content(byteArrayOf(2)), null) {} }
+            runBlocking { service.put(credentials, "$folder/a/b/x.jpg", content(byteArrayOf(2)), null, null) {} }
         }
 
         assertEquals(PRECONDITION_FAILED, taken.httpStatus)
@@ -135,7 +135,7 @@ class UploadServerIntegrationTest {
     fun takenNameKeepsTheChunksForTheNextName() = runTest {
         val data = Random.nextBytes((ChunkPlan.MIN_CHUNK_SIZE + EXTRA).toInt())
         val id = "photos-test-${System.nanoTime()}"
-        service.put(credentials, "$folder/VID 3.mp4", content(byteArrayOf(1)), null) {}
+        service.put(credentials, "$folder/VID 3.mp4", content(byteArrayOf(1)), null, null) {}
         service.startChunked(credentials, id, "$folder/VID 3.mp4")
         service.putChunk(credentials, id, 1, content(data), 0, data.size.toLong(), "$folder/VID 3.mp4") {}
 

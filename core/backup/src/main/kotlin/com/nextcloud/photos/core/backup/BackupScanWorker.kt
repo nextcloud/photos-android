@@ -30,9 +30,11 @@ import java.util.concurrent.TimeUnit
  * Keeps the backup ledgers up to date (SPEC §7.18.3): a pass for every account with backup on when MediaStore reports
  * a change (WorkManager content URI triggers, the system's `ContentObserver` that also wakes the app, as the Files
  * app's `ContentObserverWork`), and a periodic pass that also catches what no trigger reports (deletions). After each
- * pass, duplicate protection decides for the new files whether the server has them already (§7.18.4).
+ * pass the account's backup run is started ([BackupScheduler]; it waits for its constraints), which asks the server
+ * (duplicate protection, §7.18.4) and uploads (§7.18.5).
  *
- * Scheduled only while [BackupEngine.AVAILABLE]: until the engine is switched on nothing runs on users' devices.
+ * Scheduled only while the engine runs ([BackupCoordinator], [BackupAvailability]): until it is switched on nothing
+ * runs on users' devices.
  */
 @HiltWorker
 class BackupScanWorker @AssistedInject constructor(
@@ -40,15 +42,17 @@ class BackupScanWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val accounts: AccountRepository,
     private val scanner: BackupScanner,
-    private val reconciler: BackupReconciler,
+    private val availability: BackupAvailability,
+    private val store: BackupSettingsStore,
+    private val scheduler: BackupScheduler,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
+        if (!availability.isEnabled()) return Result.success()
         accounts.accounts.first().forEach {
             scanner.scan(it.id)
-            // Duplicate protection right after the pass (SPEC §7.18.4); a server that cannot be asked leaves the
-            // files waiting for the next pass. Nothing is uploaded yet.
-            reconciler.reconcile(it)
+            val settings = store.current(it.id)
+            if (settings.wanted && !settings.paused) scheduler.schedule(it.id)
         }
         // A content URI trigger fires once: listen again for the next change.
         if (inputData.getBoolean(TRIGGERED, false)) {
@@ -68,11 +72,16 @@ class BackupScanWorker @AssistedInject constructor(
         private const val UPDATE_DELAY_SECONDS = 10L
         private const val MAX_DELAY_SECONDS = 60L
 
-        /** Starts both jobs; does nothing while [BackupEngine.AVAILABLE] is false. */
+        /** Starts both jobs; does nothing unless [available] (the engine runs, [BackupAvailability]). */
         fun schedule(workManager: WorkManager, available: Boolean = BackupEngine.AVAILABLE) {
             if (!available) return
             workManager.enqueueUniqueWork(MEDIA_CHANGES, ExistingWorkPolicy.KEEP, triggered())
             workManager.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, periodic())
+        }
+
+        fun cancel(workManager: WorkManager) {
+            workManager.cancelUniqueWork(MEDIA_CHANGES)
+            workManager.cancelUniqueWork(PERIODIC)
         }
 
         /** Runs after MediaStore reported new or changed photos or videos, a little later to take a burst at once. */

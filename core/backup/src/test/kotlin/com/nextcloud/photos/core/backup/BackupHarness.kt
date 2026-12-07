@@ -15,16 +15,20 @@ import com.nextcloud.photos.core.data.accounts.OwnCredentials
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.library.LibraryDatabases
 import com.nextcloud.photos.core.data.managed.ManagedConfigurationRepository
+import com.nextcloud.photos.core.data.upload.ContentResolverUploadSources
 import com.nextcloud.photos.core.domain.backup.UploadDestination
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.BackupLedgerItem
 import com.nextcloud.photos.core.model.BackupSettings
 import com.nextcloud.photos.core.model.BackupState
+import com.nextcloud.photos.core.model.BackupStatus
 import com.nextcloud.photos.core.model.ManagedConfiguration
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.network.backup.BackupLookupService
+import com.nextcloud.photos.core.network.upload.UploadService
 import com.nextcloud.photos.core.testing.FakeAccountRepository
+import com.nextcloud.photos.core.testing.FakeUploadService
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -39,16 +43,26 @@ class BackupHarness(
     serverUrl: String = "https://cloud.example.com",
     user: String = "alice",
     password: String = "secret",
+    /** The server the runs upload to (§7.18.5). */
+    uploads: UploadService = FakeUploadService(),
 ) {
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val databases = LibraryDatabases(context, AccountStorage(context))
-    private val store = MemoryBackupSettingsStore()
-    private val accounts = FakeAccountRepository()
+    val databases = LibraryDatabases(context, AccountStorage(context))
+    val store = MemoryBackupSettingsStore()
+    val accounts = FakeAccountRepository()
     private val credentials = AccountCredentialsProvider(accounts)
     private val media = MediaStoreDeviceMedia(context)
     private val lock = BackupPassLock()
     private var now = START
     var managed = ManagedConfiguration()
+
+    /** The device's network, battery saver, data saver and power, as the runs see them. */
+    var conditions = DeviceConditions()
+
+    /** Whether the backup engine runs ([BackupAvailability]). */
+    var engineOn = true
+    var permission = MediaPermissionState(MediaAccess.FULL, location = true)
+    private var uploadIds = 0
 
     val account: Account = runBlocking {
         accounts.add(NewAccount.Own(serverUrl, user, user, OwnCredentials(user, password)))
@@ -60,7 +74,7 @@ class BackupHarness(
 
         override suspend fun refresh(account: Account, force: Boolean) = error("not used")
     }
-    private val managedRepository = object : ManagedConfigurationRepository {
+    val managedRepository = object : ManagedConfigurationRepository {
         override val configuration: Flow<ManagedConfiguration> get() = flowOf(managed)
 
         override fun current() = managed
@@ -69,7 +83,7 @@ class BackupHarness(
     private val scanner = BackupScanner(
         databases = databases,
         store = store,
-        permissions = { MediaPermissionState(MediaAccess.FULL, location = true) },
+        permissions = { permission },
         features = features,
         managed = managedRepository,
         media = media,
@@ -89,6 +103,47 @@ class BackupHarness(
         lock = lock,
         clock = { now },
     )
+
+    val availability = object : BackupAvailability {
+        override val developerSwitch = false
+        override val enabled: Flow<Boolean> get() = flowOf(engineOn)
+        override val developerEngine: Flow<Boolean> = flowOf(false)
+
+        override suspend fun setDeveloperEngine(on: Boolean) = Unit
+    }
+
+    val uploader = BackupUploader(
+        databases = databases,
+        reconciler = reconciler,
+        media = media,
+        sources = ContentResolverUploadSources(context),
+        service = uploads,
+        credentials = credentials,
+        clock = { now },
+        newUploadId = { "upload-${++uploadIds}-${System.nanoTime()}" },
+    )
+
+    val runner = BackupRunner(
+        availability = availability,
+        store = store,
+        managed = managedRepository,
+        permissions = { permission },
+        conditions = { conditions },
+        scanner = scanner,
+        reconciler = reconciler,
+        uploader = uploader,
+        databases = databases,
+        clock = { now },
+    )
+
+    /** What the runs reported, in order. */
+    val reported = mutableListOf<BackupStatus>()
+
+    /** A backup run as the worker starts it. */
+    fun run(manual: Boolean = false): RunResult = runBlocking {
+        now += MINUTE
+        runner.run(account, manual) { reported += it }
+    }
 
     fun settings(change: (BackupSettings) -> BackupSettings) = runBlocking { store.update(id, change) }
 
@@ -115,6 +170,12 @@ class BackupHarness(
         dao.upsert(
             listOf(entity.copy(state = BackupState.UPLOADED.name, remotePath = path, remoteFileId = fileId)),
         )
+    }
+
+    /** What a process that died during the upload leaves behind. */
+    fun markUploading(mediaStoreId: Long) = runBlocking {
+        val dao = databases.get(id).backupLedgerDao()
+        dao.upsert(listOf(dao.byMediaStoreId(mediaStoreId)!!.copy(state = BackupState.UPLOADING.name)))
     }
 
     fun cleanUp() = runBlocking { databases.cleanUp(id) }

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<resources>
+    <!-- Backup runs (SPEC §7.18.5): notification, Quick Settings tiles, status -->
+    <string name="backup_channel">Backup</string>
+    <plurals name="backup_progress_title">
+        <item quantity="one">Backing up %1$d of %2$d photo</item>
+        <item quantity="other">Backing up %1$d of %2$d photos</item>
+    </plurals>
+    <string name="backup_checking">Looking for new photos</string>
+    <string name="backup_pause">Pause</string>
+    <string name="backup_resume">Resume</string>
+    <string name="backup_cancel">Cancel</string>
+    <string name="backup_paused_title">Backup paused</string>
+    <string name="backup_paused_text">Photos wait until you resume backup.</string>
+    <string name="backup_quota_title">Backup stopped: your Nextcloud is full</string>
+    <string name="backup_quota_text">Free up space on the server, then back up again.</string>
+    <string name="backup_login_title">Backup stopped: log in again</string>
+    <string name="backup_login_text">The server no longer accepts this login.</string>
+    <plurals name="backup_failed_title">
+        <item quantity="one">%d photo could not be backed up</item>
+        <item quantity="other">%d photos could not be backed up</item>
+    </plurals>
+    <string name="backup_failed_text">It is tried again when you back up now.</string>
+    <string name="backup_account_and_file">%1$s · %2$s</string>
+    <string name="backup_progress_short">%1$d/%2$d</string>
+
+    <string name="backup_tile_label">Backup</string>
+    <string name="backup_now_tile_label">Back up now</string>
+
+    <string name="backup_status_off">Off</string>
+    <string name="backup_status_managed_off">Turned off by your organisation</string>
+    <string name="backup_status_no_permission">No access to photos</string>
+    <string name="backup_status_up_to_date">Up to date</string>
+    <plurals name="backup_status_waiting">
+        <item quantity="one">%d photo waits</item>
+        <item quantity="other">%d photos wait</item>
+    </plurals>
+    <string name="backup_status_checking">Checking</string>
+    <string name="backup_status_uploading">Backing up %1$d of %2$d</string>
+    <string name="backup_status_paused">Paused</string>
+    <string name="backup_status_wifi">Waiting for Wi-Fi</string>
+    <string name="backup_status_charging">Waiting for charging</string>
+    <string name="backup_status_network">Waiting for a connection</string>
+    <string name="backup_status_battery_saver">Paused: battery saver</string>
+    <string name="backup_status_data_saver">Paused: data saver</string>
+    <string name="backup_status_quota">Stopped: server full</string>
+    <string name="backup_status_login">Stopped: log in again</string>
+</resources>
