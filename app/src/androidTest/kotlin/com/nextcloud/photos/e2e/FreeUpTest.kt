@@ -29,7 +29,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.Until
 import com.nextcloud.photos.MainActivity
 import com.nextcloud.photos.core.backup.MediaPermissions
 import com.nextcloud.photos.core.backup.di.BackupLedgerEntryPoint
@@ -137,12 +136,13 @@ class FreeUpTest {
             compose.onNode(hasTestTag(FREE_UP_BUTTON_TAG)).performClick()
             compose.onNode(hasText("Remove") and hasAnyAncestor(isDialog())).performClick()
 
-            // Android's own question (MediaStore.createTrashRequest).
+            // Android's own question (MediaStore.createTrashRequest). For a file the app itself wrote (as here) the
+            // system may not ask, so the question is answered when it shows.
             val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-            val allow = device.wait(Until.findObject(By.text(Pattern.compile("(?i)allow"))), TIMEOUT)
-            assertTrue("the system asks", allow != null)
-            allow.click()
-
+            eventually(TIMEOUT) {
+                device.findObject(By.text(Pattern.compile("(?i)allow")))?.click()
+                done()
+            }
             compose.waitUntilAtLeastOneExists(hasTestTag(FREE_UP_DONE_TAG), TIMEOUT)
             compose.onNode(hasText("1 photo or video", substring = true)).assertExists()
             assertFalse("in the trash, not in the gallery", visible(photo))
@@ -151,6 +151,8 @@ class FreeUpTest {
             assertTrue(row.state == BackupState.UPLOADED && !row.present)
         }
     }
+
+    private fun done() = compose.onAllNodes(hasTestTag(FREE_UP_DONE_TAG)).fetchSemanticsNodes().isNotEmpty()
 
     private fun visible(uri: Uri): Boolean =
         context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)
