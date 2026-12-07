@@ -37,6 +37,7 @@ import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.feature.albums.AlbumCovers
+import com.nextcloud.photos.feature.discover.folders.FolderImages
 import com.nextcloud.photos.feature.library.grid.LazyGridTiles
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import com.nextcloud.photos.feature.viewer.ViewerImage
@@ -107,6 +108,28 @@ private class AccountAlbumCovers(private val account: Account, private val image
     }
 }
 
+/** The photos of folder mosaics (FS-1, FS-2): square previews of the grid's size. */
+@Composable
+fun rememberFolderImages(account: Account, imageLoader: ImageLoader): FolderImages =
+    remember(account.id, account.serverUrl, imageLoader) {
+        FolderImages { preview, modifier ->
+            NextcloudPreviewImage(
+                request = NextcloudPreviewRequest(
+                    accountKey = account.id.value,
+                    serverUrl = account.serverUrl,
+                    fileId = preview.fileId,
+                    etag = preview.etag,
+                    size = PreviewSize.forPixels(MOSAIC_PIXELS, PreviewCrop.SQUARE),
+                    crop = PreviewCrop.SQUARE,
+                    mimeFallback = true,
+                ),
+                contentDescription = null,
+                imageLoader = imageLoader,
+                modifier = modifier,
+            )
+        }
+    }
+
 /** The same tiles for the experimental Compose grid of the benchmark builds (SPEC §13). */
 @Composable
 fun rememberLazyGridTiles(account: Account, imageLoader: ImageLoader): LazyGridTiles =
@@ -123,6 +146,7 @@ fun rememberLazyGridTiles(account: Account, imageLoader: ImageLoader): LazyGridT
     }
 
 private const val COVER_PIXELS = 512
+private const val MOSAIC_PIXELS = 256
 
 /** A square preview in the bucket that fits the tile. */
 private fun tileRequest(account: Account, entry: TimelineEntry, sizePx: Int) = NextcloudPreviewRequest(

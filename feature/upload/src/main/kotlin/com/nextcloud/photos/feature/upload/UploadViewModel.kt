@@ -131,10 +131,11 @@ class UploadViewModel @Inject constructor(
 
     /**
      * Files dropped onto the app (SPEC §6.6, §7.24): uploaded at once to the upload folder (the one chosen last, as the
-     * sheet would suggest), into [albumId] when they were dropped onto an album. They are copied into the app first,
-     * because the drop's read permission ends with the window; [onRead] runs once that is done.
+     * sheet would suggest), into [albumId] when they were dropped onto an album, into [folder] when they were dropped
+     * onto a folder (FS-1). They are copied into the app first, because the drop's read permission ends with the
+     * window; [onRead] runs once that is done.
      */
-    fun uploadDropped(uris: List<String>, albumId: Long? = null, onRead: () -> Unit = {}) {
+    fun uploadDropped(uris: List<String>, albumId: Long? = null, onRead: () -> Unit = {}, folder: String? = null) {
         if (uris.isEmpty()) return onRead()
         viewModelScope.launch {
             val account = accounts.currentAccount.first()
@@ -144,7 +145,7 @@ class UploadViewModel @Inject constructor(
                 return@launch
             }
             val added = try {
-                queue.enqueue(account.id, uris, queue.destination(account), copy = true, albumId = albumId)
+                queue.enqueue(account.id, uris, folder ?: queue.destination(account), copy = true, albumId = albumId)
             } finally {
                 onRead()
             }
@@ -154,10 +155,16 @@ class UploadViewModel @Inject constructor(
 
     /**
      * Opens the sheet for [uris] with their MIME types (photo or video). [copy] for shared files. [albumId], an album
-     * of the current account, is chosen already ("Add from this device" in an album, AL-4). Nothing happens without a
-     * signed-in account.
+     * of the current account, is chosen already ("Add from this device" in an album, AL-4), and so is [folder] ("Upload
+     * to this folder", FS-1). Nothing happens without a signed-in account.
      */
-    fun open(uris: List<String>, mimeTypes: List<String?>, copy: Boolean, albumId: Long? = null) {
+    fun open(
+        uris: List<String>,
+        mimeTypes: List<String?>,
+        copy: Boolean,
+        albumId: Long? = null,
+        folder: String? = null,
+    ) {
         if (uris.isEmpty()) return
         viewModelScope.launch {
             val all = accounts.accounts.first()
@@ -173,7 +180,7 @@ class UploadViewModel @Inject constructor(
                 videos = videos,
                 accounts = all,
                 account = account,
-                folder = queue.destination(account),
+                folder = folder ?: queue.destination(account),
                 copy = copy,
             )
             watchAlbums(account, preselect = albumId)

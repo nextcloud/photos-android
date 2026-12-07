@@ -15,6 +15,8 @@ import com.nextcloud.photos.core.database.library.AlbumEntity
 import com.nextcloud.photos.core.database.library.BackupLedgerEntity
 import com.nextcloud.photos.core.database.library.BackupQueueSize
 import com.nextcloud.photos.core.database.library.BackupStateCount
+import com.nextcloud.photos.core.database.library.FolderEntity
+import com.nextcloud.photos.core.database.library.FolderItemEntity
 import com.nextcloud.photos.core.database.library.LibraryDatabase
 import com.nextcloud.photos.core.database.library.MediaCaptureEntity
 import com.nextcloud.photos.core.database.library.OfflineFileEntity
@@ -277,6 +279,67 @@ class LibraryMigrationTest {
             database.close()
         }
     }
+
+    /** 9 → 10 adds the folders of the Folders and "Shared with you" views (FS-1, FS-2): the index stays. */
+    @Test
+    fun version9To10KeepsTheIndexAndAddsFolders() = runTest {
+        helper.createDatabase(NAME, 9).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO media (file_id, path, name, mime_type, kind, size, etag, modified_time, upload_time,
+                    capture_time, width, height, latitude, longitude, place, place_country, favorite, permissions,
+                    mount_type, owner_id, has_preview, blur_hash, live_photo_peer, is_live_photo_video, caption,
+                    source_root, sync_generation)
+                VALUES (1, '/Photos/a.jpg', 'a.jpg', 'image/jpeg', 'IMAGE', 10, 'e1', 100, NULL, 100, NULL, NULL,
+                    NULL, NULL, NULL, NULL, 1, NULL, NULL, NULL, 1, NULL, NULL, 0, NULL, '/Photos', 1)
+                """.trimIndent(),
+            )
+        }
+        helper.runMigrationsAndValidate(NAME, 10, true).close()
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val database = Room.databaseBuilder(context, LibraryDatabase::class.java, NAME).build()
+        try {
+            assertEquals("a.jpg", database.mediaDao().get(1)?.name)
+            val folders = database.folderDao()
+            folders.upsert(listOf(FolderEntity("FOLDERS", "/Photos", "/", "Photos", 7, "e", null, null, null, null)))
+            assertEquals("", folders.get("FOLDERS", "/Photos")?.previews)
+            // The timeline's state shows in the folder's grid.
+            folders.upsertItems(listOf(folderItem(1)))
+            assertEquals(true, folders.observeTimeline("/Photos").first().single().favorite)
+        } finally {
+            database.close()
+        }
+    }
+
+    private fun folderItem(fileId: Long) = FolderItemEntity(
+        folder = "/Photos",
+        fileId = fileId,
+        path = "/Photos/a.jpg",
+        name = "a.jpg",
+        mimeType = "image/jpeg",
+        kind = "IMAGE",
+        size = 10,
+        etag = "e1",
+        modifiedTime = 100,
+        uploadTime = null,
+        captureTime = 100,
+        width = null,
+        height = null,
+        latitude = null,
+        longitude = null,
+        place = null,
+        placeCountry = null,
+        favorite = false,
+        permissions = null,
+        mountType = null,
+        ownerId = null,
+        hasPreview = true,
+        blurHash = null,
+        livePhotoPeer = null,
+        isLivePhotoVideo = false,
+        caption = null,
+    )
 
     private fun ledgerRow(mediaStoreId: Long, name: String = "a.jpg") = BackupLedgerEntity(
         mediaStoreId = mediaStoreId,

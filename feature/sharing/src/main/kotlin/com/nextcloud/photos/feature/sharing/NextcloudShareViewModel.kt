@@ -62,6 +62,7 @@ data class NextcloudShareUiState(
 @HiltViewModel(assistedFactory = NextcloudShareViewModel.Factory::class)
 class NextcloudShareViewModel @AssistedInject constructor(
     @Assisted private val fileId: Long,
+    @Assisted private val knownName: String?,
     private val accounts: AccountRepository,
     private val credentials: AccountCredentialsProvider,
     private val clients: NextcloudClientFactory,
@@ -99,7 +100,8 @@ class NextcloudShareViewModel @AssistedInject constructor(
                 NextcloudHttpClient.create(ShareTarget.serverCredentials(client), clients.okHttpClient(client)),
             )
         }
-        val name = library.items(account.id, listOf(fileId)).firstOrNull()?.name.orEmpty()
+        // A folder (FS-1) is not in the index; its name comes with it.
+        val name = knownName ?: library.items(account.id, listOf(fileId)).firstOrNull()?.name.orEmpty()
         val allowLinks = !managed.configuration.first().disableExternalSharing
         ui.update {
             it.copy(
@@ -115,7 +117,7 @@ class NextcloudShareViewModel @AssistedInject constructor(
 
     @AssistedFactory
     interface Factory {
-        fun create(fileId: Long): NextcloudShareViewModel
+        fun create(fileId: Long, name: String?): NextcloudShareViewModel
     }
 
     private companion object {

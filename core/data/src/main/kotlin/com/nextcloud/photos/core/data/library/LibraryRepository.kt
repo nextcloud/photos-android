@@ -7,6 +7,7 @@
 package com.nextcloud.photos.core.data.library
 
 import com.nextcloud.photos.core.data.albums.toMediaItem
+import com.nextcloud.photos.core.data.folders.toMediaItem
 import com.nextcloud.photos.core.database.library.TimelineRow
 import com.nextcloud.photos.core.domain.albums.AlbumSorting
 import com.nextcloud.photos.core.domain.stacks.Stacks
@@ -69,6 +70,17 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
         .map { rows -> AlbumSorting.photos(CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone), order) }
 
     /**
+     * The photos and videos directly in a folder of the Folders or "Shared with you" view (FS-1, FS-2), newest first.
+     */
+    fun folderTimeline(
+        account: AccountId,
+        folder: String,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Flow<List<TimelineEntry>> = databases.get(account).folderDao().observeTimeline(folder)
+        .distinctUntilChanged()
+        .map { rows -> CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone) }
+
+    /**
      * The photos that can be added to the album (AL-4, the picker inside an album): the timeline's own files that are
      * not in it yet, in timeline order. Not stacked, so every copy can be picked.
      */
@@ -84,24 +96,36 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
     fun sharedCount(account: AccountId): Flow<Int> =
         databases.get(account).mediaDao().observeSharedCount().distinctUntilChanged()
 
-    /** A file of the index, or one only known from an album (outside the timeline folders). */
+    /** A file of the index, or one only known from an album or a folder (outside the timeline folders). */
     fun item(account: AccountId, fileId: Long): Flow<MediaItem?> {
         val db = databases.get(account)
-        return combine(db.mediaDao().observe(fileId), db.albumItemDao().observeAnyItem(fileId)) { media, album ->
-            media?.toMediaItem() ?: album?.toMediaItem()
+        return combine(
+            db.mediaDao().observe(fileId),
+            db.albumItemDao().observeAnyItem(fileId),
+            db.folderDao().observeAnyItem(fileId),
+        ) { media, album, folder ->
+            media?.toMediaItem() ?: folder?.toMediaItem() ?: album?.toMediaItem()
         }
     }
 
-    /** Files of the index, and files only known from albums. */
+    /** Files of the index, and files only known from folders (FS-1, FS-2) or albums. */
     suspend fun items(account: AccountId, fileIds: List<Long>): List<MediaItem> {
         val db = databases.get(account)
         val media = db.mediaDao().getAll(fileIds).map { it.toMediaItem() }
         val known = media.map { it.fileId }.toSet()
         val missing = fileIds.filterNot { it in known }
-        val others = if (missing.isEmpty()) {
+        val inFolders = if (missing.isEmpty()) {
             emptyList()
         } else {
-            db.albumItemDao().anyItems(missing).map {
+            db.folderDao().anyItems(missing).map {
+                it.toMediaItem()
+            }
+        }
+        val stillMissing = missing - inFolders.map { it.fileId }.toSet()
+        val others = inFolders + if (stillMissing.isEmpty()) {
+            emptyList()
+        } else {
+            db.albumItemDao().anyItems(stillMissing).map {
                 it.toMediaItem()
             }
         }

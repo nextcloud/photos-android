@@ -114,6 +114,10 @@
     <!-- Under an album's name: "Lisbon · 12 items" -->
     <string name="library_album_line">%1$s · %2$s</string>
     <string name="library_album_empty_title">No photos in this album yet</string>
+    <!-- Under a folder's name in its top bar (FS-2): who shared the folder with the user -->
+    <string name="library_folder_shared_by">Shared by %1$s</string>
+    <!-- Under a folder's name in its top bar while it is read from the server (FS-1) -->
+    <string name="library_folder_loading">Loading…</string>
     <string name="library_album_empty_message">Select photos in your library and choose Add to album.</string>
     <string name="library_use_as_cover">Use as album cover</string>
     <string name="library_album_empty_add_message">Add photos from your library or from this device.</string>

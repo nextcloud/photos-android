@@ -23,6 +23,8 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.nextcloud.photos.R
 import com.nextcloud.photos.core.designsystem.StateMessage
+import com.nextcloud.photos.core.model.FolderPaths
+import com.nextcloud.photos.core.model.FolderView
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.navigation.openDetail
 import kotlinx.serialization.Serializable
@@ -37,6 +39,9 @@ data class CollectionKey(val filter: TimelineFilter) : NavKey
 @Serializable
 data class AlbumKey(val id: Long) : NavKey
 
+@Serializable
+data class FolderKey(val view: FolderView, val path: String) : NavKey
+
 /** What the Collections list opens next to it or instead of it. */
 sealed interface OpenCollection {
     /** Favourites, Photos or Videos. */
@@ -44,17 +49,35 @@ sealed interface OpenCollection {
 
     /** An album (AL-2), by its local id. */
     data class Album(val id: Long) : OpenCollection
+
+    /** A folder of the Folders or "Shared with you" view (FS-1, FS-2); "/" for the view itself. */
+    data class Folder(val view: FolderView, val path: String = FolderPaths.ROOT) : OpenCollection
 }
 
 private fun OpenCollection.key(): NavKey = when (this) {
     is OpenCollection.Filter -> CollectionKey(filter)
     is OpenCollection.Album -> AlbumKey(id)
+    is OpenCollection.Folder -> FolderKey(view, FolderPaths.normalize(path))
 }
 
 private fun NavKey.opened(): OpenCollection? = when (this) {
     is CollectionKey -> OpenCollection.Filter(filter)
     is AlbumKey -> OpenCollection.Album(id)
+    is FolderKey -> OpenCollection.Folder(view, path)
     else -> null
+}
+
+/**
+ * Opens [key] from a detail (FS-1: a subfolder, or a folder of the breadcrumb): back to it when it is open already,
+ * else on top, so that Back goes up again.
+ */
+private fun MutableList<NavKey>.openWithin(key: NavKey) {
+    val index = indexOf(key)
+    if (index >= 0) {
+        while (lastIndex > index) removeAt(lastIndex)
+    } else {
+        add(key)
+    }
 }
 
 /**
@@ -63,13 +86,14 @@ private fun NavKey.opened(): OpenCollection? = when (this) {
  * navigation bar or rail. Navigation 3 with Material 3's list-detail scene.
  *
  * @param list the collections and albums, with the one open next to them selected
- * @param detail a collection's or album's photos; its back arrow closes it
+ * @param detail a collection's, album's or folder's photos; its back arrow closes it, and it can open another one
+ *   on top (a subfolder, FS-1)
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 fun CollectionsPane(
     list: @Composable (selected: OpenCollection?, onOpen: (OpenCollection) -> Unit) -> Unit,
-    detail: @Composable (open: OpenCollection, onBack: () -> Unit) -> Unit,
+    detail: @Composable (open: OpenCollection, onBack: () -> Unit, onOpen: (OpenCollection) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
     initial: OpenCollection? = null,
 ) {
@@ -98,11 +122,16 @@ fun CollectionsPane(
                 val selected = backStack.lastOrNull()?.opened()
                 list(selected) { open -> backStack.openDetail(open.key()) { it is CollectionsListKey } }
             }
+            val back = { backStack.removeLastOrNull() }
+            val within = { open: OpenCollection -> backStack.openWithin(open.key()) }
             entry<CollectionKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-                detail(OpenCollection.Filter(key.filter)) { backStack.removeLastOrNull() }
+                detail(OpenCollection.Filter(key.filter), { back() }, within)
             }
             entry<AlbumKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-                detail(OpenCollection.Album(key.id)) { backStack.removeLastOrNull() }
+                detail(OpenCollection.Album(key.id), { back() }, within)
+            }
+            entry<FolderKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                detail(OpenCollection.Folder(key.view, key.path), { back() }, within)
             }
         },
     )

@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderShared
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,6 +39,7 @@ import com.nextcloud.photos.R
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.designsystem.ThemePreviews
 import com.nextcloud.photos.core.model.Album
+import com.nextcloud.photos.core.model.FolderView
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.ui.OfflineBanner
 import com.nextcloud.photos.feature.albums.AlbumCardActions
@@ -44,13 +47,15 @@ import com.nextcloud.photos.feature.albums.AlbumCovers
 import com.nextcloud.photos.feature.albums.AlbumDropTarget
 import com.nextcloud.photos.feature.albums.AlbumGridPadding
 import com.nextcloud.photos.feature.albums.AlbumsUiState
+import com.nextcloud.photos.feature.albums.SectionTitle
 import com.nextcloud.photos.feature.albums.albumsSection
 import com.nextcloud.photos.feature.albums.fullWidthRow
 import com.nextcloud.photos.feature.albums.sharedAlbumsSection
 
 /**
- * The Collections tab (SPEC §6.1): the collections that come from the library itself, then the albums (AL-1) and the
- * albums shared with the user (SH-3) as cards.
+ * The Collections tab (SPEC §6.1): the collections that come from the library itself, then the albums (AL-1); "Shared"
+ * with the folders shared with the user (FS-2) and the albums shared with them (SH-3) as cards; and the utilities with
+ * the Folders view (FS-1). Folders need the Photos app on the server ([folders]).
  * People, places, shared and utilities are added with their milestones (a missing feature is hidden, not disabled).
  *
  * @param selected the collection open next to the list (list-detail), highlighted
@@ -67,6 +72,7 @@ fun CollectionsScreen(
     covers: AlbumCovers = AlbumCovers.None,
     albumActions: AlbumCardActions = AlbumCardActions(),
     albumDrops: AlbumDropTarget = AlbumDropTarget.None,
+    folders: Boolean = false,
 ) {
     val rows = listOf(
         Row(TimelineFilter.FAVORITES, R.string.collection_favorites, Icons.Outlined.FavoriteBorder),
@@ -114,6 +120,26 @@ fun CollectionsScreen(
                     selectedId = selectedId,
                     dropTarget = albumDrops,
                 )
+                val sharedAlbums = albums.available && albums.shared.isNotEmpty()
+                if (folders) {
+                    // "Shared": the folders others share with the user (FS-2), then the albums (SH-3).
+                    if (sharedAlbums) {
+                        item(key = "shared-header", span = fullWidth) {
+                            SectionTitle(stringResource(R.string.collections_shared))
+                        }
+                    }
+                    item(key = "shared-with-you", span = fullWidth) {
+                        // Without shared albums, the row is the section.
+                        if (!sharedAlbums) SectionTitle(stringResource(R.string.collections_shared))
+                        val open = OpenCollection.Folder(FolderView.SHARED)
+                        CollectionRow(
+                            label = R.string.collections_shared_with_you,
+                            icon = Icons.Outlined.FolderShared,
+                            selected = (selected as? OpenCollection.Folder)?.view == FolderView.SHARED,
+                            onClick = { onOpen(open) },
+                        )
+                    }
+                }
                 // Albums other users shared with the user (SH-3); own photos can be dropped onto them too.
                 sharedAlbumsSection(
                     state = albums,
@@ -121,13 +147,42 @@ fun CollectionsScreen(
                     actions = cardActions,
                     selectedId = selectedId,
                     dropTarget = albumDrops,
+                    header = !folders,
                 )
+                if (folders) {
+                    item(key = "utilities-header", span = fullWidth) {
+                        SectionTitle(stringResource(R.string.collections_utilities))
+                    }
+                    item(key = "folders", span = fullWidth) {
+                        CollectionRow(
+                            label = R.string.collections_folders,
+                            icon = Icons.Outlined.Folder,
+                            selected = (selected as? OpenCollection.Folder)?.view == FolderView.FOLDERS,
+                            onClick = { onOpen(OpenCollection.Folder(FolderView.FOLDERS)) },
+                        )
+                    }
+                }
             }
         }
     }
 }
 
 private data class Row(val filter: TimelineFilter, val label: Int, val icon: ImageVector)
+
+/** A collection as a full-width row, tinted while it is open next to the list. */
+@Composable
+private fun CollectionRow(label: Int, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(label)) },
+        leadingContent = { Icon(icon, contentDescription = null) },
+        colors = if (selected) {
+            ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+        } else {
+            ListItemDefaults.colors()
+        },
+        modifier = Modifier.fullWidthRow().clickable(onClick = onClick),
+    )
+}
 
 private val ALBUM_CARD_MIN = 150.dp
 
@@ -139,6 +194,10 @@ private fun CollectionsPreview() {
         Album(2, "Empty", synced = false),
     )
     PhotosTheme {
-        CollectionsScreen(onOpen = {}, albums = AlbumsUiState(available = true, albums = albums, loaded = true))
+        CollectionsScreen(
+            onOpen = {},
+            albums = AlbumsUiState(available = true, albums = albums, loaded = true),
+            folders = true,
+        )
     }
 }

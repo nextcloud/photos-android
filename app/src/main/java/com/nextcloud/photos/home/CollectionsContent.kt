@@ -22,6 +22,7 @@ import com.nextcloud.photos.feature.albums.AlbumDropTarget
 import com.nextcloud.photos.feature.albums.AlbumHeader
 import com.nextcloud.photos.feature.albums.AlbumMenu
 import com.nextcloud.photos.feature.albums.AlbumsViewModel
+import com.nextcloud.photos.feature.discover.folders.FolderImages
 import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import com.nextcloud.photos.feature.upload.AlbumCardDropTarget
@@ -42,6 +43,7 @@ fun CollectionsList(
     selected: OpenCollection?,
     covers: AlbumCovers,
     adding: AlbumAdding? = null,
+    folders: Boolean = false,
     viewModel: AlbumsViewModel = hiltViewModel(),
 ) {
     val albums by viewModel.state.collectAsStateWithLifecycle()
@@ -61,6 +63,7 @@ fun CollectionsList(
             onRetry = { viewModel.refresh() },
             onSort = viewModel::setSortOrder,
         ),
+        folders = folders,
         albumDrops = adding?.let { add ->
             AlbumDropTarget { album, card ->
                 AlbumCardDropTarget(
@@ -90,18 +93,35 @@ fun CollectionsList(
 fun CollectionDetail(
     open: OpenCollection,
     images: TileImageLoader,
-    onOpenPhoto: (fileId: Long, albumId: Long?) -> Unit,
+    onOpenPhoto: (fileId: Long, albumId: Long?, folder: String?) -> Unit,
     onBack: () -> Unit,
     onLogIn: () -> Unit,
     onAddToAlbum: ((List<Long>) -> Unit)?,
     adding: AlbumAdding? = null,
     covers: AlbumCovers = AlbumCovers.None,
     onShareViaNextcloud: ((fileId: Long) -> Unit)? = null,
+    onOpen: (OpenCollection) -> Unit = {},
+    folderImages: FolderImages = FolderImages.None,
+    onShareFolder: ((fileId: Long, name: String) -> Unit)? = null,
 ) {
     when (open) {
+        is OpenCollection.Folder -> FolderDetail(
+            open = open,
+            images = images,
+            folderImages = folderImages,
+            onOpenPhoto = { onOpenPhoto(it, null, open.path) },
+            onOpen = onOpen,
+            onBack = onBack,
+            onLogIn = onLogIn,
+            onAddToAlbum = onAddToAlbum,
+            onShareViaNextcloud = onShareViaNextcloud,
+            onShareFolder = onShareFolder,
+            uploads = adding?.uploads,
+        )
+
         is OpenCollection.Filter -> LibraryRoute(
             images = images,
-            onOpenPhoto = { onOpenPhoto(it, null) },
+            onOpenPhoto = { onOpenPhoto(it, null, null) },
             fixedFilter = open.filter,
             onBack = onBack,
             onLogIn = onLogIn,
@@ -115,7 +135,7 @@ fun CollectionDetail(
             val album = @Composable {
                 LibraryRoute(
                     images = images,
-                    onOpenPhoto = { onOpenPhoto(it, open.id) },
+                    onOpenPhoto = { onOpenPhoto(it, open.id, null) },
                     onBack = onBack,
                     onLogIn = onLogIn,
                     album = open.id,

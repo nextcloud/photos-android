@@ -126,6 +126,8 @@ fun LibraryRoute(
     onUseAsCover: ((albumId: Long, fileId: Long) -> Unit)? = null,
     onAddPhotos: (() -> Unit)? = null,
     onShareViaNextcloud: ((fileId: Long) -> Unit)? = null,
+    folder: FolderSource? = null,
+    folderSlots: FolderSlots = FolderSlots(),
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -136,6 +138,8 @@ fun LibraryRoute(
     LaunchedEffect(fixedFilter) { fixedFilter?.let(viewModel::setFilter) }
     // An album (AL-2): its photos with the same grid, zoom levels and selection.
     LaunchedEffect(album) { album?.let(viewModel::setAlbum) }
+    // A folder (FS-1, FS-2): its own photos with the same grid; its subfolders come with [folderSlots].
+    LaunchedEffect(folder) { folder?.let { viewModel.setFolder(it.view, it.path) } }
     // Tiles on screen get their video duration and motion photo badge (SPEC §6.4).
     val tiles = remember(images, viewModel) { images.alsoOnBind(viewModel.tileProbes::shown) }
     LibraryScreen(
@@ -147,12 +151,17 @@ fun LibraryRoute(
         onRefresh = viewModel::refresh,
         onOpenPhoto = onOpenPhoto,
         onZoom = viewModel::setZoom,
-        actions = if (album != null) albumActions else actions,
+        actions = when {
+            album != null -> albumActions
+            folder != null -> folderSlots.actions
+            else -> actions
+        },
         modifier = modifier,
         fixedFilter = fixedFilter,
         onBack = onBack,
         onLogIn = onLogIn,
         albumHeader = albumHeader,
+        folderSlots = folderSlots,
         selection = SelectionActions(
             onChange = viewModel::setSelection,
             onClear = { viewModel.setSelection(emptySet()) },
@@ -320,6 +329,7 @@ fun LibraryScreen(
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     albumHeader: @Composable (Album) -> Unit = {},
     onAddPhotos: (() -> Unit)? = null,
+    folderSlots: FolderSlots = FolderSlots(),
 ) {
     val deletedText = state.deleted?.let {
         val text = if (it.fromAlbum) R.plurals.library_removed_from_album else R.plurals.library_deleted
@@ -345,7 +355,7 @@ fun LibraryScreen(
             if (state.selection.isNotEmpty()) {
                 SelectionBar(state, selection, requestDelete)
             } else {
-                LibraryTopBar(state, fixedFilter, onBack, onFilter, actions)
+                LibraryTopBar(state, fixedFilter, onBack, onFilter, actions, folderSlots.title)
             }
         },
     ) { padding ->
@@ -378,10 +388,11 @@ fun LibraryScreen(
                             // In the Library tab a filter can be reset; a collection (fixedFilter) cannot.
                             onShowAll = if (fixedFilter == null) ({ onFilter(TimelineFilter.ALL) }) else null,
                             onAddPhotos = onAddPhotos,
+                            folderEmpty = folderSlots.empty,
                         ),
                     )
                 }
-                WithAlbumHeader(state.album, albumHeader, body)
+                WithHeader(state, folderSlots, albumHeader, body)
             }
         }
     }
@@ -389,7 +400,7 @@ fun LibraryScreen(
 
 /** An album's header (AL-2) above [content]; it scrolls away with the photos and comes back at the top. */
 @Composable
-private fun WithAlbumHeader(album: Album?, header: @Composable (Album) -> Unit, content: @Composable () -> Unit) {
+internal fun WithAlbumHeader(album: Album?, header: @Composable (Album) -> Unit, content: @Composable () -> Unit) {
     if (album != null) CollapsingHeader(header = { header(album) }, content = content) else content()
 }
 
@@ -400,6 +411,21 @@ private class StateActions(
     val onShowAll: (() -> Unit)?,
     /** An empty album offers "Add photos" (AL-4). */
     val onAddPhotos: (() -> Unit)? = null,
+    /** What a folder without photos shows: its subfolders, or that it has none (FS-1, FS-2). */
+    val folderEmpty: @Composable () -> Unit = {},
+)
+
+/**
+ * What the app adds to a folder's grid (FS-1, FS-2; the folders themselves live in another feature): the top bar's
+ * [title] and [actions], the [header] above the photos (breadcrumb and subfolders, it scrolls away with them), the
+ * [breadcrumb] alone, and what shows instead of photos when the folder has none ([empty]).
+ */
+class FolderSlots(
+    val title: String? = null,
+    val actions: @Composable () -> Unit = {},
+    val header: @Composable () -> Unit = {},
+    val breadcrumb: @Composable () -> Unit = {},
+    val empty: @Composable () -> Unit = {},
 )
 
 @Composable
@@ -423,7 +449,9 @@ private fun LibraryBody(
         is LibraryContent.Failed ->
             FailureMessage(content.failure, onRetry = actions.onRefresh, onLogIn = actions.onLogIn)
 
-        LibraryContent.Empty -> if (state.album != null) {
+        LibraryContent.Empty -> if (state.folderSource != null) {
+            actions.folderEmpty()
+        } else if (state.album != null) {
             val add = actions.onAddPhotos
             StateMessage(
                 icon = Icons.Outlined.PhotoAlbum,
@@ -449,6 +477,7 @@ private fun LibraryTopBar(
     onBack: (() -> Unit)?,
     onFilter: (TimelineFilter) -> Unit,
     actions: @Composable () -> Unit,
+    folderTitle: String? = null,
 ) {
     val album = state.album
     TopAppBar(
@@ -457,6 +486,9 @@ private fun LibraryTopBar(
                 if (album != null) {
                     Text(album.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     AlbumLine(state)
+                } else if (state.folderSource != null) {
+                    Text(folderTitle.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    FolderLine(state)
                 } else {
                     Text(stringResource(fixedFilter?.label() ?: R.string.library_title))
                     SyncLine(state.sync, state.online)
@@ -471,7 +503,7 @@ private fun LibraryTopBar(
             }
         },
         actions = {
-            if (fixedFilter == null && album == null) FilterMenu(state.filter, onFilter)
+            if (fixedFilter == null && album == null && state.folderSource == null) FilterMenu(state.filter, onFilter)
             actions()
         },
     )

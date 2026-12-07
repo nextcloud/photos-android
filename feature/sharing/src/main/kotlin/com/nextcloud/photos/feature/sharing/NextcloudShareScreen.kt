@@ -40,18 +40,19 @@ import com.nextcloud.photos.core.designsystem.StateBanner
 import com.nextcloud.photos.core.designsystem.StateMessage
 
 /**
- * "Share via Nextcloud" for one photo or video (SPEC §7.6 SH-7): the android-common share screen (shares of the file,
- * adding and changing them, copying links) under a bar with the file's name. Not the same as "Share", which hands the
- * original to other apps through the system share sheet.
+ * "Share via Nextcloud" for one photo or video, or a folder with its [name] (SPEC §7.6 SH-7, FS-1): the android-common
+ * share screen (shares of the file, adding and changing them, copying links) under a bar with the file's name. Not the
+ * same as "Share", which hands the original to other apps through the system share sheet.
  */
 @Composable
 fun NextcloudShareRoute(
     fileId: Long,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    name: String? = null,
     viewModel: NextcloudShareViewModel =
         hiltViewModel<NextcloudShareViewModel, NextcloudShareViewModel.Factory>(key = "nextcloud-share-$fileId") {
-            it.create(fileId)
+            it.create(fileId, name)
         },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()

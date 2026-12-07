@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.DriveFolderUpload
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -106,32 +107,38 @@ class DropHandler(
  *
  * @param albumId files dropped here are uploaded into this album; this app's own photos are added to it with
  *   [onOwnPhotos]
+ * @param folder files dropped here are uploaded into this folder (FS-1) instead of the upload folder
  */
 @Composable
 fun UploadDropTarget(
     modifier: Modifier = Modifier,
     albumId: Long? = null,
     onOwnPhotos: ((List<Long>) -> Unit)? = null,
+    folder: String? = null,
     viewModel: UploadViewModel = hiltViewModel(),
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val ownPhotos by rememberUpdatedState(onOwnPhotos)
-    val handler = remember(viewModel, albumId, activity, onOwnPhotos != null) {
+    val handler = remember(viewModel, albumId, folder, activity, onOwnPhotos != null) {
         DropHandler(
             context = context,
             permissions = DropHandler.permissionsOf(activity),
             account = { viewModel.account.value },
             albumId = albumId,
             onOwnPhotos = if (onOwnPhotos != null) ({ ids -> ownPhotos?.invoke(ids) }) else null,
-            upload = viewModel::uploadDropped,
+            upload = { uris, album, onRead -> viewModel.uploadDropped(uris, album, onRead, folder) },
         )
     }
     UploadDropZone(
         accepts = handler::accepts,
         onDrop = handler::drop,
-        hint = if (albumId != null) DropHint.ALBUM else DropHint.UPLOAD,
+        hint = when {
+            albumId != null -> DropHint.ALBUM
+            folder != null -> DropHint.FOLDER
+            else -> DropHint.UPLOAD
+        },
         modifier = modifier,
         content = content,
     )
@@ -173,8 +180,42 @@ fun AlbumCardDropTarget(
     )
 }
 
-/** What the highlight says a drop does; [ALBUM_CARD] is a frame around one card, without the text. */
-enum class DropHint { UPLOAD, ALBUM, ALBUM_CARD }
+/**
+ * A folder card in the Folders views as a drop target (FS-1, SPEC §7.24): photos and videos from other apps are
+ * uploaded into the folder. The card is framed while a drag it takes is over it.
+ */
+@Composable
+fun FolderCardDropTarget(
+    folder: String,
+    viewModel: UploadViewModel,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    val handler = remember(viewModel, folder, activity) {
+        DropHandler(
+            context = context,
+            permissions = DropHandler.permissionsOf(activity),
+            account = { viewModel.account.value },
+            albumId = null,
+            onOwnPhotos = null,
+            upload = { uris, _, onRead -> viewModel.uploadDropped(uris, onRead = onRead, folder = folder) },
+        )
+    }
+    UploadDropZone(
+        accepts = handler::accepts,
+        onDrop = handler::drop,
+        hint = DropHint.FOLDER_CARD,
+        modifier = modifier,
+        content = content,
+    )
+}
+
+/**
+ * What the highlight says a drop does; [ALBUM_CARD] and [FOLDER_CARD] are a frame around one card, without the text.
+ */
+enum class DropHint { UPLOAD, ALBUM, ALBUM_CARD, FOLDER, FOLDER_CARD }
 
 /** A drop target with its highlight; [accepts] decides on a drag when it starts, [onDrop] takes the drop. */
 @Composable
@@ -210,23 +251,24 @@ fun UploadDropZone(
     Box(modifier.dragAndDropTarget(shouldStartDragAndDrop = { accepts(it.toAndroidDragEvent()) }, target = target)) {
         content()
         if (over) {
-            if (hint ==
-                DropHint.ALBUM_CARD
-            ) {
-                CardDropHighlight(Modifier.matchParentSize())
-            } else {
-                DropHighlight(hint, Modifier.fillMaxSize())
+            when (hint) {
+                DropHint.ALBUM_CARD -> CardDropHighlight(Modifier.matchParentSize())
+                DropHint.FOLDER_CARD -> CardDropHighlight(Modifier.matchParentSize(), folder = true)
+                else -> DropHighlight(hint, Modifier.fillMaxSize())
             }
         }
     }
 }
 
-/** A card under a drag: tinted and framed, with the add icon; TalkBack hears "Drop to add to this album". */
+/**
+ * A card under a drag: tinted and framed, with the add icon; TalkBack hears "Drop to add to this album" (or, on a
+ * [folder], "Drop to upload to this folder").
+ */
 @Composable
-fun CardDropHighlight(modifier: Modifier = Modifier) {
+fun CardDropHighlight(modifier: Modifier = Modifier, folder: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(CORNER.dp)
-    val description = stringResource(R.string.drop_album)
+    val description = stringResource(if (folder) R.string.drop_folder else R.string.drop_album)
     Box(
         modifier
             .background(colors.primary.copy(alpha = CARD_TINT), shape)
@@ -238,7 +280,11 @@ fun CardDropHighlight(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Surface(color = colors.primaryContainer, contentColor = colors.onPrimaryContainer, shape = CircleShape) {
-            Icon(Icons.Outlined.LibraryAdd, contentDescription = null, modifier = Modifier.padding(12.dp))
+            Icon(
+                if (folder) Icons.Outlined.DriveFolderUpload else Icons.Outlined.LibraryAdd,
+                contentDescription = null,
+                modifier = Modifier.padding(12.dp),
+            )
         }
     }
 }
@@ -257,7 +303,11 @@ fun DropHighlight(hint: DropHint, modifier: Modifier = Modifier) {
     ) {
         val (icon: ImageVector, text) = when (hint) {
             DropHint.UPLOAD -> Icons.Outlined.CloudUpload to stringResource(R.string.drop_upload)
+
             DropHint.ALBUM, DropHint.ALBUM_CARD -> Icons.Outlined.LibraryAdd to stringResource(R.string.drop_album)
+
+            DropHint.FOLDER, DropHint.FOLDER_CARD ->
+                Icons.Outlined.DriveFolderUpload to stringResource(R.string.drop_folder)
         }
         Surface(
             color = colors.primaryContainer,

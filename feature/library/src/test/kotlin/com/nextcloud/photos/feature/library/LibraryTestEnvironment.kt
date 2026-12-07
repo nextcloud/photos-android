@@ -19,6 +19,7 @@ import com.nextcloud.photos.core.data.albums.AlbumCoverStore
 import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.albums.AlbumSortOrders
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
+import com.nextcloud.photos.core.data.folders.FolderRepository
 import com.nextcloud.photos.core.data.library.LibraryDatabases
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.library.LibrarySync
@@ -33,6 +34,7 @@ import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.testing.FakeAccountRepository
 import com.nextcloud.photos.core.testing.FakeAlbumService
 import com.nextcloud.photos.core.testing.FakeFileOperations
+import com.nextcloud.photos.core.testing.FakeFolderService
 import com.nextcloud.photos.core.testing.FakeNetworkMonitor
 import com.nextcloud.photos.core.testing.FakePhotoIndexService
 import com.nextcloud.photos.core.testing.FakeSettingsRepository
@@ -69,6 +71,8 @@ class LibraryTestEnvironment {
     val sharedFiles = FakeSharedFileService()
     val covers = AlbumCoverStore(AccountStorage(context), databases, credentials, sharedFiles, Clock.systemUTC())
     val albums = AlbumRepository(databases, credentials, albumService, { }, Clock.systemUTC(), covers)
+    val folderService = FakeFolderService()
+    val folders = FolderRepository(databases, credentials, folderService, server, features, Clock.systemUTC())
     val settings = FakeSettingsRepository()
     val orders = AlbumSortOrders(settings, features, mockk(relaxed = true), credentials)
 

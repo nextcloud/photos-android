@@ -18,6 +18,7 @@ import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumCollaborator
 import com.nextcloud.photos.core.model.AlbumCover
 import com.nextcloud.photos.core.model.AlbumOwner
+import com.nextcloud.photos.core.model.FolderView
 import com.nextcloud.photos.feature.albums.AlbumCovers
 import com.nextcloud.photos.feature.albums.AlbumsUiState
 import org.junit.Rule
@@ -93,11 +94,22 @@ class CollectionsAlbumsScreenshotTest {
         ),
     )
 
-    private fun capture(darkTheme: Boolean = false, selected: OpenCollection? = null, state: AlbumsUiState = albums) {
+    private fun capture(
+        darkTheme: Boolean = false,
+        selected: OpenCollection? = null,
+        state: AlbumsUiState = albums,
+        folders: Boolean = false,
+    ) {
         compose.setContent {
             PhotosTheme(darkTheme = darkTheme) {
                 MainTabs {
-                    CollectionsScreen(onOpen = {}, albums = state, covers = covers, selected = selected)
+                    CollectionsScreen(
+                        onOpen = {},
+                        albums = state,
+                        covers = covers,
+                        selected = selected,
+                        folders = folders,
+                    )
                 }
             }
         }
@@ -111,6 +123,21 @@ class CollectionsAlbumsScreenshotTest {
     @Test
     @Config(qualifiers = "w411dp-h1100dp-night-xxhdpi")
     fun sharedWithMeDark() = capture(darkTheme = true, state = withShared)
+
+    /** "Shared with you" above the shared albums, and Folders among the utilities (FS-1, FS-2). */
+    @Test
+    @Config(qualifiers = "w411dp-h1300dp-xxhdpi")
+    fun withFolders() = capture(state = withShared, folders = true)
+
+    @Test
+    @Config(qualifiers = "w411dp-h1300dp-night-xxhdpi")
+    fun withFoldersDark() = capture(darkTheme = true, state = withShared, folders = true)
+
+    /** Without shared albums, "Shared with you" is the Shared section itself; Folders open next to the list. */
+    @Test
+    @Config(qualifiers = "w900dp-h1280dp-xhdpi")
+    fun tabletWithFoldersOpen() =
+        capture(selected = OpenCollection.Folder(FolderView.FOLDERS, "/Photos"), folders = true)
 
     @Test
     @Config(qualifiers = "w411dp-h891dp-xxhdpi")

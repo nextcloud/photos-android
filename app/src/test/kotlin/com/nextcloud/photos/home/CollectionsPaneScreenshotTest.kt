@@ -47,7 +47,7 @@ class CollectionsPaneScreenshotTest {
                 MainTabs {
                     CollectionsPane(
                         list = { selected, onOpen -> CollectionsScreen(onOpen = onOpen, selected = selected) },
-                        detail = { _, _ ->
+                        detail = { _, _, _ ->
                             // Stands in for the collection's grid (a RecyclerView, tested in feature/library).
                             Scaffold(topBar = { TopAppBar(title = { Text("Favourites") }) }) { padding ->
                                 LazyVerticalGrid(
