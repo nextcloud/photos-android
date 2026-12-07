@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.navigation3.runtime.NavEntry
@@ -68,21 +67,16 @@ private class FullScreenOverlayScene<T : Any>(
 
 /**
  * Hides the entries under a full-screen overlay from TalkBack while [overlayShown] (they stay on screen beneath it)
- * and tells their grids and keys through [LocalCovered]. With overlays on overlays (the viewer under "Share via
- * Nextcloud"), only the one whose content key is [topKey] stays uncovered.
+ * and tells their grids through [LocalCovered].
  */
-fun <T : Any> coveredByOverlayDecorator(
-    overlayShown: State<Boolean>,
-    topKey: State<Any?> = mutableStateOf(null),
-): NavEntryDecorator<T> = NavEntryDecorator(onPop = {}) { entry ->
-    val top = topKey.value
-    val covered = overlayShown.value &&
-        (!FullScreenOverlaySceneStrategy.isOverlay(entry) || (top != null && entry.contentKey != top))
-    CompositionLocalProvider(LocalCovered provides covered) {
-        // The same Box either way, so that the entry's state survives the overlay.
-        Box(if (covered) Modifier.clearAndSetSemantics {} else Modifier) { entry.Content() }
+fun <T : Any> coveredByOverlayDecorator(overlayShown: State<Boolean>): NavEntryDecorator<T> =
+    NavEntryDecorator(onPop = {}) { entry ->
+        val covered = overlayShown.value && !FullScreenOverlaySceneStrategy.isOverlay(entry)
+        CompositionLocalProvider(LocalCovered provides covered) {
+            // The same Box either way, so that the entry's state survives the overlay.
+            Box(if (covered) Modifier.clearAndSetSemantics {} else Modifier) { entry.Content() }
+        }
     }
-}
 
 /**
  * Opens [route] as the detail of the last list entry (by [isList]): a detail open next to the list is replaced rather

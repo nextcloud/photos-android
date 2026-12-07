@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,6 +50,7 @@ import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
 import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.ui.LocalCovered
 import com.nextcloud.photos.core.ui.LocalTileLocators
 import com.nextcloud.photos.core.ui.TileLocators
 import com.nextcloud.photos.demo.LocalComposeGrid
@@ -209,7 +211,8 @@ private fun SignedInApp(
     val overlayShown = remember {
         derivedStateOf { backStack.lastOrNull().let { it is ViewerRoute || it is ShareViaNextcloudRoute } }
     }
-    val overlayTop = remember { derivedStateOf<Any?> { backStack.lastOrNull()?.toString() } }
+    // "Share via Nextcloud" over the viewer: the viewer stays composed under it but gets no keys and no TalkBack.
+    val viewerCovered = remember { derivedStateOf { backStack.lastOrNull() is ShareViaNextcloudRoute } }
     val listDetail = rememberListDetailSceneStrategy<NavKey>(
         // Back closes the detail next to the list, as on a phone.
         backNavigationBehavior = BackNavigationBehavior.PopLatest,
@@ -230,7 +233,7 @@ private fun SignedInApp(
                 entryDecorators = listOf(
                     rememberSaveableStateHolderNavEntryDecorator(),
                     rememberViewModelStoreNavEntryDecorator(),
-                    coveredByOverlayDecorator(overlayShown, overlayTop),
+                    coveredByOverlayDecorator(overlayShown),
                 ),
                 entryProvider = entryProvider {
                     entry<HomeRoute> {
@@ -311,14 +314,20 @@ private fun SignedInApp(
                         UploadsScreenRoute(onBack = { backStack.removeLastOrNull() })
                     }
                     entry<ViewerRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
-                        ViewerScreenRoute(
-                            fileId = route.fileId,
-                            image = viewerImage,
-                            onClose = { backStack.removeLastOrNull() },
-                            albumId = route.albumId,
-                            onAddToAlbum = onAddToAlbum,
-                            onShareViaNextcloud = onShareViaNextcloud,
-                        )
+                        val covered = viewerCovered.value
+                        CompositionLocalProvider(LocalCovered provides covered) {
+                            // The same Box either way, so that the viewer's state survives the share screen.
+                            Box(if (covered) Modifier.clearAndSetSemantics {} else Modifier) {
+                                ViewerScreenRoute(
+                                    fileId = route.fileId,
+                                    image = viewerImage,
+                                    onClose = { backStack.removeLastOrNull() },
+                                    albumId = route.albumId,
+                                    onAddToAlbum = onAddToAlbum,
+                                    onShareViaNextcloud = onShareViaNextcloud,
+                                )
+                            }
+                        }
                     }
                     entry<ShareViaNextcloudRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
                         NextcloudShareRoute(fileId = route.fileId, onClose = { backStack.removeLastOrNull() })
