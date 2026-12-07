@@ -25,17 +25,23 @@ import androidx.room.TypeConverters
         AlbumItemEntity::class,
         OfflinePinEntity::class,
         OfflineFileEntity::class,
+        BackupLedgerEntity::class,
+        BackupVolumeEntity::class,
+        BackupFolderEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
     // 2: media_probe (video durations, motion photos); 3: media_capture (capture time zones, TL-2);
-    // 4: album, album_item, outbox.album_id (AL-1, AL-2); 5: offline_pin, offline_file (available offline, §7.19)
+    // 4: album, album_item, outbox.album_id (AL-1, AL-2); 5: offline_pin, offline_file (available offline, §7.19);
+    // 6: album description, covers, change time (AL-1, AL-3, AL-7);
+    // 7: backup_ledger, backup_volume, backup_folder (backup ledger, §7.18.3)
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7),
     ],
 )
 @TypeConverters(LibraryConverters::class)
@@ -54,6 +60,8 @@ abstract class LibraryDatabase : RoomDatabase() {
 
     abstract fun albumItemDao(): AlbumItemDao
     abstract fun offlineDao(): OfflineDao
+
+    abstract fun backupLedgerDao(): BackupLedgerDao
 
     companion object {
         const val FILE_NAME = "library.db"

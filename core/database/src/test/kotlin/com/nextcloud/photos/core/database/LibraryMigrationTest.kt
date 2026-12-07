@@ -12,6 +12,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nextcloud.photos.core.database.library.AlbumEntity
+import com.nextcloud.photos.core.database.library.BackupLedgerEntity
+import com.nextcloud.photos.core.database.library.BackupStateCount
 import com.nextcloud.photos.core.database.library.LibraryDatabase
 import com.nextcloud.photos.core.database.library.MediaCaptureEntity
 import com.nextcloud.photos.core.database.library.OfflineFileEntity
@@ -166,6 +168,77 @@ class LibraryMigrationTest {
             database.close()
         }
     }
+
+    /** 6 → 7 adds the backup ledger (SPEC §7.18.3): the index and offline files stay, the ledger starts empty. */
+    @Test
+    fun version6To7KeepsTheLibraryAndAddsTheBackupLedger() = runTest {
+        helper.createDatabase(NAME, 6).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO media (file_id, path, name, mime_type, kind, size, etag, modified_time, upload_time,
+                    capture_time, width, height, latitude, longitude, place, place_country, favorite, permissions,
+                    mount_type, owner_id, has_preview, blur_hash, live_photo_peer, is_live_photo_video, caption,
+                    source_root, sync_generation)
+                VALUES (1, '/Photos/a.jpg', 'a.jpg', 'image/jpeg', 'IMAGE', 10, 'e1', 100, NULL, 100,
+                    4, 3, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 1, NULL, NULL, 0, NULL, '/Photos', 1)
+                """.trimIndent(),
+            )
+            db.execSQL("INSERT INTO offline_pin (kind, target_id, created_at) VALUES ('FILE', 1, 0)")
+        }
+        helper.runMigrationsAndValidate(NAME, 7, true).close()
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val database = Room.databaseBuilder(context, LibraryDatabase::class.java, NAME).build()
+        try {
+            assertEquals(1, database.mediaDao().observeTimeline(null, false).first().size)
+            assertEquals(1, database.offlineDao().pinCount())
+            val ledger = database.backupLedgerDao()
+            assertEquals(emptyList<BackupLedgerEntity>(), ledger.all())
+            ledger.apply(listOf(ledgerRow(mediaStoreId = 5)), emptyList())
+            assertEquals(listOf(BackupStateCount("PENDING", 1)), ledger.observeCounts().first())
+            assertEquals(5L, ledger.keys("external_primary").single().mediaStoreId)
+            // The MediaStore id is unique: a row taking it over moves the old one aside.
+            val stored = ledger.byMediaStoreId(5)!!
+            ledger.apply(listOf(stored.copy(state = "UPLOADED")), emptyList())
+            ledger.apply(listOf(ledgerRow(mediaStoreId = 5, name = "b.jpg")), emptyList())
+            assertEquals(listOf(null to "UPLOADED", 5L to "PENDING"), ledger.all().map { it.mediaStoreId to it.state })
+            assertEquals(1, ledger.setContentHash(5, "abc", size = 10, dateModified = 100))
+            assertEquals(0, ledger.setContentHash(5, "abc", size = 11, dateModified = 100))
+            ledger.forgetIds("external_primary")
+            assertEquals(listOf(null to "UPLOADED"), ledger.all().map { it.mediaStoreId to it.state })
+        } finally {
+            database.close()
+        }
+    }
+
+    private fun ledgerRow(mediaStoreId: Long, name: String = "a.jpg") = BackupLedgerEntity(
+        mediaStoreId = mediaStoreId,
+        volume = "external_primary",
+        relativePath = "DCIM/Camera/",
+        displayName = name,
+        mimeType = "image/jpeg",
+        video = false,
+        size = 10,
+        dateTaken = null,
+        dateModified = 100,
+        dateAdded = 100,
+        generationAdded = 1,
+        generation = 1,
+        folder = "DCIM/Camera/",
+        exifDateTime = null,
+        contentHash = null,
+        state = "PENDING",
+        skipReason = null,
+        remotePath = "/InstantUpload/Camera/$name",
+        remoteFileId = null,
+        remoteEtag = null,
+        matchedBy = null,
+        attempts = 0,
+        lastError = null,
+        present = true,
+        firstSeen = 0,
+        updatedAt = 0,
+    )
 
     private companion object {
         const val NAME = "migration-test.db"
