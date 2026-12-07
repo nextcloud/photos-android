@@ -122,6 +122,7 @@ fun LibraryRoute(
     album: Long? = null,
     albumActions: @Composable () -> Unit = {},
     onAddToAlbum: ((fileIds: List<Long>) -> Unit)? = null,
+    onShareLink: ((fileIds: List<Long>) -> Unit)? = null,
     albumHeader: @Composable (Album) -> Unit = {},
     onUseAsCover: ((albumId: Long, fileId: Long) -> Unit)? = null,
     onAddPhotos: (() -> Unit)? = null,
@@ -198,6 +199,13 @@ fun LibraryRoute(
             onAddToAlbum = onAddToAlbum?.let { add ->
                 {
                     add(viewModel.selectedFileIds())
+                    viewModel.setSelection(emptySet())
+                }
+            },
+            // A link reaches people outside the server: not when the organization turned sharing off (SH-4).
+            onShareLink = onShareLink?.takeIf { media.canShare }?.let { share ->
+                {
+                    share(viewModel.selectedFileIds())
                     viewModel.setSelection(emptySet())
                 }
             },
@@ -299,6 +307,8 @@ data class SelectionActions(
     val onShareViaNextcloud: ((fileId: Long) -> Unit)? = null,
     /** Opens "Add to album" for the selection (AL-4); null where albums are not available. */
     val onAddToAlbum: (() -> Unit)? = null,
+    /** "Share as link": an album with the selection and a public link (SH-4); null where it can't be made. */
+    val onShareLink: (() -> Unit)? = null,
     /** In an album: takes the selection out of it (AL-5). */
     val onRemoveFromAlbum: (() -> Unit)? = null,
     /** In an album: "Use as album cover" for one photo (AL-7). */
@@ -590,6 +600,9 @@ private fun overflowEntries(
     val addAction = actions.onAddToAlbum
     if (removeAction != null && addAction != null) add(R.string.library_add_to_album to addAction)
     if (removeAction != null || addAction != null) add(R.string.library_save to actions.onSave)
+    // Only own photos go into the link's album; the sheet tells what is left out (SH-4).
+    actions.onShareLink?.takeIf { selectedPhotos.any { it.entry.canBeInAlbumLink } }
+        ?.let { add(R.string.library_share_link to it) }
     // The cover of a shared album is its owner's to choose (SH-3).
     val useAsCover = actions.onUseAsCover?.takeIf { state.album?.sharedWithMe != true }
     val single = state.selection.singleOrNull()

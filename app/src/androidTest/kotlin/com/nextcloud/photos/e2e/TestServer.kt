@@ -166,6 +166,22 @@ object TestServer {
         client.newCall(request).execute().close()
     }
 
+    /** Names of [USER]'s own albums. */
+    fun albumNames(): Set<String> {
+        val request = Request.Builder()
+            .url("$url/remote.php/dav/photos/$USER/albums/")
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .header("Depth", "1")
+            .method("PROPFIND", COLLABORATORS.toRequestBody("application/xml".toMediaType()))
+            .build()
+        client.newCall(request).execute().use { response ->
+            return Regex("<d:href>([^<]+)</d:href>").findAll(response.body.string())
+                .map { Uri.decode(it.groupValues[1].trimEnd('/').substringAfterLast('/')) }
+                .filter { it.isNotEmpty() && it != "albums" }
+                .toSet()
+        }
+    }
+
     /** The album's `nc:collaborators` as the server sends them (XML), for checks with `contains`. */
     fun albumCollaborators(name: String): String {
         val request = Request.Builder()

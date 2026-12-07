@@ -103,6 +103,7 @@ fun CollectionDetail(
     onOpen: (OpenCollection) -> Unit = {},
     folderImages: FolderImages = FolderImages.None,
     onShareFolder: ((fileId: Long, name: String) -> Unit)? = null,
+    onShareLink: ((List<Long>) -> Unit)? = null,
 ) {
     when (open) {
         is OpenCollection.Folder -> FolderDetail(
@@ -127,6 +128,7 @@ fun CollectionDetail(
             onLogIn = onLogIn,
             onAddToAlbum = onAddToAlbum,
             onShareViaNextcloud = onShareViaNextcloud,
+            onShareLink = onShareLink,
         )
 
         is OpenCollection.Album -> {
@@ -150,6 +152,7 @@ fun CollectionDetail(
                     },
                     onAddPhotos = adding?.let { { it.onPickPhotos(open.id) } },
                     onAddToAlbum = onAddToAlbum,
+                    onShareLink = onShareLink,
                     albumHeader = { AlbumHeader(it, covers) },
                     onUseAsCover = albums::setCover,
                     onShareViaNextcloud = onShareViaNextcloud,

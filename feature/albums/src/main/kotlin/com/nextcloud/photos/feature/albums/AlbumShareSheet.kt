@@ -280,7 +280,7 @@ private fun LazyListScope.linkSection(state: AlbumShareUiState, actions: AlbumSh
     }
     val link = state.link
     if (available && link != null) {
-        item { LinkDetails(link, state.unencrypted, actions) }
+        item { LinkDetails(link, state.unencrypted, actions.onCopyLink, actions.onShareLink) }
     }
     if (!available) {
         item { Note(state.linkAvailability.reason()) }
@@ -289,8 +289,9 @@ private fun LazyListScope.linkSection(state: AlbumShareUiState, actions: AlbumSh
     }
 }
 
+/** A public link with Copy, Share and its QR code (SH-2, also for a quick share, SH-4). */
 @Composable
-private fun LinkDetails(link: String, unencrypted: Boolean, actions: AlbumShareActions) {
+internal fun LinkDetails(link: String, unencrypted: Boolean, onCopy: (String) -> Unit, onShare: (String) -> Unit) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -306,11 +307,11 @@ private fun LinkDetails(link: String, unencrypted: Boolean, actions: AlbumShareA
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = { actions.onCopyLink(link) }) {
+            FilledTonalButton(onClick = { onCopy(link) }) {
                 Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.albums_share_copy), modifier = Modifier.padding(start = 8.dp))
             }
-            OutlinedButton(onClick = { actions.onShareLink(link) }) {
+            OutlinedButton(onClick = { onShare(link) }) {
                 Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(stringResource(R.string.albums_share_link), modifier = Modifier.padding(start = 8.dp))
             }
@@ -324,7 +325,7 @@ private fun LinkDetails(link: String, unencrypted: Boolean, actions: AlbumShareA
 }
 
 @Composable
-private fun PublicLinkAvailability.reason(): String = stringResource(
+internal fun PublicLinkAvailability.reason(): String = stringResource(
     when (this) {
         PublicLinkAvailability.AVAILABLE -> R.string.albums_share_link_note
         PublicLinkAvailability.TURNED_OFF_BY_ORGANIZATION -> R.string.albums_share_link_managed
@@ -352,7 +353,7 @@ private fun SectionHeader(text: String) {
 }
 
 @Composable
-private fun Note(text: String) {
+internal fun Note(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,

@@ -61,6 +61,8 @@ import com.nextcloud.photos.demo.LocalComposeGrid
 import com.nextcloud.photos.feature.albums.AddToAlbumSheet
 import com.nextcloud.photos.feature.albums.AlbumMessages
 import com.nextcloud.photos.feature.albums.AlbumsViewModel
+import com.nextcloud.photos.feature.albums.QuickShareSheet
+import com.nextcloud.photos.feature.albums.albumSharingAvailable
 import com.nextcloud.photos.feature.library.AlbumPickerRoute
 import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.grid.LocalLazyGridTiles
@@ -214,6 +216,9 @@ private fun SignedInApp(
     }
     // The same for a folder (FS-1, FS-2), which is not in the index: its name comes along.
     val onShareFolder = shareFolder(state.features) { backStack.add(it) }
+    // "Share as link" (SH-4): an album with a public link, where albums can be shared.
+    var quickShare by remember { mutableStateOf<List<Long>?>(null) }
+    val onShareLink = quickShareAction(state.features) { quickShare = it }
     val messages = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     // Photos and videos dropped from other apps and windows are uploaded (SPEC §6.6, §7.24); onto an album, they go
@@ -296,6 +301,7 @@ private fun SignedInApp(
                                                 onLogIn = { backStack.add(LoginRoute()) },
                                                 onAddToAlbum = onAddToAlbum,
                                                 onShareViaNextcloud = onShareViaNextcloud,
+                                                onShareLink = onShareLink,
                                             )
 
                                             MainTab.COLLECTIONS -> CollectionsPane(
@@ -327,6 +333,7 @@ private fun SignedInApp(
                                                         onOpen = onOpen,
                                                         folderImages = folderImages,
                                                         onShareFolder = onShareFolder,
+                                                        onShareLink = onShareLink,
                                                     )
                                                 },
                                             )
@@ -365,6 +372,7 @@ private fun SignedInApp(
                                     folder = route.folder,
                                     onAddToAlbum = onAddToAlbum,
                                     onShareViaNextcloud = onShareViaNextcloud,
+                                    onShareLink = onShareLink,
                                 )
                             }
                         }
@@ -459,6 +467,7 @@ private fun SignedInApp(
         addToAlbum?.let { ids ->
             AddToAlbumSheet(fileIds = ids, covers = albumCovers, onDismiss = { addToAlbum = null })
         }
+        QuickShareHost(quickShare, onDismiss = { quickShare = null })
         AlbumMessages(onMessage = { text -> scope.launch { messages.showSnackbar(text) } })
         Box(Modifier.fillMaxSize().navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) {
             SnackbarHost(messages, Modifier.padding(bottom = MESSAGE_BOTTOM))
@@ -498,6 +507,16 @@ private fun MutableList<NavKey>.openBackupScreen(backup: BackupEntry) {
 private fun MutableList<NavKey>.toggleBackup(route: Route, from: Route) {
     val below = getOrNull(size - 2)
     if (lastOrNull() == from && below == route) removeAt(size - 1) else add(route)
+}
+
+/** "Share as link" (SH-4) where albums can be shared on the server, else null. */
+private fun quickShareAction(features: ServerFeatures?, open: (List<Long>) -> Unit): ((List<Long>) -> Unit)? =
+    open.takeIf { albumSharingAvailable(features) }
+
+/** The "Share as link" sheet (SH-4) while [fileIds] are being shared. */
+@Composable
+private fun QuickShareHost(fileIds: List<Long>?, onDismiss: () -> Unit) {
+    if (fileIds != null) QuickShareSheet(fileIds = fileIds, onDismiss = onDismiss)
 }
 
 /** Above the navigation bar, where the screens' own snackbars are. */

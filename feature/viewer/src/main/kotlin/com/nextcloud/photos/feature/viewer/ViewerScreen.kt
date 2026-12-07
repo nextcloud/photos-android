@@ -109,6 +109,7 @@ fun ViewerRoute(
     folder: String? = null,
     onAddToAlbum: ((fileIds: List<Long>) -> Unit)? = null,
     onShareViaNextcloud: ((fileId: Long) -> Unit)? = null,
+    onShareLink: ((fileIds: List<Long>) -> Unit)? = null,
     transition: ViewerTransition = rememberViewerTransition(),
     viewModel: ViewerViewModel = hiltViewModel<ViewerViewModel, ViewerViewModel.Factory> {
         it.create(ViewerStart(fileId, albumId, folder))
@@ -122,7 +123,18 @@ fun ViewerRoute(
         LaunchedEffect(Unit) { onClose() }
         return
     }
-    ViewerContent(state, startPage, image, onClose, viewModel, transition, modifier, onAddToAlbum, onShareViaNextcloud)
+    ViewerContent(
+        state,
+        startPage,
+        image,
+        onClose,
+        viewModel,
+        transition,
+        modifier,
+        onAddToAlbum,
+        onShareViaNextcloud,
+        onShareLink,
+    )
 }
 
 @Composable
@@ -136,6 +148,7 @@ private fun ViewerContent(
     modifier: Modifier = Modifier,
     onAddToAlbum: ((List<Long>) -> Unit)? = null,
     onShareViaNextcloud: ((Long) -> Unit)? = null,
+    onShareLink: ((List<Long>) -> Unit)? = null,
 ) {
     val ids = state.fileIds
     val pager = rememberPagerState(initialPage = startPage) { ids.size }
@@ -214,6 +227,8 @@ private fun ViewerContent(
                         onShareViaNextcloud = onShareViaNextcloud?.let { share ->
                             { item: MediaItem -> share(item.fileId) }
                         },
+                        // An album with this photo and a public link (SH-4); a link leaves the server like Share.
+                        onShareLink = shareLinkAction(onShareLink, media.canShare),
                         onOffline = { item, keep ->
                             if (keep) {
                                 media.makeOffline(
@@ -416,6 +431,8 @@ internal class ViewerFileActions(
     val onShareViaNextcloud: ((MediaItem) -> Unit)? = null,
     /** "Make available offline" (true) or "Remove from offline" (SPEC §7.19). */
     val onOffline: (MediaItem, Boolean) -> Unit,
+    /** "Share as link" (SH-4); null where no album link can be made. */
+    val onShareLink: ((MediaItem) -> Unit)? = null,
 )
 
 /** Close, favourite, info and delete over the photo (VW-3). */

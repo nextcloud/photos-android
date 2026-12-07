@@ -328,20 +328,33 @@ class AlbumRepository @Inject constructor(
         val result = db.withTransaction {
             if (db.albumDao().get(albumId) == null) return@withTransaction AlbumAddResult(0, 0)
             val present = db.albumItemDao().items(albumId, fileIds).map { it.fileId }.toSet()
-            val media = db.mediaDao().getAll(fileIds).associateBy { it.fileId }
-            val others = db.albumItemDao().anyItems(fileIds.filterNot { it in media }).associateBy { it.fileId }
-            val candidates = fileIds.distinct().filterNot { it in present }.mapNotNull { fileId ->
-                media[fileId]?.toAlbumItem(albumId) ?: others[fileId]?.copy(albumId = albumId, origin = ORIGIN_USER)
-            }
-            val (own, shared) = candidates.partition {
-                media[it.fileId]?.mountType.isNullOrEmpty() && MediaPaths.isInOwnFiles(it.path)
-            }
+            val (own, shared) = albumItems(db, albumId, fileIds.filterNot { it in present })
             db.albumItemDao().upsertItems(own)
             own.forEach { queue(db, OutboxOperation.AddToAlbum(albumId, it), now, fileId = it.fileId) }
             AlbumAddResult(added = own.size, notOwn = shared.size)
         }
         if (result.added > 0) scheduler.schedule(delayMillis = 0)
         return result
+    }
+
+    /**
+     * [fileIds] as items of the album [albumId], from the index or, for files outside the timeline folders, from the
+     * albums they are in: the user's own files first, then the others (shared with the user, or others' photos in
+     * shared albums), which can't be in the user's albums.
+     */
+    internal suspend fun albumItems(
+        db: LibraryDatabase,
+        albumId: Long,
+        fileIds: List<Long>,
+    ): Pair<List<AlbumItemEntity>, List<AlbumItemEntity>> {
+        val media = db.mediaDao().getAll(fileIds).associateBy { it.fileId }
+        val others = db.albumItemDao().anyItems(fileIds.filterNot { it in media }).associateBy { it.fileId }
+        val candidates = fileIds.distinct().mapNotNull { fileId ->
+            media[fileId]?.toAlbumItem(albumId) ?: others[fileId]?.copy(albumId = albumId, origin = ORIGIN_USER)
+        }
+        return candidates.partition {
+            media[it.fileId]?.mountType.isNullOrEmpty() && MediaPaths.isInOwnFiles(it.path)
+        }
     }
 
     /**

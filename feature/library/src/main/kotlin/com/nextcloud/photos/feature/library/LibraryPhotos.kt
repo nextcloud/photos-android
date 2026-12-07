@@ -34,6 +34,7 @@ import com.nextcloud.photos.core.data.media.OriginalUris
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.LibraryZoomLevel
+import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.core.ui.KeyPress
 import com.nextcloud.photos.core.ui.KeyShortcuts
 import com.nextcloud.photos.feature.library.grid.GridCursor
@@ -311,6 +312,7 @@ private fun PhotoMenu(
                     selection.onOpenWith(id)
                 })
             }
+            ShareLinkItem(selection.onShareLink?.takeIf { targets.any { it.entry.canBeInAlbumLink } }, onTargets)
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.library_save)) },
                 onClick = { onTargets(selection.onSave) },
@@ -346,6 +348,13 @@ private fun PhotoMenu(
     }
 }
 
+/** "Share as link" (SH-4); nothing when [shareLink] is null. */
+@Composable
+private fun ShareLinkItem(shareLink: (() -> Unit)?, onTargets: (() -> Unit) -> Unit) {
+    if (shareLink == null) return
+    DropdownMenuItem(text = { Text(stringResource(R.string.library_share_link)) }, onClick = { onTargets(shareLink) })
+}
+
 /** "Back up now" for device photos (SPEC §7.18.7); nothing when [backUp] is null. */
 @Composable
 private fun BackUpItem(backUp: (() -> Unit)?, onTargets: (() -> Unit) -> Unit) {
@@ -370,3 +379,6 @@ internal fun dragClip(context: Context, account: AccountId, photos: List<GridIte
         uris.drop(1).forEach { addItem(ClipData.Item(it)) }
     }
 }
+
+/** A server photo in the user's own files: it can go into a quick share album (SH-4). */
+internal val TimelineEntry.canBeInAlbumLink: Boolean get() = isInOwnFiles && !isOnDevice

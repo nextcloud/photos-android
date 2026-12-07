@@ -35,6 +35,9 @@ class FakeAlbumService(var files: Map<String, RemoteAlbumItem> = emptyMap()) : A
     val calls = mutableListOf<String>()
     var failure: NetworkException? = null
 
+    /** Makes the calls it returns an exception for fail (by the call as [calls] records it, "add Album /path"). */
+    var failing: (call: String) -> NetworkException? = { null }
+
     /** Albums shared with the user (SH-3), by server name `"<title> (<owner>)"`, with their owner in [owners]. */
     val shared = linkedMapOf<String, MutableList<RemoteAlbumItem>>()
     val owners = mutableMapOf<String, AlbumCollaborator>()
@@ -183,6 +186,7 @@ class FakeAlbumService(var files: Map<String, RemoteAlbumItem> = emptyMap()) : A
 
     private fun record(call: String) {
         failure?.let { throw it }
+        failing(call)?.let { throw it }
         calls += call
     }
 
