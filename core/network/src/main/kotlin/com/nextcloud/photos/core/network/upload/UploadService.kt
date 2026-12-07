@@ -25,16 +25,21 @@ data class UploadedFile(val fileId: Long?, val etag: String?)
  * (android-library#2231), so SSO accounts work too. Failures throw [com.nextcloud.photos.core.network.NetworkException]
  * with the HTTP status (412: the name is taken).
  *
+ * Times are epoch seconds: [modifiedAt] is sent as `X-OC-MTime`, `createdAt` as `X-OC-CTime` (the Files app sends
+ * both, and its conflict check compares both with the device file, SPEC §7.18.4).
+ *
  * [onProgress] gets the bytes of this request sent so far. A request stops with an IOException when the calling
  * coroutine is cancelled.
  */
 interface UploadService {
     /** Uploads [content] to [remotePath] in one request; never overwrites (412 when the file exists). */
+    @Suppress("LongParameterList")
     suspend fun put(
         credentials: ClientCredentials,
         remotePath: String,
         content: UploadContent,
         modifiedAt: Long?,
+        createdAt: Long?,
         onProgress: (Long) -> Unit,
     ): UploadedFile
 
@@ -60,12 +65,14 @@ interface UploadService {
     )
 
     /** Assembles the chunks at [remotePath]; never overwrites (412 when the file exists, the chunks stay). */
+    @Suppress("LongParameterList")
     suspend fun assemble(
         credentials: ClientCredentials,
         uploadId: String,
         remotePath: String,
         totalLength: Long,
         modifiedAt: Long?,
+        createdAt: Long? = modifiedAt,
     ): UploadedFile
 
     /** Removes the chunked upload folder (cancel); a missing one is fine. */

@@ -7,11 +7,15 @@
 package com.nextcloud.photos.feature.backup
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.History
@@ -33,9 +37,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.core.backup.BackupStatusText
 import com.nextcloud.photos.core.backup.MediaAccess
+import com.nextcloud.photos.core.model.BackupPhase
+import com.nextcloud.photos.core.model.BackupStatus
 
-/** Settings › Backup (SPEC §7.18.2, §7.25): the choices of the current account; status follows with §7.18.6. */
+/**
+ * Settings › Backup (SPEC §7.18.2, §7.25): the choices of the current account, and while the engine runs its status
+ * with "Back up now" (§7.18.5; the backup screen of §7.18.6 follows).
+ */
 @Composable
 fun BackupSettingsRoute(
     onBack: () -> Unit,
@@ -65,6 +75,10 @@ fun BackupSettingsRoute(
             onUploadExisting = viewModel::setUploadExisting,
             onIncludeEdited = viewModel::setIncludeEdited,
             onOpenFiles = filesIntent?.let { intent -> { runCatching { context.startActivity(intent) } } },
+            onDeveloperEngine = viewModel::setDeveloperEngine,
+            onBackUpNow = viewModel::backUpNow,
+            onPause = viewModel::pause,
+            onResume = viewModel::resume,
         ),
         modifier = modifier,
     )
@@ -77,6 +91,17 @@ fun BackupSettingsScreen(state: BackupUiState, actions: BackupSettingsActions, m
             item(key = "managed") { NoteCard(text = stringResource(R.string.backup_managed_off)) }
             return@BackupPage
         }
+        if (state.developerSwitch) {
+            item(key = "developer") {
+                SwitchRow(
+                    title = stringResource(R.string.backup_developer_engine),
+                    icon = Icons.Outlined.BugReport,
+                    checked = state.developerEngine,
+                    onChange = actions.onDeveloperEngine,
+                    summary = stringResource(R.string.backup_developer_engine_summary),
+                )
+            }
+        }
         if (!state.engineAvailable) item(key = "later") { LaterVersionNote() }
         item(key = "wanted") {
             SwitchRow(
@@ -85,6 +110,10 @@ fun BackupSettingsScreen(state: BackupUiState, actions: BackupSettingsActions, m
                 checked = state.settings.wanted,
                 onChange = actions.onWanted,
             )
+        }
+        val status = state.status
+        if (state.engineAvailable && state.settings.wanted && status != null) {
+            item(key = "status") { RunStatusRow(status, actions) }
         }
         item(key = "permission") {
             PermissionNotes(state.permission, state.permissionAsked, onRequest = actions.onRequestPermission)
@@ -165,6 +194,32 @@ fun BackupSettingsScreen(state: BackupUiState, actions: BackupSettingsActions, m
             )
         }
     }
+}
+
+/** Where the backup stands, with "Back up now" and pause or resume (SPEC §7.18.5). */
+@Composable
+private fun RunStatusRow(status: BackupStatus, actions: BackupSettingsActions) {
+    val resources = LocalContext.current.resources
+    val paused = status.phase == BackupPhase.PAUSED
+    ListItem(
+        headlineContent = { Text(BackupStatusText.of(resources, status)) },
+        supportingContent = {
+            Column {
+                status.current?.let { Text(it) }
+                Row {
+                    if (paused) {
+                        TextButton(onClick = actions.onResume) { Text(stringResource(R.string.backup_run_resume)) }
+                    } else {
+                        TextButton(onClick = actions.onBackUpNow) { Text(stringResource(R.string.backup_run_now)) }
+                        if (status.phase.active) {
+                            TextButton(onClick = actions.onPause) { Text(stringResource(R.string.backup_run_pause)) }
+                        }
+                    }
+                }
+            }
+        },
+        leadingContent = { Icon(Icons.Outlined.CloudSync, contentDescription = null) },
+    )
 }
 
 @Composable

@@ -6,12 +6,24 @@
  */
 package com.nextcloud.photos.core.backup.di
 
+import com.nextcloud.photos.core.backup.AndroidBackupAvailability
+import com.nextcloud.photos.core.backup.AndroidBackupConditions
 import com.nextcloud.photos.core.backup.AndroidMediaPermissionSource
+import com.nextcloud.photos.core.backup.BackupAvailability
 import com.nextcloud.photos.core.backup.BackupClock
+import com.nextcloud.photos.core.backup.BackupCommands
+import com.nextcloud.photos.core.backup.BackupConditions
+import com.nextcloud.photos.core.backup.BackupControl
+import com.nextcloud.photos.core.backup.BackupCoordinator
 import com.nextcloud.photos.core.backup.BackupLedger
+import com.nextcloud.photos.core.backup.BackupRunCleanup
+import com.nextcloud.photos.core.backup.BackupRunner
 import com.nextcloud.photos.core.backup.BackupScanner
+import com.nextcloud.photos.core.backup.BackupScheduler
 import com.nextcloud.photos.core.backup.BackupSettingsCleanup
 import com.nextcloud.photos.core.backup.BackupSettingsStore
+import com.nextcloud.photos.core.backup.BackupStatusSource
+import com.nextcloud.photos.core.backup.BackupStatusTracker
 import com.nextcloud.photos.core.backup.DataStoreBackupSettingsStore
 import com.nextcloud.photos.core.backup.DeviceFolderSource
 import com.nextcloud.photos.core.backup.DeviceMediaSource
@@ -32,7 +44,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 
-/** Backup setup and settings (SPEC §7.18.1, §7.18.2) and the ledger (§7.18.3). */
+/** Backup setup and settings (SPEC §7.18.1, §7.18.2), the ledger (§7.18.3) and the runs (§7.18.5). */
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class BackupModule {
@@ -58,13 +70,29 @@ abstract class BackupModule {
     @Binds
     abstract fun deviceMedia(impl: MediaStoreDeviceMedia): DeviceMediaSource
 
+    @Binds
+    abstract fun availability(impl: AndroidBackupAvailability): BackupAvailability
+
+    @Binds
+    abstract fun conditions(impl: AndroidBackupConditions): BackupConditions
+
+    @Binds
+    abstract fun statuses(impl: BackupStatusTracker): BackupStatusSource
+
+    @Binds
+    abstract fun commands(impl: BackupControl): BackupCommands
+
+    @Binds
+    @IntoSet
+    abstract fun runCleanup(impl: BackupRunCleanup): AccountCleanup
+
     companion object {
         @Provides
         fun clock(): BackupClock = BackupClock(System::currentTimeMillis)
     }
 }
 
-/** The ledger from outside Hilt's graph: the emulator tests, which run the scanner while backup is still off. */
+/** The ledger and the runs from outside Hilt's graph: the app's start and the emulator tests. */
 @EntryPoint
 @InstallIn(SingletonComponent::class)
 interface BackupLedgerEntryPoint {
@@ -73,4 +101,14 @@ interface BackupLedgerEntryPoint {
     fun scanner(): BackupScanner
 
     fun ledger(): BackupLedger
+
+    fun store(): BackupSettingsStore
+
+    fun availability(): BackupAvailability
+
+    fun runner(): BackupRunner
+
+    fun scheduler(): BackupScheduler
+
+    fun coordinator(): BackupCoordinator
 }

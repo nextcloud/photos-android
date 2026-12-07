@@ -85,6 +85,9 @@ internal fun BackupLedgerEntity.toModel() = BackupLedgerItem(
     present = present,
     firstSeen = firstSeen,
     updatedAt = updatedAt,
+    chunkUploadId = chunkUploadId,
+    chunkSize = chunkSize,
+    uploadedBytes = uploadedBytes,
     rowId = id,
 )
 
@@ -116,4 +119,7 @@ internal fun BackupLedgerItem.toEntity() = BackupLedgerEntity(
     present = present,
     firstSeen = firstSeen,
     updatedAt = updatedAt,
+    chunkUploadId = chunkUploadId,
+    chunkSize = chunkSize,
+    uploadedBytes = uploadedBytes,
 )

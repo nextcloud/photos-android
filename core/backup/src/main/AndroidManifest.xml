@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Backup runs (SPEC §7.18.5): a foreground service with a progress notification, a Live Update on Android 16 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application>
+        <receiver
+            android:name="com.nextcloud.photos.core.backup.BackupActionReceiver"
+            android:exported="false" />
+        <!-- Quick Settings tiles; switched on only while the backup engine runs (BackupTiles) -->
+        <service
+            android:name="com.nextcloud.photos.core.backup.BackupTileService"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_backup_tile"
+            android:label="@string/backup_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+        <service
+            android:name="com.nextcloud.photos.core.backup.BackupNowTileService"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_backup_tile"
+            android:label="@string/backup_now_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

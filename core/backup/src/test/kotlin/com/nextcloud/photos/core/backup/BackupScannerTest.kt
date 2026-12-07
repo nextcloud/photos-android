@@ -377,4 +377,10 @@ class MemoryBackupSettingsStore : BackupSettingsStore {
     override suspend fun setOfferShown() = Unit
 
     override suspend fun remove(account: AccountId) = all.update { it - account }
+
+    override val developerEngine = MutableStateFlow(false)
+
+    override suspend fun setDeveloperEngine(on: Boolean) {
+        developerEngine.value = on
+    }
 }

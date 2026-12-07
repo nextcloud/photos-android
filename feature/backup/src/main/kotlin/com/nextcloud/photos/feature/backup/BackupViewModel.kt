@@ -9,8 +9,11 @@ package com.nextcloud.photos.feature.backup
 import android.content.Intent
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nextcloud.photos.core.backup.BackupAvailability
+import com.nextcloud.photos.core.backup.BackupCommands
 import com.nextcloud.photos.core.backup.BackupEngine
 import com.nextcloud.photos.core.backup.BackupSettingsStore
+import com.nextcloud.photos.core.backup.BackupStatusSource
 import com.nextcloud.photos.core.backup.DeviceFolderSource
 import com.nextcloud.photos.core.backup.FilesAutoUploadDetector
 import com.nextcloud.photos.core.backup.FilesAutoUploadFolder
@@ -24,11 +27,14 @@ import com.nextcloud.photos.core.data.managed.ManagedConfigurationRepository
 import com.nextcloud.photos.core.domain.backup.BackupFolders
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.BackupFolder
 import com.nextcloud.photos.core.model.BackupSettings
+import com.nextcloud.photos.core.model.BackupStatus
 import com.nextcloud.photos.core.model.DateSubfolders
 import com.nextcloud.photos.core.model.DeviceFolder
 import com.nextcloud.photos.core.model.FilenameRules
+import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -88,8 +94,13 @@ data class BackupUiState(
     val picker: RemoteFolderPicker? = null,
     /** MDM `disableBackup` (SPEC §5.1). */
     val managedOff: Boolean = false,
-    /** False until the engine of later M3 pull requests is in: nothing is uploaded ([BackupEngine]). */
+    /** Whether backup runs at all ([BackupEngine.AVAILABLE], or the developer switch of debuggable builds). */
     val engineAvailable: Boolean = BackupEngine.AVAILABLE,
+    /** The developer switch is offered (debuggable builds while the engine is not on for everyone). */
+    val developerSwitch: Boolean = false,
+    val developerEngine: Boolean = false,
+    /** Where the backup stands, while the engine runs (SPEC §7.18.5). */
+    val status: BackupStatus? = null,
     val filenameRules: FilenameRules = FilenameRules(),
     val serverMajorVersion: Int? = null,
     /** Shown in the example remote path of a folder. */
@@ -100,10 +111,11 @@ data class BackupUiState(
 
 /**
  * Backup setup (SPEC §7.18.1) and Settings › Backup with the per-folder settings (§7.18.2). Every change is stored at
- * once for the current account. Nothing here uploads or schedules work: the engine follows in later M3 pull requests.
+ * once for the current account; the runs follow the settings ([com.nextcloud.photos.core.backup.BackupCoordinator]).
+ * While the engine runs, it shows the status with "Back up now" and pause/resume (SPEC §7.18.5).
  */
 @HiltViewModel
-@Suppress("TooManyFunctions")
+@Suppress("TooManyFunctions", "LongParameterList") // the sources of setup, settings and runs
 class BackupViewModel @Inject constructor(
     private val accounts: AccountRepository,
     private val store: BackupSettingsStore,
@@ -113,6 +125,9 @@ class BackupViewModel @Inject constructor(
     private val serverFolders: ServerFolders,
     features: ServerFeaturesRepository,
     managed: ManagedConfigurationRepository,
+    private val availability: BackupAvailability,
+    statuses: BackupStatusSource,
+    private val commands: BackupCommands,
 ) : ViewModel() {
 
     private val local = MutableStateFlow(
@@ -120,6 +135,7 @@ class BackupViewModel @Inject constructor(
             permission = permissions.state(),
             filesAppInstalled = files.filesAppInstalled(),
             exampleTime = System.currentTimeMillis(),
+            developerSwitch = availability.developerSwitch,
         ),
     )
     private val devices = MutableStateFlow<List<DeviceFolder>?>(null)
@@ -131,19 +147,31 @@ class BackupViewModel @Inject constructor(
     private val serverFeatures = accounts.currentAccount.flatMapLatest { account ->
         if (account == null) flowOf(null) else features.observe(account.id)
     }
+    private val engine = combine(availability.enabled, availability.developerEngine) { enabled, developer ->
+        enabled to developer
+    }
+    private val status = combine(accounts.currentAccount, availability.enabled) { account, enabled ->
+        account.takeIf { enabled }
+    }.flatMapLatest { account -> if (account == null) flowOf(null) else statuses.status(account.id) }
 
     val state: StateFlow<BackupUiState> = combine(
         local,
         settings,
         devices,
         filesFolders,
-        combine(serverFeatures, managed.configuration) { features, configuration -> features to configuration },
-    ) { local, settings, devices, found, (features, configuration) ->
+        combine(serverFeatures, managed.configuration, engine, status) { features, configuration, engine, status ->
+            Extras(features, configuration.disableBackup, engine.first, engine.second, status)
+        },
+    ) { local, settings, devices, found, extras ->
+        val features = extras.features
         local.copy(
             settings = settings,
             folders = rows(devices.orEmpty(), settings, found),
             loadingFolders = local.permission.canBackUp && devices == null,
-            managedOff = configuration.disableBackup,
+            managedOff = extras.managedOff,
+            engineAvailable = extras.engine,
+            developerEngine = extras.developerEngine,
+            status = extras.status,
             filenameRules = features?.filenameRules ?: FilenameRules(),
             serverMajorVersion = features?.version?.major,
         )
@@ -219,6 +247,26 @@ class BackupViewModel @Inject constructor(
     fun setUploadExisting(value: Boolean) = change { it.copy(uploadExisting = value) }
 
     fun setIncludeEdited(value: Boolean) = change { it.copy(includeEdited = value) }
+
+    // Runs (SPEC §7.18.5)
+
+    /** The developer switch of debuggable builds: runs the backup engine for testing. */
+    fun setDeveloperEngine(on: Boolean) {
+        viewModelScope.launch { availability.setDeveloperEngine(on) }
+    }
+
+    fun backUpNow() = command { commands.backUpNow(it) }
+
+    fun pause() = command { commands.pause(it) }
+
+    fun resume() = command { commands.resume(it) }
+
+    private fun command(block: suspend (AccountId) -> Unit) {
+        viewModelScope.launch {
+            val account = accounts.currentAccount.first() ?: return@launch
+            block(account.id)
+        }
+    }
 
     // Folders (SPEC §7.18.2)
 
@@ -338,6 +386,14 @@ class BackupViewModel @Inject constructor(
     /** Whether the folder still matches what the Files app uses, after the user changed it. */
     private fun BackupFolder.withFilesMatch(found: FilesAutoUploadFolder?) =
         copy(sameAsFilesApp = found != null && remotePath == found.remotePath && dateSubfolders == found.dateSubfolders)
+
+    private data class Extras(
+        val features: ServerFeatures?,
+        val managedOff: Boolean,
+        val engine: Boolean,
+        val developerEngine: Boolean,
+        val status: BackupStatus?,
+    )
 
     private companion object {
         const val TAG = "Backup"

@@ -127,6 +127,9 @@ data class MediaStoreCursor(val version: String, val generation: Long?)
  * @param contentHash SHA-256 of the file (hex), computed lazily when duplicate protection or "Free up space" needs it,
  *   null again when the file changes
  * @param present the file is on the device in a backed-up folder; a file on the server keeps its row when it is gone
+ * @param chunkUploadId the chunked upload in progress (SPEC §7.18.5), kept so it resumes after the process died
+ * @param chunkSize the chunk size of that upload
+ * @param uploadedBytes bytes of that upload the server has
  */
 data class BackupLedgerItem(
     val mediaStoreId: Long?,
@@ -155,6 +158,9 @@ data class BackupLedgerItem(
     val present: Boolean = true,
     val firstSeen: Long,
     val updatedAt: Long,
+    val chunkUploadId: String? = null,
+    val chunkSize: Long? = null,
+    val uploadedBytes: Long = 0,
     /** The ledger's own key; 0 for a row not stored yet. */
     val rowId: Long = 0,
 )

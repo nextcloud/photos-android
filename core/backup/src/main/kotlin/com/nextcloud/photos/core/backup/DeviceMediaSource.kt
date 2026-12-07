@@ -6,21 +6,28 @@
  */
 package com.nextcloud.photos.core.backup
 
+import android.Manifest
 import android.content.ContentUris
 import android.content.Context
+import android.content.pm.PackageManager
 import android.database.Cursor
 import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.content.ContextCompat
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.DeviceMedia
 import com.nextcloud.photos.core.model.DeviceMediaKey
 import com.nextcloud.photos.core.model.MediaStoreCursor
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.attribute.BasicFileAttributes
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 /**
@@ -43,7 +50,24 @@ interface DeviceMediaSource {
 
     /** The file's bytes. */
     fun open(volume: String, id: Long, video: Boolean): InputStream?
+
+    /**
+     * The content URI an upload reads (SPEC §7.18.5): with `ACCESS_MEDIA_LOCATION` the original bytes, so the GPS
+     * position stays in the upload (§7.18.1).
+     */
+    fun uploadUri(volume: String, id: Long, video: Boolean): String
+
+    /**
+     * The times the upload sends, as the Files app's auto upload takes them from the file (`File.lastModified()` and
+     * `BasicFileAttributes.creationTime()`, in seconds), so the Files app's conflict check (`RemoteFile.isSame`) sees
+     * Photos' uploads as the same files (SPEC §7.18.4). Where the file cannot be read directly, MediaStore's
+     * `DATE_MODIFIED` for both, which is what Android reports as the creation time too.
+     */
+    fun fileTimes(volume: String, id: Long, video: Boolean, dateModified: Long): FileTimes
 }
+
+/** `X-OC-MTime` and `X-OC-CTime` of an upload, epoch seconds. */
+data class FileTimes(val modified: Long, val created: Long)
 
 /**
  * Reads MediaStore: `VOLUME_NAME`, `RELATIVE_PATH` and on Android 11+ `GENERATION_*` with `MediaStore.getGeneration`;
@@ -129,7 +153,35 @@ class MediaStoreDeviceMedia @Inject constructor(@param:ApplicationContext privat
     }.onFailure { PhotosLog.w(TAG, "EXIF not readable", it) }.getOrNull()
 
     override fun open(volume: String, id: Long, video: Boolean): InputStream? =
-        resolver.openInputStream(ContentUris.withAppendedId(collection(volume, video), id))
+        resolver.openInputStream(original(ContentUris.withAppendedId(collection(volume, video), id)))
+
+    override fun uploadUri(volume: String, id: Long, video: Boolean): String =
+        original(ContentUris.withAppendedId(collection(volume, video), id)).toString()
+
+    override fun fileTimes(volume: String, id: Long, video: Boolean, dateModified: Long): FileTimes {
+        val fallback = FileTimes(dateModified, dateModified)
+        var path: String? = null
+        val ok = query(collection(volume, video), listOf(DATA), "$ID = ?", listOf(id.toString())) {
+            path = it.getString(0)
+        }
+        val file = path?.takeIf { ok }?.let(::File)?.takeIf { it.canRead() } ?: return fallback
+        return runCatching {
+            val modified = file.lastModified() / MILLIS
+            val created = Files.readAttributes(file.toPath(), BasicFileAttributes::class.java).creationTime()
+                .to(TimeUnit.SECONDS)
+            if (modified > 0) FileTimes(modified, created.takeIf { it > 0 } ?: modified) else fallback
+        }.onFailure { PhotosLog.w(TAG, "File times not readable", it) }.getOrDefault(fallback)
+    }
+
+    /** The original bytes with their location (Android 10+), when the app may see locations. */
+    private fun original(uri: Uri): Uri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_MEDIA_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+    ) {
+        MediaStore.setRequireOriginal(uri)
+    } else {
+        uri
+    }
 
     private val modern get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     private val withGenerations get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
@@ -206,6 +258,7 @@ class MediaStoreDeviceMedia @Inject constructor(@param:ApplicationContext privat
         const val TAG = "DeviceMedia"
         const val LEGACY_VERSION = "legacy"
         const val QUERY_CHUNK = 500
+        const val MILLIS = 1000L
         const val SIZE_INDEX = 3
         const val DATE_MODIFIED_INDEX = 4
         const val GENERATION_INDEX = 5

@@ -74,7 +74,8 @@ class Uploader(private val service: UploadService, private val newUploadId: () -
         while (true) {
             val path = pathOf(current)
             try {
-                val file = service.put(credentials, path, content, item.modifiedAt.takeIf { it > 0 }, onBytes)
+                val modifiedAt = item.modifiedAt.takeIf { it > 0 }
+                val file = service.put(credentials, path, content, modifiedAt, modifiedAt, onBytes)
                 return UploadOutcome.Done(path, file.fileId, file.etag)
             } catch (e: NetworkException) {
                 if (!e.nameTaken() || current.attempt >= MAX_NAME_ATTEMPTS) throw e
@@ -95,30 +96,23 @@ class Uploader(private val service: UploadService, private val newUploadId: () -
         var current = item
         // The chunks are sent for the original name; the name is chosen when they are assembled.
         val target = UploadNames.path(item.folder, item.name)
-        val resumed = current.chunkUploadId?.let { service.uploadedChunks(credentials, it) }
-        val uploadId: String
-        val chunkSize: Long
-        if (resumed == null) {
-            service.createFolder(credentials, item.folder)
-            uploadId = newUploadId()
-            chunkSize = ChunkPlan.chunkSize(item.size)
-            service.startChunked(credentials, uploadId, target)
-            current = current.copy(chunkUploadId = uploadId, chunkSize = chunkSize, uploadedBytes = 0)
-            save(current)
-        } else {
-            uploadId = requireNotNull(current.chunkUploadId)
-            chunkSize = current.chunkSize ?: ChunkPlan.chunkSize(item.size)
+        val previous = current.chunkUploadId?.let {
+            ChunkSession(it, current.chunkSize ?: ChunkPlan.chunkSize(item.size))
         }
-        val uploaded = resumed.orEmpty()
-        var done = ChunkPlan.uploadedBytes(item.size, chunkSize, uploaded)
-        onBytes(done)
-        for (chunk in ChunkPlan.remaining(item.size, chunkSize, uploaded)) {
-            val before = done
-            service.putChunk(credentials, uploadId, chunk.number, content, chunk.offset, chunk.length, target) {
-                onBytes(before + it)
-            }
-            done += chunk.length
-        }
+        val session = service.sendChunks(
+            credentials = credentials,
+            previous = previous,
+            folder = item.folder,
+            target = target,
+            content = content,
+            newUploadId = newUploadId,
+            onStart = {
+                current = current.copy(chunkUploadId = it.uploadId, chunkSize = it.chunkSize, uploadedBytes = 0)
+                save(current)
+            },
+            onBytes = onBytes,
+        )
+        val uploadId = session.uploadId
         return assemble(current, credentials, uploadId, save)
     }
 

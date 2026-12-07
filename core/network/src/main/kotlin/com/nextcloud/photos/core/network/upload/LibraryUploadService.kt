@@ -45,10 +45,11 @@ class LibraryUploadService @Inject constructor(private val clients: NextcloudCli
         remotePath: String,
         content: UploadContent,
         modifiedAt: Long?,
+        createdAt: Long?,
         onProgress: (Long) -> Unit,
     ): UploadedFile {
         val body = ContentRequestBody(content, 0, content.length, currentCoroutineContext()[Job], onProgress)
-        return io { PutFileRemoteOperation(remotePath, body, modifiedAt, modifiedAt).execute(client(credentials)) }
+        return io { PutFileRemoteOperation(remotePath, body, modifiedAt, createdAt).execute(client(credentials)) }
             .dataOrThrow().toUploadedFile()
     }
 
@@ -88,8 +89,9 @@ class LibraryUploadService @Inject constructor(private val clients: NextcloudCli
         remotePath: String,
         totalLength: Long,
         modifiedAt: Long?,
+        createdAt: Long?,
     ): UploadedFile = io {
-        AssembleChunkedUploadRemoteOperation(uploadId, remotePath, totalLength, modifiedAt, modifiedAt)
+        AssembleChunkedUploadRemoteOperation(uploadId, remotePath, totalLength, modifiedAt, createdAt)
             .execute(client(credentials))
     }.dataOrThrow().toUploadedFile()
 

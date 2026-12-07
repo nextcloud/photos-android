@@ -13,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nextcloud.photos.core.database.library.AlbumEntity
 import com.nextcloud.photos.core.database.library.BackupLedgerEntity
+import com.nextcloud.photos.core.database.library.BackupQueueSize
 import com.nextcloud.photos.core.database.library.BackupStateCount
 import com.nextcloud.photos.core.database.library.LibraryDatabase
 import com.nextcloud.photos.core.database.library.MediaCaptureEntity
@@ -236,6 +237,42 @@ class LibraryMigrationTest {
             val row = database.albumDao().observeAlbums().first().single()
             assertEquals("""[{"id":"bob","label":"Bob","type":0}]""", row.collaborators)
             assertNull(row.owner)
+        } finally {
+            database.close()
+        }
+    }
+
+    /** 8 → 9 adds the chunked upload of a backup run to the ledger (SPEC §7.18.5): the rows stay, without one. */
+    @Test
+    fun version8To9KeepsTheLedgerAndAddsTheUploadInProgress() = runTest {
+        helper.createDatabase(NAME, 8).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO backup_ledger (media_store_id, volume, relative_path, display_name, mime_type, video, size,
+                    date_taken, date_modified, date_added, generation_added, generation, folder, exif_date_time,
+                    content_hash, state, skip_reason, remote_path, remote_file_id, remote_etag, matched_by, attempts,
+                    last_error, present, first_seen, updated_at)
+                VALUES (5, 'external_primary', 'DCIM/Camera/', 'a.jpg', 'image/jpeg', 0, 10, NULL, 100, 100, 1, 1,
+                    'DCIM/Camera/', NULL, NULL, 'QUEUED', NULL, '/InstantUpload/Camera/a.jpg', NULL, NULL, NULL, 0,
+                    NULL, 1, 0, 0)
+                """.trimIndent(),
+            )
+        }
+        helper.runMigrationsAndValidate(NAME, 9, true).close()
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val database = Room.databaseBuilder(context, LibraryDatabase::class.java, NAME).build()
+        try {
+            val ledger = database.backupLedgerDao()
+            val row = ledger.byMediaStoreId(5)!!
+            assertNull(row.chunkUploadId)
+            assertEquals(0L, row.uploadedBytes)
+            assertEquals(BackupQueueSize(1, 10), ledger.queueSize())
+            assertEquals(row.id, ledger.nextToUpload(Long.MIN_VALUE, 0)?.id)
+            ledger.upsert(listOf(row.copy(state = "FAILED", chunkUploadId = "u1", chunkSize = 5, uploadedBytes = 5)))
+            assertNull(ledger.nextToUpload(Long.MIN_VALUE, 0))
+            assertEquals(1, ledger.retryFailed(now = 1))
+            assertEquals("QUEUED" to "u1", ledger.byMediaStoreId(5)!!.let { it.state to it.chunkUploadId })
         } finally {
             database.close()
         }

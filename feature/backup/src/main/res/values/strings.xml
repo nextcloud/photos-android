@@ -11,6 +11,11 @@
     <string name="backup_offer_message">Nextcloud Photos can upload the photos and videos of this phone to your Nextcloud, into the same folders the Nextcloud Files app uses, so nothing is uploaded twice.</string>
     <string name="backup_offer_start">Start backup</string>
     <string name="backup_not_now">Not now</string>
+    <string name="backup_developer_engine">Run backup (testing)</string>
+    <string name="backup_developer_engine_summary">Only in test builds: uploads the photos of the chosen folders for real.</string>
+    <string name="backup_run_now">Back up now</string>
+    <string name="backup_run_pause">Pause</string>
+    <string name="backup_run_resume">Resume</string>
     <string name="backup_later_version">Backup will start in a later version of the app. Nothing is uploaded yet; your choices are saved.</string>
 
     <string name="backup_permission_title">Allow access to photos and videos</string>

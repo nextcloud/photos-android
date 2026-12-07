@@ -25,6 +25,9 @@ data class BackupLedgerKeyRow(
 
 data class BackupStateCount(val state: String, val count: Int)
 
+/** How many files wait for their upload and how many bytes they have. */
+data class BackupQueueSize(val count: Int, val bytes: Long)
+
 /** The backup ledger (SPEC §7.18.3). */
 @Suppress("TooManyFunctions")
 @Dao
@@ -81,6 +84,32 @@ interface BackupLedgerDao {
     /** Rows of files on volumes no backed-up folder is on any more. */
     @Query("SELECT * FROM backup_ledger WHERE present = 1 AND volume NOT IN (:volumes)")
     suspend fun outside(volumes: List<String>): List<BackupLedgerEntity>
+
+    /**
+     * The files to upload (SPEC §7.18.5): queued, or left `UPLOADING` by a run that was stopped (the process died);
+     * oldest modification first, as duplicate protection decided them, after the row ([afterModified], [afterId]).
+     */
+    @Query(
+        """SELECT * FROM backup_ledger WHERE present = 1 AND media_store_id IS NOT NULL
+        AND state IN ('QUEUED', 'UPLOADING')
+        AND (date_modified > :afterModified OR (date_modified = :afterModified AND id > :afterId))
+        ORDER BY date_modified, id LIMIT 1""",
+    )
+    suspend fun nextToUpload(afterModified: Long, afterId: Long): BackupLedgerEntity?
+
+    /** What waits for its upload now. */
+    @Query(
+        """SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) AS bytes FROM backup_ledger WHERE present = 1
+        AND media_store_id IS NOT NULL AND state IN ('QUEUED', 'UPLOADING')""",
+    )
+    suspend fun queueSize(): BackupQueueSize
+
+    /** "Back up now" tries the failed files again (SPEC §7.18.6): they wait for their upload, with new attempts. */
+    @Query(
+        """UPDATE backup_ledger SET state = 'QUEUED', attempts = 0, updated_at = :now WHERE state = 'FAILED'
+        AND present = 1 AND media_store_id IS NOT NULL""",
+    )
+    suspend fun retryFailed(now: Long): Int
 
     @Upsert
     suspend fun upsert(rows: List<BackupLedgerEntity>)

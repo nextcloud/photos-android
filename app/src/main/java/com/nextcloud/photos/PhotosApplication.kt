@@ -13,7 +13,7 @@ import androidx.work.WorkManager
 import coil3.ImageLoader
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
-import com.nextcloud.photos.core.backup.BackupScanWorker
+import com.nextcloud.photos.core.backup.BackupCoordinator
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.library.LibrarySyncWorker
 import com.nextcloud.photos.core.data.settings.SettingsRepository
@@ -52,6 +52,9 @@ class PhotosApplication :
     @Inject
     lateinit var previewCache: dagger.Lazy<ResizableDiskCache>
 
+    @Inject
+    lateinit var backup: BackupCoordinator
+
     /** Coil's app-wide loader is the one with the Nextcloud components (android-common). */
     override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader.get()
 
@@ -66,8 +69,10 @@ class PhotosApplication :
         PhotosLog.init(File(filesDir, "logs"))
         PhotosLog.i("App", "Started ${BuildConfig.VERSION_NAME} (${BuildConfig.FLAVOR})")
         LibrarySyncWorker.schedule(WorkManager.getInstance(this))
-        // Backup ledger passes (SPEC §7.18.3); nothing is scheduled while BackupEngine.AVAILABLE is false.
-        BackupScanWorker.schedule(WorkManager.getInstance(this))
+        // Backup passes and runs (SPEC §7.18.3, §7.18.5); nothing is scheduled while the engine is off
+        // (BackupEngine.AVAILABLE, or the developer switch of debuggable builds).
+        @OptIn(DelicateCoroutinesApi::class)
+        backup.start(GlobalScope)
         // New app passwords and removed accounts need new HTTP clients for images.
         @OptIn(DelicateCoroutinesApi::class)
         GlobalScope.launch { accounts.accounts.collect { callFactories.forget() } }

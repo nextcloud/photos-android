@@ -12,8 +12,8 @@ import kotlinx.serialization.Serializable
  * What the user chose for backup of one account (SPEC §7.18.1, §7.18.2). Stored per account on the device as JSON;
  * unknown fields are ignored when reading.
  *
- * Nothing reads these settings to upload yet: the ledger (SPEC §7.18.3) and duplicate protection (§7.18.4) read them
- * to know which files to keep and where they go; the runs come with a later M3 pull request.
+ * The ledger (SPEC §7.18.3) and duplicate protection (§7.18.4) read them to know which files to keep and where they
+ * go, the runs (§7.18.5) when and how to upload them.
  *
  * @param wanted the user chose "Start backup" in the setup or turned backup on in Settings
  * @param setUp the setup step was gone through (or skipped with "Not now") for this account
@@ -37,6 +37,8 @@ data class BackupSettings(
      * the same or another folder, so this only decides whether such copies are kept out (SPEC §7.18.2).
      */
     val includeEdited: Boolean = true,
+    /** The user paused backup (notification, Quick Settings tile); it waits until resumed (SPEC §7.18.5). */
+    val paused: Boolean = false,
 ) {
     /** The settings of [folder]; a folder never seen gets the defaults (Camera on, others off). */
     fun folder(folder: DeviceFolder): BackupFolder =
