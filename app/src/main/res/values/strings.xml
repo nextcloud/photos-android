@@ -33,6 +33,14 @@
     <string name="collection_favorites">Favourites</string>
     <string name="collection_photos">Photos</string>
     <string name="collection_videos">Videos</string>
+    <!-- Collections: the section with what others share with the user (folders and albums) -->
+    <string name="collections_shared">Shared</string>
+    <!-- Collections: the folders other users and group folders share with the user (FS-2) -->
+    <string name="collections_shared_with_you">Shared with you</string>
+    <!-- Collections: the section with tools such as the Folders view -->
+    <string name="collections_utilities">Utilities</string>
+    <!-- Collections: the user's folders with photos and videos (FS-1) -->
+    <string name="collections_folders">Folders</string>
     <string name="collections_choose">Choose a collection</string>
     <string name="settings_choose">Choose a setting</string>
     <!-- The backup in the account menu (SPEC §7.18.7) -->

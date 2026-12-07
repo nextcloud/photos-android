@@ -49,21 +49,30 @@ fun LazyGridScope.sharedAlbumsSection(
     actions: AlbumCardActions,
     selectedId: Long? = null,
     dropTarget: AlbumDropTarget = AlbumDropTarget.None,
+    header: Boolean = true,
 ) {
     if (!state.available || state.shared.isEmpty()) return
-    item(key = "shared-albums-header", span = { GridItemSpan(maxLineSpan) }) {
-        Text(
-            stringResource(R.string.albums_shared_title),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier
-                .fullWidthRow()
-                .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp)
-                .semantics { heading() },
-        )
+    if (header) {
+        item(key = "shared-albums-header", span = { GridItemSpan(maxLineSpan) }) {
+            SectionTitle(stringResource(R.string.albums_shared_title))
+        }
     }
     items(state.shared, key = { "shared-album-${it.id}" }) { album ->
         dropTarget.Wrap(album) { AlbumCard(album, covers, actions, selected = album.id == selectedId) }
     }
+}
+
+/** The title of a section of the Collections list, a heading for TalkBack. */
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        modifier = modifier
+            .fullWidthRow()
+            .padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp)
+            .semantics { heading() },
+    )
 }
 
 /**

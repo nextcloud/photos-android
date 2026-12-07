@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<resources>
+    <!-- The Folders view (FS-1): the user's folders that hold photos or videos -->
+    <string name="folders_title">Folders</string>
+    <!-- The view of the folders other users and group folders share with the user (FS-2) -->
+    <string name="folders_shared_title">Shared with you</string>
+    <string name="folders_empty_title">No photos in this folder</string>
+    <string name="folders_empty_message">Folders that contain photos or videos appear here.</string>
+    <string name="folders_shared_empty_title">Nothing shared with you</string>
+    <string name="folders_shared_empty_message">Folders with photos that others share with you appear here.</string>
+    <!-- On a folder card: who shared the folder with the user -->
+    <string name="folders_shared_by">Shared by %1$s</string>
+    <!-- On a folder card: a group folder (Nextcloud Team folders) -->
+    <string name="folders_group_folder">Group folder</string>
+    <!-- TalkBack: a folder card, for example "Lisbon, folder" -->
+    <string name="folders_folder_description">%1$s, folder</string>
+    <!-- TalkBack: the row of subfolders above a folder's photos -->
+    <string name="folders_subfolders">Subfolders</string>
+    <!-- TalkBack: the path of the open folder, whose parts open their folder -->
+    <string name="folders_breadcrumb">Path</string>
+    <!-- Top bar action of a folder: pick photos and videos and upload them into this folder -->
+    <string name="folders_upload">Upload to this folder</string>
+    <!-- Top bar action of a folder: the Nextcloud share screen for the folder (SH-7) -->
+    <string name="folders_share">Share via Nextcloud</string>
+    <!-- Folder menu (FS-3): add the folder to the timeline folders so its photos show in the Library -->
+    <string name="folders_show_in_library">Show in Library</string>
+    <string name="folders_shown_in_library">The folder\'s photos are added to the Library</string>
+    <string name="folders_show_in_library_failed">Could not add the folder to the Library</string>
+    <!-- Content description of the folder's menu button -->
+    <string name="folders_more">More options</string>
+</resources>

@@ -15,6 +15,7 @@ import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.albums.AlbumSortOrders
 import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
+import com.nextcloud.photos.core.data.folders.FolderRepository
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.library.LibrarySync
 import com.nextcloud.photos.core.data.library.SyncReason
@@ -33,6 +34,9 @@ import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
 import com.nextcloud.photos.core.model.DeviceMediaIds
+import com.nextcloud.photos.core.model.Folder
+import com.nextcloud.photos.core.model.FolderPaths
+import com.nextcloud.photos.core.model.FolderView
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkFailure
@@ -82,6 +86,10 @@ data class LibraryUiState(
     val picking: Boolean = false,
     /** While [picking]: photos of the library left out because they are shared with the user. */
     val sharedLeftOut: Int = 0,
+    /** The folder shown, when this is a folder of the Folders or "Shared with you" view (FS-1, FS-2). */
+    val folderSource: FolderSource? = null,
+    /** That folder as last read; null until it was. */
+    val folder: Folder? = null,
 ) {
     val photoCount: Int get() = items.count { it is GridItem.Photo }
 
@@ -131,6 +139,9 @@ data class LibraryUiState(
     }
 }
 
+/** A folder of the Folders or "Shared with you" view whose photos the grid shows (FS-1, FS-2). */
+data class FolderSource(val view: FolderView, val path: String)
+
 /** What the Library shows instead of, or as, its photos (SPEC §6.3). */
 sealed interface LibraryContent {
     /** The index has not answered yet (a few milliseconds); nothing, to avoid a flash of the empty state. */
@@ -169,6 +180,7 @@ class LibraryViewModel @Inject constructor(
     accounts: AccountRepository,
     private val library: LibraryRepository,
     private val albums: AlbumRepository,
+    private val folders: FolderRepository,
     private val sync: LibrarySync,
     private val outbox: Outbox,
     private val probes: MediaProbes,
@@ -188,10 +200,20 @@ class LibraryViewModel @Inject constructor(
     private val filter = MutableStateFlow(savedState[KEY_FILTER] ?: TimelineFilter.ALL)
     private val albumId = MutableStateFlow<Long?>(savedState[KEY_ALBUM])
     private val pickerAlbum = MutableStateFlow<Long?>(savedState[KEY_PICKER])
+    private val folderSource = MutableStateFlow(
+        savedState.get<String>(KEY_FOLDER_PATH)?.let { path ->
+            FolderSource(FolderView.valueOf(savedState[KEY_FOLDER_VIEW] ?: FolderView.FOLDERS.name), path)
+        },
+    )
     private val columns = MutableStateFlow(savedState[KEY_COLUMNS] ?: LibraryUiState.DEFAULT_COLUMNS)
     private val account = accounts.currentAccount
-    private val albumContent = AlbumContentLoader(viewModelScope, albums, account)
+    private val albumContent = ContentLoader<Long>(viewModelScope, account) { account, id ->
+        albums.refreshContent(account, id)
+    }
     private val albumStatus = albumContent.status
+    private val folderContent = ContentLoader<FolderSource>(viewModelScope, account) { account, source ->
+        folders.refresh(account, source.view, source.path)
+    }
 
     private val stackSimilar = settings.settings.map { it.stackSimilar }.distinctUntilChanged()
 
@@ -218,6 +240,7 @@ class LibraryViewModel @Inject constructor(
         Query(account, filter, groupingFor(columns), stack, album)
     }.combine(photoOrder) { query, order -> query.copy(photoOrder = order) }
         .combine(pickerAlbum) { query, picker -> query.copy(pickFor = picker) }
+        .combine(folderSource) { query, folder -> query.copy(folder = folder?.path) }
         // Most column changes keep the grouping (days or months): the timeline stays as it is.
         .distinctUntilChanged()
         .flatMapLatest { query ->
@@ -229,6 +252,8 @@ class LibraryViewModel @Inject constructor(
                     query.pickFor != null -> library.albumCandidates(account.id, query.pickFor)
 
                     query.album != null -> library.albumTimeline(account.id, query.album, query.photoOrder)
+
+                    query.folder != null -> library.folderTimeline(account.id, query.folder)
 
                     // The device's photos that are not backed up yet stand among the server's (SPEC §7.18.7).
                     else -> combine(
@@ -250,10 +275,20 @@ class LibraryViewModel @Inject constructor(
         }
         .flowOn(Dispatchers.Default)
 
-    private val syncStatus = combine(account, albumId) { account, album -> account to album }
-        .flatMapLatest { (account, album) ->
+    private val syncStatus = combine(account, albumId, folderSource) { account, album, folder ->
+        Triple(account, album, folder)
+    }
+        .flatMapLatest { (account, album, folder) ->
             when {
                 account == null -> flowOf(SyncStatus())
+
+                folder != null -> combine(
+                    folderContent.status,
+                    folders.folder(account.id, folder.view, folder.path).map { it?.contentFetched == true },
+                ) { status, fetched ->
+                    // A folder read before counts as loaded, also offline.
+                    status.copy(lastSuccess = status.lastSuccess ?: if (fetched) 0L else null)
+                }
 
                 album == null -> sync.status(account.id)
 
@@ -269,6 +304,17 @@ class LibraryViewModel @Inject constructor(
     }
         .flatMapLatest { (account, album) ->
             if (account == null || album == null) flowOf(null) else albums.album(account.id, album)
+        }
+
+    private val folder = combine(account, folderSource) { account, source -> account to source }
+        .flatMapLatest { (account, source) ->
+            if (account == null ||
+                source == null
+            ) {
+                flowOf(null)
+            } else {
+                folders.folder(account.id, source.view, source.path)
+            }
         }
 
     /** Whether this picks for an album, and how many shared photos it leaves out (AL-4). */
@@ -307,6 +353,10 @@ class LibraryViewModel @Inject constructor(
         state.copy(album = album)
     }.combine(picking) { state, (picking, shared) ->
         state.copy(picking = picking, sharedLeftOut = shared)
+    }.combine(folderSource) { state, source ->
+        state.copy(folderSource = source)
+    }.combine(folder) { state, folder ->
+        state.copy(folder = folder)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState())
 
     /** Tiles on screen whose header is read: video duration badge, motion photos (SPEC §6.4). */
@@ -335,6 +385,16 @@ class LibraryViewModel @Inject constructor(
         savedState[KEY_ALBUM] = id
         albumId.value = id
         albumContent.refresh(id)
+    }
+
+    /** Shows the photos of a folder (FS-1, FS-2) instead of the timeline and reads it from the server. */
+    fun setFolder(view: FolderView, path: String) {
+        val source = FolderSource(view, FolderPaths.normalize(path))
+        if (folderSource.value == source) return
+        savedState[KEY_FOLDER_VIEW] = view.name
+        savedState[KEY_FOLDER_PATH] = source.path
+        folderSource.value = source
+        folderContent.refresh(source)
     }
 
     /** Shows the library's photos that can be added to the album [id] (AL-4), for picking. */
@@ -447,6 +507,7 @@ class LibraryViewModel @Inject constructor(
 
     fun refresh() {
         albumId.value?.let { return albumContent.refresh(it) }
+        folderSource.value?.let { return folderContent.refresh(it) }
         val current = state.value.account ?: return
         viewModelScope.launch { sync.sync(current, SyncReason.PULL_TO_REFRESH) }
     }
@@ -461,6 +522,7 @@ class LibraryViewModel @Inject constructor(
         val album: Long?,
         val photoOrder: AlbumPhotosSortOrder = AlbumPhotosSortOrder.DEFAULT,
         val pickFor: Long? = null,
+        val folder: String? = null,
     )
 
     private companion object {
@@ -468,6 +530,8 @@ class LibraryViewModel @Inject constructor(
         const val KEY_COLUMNS = "columns"
         const val KEY_ALBUM = "album"
         const val KEY_PICKER = "picker"
+        const val KEY_FOLDER_VIEW = "folderView"
+        const val KEY_FOLDER_PATH = "folderPath"
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }

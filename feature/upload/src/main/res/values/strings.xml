@@ -50,6 +50,7 @@
     <!-- Drag and drop into the app (SPEC §6.6, §7.24) -->
     <string name="drop_upload">Drop to upload to Nextcloud</string>
     <string name="drop_album">Drop to add to this album</string>
+    <string name="drop_folder">Drop to upload to this folder</string>
     <string name="upload_nothing_readable">These files cannot be read</string>
     <string name="uploads_title">Uploads</string>
     <string name="uploads_back">Back</string>

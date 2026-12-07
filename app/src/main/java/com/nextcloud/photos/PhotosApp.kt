@@ -53,6 +53,7 @@ import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.domain.backup.BackupSummary
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.DeviceMediaIds
+import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.ui.LocalCovered
 import com.nextcloud.photos.core.ui.LocalTileLocators
 import com.nextcloud.photos.core.ui.TileLocators
@@ -80,6 +81,7 @@ import com.nextcloud.photos.home.MainTab
 import com.nextcloud.photos.home.MainTabs
 import com.nextcloud.photos.images.deviceThumbnail
 import com.nextcloud.photos.images.rememberAlbumCovers
+import com.nextcloud.photos.images.rememberFolderImages
 import com.nextcloud.photos.images.rememberLazyGridTiles
 import com.nextcloud.photos.images.rememberTileImageLoader
 import com.nextcloud.photos.images.rememberViewerImage
@@ -176,6 +178,14 @@ fun PhotosApp(
     }
 }
 
+/** "Share via Nextcloud" for a folder (FS-1, FS-2), which is not in the index: its name comes along (SH-7). */
+private fun shareFolder(features: ServerFeatures?, open: (Route) -> Unit): ((Long, String) -> Unit)? =
+    if (features?.sharingApi == true) {
+        { fileId, name -> open(ShareViaNextcloudRoute(fileId, name)) }
+    } else {
+        null
+    }
+
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 private fun SignedInApp(
@@ -192,6 +202,7 @@ private fun SignedInApp(
     val tileImages = rememberTileImageLoader(state.current, imageLoader)
     val viewerImage = rememberViewerImage(state.current, imageLoader)
     val albumCovers = rememberAlbumCovers(state.current, imageLoader)
+    val folderImages = rememberFolderImages(state.current, imageLoader)
     // "Add to album" for a selection or the viewer's photo (AL-4); the sheet shows over everything.
     var addToAlbum by remember { mutableStateOf<List<Long>?>(null) }
     val onAddToAlbum: ((List<Long>) -> Unit)? = if (state.features?.photosDav == true) ({ addToAlbum = it }) else null
@@ -201,6 +212,8 @@ private fun SignedInApp(
     } else {
         null
     }
+    // The same for a folder (FS-1, FS-2), which is not in the index: its name comes along.
+    val onShareFolder = shareFolder(state.features) { backStack.add(it) }
     val messages = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     // Photos and videos dropped from other apps and windows are uploaded (SPEC §6.6, §7.24); onto an album, they go
@@ -223,7 +236,9 @@ private fun SignedInApp(
     }
     // The backup screen from a backup notification or the Quick Settings tiles' long press (SPEC §7.18.6).
     LaunchedEffect(backup.open) { backStack.openBackupScreen(backup) }
-    val openPhoto: (Long, Long?) -> Unit = { fileId, album -> backStack.add(photoRoute(fileId, album)) }
+    val openPhoto: (Long, Long?, String?) -> Unit = { fileId, album, folder ->
+        backStack.add(photoRoute(fileId, album, folder))
+    }
     // The viewer is drawn over the screen it was opened from (SPEC §6.2); settings are list-detail (§6.1).
     val overlayShown = remember {
         derivedStateOf { isOverlay(backStack.lastOrNull()) }
@@ -276,7 +291,7 @@ private fun SignedInApp(
                                         when (tab) {
                                             MainTab.LIBRARY -> LibraryRoute(
                                                 images = tileImages,
-                                                onOpenPhoto = { openPhoto(it, null) },
+                                                onOpenPhoto = { openPhoto(it, null, null) },
                                                 actions = actions,
                                                 onLogIn = { backStack.add(LoginRoute()) },
                                                 onAddToAlbum = onAddToAlbum,
@@ -292,19 +307,26 @@ private fun SignedInApp(
                                                         selected = selected,
                                                         covers = albumCovers,
                                                         adding = albumAdding.takeIf { onAddToAlbum != null },
+                                                        // Folders and "Shared with you" need the Photos app (FS-1).
+                                                        folders = state.features?.photosDav == true,
                                                     )
                                                 },
-                                                detail = { open, onBack ->
+                                                detail = { open, onBack, onOpen ->
                                                     CollectionDetail(
                                                         open = open,
                                                         images = tileImages,
-                                                        onOpenPhoto = { id, album -> openPhoto(id, album) },
+                                                        onOpenPhoto = { id, album, folder ->
+                                                            openPhoto(id, album, folder)
+                                                        },
                                                         onBack = onBack,
                                                         onLogIn = { backStack.add(LoginRoute()) },
                                                         onAddToAlbum = onAddToAlbum,
                                                         adding = albumAdding.takeIf { onAddToAlbum != null },
                                                         covers = albumCovers,
                                                         onShareViaNextcloud = onShareViaNextcloud,
+                                                        onOpen = onOpen,
+                                                        folderImages = folderImages,
+                                                        onShareFolder = onShareFolder,
                                                     )
                                                 },
                                             )
@@ -340,6 +362,7 @@ private fun SignedInApp(
                                     image = viewerImage,
                                     onClose = { backStack.removeLastOrNull() },
                                     albumId = route.albumId,
+                                    folder = route.folder,
                                     onAddToAlbum = onAddToAlbum,
                                     onShareViaNextcloud = onShareViaNextcloud,
                                 )
@@ -350,7 +373,11 @@ private fun SignedInApp(
                         DevicePhotoRoute(mediaStoreId = route.mediaStoreId, onClose = { backStack.removeLastOrNull() })
                     }
                     entry<ShareViaNextcloudRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
-                        NextcloudShareRoute(fileId = route.fileId, onClose = { backStack.removeLastOrNull() })
+                        NextcloudShareRoute(
+                            fileId = route.fileId,
+                            name = route.name,
+                            onClose = { backStack.removeLastOrNull() },
+                        )
                     }
                     entry<SettingsRoute>(
                         metadata = ListDetailSceneStrategy.listPane(detailPlaceholder = { SettingsPlaceholder() }),
@@ -450,8 +477,8 @@ data class BackupEntry(
 )
 
 /** A device photo (SPEC §7.18.7) opens from MediaStore; the server's photos in the viewer. */
-private fun photoRoute(fileId: Long, album: Long?): Route =
-    DeviceMediaIds.mediaStoreId(fileId)?.let(::DevicePhotoRoute) ?: ViewerRoute(fileId, album)
+private fun photoRoute(fileId: Long, album: Long?, folder: String? = null): Route =
+    DeviceMediaIds.mediaStoreId(fileId)?.let(::DevicePhotoRoute) ?: ViewerRoute(fileId, album, folder)
 
 /** Screens drawn over the one they were opened from (SPEC §6.2). */
 private fun isOverlay(key: NavKey?): Boolean =

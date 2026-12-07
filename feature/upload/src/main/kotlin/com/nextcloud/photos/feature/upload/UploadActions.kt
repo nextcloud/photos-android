@@ -118,6 +118,26 @@ fun rememberAddFromDevice(viewModel: UploadViewModel): (albumId: Long) -> Unit {
     }
 }
 
+/**
+ * "Upload to this folder" in the Folders views (FS-1, SPEC §7.17): the system photo picker, then the upload sheet with
+ * the folder chosen. Returns what starts it for a folder path. The sheet shows in [UploadSheetHost] of the same
+ * [viewModel].
+ */
+@Composable
+fun rememberUploadToFolder(viewModel: UploadViewModel): (folder: String) -> Unit {
+    val resolver = LocalContext.current.contentResolver
+    var folder by rememberSaveable { mutableStateOf<String?>(null) }
+    val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        val target = folder
+        folder = null
+        viewModel.open(uris.map(Uri::toString), uris.map { resolver.getType(it) }, copy = false, folder = target)
+    }
+    return { path ->
+        folder = path
+        pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+    }
+}
+
 /** The sheet's callbacks on [viewModel]; [beforeUpload] runs when the user taps Upload. */
 fun sheetActions(viewModel: UploadViewModel, beforeUpload: () -> Unit = {}) = UploadSheetActions(
     onAccount = viewModel::chooseAccount,

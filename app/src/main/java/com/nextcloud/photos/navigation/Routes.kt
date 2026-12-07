@@ -69,11 +69,14 @@ data class BackupFolderRoute(val folderKey: String) : Route
 data object UploadsRoute : Route
 
 @Serializable
-data class ViewerRoute(val fileId: Long, val albumId: Long? = null) : Route
+data class ViewerRoute(val fileId: Long, val albumId: Long? = null, val folder: String? = null) : Route
 
-/** "Share via Nextcloud" (SH-7): the android-common share screen for one file, over the screen it was opened from. */
+/**
+ * "Share via Nextcloud" (SH-7): the android-common share screen for one file or folder (FS-1, its [name]), over the
+ * screen it was opened from.
+ */
 @Serializable
-data class ShareViaNextcloudRoute(val fileId: Long) : Route
+data class ShareViaNextcloudRoute(val fileId: Long, val name: String? = null) : Route
 
 /** "Add photos" inside an album (AL-4): the library's own photos that are not in [albumId] yet, to pick. */
 @Serializable

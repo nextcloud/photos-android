@@ -20,6 +20,7 @@ import com.nextcloud.photos.core.model.BackupLedgerItem
 import com.nextcloud.photos.core.model.BackupState
 import com.nextcloud.photos.core.model.DeviceBackup
 import com.nextcloud.photos.core.model.DeviceMediaIds
+import com.nextcloud.photos.core.model.FolderView
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
@@ -71,6 +72,7 @@ class LibraryViewModelTest {
                     env.accounts,
                     env.repository,
                     env.albums,
+                    env.folders,
                     env.sync,
                     env.outbox,
                     env.probes,
@@ -239,6 +241,32 @@ class LibraryViewModelTest {
         viewModel().state.test {
             val state = awaitUntil { it.content == LibraryContent.Empty }
             assertNull(state.banner)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    /** A folder (FS-1, FS-2) shows its own photos, read from the server, and the folder; a failure shows too. */
+    @Test
+    fun aFolderShowsItsPhotosAndRecoversFromAFailure() = runTest {
+        env.server.put(remotePhoto(1))
+        env.folderService.failure = NetworkFailure.UNREACHABLE
+        val viewModel = viewModel()
+        viewModel.setFolder(FolderView.SHARED, "/Lisbon/")
+        viewModel.state.test {
+            val failed = awaitUntil { it.content == LibraryContent.Failed(NetworkFailure.UNREACHABLE) }
+            assertEquals(FolderSource(FolderView.SHARED, "/Lisbon"), failed.folderSource)
+
+            env.folderService.failure = null
+            env.folderService.put(
+                "/Lisbon",
+                shared = true,
+                photos = listOf(remotePhoto(7, path = "/Lisbon/a.jpg"), remotePhoto(8, path = "/Lisbon/b.jpg")),
+            )
+            viewModel.refresh()
+
+            val state = awaitUntil { it.content == LibraryContent.Photos && !it.sync.running && it.folder != null }
+            assertEquals(2, state.photoCount)
+            assertEquals("Lisbon", state.folder?.name)
             cancelAndIgnoreRemainingEvents()
         }
     }

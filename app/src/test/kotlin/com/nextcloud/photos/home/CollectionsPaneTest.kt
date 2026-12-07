@@ -39,7 +39,7 @@ class CollectionsPaneTest {
                             }
                         }
                     },
-                    detail = { open, _ -> Text("Detail ${(open as OpenCollection.Filter).filter}") },
+                    detail = { open, _, _ -> Text("Detail ${(open as OpenCollection.Filter).filter}") },
                     initial = initial,
                 )
             }

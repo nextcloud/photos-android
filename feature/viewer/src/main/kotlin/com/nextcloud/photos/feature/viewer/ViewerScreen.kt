@@ -106,11 +106,12 @@ fun ViewerRoute(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     albumId: Long? = null,
+    folder: String? = null,
     onAddToAlbum: ((fileIds: List<Long>) -> Unit)? = null,
     onShareViaNextcloud: ((fileId: Long) -> Unit)? = null,
     transition: ViewerTransition = rememberViewerTransition(),
     viewModel: ViewerViewModel = hiltViewModel<ViewerViewModel, ViewerViewModel.Factory> {
-        it.create(ViewerStart(fileId, albumId))
+        it.create(ViewerStart(fileId, albumId, folder))
     },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()

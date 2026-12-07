@@ -6,7 +6,6 @@
  */
 package com.nextcloud.photos.feature.library
 
-import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.library.SyncStatus
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.network.NetworkException
@@ -19,22 +18,22 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * Reads an album's content from the server for the album's grid (AL-2) and tells how that went, as the library's
- * [SyncStatus]: running, last success, failure.
+ * Reads an album's content (AL-2) or a folder's (FS-1, FS-2) from the server for its grid with [load], and tells how
+ * that went as the library's [SyncStatus]: running, last success, failure.
  */
-internal class AlbumContentLoader(
+internal class ContentLoader<K>(
     private val scope: CoroutineScope,
-    private val albums: AlbumRepository,
     private val account: Flow<Account?>,
+    private val load: suspend (Account, K) -> Unit,
 ) {
     val status = MutableStateFlow(SyncStatus())
 
-    fun refresh(albumId: Long) {
+    fun refresh(key: K) {
         scope.launch {
             val current = account.first() ?: return@launch
             status.value = status.value.copy(running = true)
             val failure = try {
-                albums.refreshContent(current, albumId)
+                load(current, key)
                 null
             } catch (e: CancellationException) {
                 throw e

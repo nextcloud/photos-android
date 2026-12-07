@@ -48,8 +48,8 @@ class Outbox @Inject constructor(
     fun pendingCount(account: AccountId): Flow<Int> = databases.get(account).outboxDao().observePendingCount()
 
     /**
-     * Favourite or not, for files of the index and files only known from albums (AL-2); not for others' photos in
-     * shared albums, which only their owner can favourite (SH-3).
+     * Favourite or not, for files of the index and files only known from folders (FS-1) or albums (AL-2); not for
+     * others' photos in shared albums, which only their owner can favourite (SH-3).
      */
     suspend fun setFavorite(account: AccountId, fileIds: List<Long>, favorite: Boolean) {
         val db = databases.get(account)
@@ -57,12 +57,17 @@ class Outbox @Inject constructor(
         db.withTransaction {
             val rows = db.mediaDao().getAll(fileIds).map { Triple(it.fileId, it.etag, it.path) }
             val known = rows.map { it.first }.toSet()
-            val albumOnly = db.albumItemDao().anyItems(fileIds.filterNot { it in known })
+            val folderOnly = db.folderDao().anyItems(fileIds.filterNot { it in known })
+                .map { Triple(it.fileId, it.etag, it.path) }
+            val elsewhere = known + folderOnly.map { it.first }
+            val albumOnly = db.albumItemDao().anyItems(fileIds.filterNot { it in elsewhere })
                 .filter { MediaPaths.isInOwnFiles(it.path) }
                 .map { Triple(it.fileId, it.etag, it.path) }
+            val all = rows + folderOnly + albumOnly
             db.mediaDao().setFavorite(known.toList(), favorite)
-            db.albumItemDao().setFavorite((rows + albumOnly).map { it.first }, favorite)
-            (rows + albumOnly).forEach { (fileId, etag, path) ->
+            db.albumItemDao().setFavorite(all.map { it.first }, favorite)
+            db.folderDao().setFavorite(all.map { it.first }, favorite)
+            all.forEach { (fileId, etag, path) ->
                 db.outboxDao().upsert(outboxEntity(OutboxOperation.Favorite(path, favorite), fileId, etag, now))
             }
         }
@@ -81,15 +86,19 @@ class Outbox @Inject constructor(
             val rows = db.mediaDao().getAll(fileIds).associateBy { it.fileId }
             val albumItems = db.albumItemDao().itemsOfFiles(fileIds).filter { MediaPaths.isInOwnFiles(it.path) }
                 .groupBy { it.fileId }
-            val deletable = fileIds.distinct().filter { it in rows || it in albumItems }
+            val folderItems = db.folderDao().itemsOfFiles(fileIds).groupBy { it.fileId }
+            val deletable = fileIds.distinct().filter { it in rows || it in albumItems || it in folderItems }
             db.mediaDao().delete(rows.keys.toList())
             db.albumItemDao().deleteItemsOfFiles(deletable)
+            db.folderDao().deleteItemsOfFiles(deletable)
             deletable.mapNotNull { fileId ->
                 val row = rows[fileId]
                 val places = albumItems[fileId].orEmpty()
-                val path = row?.path ?: places.firstOrNull()?.path ?: return@mapNotNull null
-                val etag = row?.etag ?: places.first().etag
-                val operation = OutboxOperation.Delete(path, etag, row, places)
+                val folders = folderItems[fileId].orEmpty()
+                val path = row?.path ?: folders.firstOrNull()?.path ?: places.firstOrNull()?.path
+                    ?: return@mapNotNull null
+                val etag = row?.etag ?: folders.firstOrNull()?.etag ?: places.first().etag
+                val operation = OutboxOperation.Delete(path, etag, row, places, folders)
                 db.outboxDao().upsert(outboxEntity(operation, fileId, etag, now, now + UNDO_WINDOW_MS))
             }
         }
@@ -179,6 +188,7 @@ class Outbox @Inject constructor(
             is OutboxOperation.Favorite -> fileId?.let {
                 db.mediaDao().setFavorite(listOf(it), !operation.favorite)
                 db.albumItemDao().setFavorite(listOf(it), !operation.favorite)
+                db.folderDao().setFavorite(listOf(it), !operation.favorite)
             }
 
             is OutboxOperation.Delete -> restore(db, operation)
@@ -193,6 +203,7 @@ class Outbox @Inject constructor(
             is OutboxOperation.Delete -> {
                 operation.row?.let { db.mediaDao().upsert(listOf(it)) }
                 db.albumItemDao().upsertItems(operation.albumItems.filter { db.albumDao().get(it.albumId) != null })
+                db.folderDao().upsertItems(operation.folderItems)
             }
 
             is OutboxOperation.RemoveFromAlbum -> albumOperations.revert(db, operation)

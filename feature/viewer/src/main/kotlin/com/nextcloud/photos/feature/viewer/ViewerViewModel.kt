@@ -56,8 +56,11 @@ data class ViewerUiState(
     val autoOriginals: Boolean = false,
 )
 
-/** The photo the viewer opens with, and the album it pages through (AL-2); null: the timeline. */
-data class ViewerStart(val fileId: Long, val albumId: Long? = null)
+/**
+ * The photo the viewer opens with, and the album (AL-2) or the folder (FS-1, FS-2, its path) it pages through; both
+ * null: the timeline.
+ */
+data class ViewerStart(val fileId: Long, val albumId: Long? = null, val folder: String? = null)
 
 /** A file kept offline (SPEC §7.19): its copy on the device, and whether the user made it available offline. */
 data class OfflineState(val copy: OfflineCopy? = null, val pinned: Boolean = false)
@@ -114,6 +117,9 @@ class ViewerViewModel @AssistedInject constructor(
 
                 // An album's photos, in the order its grid shows them (AL-2).
                 albumId != null -> albumPhotos.timeline(account.id, albumId)
+
+                // A folder's photos, newest first as its grid (FS-1, FS-2).
+                start.folder != null -> library.folderTimeline(account.id, start.folder)
 
                 else -> library.timeline(account.id, TimelineFilter.ALL, stack)
             }
