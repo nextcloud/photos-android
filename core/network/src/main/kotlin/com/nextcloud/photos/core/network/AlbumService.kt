@@ -124,6 +124,7 @@ interface AlbumService {
     suspend fun searchSharees(credentials: ClientCredentials, query: String): List<AlbumCollaborator>
 }
 
+@Suppress("TooManyFunctions") // one per album request of the Photos app
 @Singleton
 class LibraryAlbumService @Inject constructor(
     private val clients: NextcloudClientFactory,

@@ -25,12 +25,17 @@ import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumAddResult
+import com.nextcloud.photos.core.model.AlbumCollaborator
 import com.nextcloud.photos.core.model.AlbumCover
+import com.nextcloud.photos.core.model.AlbumSharing
 import com.nextcloud.photos.core.network.AlbumService
 import com.nextcloud.photos.core.network.RemoteAlbum
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -52,12 +57,29 @@ class AlbumRepository @Inject constructor(
 ) : UploadAlbums {
     private val refreshedAt = ConcurrentHashMap<AccountId, Long>()
 
+    /**
+     * Who each own album is shared with, by account and name on the server (SH-1, SH-2), as the last album listing or
+     * share sheet saw it. Kept in memory: the album header shows it, and the next listing brings it back.
+     */
+    private val sharings = MutableStateFlow<Map<AccountId, Map<String, List<AlbumCollaborator>>>>(emptyMap())
+
     fun albums(account: AccountId): Flow<List<Album>> =
         databases.get(account).albumDao().observeAlbums().distinctUntilChanged().map { rows ->
             rows.map { it.toAlbum() }
         }
 
     fun album(account: AccountId, id: Long): Flow<Album?> = albums(account).map { list -> list.find { it.id == id } }
+
+    /** Who the album is shared with as last seen (SH-1, SH-2); null until a listing or the share sheet read it. */
+    fun sharing(account: AccountId, id: Long): Flow<AlbumSharing?> =
+        combine(databases.get(account).albumDao().observe(id), sharings) { album, sharings ->
+            album?.remoteName?.let { name -> sharings[account]?.get(name) }?.let(::AlbumSharing)
+        }.distinctUntilChanged()
+
+    /** Remembers what the share sheet read or changed. */
+    fun rememberSharing(account: AccountId, remoteName: String, sharing: AlbumSharing) = sharings.update { all ->
+        all + (account to (all[account].orEmpty() + (remoteName to sharing.collaborators)))
+    }
 
     /** Whether the album's content was read from the server at least once (else an empty album may just be unread). */
     fun contentFetched(account: AccountId, id: Long): Flow<Boolean> =
@@ -73,6 +95,7 @@ class AlbumRepository @Inject constructor(
         if (force || last == null || clock.millis() - last >= REFRESH_INTERVAL_MS) {
             val remote = service.albums(credentials.credentials(account))
             merge(databases.get(account.id), remote)
+            sharings.update { it + (account.id to remote.associate { album -> album.name to album.collaborators }) }
             refreshedAt[account.id] = clock.millis()
         }
         // The covers chosen on other devices (AL-7, read at most every 5 min); also puts the chosen covers on albums

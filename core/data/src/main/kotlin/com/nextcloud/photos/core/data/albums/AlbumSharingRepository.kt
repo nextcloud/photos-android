@@ -26,6 +26,7 @@ class AlbumSharingRepository @Inject constructor(
     private val databases: LibraryDatabases,
     private val credentials: AccountCredentialsProvider,
     private val service: AlbumService,
+    private val albums: AlbumRepository,
 ) {
     /**
      * The album's name on the server, or null while the server does not have it as it shows here (a queued create,
@@ -38,6 +39,7 @@ class AlbumSharingRepository @Inject constructor(
     suspend fun load(account: Account, albumId: Long): AlbumSharing {
         val name = requireRemote(account.id, albumId)
         return AlbumSharing(service.album(credentials.credentials(account), name).collaborators)
+            .also { albums.rememberSharing(account.id, name, it) }
     }
 
     /**
@@ -56,6 +58,7 @@ class AlbumSharingRepository @Inject constructor(
         val current = service.album(client, name).collaborators
         service.setCollaborators(client, name, AlbumSharingRules.merge(base, desired, current))
         return AlbumSharing(service.album(client, name).collaborators)
+            .also { albums.rememberSharing(account.id, name, it) }
     }
 
     suspend fun search(account: Account, query: String): List<AlbumCollaborator> =

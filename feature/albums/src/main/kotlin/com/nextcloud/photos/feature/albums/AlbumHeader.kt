@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.model.Album
 
 /**
@@ -91,6 +92,20 @@ fun AlbumHeader(
         }
         if (album.description.isNotEmpty()) Description(album.description)
     }
+}
+
+/** [AlbumHeader] with who the album is shared with, as the last album listing or the share sheet saw it. */
+@Composable
+fun AlbumHeader(album: Album, covers: AlbumCovers, viewModel: AlbumsViewModel, modifier: Modifier = Modifier) {
+    val sharingFlow = remember(album.id) { viewModel.sharing(album.id) }
+    val sharing by sharingFlow.collectAsStateWithLifecycle(null)
+    AlbumHeader(
+        album = album,
+        covers = covers,
+        modifier = modifier,
+        sharedWith = sharing?.people?.map { it.label }.orEmpty(),
+        publicLink = sharing?.linkToken != null,
+    )
 }
 
 @Composable

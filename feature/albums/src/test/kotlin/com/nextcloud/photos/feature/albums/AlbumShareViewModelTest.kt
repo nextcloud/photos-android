@@ -12,6 +12,7 @@ import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
 import com.nextcloud.photos.core.data.accounts.AccountStorage
 import com.nextcloud.photos.core.data.accounts.NewAccount
 import com.nextcloud.photos.core.data.accounts.OwnCredentials
+import com.nextcloud.photos.core.data.albums.AlbumCoverStore
 import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.albums.AlbumSharingRepository
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
@@ -28,6 +29,7 @@ import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.core.testing.FakeAccountRepository
 import com.nextcloud.photos.core.testing.FakeAlbumService
+import com.nextcloud.photos.core.testing.FakeSharedFileService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -74,7 +76,20 @@ class AlbumShareViewModelTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         databases = LibraryDatabases(context, AccountStorage(context))
         val credentials = AccountCredentialsProvider(accounts)
-        albums = AlbumRepository(databases, credentials, server, { }, Clock.systemUTC())
+        albums = AlbumRepository(
+            databases,
+            credentials,
+            server,
+            { },
+            Clock.systemUTC(),
+            AlbumCoverStore(
+                AccountStorage(context),
+                databases,
+                credentials,
+                FakeSharedFileService(),
+                Clock.systemUTC(),
+            ),
+        )
         account =
             accounts.add(NewAccount.Own("https://cloud.example.com", "alice", "Alice", OwnCredentials("alice", "pw")))
         server.sharees = listOf(bob, family)
@@ -92,7 +107,7 @@ class AlbumShareViewModelTest {
                 override fun current() = managed.value
             },
             albums,
-            AlbumSharingRepository(databases, credentials, server),
+            AlbumSharingRepository(databases, credentials, server, albums),
         )
     }
 

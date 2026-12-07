@@ -18,6 +18,7 @@ import com.nextcloud.photos.core.model.AlbumCollaborator
 import com.nextcloud.photos.core.model.AlbumCollaborator.Type
 import com.nextcloud.photos.core.testing.FakeAccountRepository
 import com.nextcloud.photos.core.testing.FakeAlbumService
+import com.nextcloud.photos.core.testing.FakeSharedFileService
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -48,8 +49,21 @@ class AlbumSharingRepositoryTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         databases = LibraryDatabases(context, AccountStorage(context))
         val credentials = AccountCredentialsProvider(accounts)
-        albums = AlbumRepository(databases, credentials, server, { }, Clock.systemUTC())
-        sharing = AlbumSharingRepository(databases, credentials, server)
+        albums = AlbumRepository(
+            databases,
+            credentials,
+            server,
+            { },
+            Clock.systemUTC(),
+            AlbumCoverStore(
+                AccountStorage(context),
+                databases,
+                credentials,
+                FakeSharedFileService(),
+                Clock.systemUTC(),
+            ),
+        )
+        sharing = AlbumSharingRepository(databases, credentials, server, albums)
         account =
             accounts.add(NewAccount.Own("https://cloud.example.com", "alice", "Alice", OwnCredentials("alice", "pw")))
         server.sharees = listOf(bob, anna, family)
@@ -102,5 +116,18 @@ class AlbumSharingRepositoryTest {
     @Test
     fun searchesTheServer() = runTest {
         assertEquals(listOf(family), sharing.search(account, "fam"))
+    }
+
+    @Test
+    fun theHeaderSeesWhatTheListingAndTheSheetSaw() = runTest {
+        server.collaborators["Lisbon"] = listOf(bob)
+        albums.refresh(account)
+        assertEquals(listOf(bob), albums.sharing(account.id, albumId).first()?.people)
+
+        sharing.update(account, albumId, listOf(bob), listOf(bob, family, AlbumCollaborator.newLink()))
+
+        val seen = albums.sharing(account.id, albumId).first()
+        assertEquals(listOf(bob, family), seen?.people)
+        assertEquals(server.nextLinkToken, seen?.linkToken)
     }
 }

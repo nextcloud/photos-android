@@ -18,11 +18,13 @@ import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumAddResult
 import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
+import com.nextcloud.photos.core.model.AlbumSharing
 import com.nextcloud.photos.core.model.AlbumSortOrder
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -119,6 +121,11 @@ class AlbumsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { available.collect { if (it) refresh(force = false) } }
+    }
+
+    /** Who the album is shared with as last seen (SH-1, SH-2), for its header; null while unknown. */
+    fun sharing(albumId: Long): Flow<AlbumSharing?> = account.flatMapLatest { account ->
+        if (account == null) flowOf(null) else repository.sharing(account.id, albumId)
     }
 
     /** Reads the album list from the server; without [force] only when it was not read for a while. */
