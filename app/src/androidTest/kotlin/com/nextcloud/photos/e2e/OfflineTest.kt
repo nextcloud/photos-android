@@ -35,6 +35,8 @@ import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * Available offline end to end (SPEC §7.19): a photo made available offline from the viewer is downloaded by the
@@ -50,6 +52,9 @@ class OfflineTest {
     fun networkBackOn() {
         shell("svc wifi enable")
         shell("svc data enable")
+        // The next test class must not start while the emulator is still reconnecting: it would fail with "Network is
+        // unreachable" or "Failed to connect to 10.0.2.2" in its setup.
+        eventually(timeoutMillis = NETWORK_BACK_MS) { serverAnswers() }
     }
 
     private fun signedIn(): ActivityScenario<MainActivity> {
@@ -103,8 +108,21 @@ class OfflineTest {
         InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command).close()
     }
 
+    private fun serverAnswers(): Boolean = runCatching {
+        val connection = URL("${TestServer.url}/status.php").openConnection() as HttpURLConnection
+        connection.connectTimeout = PROBE_TIMEOUT_MS
+        connection.readTimeout = PROBE_TIMEOUT_MS
+        try {
+            connection.responseCode == HttpURLConnection.HTTP_OK
+        } finally {
+            connection.disconnect()
+        }
+    }.getOrDefault(false)
+
     private companion object {
         const val TIMEOUT = 60_000L
         const val DOWNLOAD_TIMEOUT = 120_000L
+        const val NETWORK_BACK_MS = 90_000L
+        const val PROBE_TIMEOUT_MS = 3_000
     }
 }
