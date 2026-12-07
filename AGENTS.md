@@ -61,6 +61,14 @@ photos.localAndroidCommon=../android-common
 `./gradlew :core:network:testDebugUnitTest -Pphotos.testServer=http://127.0.0.1:8089 -Pphotos.testServerTls=https://127.0.0.1:8443`
 runs `ServerIntegrationTest` and `CertificateTrustIntegrationTest` (skipped without the properties).
 
+**Nextcloud 36 tests (pending):** "Share via Nextcloud" (SH-7) needs the Sharing app's API, which Nextcloud 36 brings
+(capability `sharing.api_versions` with "v1"). Its tests (`SharingApiServerIntegrationTest` in feature/sharing,
+`ShareViaNextcloudTest` on the emulator) skip themselves on servers without it, so they do nothing against the default
+Nextcloud 33. Run them against a Nextcloud 36 server: `scripts/test-server.sh stop`, then
+`NEXTCLOUD_IMAGE=<a Nextcloud 36 image, for example nextcloud:36-apache> scripts/test-server.sh` (it enables the
+`sharing` app) and `./gradlew :feature:sharing:testDebugUnitTest -Pphotos.testServer=http://127.0.0.1:8089`
+(see issue #55).
+
 **Large library:** `scripts/dev-server.sh` starts a Nextcloud that keeps its data in a Docker volume (port 8090, admin /
 admin), and `scripts/seed-photos.sh [count] [seed] [spread|day]` adds generated photos to it (default 20 000 over ten
 years; `day` puts them all on one day). `scripts/dev-server.sh login` prints an `nc://login` link for the emulator.

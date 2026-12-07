@@ -295,6 +295,12 @@ private fun PhotoMenu(
                     onClick = { onTargets(share) },
                 )
             }
+            selection.onShareViaNextcloud?.takeIf { targets.size == 1 }?.let { share ->
+                DropdownMenuItem(text = { Text(stringResource(R.string.library_share_via_nextcloud)) }, onClick = {
+                    onDismiss()
+                    share(id)
+                })
+            }
             if (targets.size == 1 && selection.onShare != null) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.library_open_with)) }, onClick = {
                     onDismiss()

@@ -107,6 +107,7 @@ fun ViewerRoute(
     modifier: Modifier = Modifier,
     albumId: Long? = null,
     onAddToAlbum: ((fileIds: List<Long>) -> Unit)? = null,
+    onShareViaNextcloud: ((fileId: Long) -> Unit)? = null,
     transition: ViewerTransition = rememberViewerTransition(),
     viewModel: ViewerViewModel = hiltViewModel<ViewerViewModel, ViewerViewModel.Factory> {
         it.create(ViewerStart(fileId, albumId))
@@ -120,7 +121,7 @@ fun ViewerRoute(
         LaunchedEffect(Unit) { onClose() }
         return
     }
-    ViewerContent(state, startPage, image, onClose, viewModel, transition, modifier, onAddToAlbum)
+    ViewerContent(state, startPage, image, onClose, viewModel, transition, modifier, onAddToAlbum, onShareViaNextcloud)
 }
 
 @Composable
@@ -133,6 +134,7 @@ private fun ViewerContent(
     transition: ViewerTransition,
     modifier: Modifier = Modifier,
     onAddToAlbum: ((List<Long>) -> Unit)? = null,
+    onShareViaNextcloud: ((Long) -> Unit)? = null,
 ) {
     val ids = state.fileIds
     val pager = rememberPagerState(initialPage = startPage) { ids.size }
@@ -208,6 +210,9 @@ private fun ViewerContent(
                         onSave = { item -> media.save(listOf(item.fileId)) },
                         onExport = { item -> media.export(listOf(item.fileId)) },
                         onOpenWith = { item: MediaItem -> media.openWith(item.fileId) }.takeIf { media.canShare },
+                        onShareViaNextcloud = onShareViaNextcloud?.let { share ->
+                            { item: MediaItem -> share(item.fileId) }
+                        },
                         onOffline = { item, keep ->
                             if (keep) {
                                 media.makeOffline(
@@ -406,6 +411,8 @@ internal class ViewerFileActions(
     val onSave: (MediaItem) -> Unit,
     val onExport: (MediaItem) -> Unit,
     val onOpenWith: ((MediaItem) -> Unit)?,
+    /** "Share via Nextcloud" (SH-7); null where the server has no Sharing API. */
+    val onShareViaNextcloud: ((MediaItem) -> Unit)? = null,
     /** "Make available offline" (true) or "Remove from offline" (SPEC §7.19). */
     val onOffline: (MediaItem, Boolean) -> Unit,
 )
@@ -489,15 +496,7 @@ private fun ViewerTopBarActions(
                     Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.viewer_more))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    files.onOpenWith?.let { openWith ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.viewer_open_with)) },
-                            onClick = {
-                                menu = false
-                                openWith(item)
-                            },
-                        )
-                    }
+                    ShareMenuItems(item, files, onDone = { menu = false })
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.viewer_save)) },
                         onClick = {

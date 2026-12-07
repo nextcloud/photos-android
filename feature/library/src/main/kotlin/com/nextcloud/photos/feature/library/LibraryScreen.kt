@@ -123,6 +123,7 @@ fun LibraryRoute(
     albumHeader: @Composable (Album) -> Unit = {},
     onUseAsCover: ((albumId: Long, fileId: Long) -> Unit)? = null,
     onAddPhotos: (() -> Unit)? = null,
+    onShareViaNextcloud: ((fileId: Long) -> Unit)? = null,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -177,6 +178,12 @@ fun LibraryRoute(
                 viewModel.setSelection(emptySet())
             },
             onOpenWith = media::openWith,
+            onShareViaNextcloud = onShareViaNextcloud?.let { share ->
+                { fileId ->
+                    viewModel.setSelection(emptySet())
+                    share(fileId)
+                }
+            },
             onAddToAlbum = onAddToAlbum?.let { add ->
                 {
                     add(viewModel.selectedFileIds())
@@ -273,6 +280,11 @@ data class SelectionActions(
     val onExport: () -> Unit = {},
     /** "Open with" for one photo (SPEC §7.24). */
     val onOpenWith: (fileId: Long) -> Unit = {},
+    /**
+     * "Share via Nextcloud" for one photo (SH-7): people, groups and links on the server; null where the server has no
+     * Sharing API.
+     */
+    val onShareViaNextcloud: ((fileId: Long) -> Unit)? = null,
     /** Opens "Add to album" for the selection (AL-4); null where albums are not available. */
     val onAddToAlbum: (() -> Unit)? = null,
     /** In an album: takes the selection out of it (AL-5). */
@@ -535,6 +547,10 @@ private fun overflowEntries(
     // The cover of a shared album is its owner's to choose (SH-3).
     val useAsCover = actions.onUseAsCover?.takeIf { state.album?.sharedWithMe != true }
     val single = state.selection.singleOrNull()
+    val shareViaNextcloud = actions.onShareViaNextcloud
+    if (shareViaNextcloud != null && single != null) {
+        add(R.string.library_share_via_nextcloud to { shareViaNextcloud(single) })
+    }
     if (useAsCover != null && single != null) add(R.string.library_use_as_cover to { useAsCover(single) })
     if (selectedPhotos.any { !it.entry.offlinePinned }) add(R.string.library_make_offline to actions.onMakeOffline)
     if (selectedPhotos.any { it.entry.offlinePinned }) add(R.string.library_remove_offline to actions.onRemoveOffline)

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<resources>
+    <string name="nextcloud_share_title">Share via Nextcloud</string>
+    <string name="nextcloud_share_close">Close</string>
+    <string name="nextcloud_share_unavailable">Sharing via Nextcloud is not available</string>
+    <string name="nextcloud_share_unavailable_message">Your server needs Nextcloud 36 or newer to share photos with people and links from this app. You can still share photos with other apps.</string>
+    <string name="nextcloud_share_links_managed">Your organization turned off links and email in this app. You can share with people on your server.</string>
+    <string name="nextcloud_share_http">This server is reached without encryption (http): links can be read on the way.</string>
+</resources>

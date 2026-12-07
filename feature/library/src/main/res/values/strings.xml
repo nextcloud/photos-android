@@ -54,6 +54,7 @@
     <string name="library_unfavorite">Remove from favourites</string>
     <string name="library_delete">Delete</string>
     <string name="library_share">Share</string>
+    <string name="library_share_via_nextcloud">Share via Nextcloud</string>
     <string name="library_save">Save to device</string>
     <string name="library_export">Export to folder…</string>
     <string name="library_open_with">Open with…</string>

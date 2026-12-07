@@ -223,6 +223,24 @@ object TestServer {
         """<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:nc="http://nextcloud.org/ns">""" +
             "<d:prop><nc:collaborators/></d:prop></d:propfind>"
 
+    /**
+     * Skips the test unless the server has the Sharing app's API (Nextcloud 36+, `sharing.api_versions` with "v1"),
+     * which "Share via Nextcloud" needs (SH-7).
+     */
+    fun assumeSharingApi() {
+        val request = Request.Builder()
+            .url("$url/ocs/v2.php/cloud/capabilities?format=json")
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .header("OCS-APIRequest", "true")
+            .build()
+        val versions = client.newCall(request).execute().use { response ->
+            JSONObject(response.body.string()).getJSONObject("ocs").getJSONObject("data")
+                .getJSONObject("capabilities").optJSONObject("sharing")?.optJSONArray("api_versions")
+        }
+        val v1 = versions != null && (0 until versions.length()).any { versions.optString(it) == "v1" }
+        assumeTrue("The server has no Sharing API (Nextcloud 36+)", v1)
+    }
+
     /** "admin@10.0.2.2:8089", as the app labels the account. */
     fun label(server: String) = "$USER@" + server.substringAfter("://")
 }

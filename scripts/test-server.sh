@@ -9,7 +9,8 @@
 #
 # Also starts an HTTPS proxy with a self-signed certificate (Caddy) on port 8443, for the certificate trust tests.
 #
-# Environment: NEXTCLOUD_IMAGE (default nextcloud:33-apache), TLS_HOST (address the HTTPS proxy's certificate is for,
+# Environment: NEXTCLOUD_IMAGE (default nextcloud:33-apache; a Nextcloud 36 image runs the pending Sharing API tests of
+# SH-7), TLS_HOST (address the HTTPS proxy's certificate is for,
 # default 127.0.0.1; 10.0.2.2 for the Android emulator, which reaches the host there).
 # Users: admin / admin and bob / bob-Photos-2026 (group "family"), to share with.
 # Then run: ./gradlew :core:network:testDebugUnitTest -Pphotos.testServer=http://127.0.0.1:<port>
@@ -59,6 +60,8 @@ done
 
 occ() { docker exec -u www-data "$NAME" php occ "$@"; }
 occ app:enable photos >/dev/null
+# The Sharing app's API (Nextcloud 36+) for "Share via Nextcloud" (SH-7); older servers do not have the app.
+occ app:enable sharing >/dev/null 2>&1 || true
 # The first request of a user copies the sample files (among them the folder "Photos") into the account.
 curl -fsS -o /dev/null -u admin:admin -X PROPFIND -H "Depth: 0" "$URL/remote.php/dav/files/admin/"
 # EXIF and sizes of the sample photos, for the info pane tests (usually already read while copying).

@@ -70,8 +70,9 @@ class FeatureService @Inject constructor(
             val searchProviders = async { ocsData(client, "/ocs/v2.php/search/providers") }
             val taskTypes = async { ocsData(client, "/ocs/v2.php/taskprocessing/tasktypes") }
             val albumProperties = async { albumProperties(client, "$dav/photos/$user") }
-            listOf(photosDav, places, recognize, systemTags, timelineDays, searchProviders, taskTypes, albumProperties)
-                .awaitAll()
+            val capabilities = async { ocsData(client, "/ocs/v2.php/cloud/capabilities") }
+            listOf(photosDav, places, recognize, systemTags, timelineDays, searchProviders, taskTypes).awaitAll()
+            listOf(albumProperties, capabilities).awaitAll()
             ServerFeatures(
                 serverVersion = capability.versionString?.takeIf { it.isNotBlank() }
                     ?: throw NetworkException(NetworkFailure.NOT_NEXTCLOUD, "No version in capabilities"),
@@ -82,6 +83,7 @@ class FeatureService @Inject constructor(
                 sharing = capability.filesSharingApiEnabled != CapabilityBooleanType.FALSE,
                 publicLinkPasswordEnforced = capability.filesSharingPublicPasswordEnforced.isTrue,
                 publicLinkExpiryEnforced = capability.filesSharingPublicExpireDateEnforced.isTrue,
+                sharingApi = FeatureParsers.sharingApi(capabilities.await()),
                 photosDav = photosDav.await(),
                 places = places.await(),
                 recognize = recognize.await(),
@@ -223,6 +225,17 @@ object FeatureParsers {
         )
     }
 
+    /**
+     * The Sharing app's API (Nextcloud 36+, `/ocs/v2.php/apps/sharing/api/v1`): its capability `sharing.api_versions`
+     * has "v1". The files_sharing capability does not count. android-library does not parse it, so feature detection
+     * reads the capabilities once more for it.
+     */
+    fun sharingApi(data: JsonElement?): Boolean =
+        (((data as? JsonObject)?.get("capabilities") as? JsonObject)?.get("sharing") as? JsonObject)
+            ?.get("api_versions")
+            .let { it as? JsonArray }
+            ?.any { (it as? JsonPrimitive)?.content == SHARING_API_VERSION } == true
+
     /** The companion config API (iOS SERVER-COMPANION §S1) has the same keys as the initial state. */
     fun configFromApi(data: JsonObject): PhotosConfig? =
         data.takeIf { it.isNotEmpty() }?.let { InitialStateParser.toConfig(it) }
@@ -233,6 +246,7 @@ object FeatureParsers {
         (this.json.parseToJsonElement(json) as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content }.orEmpty()
     }.getOrDefault(emptyList())
 
+    private const val SHARING_API_VERSION = "v1"
     private const val OCS_OK_V1 = 100
     private const val OCS_OK_V2 = 200
 }
