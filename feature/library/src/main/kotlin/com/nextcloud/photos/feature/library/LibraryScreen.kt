@@ -465,6 +465,9 @@ private fun LibraryTopBar(
 private fun SelectionBar(state: LibraryUiState, actions: SelectionActions, requestDelete: () -> Unit) {
     val selectedPhotos = state.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in state.selection }
     val allFavorite = selectedPhotos.isNotEmpty() && selectedPhotos.all { it.entry.favorite }
+    // Others' photos in a shared album can only be looked at, shared and saved (SH-3).
+    val anyOwn = selectedPhotos.any { it.entry.isInOwnFiles }
+    val allOwn = selectedPhotos.all { it.entry.isInOwnFiles }
     TopAppBar(
         navigationIcon = {
             IconButton(onClick = actions.onClear) {
@@ -473,20 +476,22 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions, reque
         },
         title = { Text(pluralStringResource(R.plurals.library_selected, state.selection.size, state.selection.size)) },
         actions = {
-            IconButton(onClick = actions.onFavorite) {
-                Icon(
-                    if (allFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                    contentDescription = stringResource(
-                        if (allFavorite) R.string.library_unfavorite else R.string.library_favorite,
-                    ),
-                )
+            if (allOwn) {
+                IconButton(onClick = actions.onFavorite) {
+                    Icon(
+                        if (allFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                        contentDescription = stringResource(
+                            if (allFavorite) R.string.library_unfavorite else R.string.library_favorite,
+                        ),
+                    )
+                }
             }
             actions.onShare?.let { share ->
                 IconButton(onClick = share) {
                     Icon(Icons.Default.Share, contentDescription = stringResource(R.string.library_share))
                 }
             }
-            val removeAction = actions.onRemoveFromAlbum
+            val removeAction = actions.onRemoveFromAlbum?.takeIf { anyOwn || state.album?.sharedWithMe != true }
             val addAction = actions.onAddToAlbum
             when {
                 removeAction != null -> IconButton(onClick = removeAction) {
@@ -504,8 +509,10 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions, reque
                     Icon(Icons.Outlined.Download, contentDescription = stringResource(R.string.library_save))
                 }
             }
-            IconButton(onClick = requestDelete) {
-                Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.library_delete))
+            if (allOwn) {
+                IconButton(onClick = requestDelete) {
+                    Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.library_delete))
+                }
             }
             OverflowMenu(overflowEntries(state, actions, selectedPhotos))
         },
@@ -525,7 +532,8 @@ private fun overflowEntries(
     val addAction = actions.onAddToAlbum
     if (removeAction != null && addAction != null) add(R.string.library_add_to_album to addAction)
     if (removeAction != null || addAction != null) add(R.string.library_save to actions.onSave)
-    val useAsCover = actions.onUseAsCover
+    // The cover of a shared album is its owner's to choose (SH-3).
+    val useAsCover = actions.onUseAsCover?.takeIf { state.album?.sharedWithMe != true }
     val single = state.selection.singleOrNull()
     if (useAsCover != null && single != null) add(R.string.library_use_as_cover to { useAsCover(single) })
     if (selectedPhotos.any { !it.entry.offlinePinned }) add(R.string.library_make_offline to actions.onMakeOffline)

@@ -72,7 +72,8 @@ fun AddToAlbumSheet(
     }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
         AddToAlbumContent(
-            albums = state.albums,
+            // Own photos can be added to albums shared with the user too (SH-3).
+            albums = state.albums + state.shared,
             covers = covers,
             onNew = { creating = true },
             onChoose = { album ->

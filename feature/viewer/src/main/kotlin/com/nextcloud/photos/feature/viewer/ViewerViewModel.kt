@@ -119,6 +119,11 @@ class ViewerViewModel @AssistedInject constructor(
             }
         }
 
+    /** The album paged through was shared with the user (SH-3): its cover is not theirs to choose. */
+    val albumShared: StateFlow<Boolean> = account.flatMapLatest { account ->
+        if (account == null || albumId == null) flowOf(false) else albumPhotos.sharedWithMe(account.id, albumId)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
     private val autoOriginals = combine(settings.settings, network.metered) { settings, metered ->
         settings.loadOriginals.automatic(metered)
     }.distinctUntilChanged()

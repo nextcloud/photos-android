@@ -14,6 +14,7 @@ import com.nextcloud.android.lib.resources.photos.albums.GetPhotoAlbumRemoteOper
 import com.nextcloud.android.lib.resources.photos.albums.GetPhotoAlbumsRemoteOperation
 import com.nextcloud.android.lib.resources.photos.albums.PhotoAlbum
 import com.nextcloud.android.lib.resources.photos.albums.PhotoAlbumCollaborator
+import com.nextcloud.android.lib.resources.photos.albums.PhotoAlbumHome
 import com.nextcloud.android.lib.resources.photos.albums.PhotoAlbumItem
 import com.nextcloud.android.lib.resources.photos.albums.RemoveFromPhotoAlbumRemoteOperation
 import com.nextcloud.android.lib.resources.photos.albums.RenamePhotoAlbumRemoteOperation
@@ -26,7 +27,10 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** An own album as the server lists it (photos-apple photos-server-api.md §6.1). */
+/**
+ * An album as the server lists it (photos-apple photos-server-api.md §6.1): an own album, or one shared with the user
+ * (§7.2), whose name is `"<title> (<owner>)"` and whose only collaborator is its owner.
+ */
 data class RemoteAlbum(
     /** Its name in the DAV tree, which addresses it. */
     val name: String,
@@ -42,7 +46,7 @@ data class RemoteAlbum(
     val description: String? = null,
     /** `d:getlastmodified` in epoch seconds, only on Photos with the extended API. */
     val lastModified: Long? = null,
-    /** Users, groups and the public link it is shared with (SH-1, SH-2). */
+    /** Users, groups and the public link it is shared with (SH-1, SH-2); for a shared album its owner (SH-3). */
     val collaborators: List<AlbumCollaborator> = emptyList(),
 )
 
@@ -75,13 +79,18 @@ data class RemoteAlbumItem(
 )
 
 /**
- * The user's own albums in the Photos DAV tree (SPEC §7.5, AL-1…AL-5), through android-library's album operations
- * (android-library#2230), so they also work for SSO accounts. Failures are [NetworkException]s with the HTTP status.
+ * The user's own albums in the Photos DAV tree (SPEC §7.5, AL-1…AL-5) and the albums shared with the user (SH-3),
+ * through android-library's album operations (android-library#2230, #2235), so they also work for SSO accounts.
+ * Failures are [NetworkException]s with the HTTP status. With `shared`, [album] is a shared album's server name.
  */
 interface AlbumService {
     suspend fun albums(credentials: ClientCredentials): List<RemoteAlbum>
 
-    suspend fun items(credentials: ClientCredentials, album: String): List<RemoteAlbumItem>
+    /** Albums other users shared with the user or with one of their groups (SH-3, `sharedalbums`). */
+    suspend fun sharedAlbums(credentials: ClientCredentials): List<RemoteAlbum>
+
+    /** Its photos; in a shared album others' photos have no [RemoteAlbumItem.ownerPath]. */
+    suspend fun items(credentials: ClientCredentials, album: String, shared: Boolean = false): List<RemoteAlbumItem>
 
     /**
      * Creates an empty album; 405 when one with this name exists. With [location] or [description] (Photos with the
@@ -104,15 +113,16 @@ interface AlbumService {
     /** 412 when another album has [newName]. */
     suspend fun rename(credentials: ClientCredentials, album: String, newName: String)
 
-    suspend fun delete(credentials: ClientCredentials, album: String)
+    /** Deletes an own album; a shared one is left, which also takes out the photos the user added (SH-3). */
+    suspend fun delete(credentials: ClientCredentials, album: String, shared: Boolean = false)
 
     /** Adds the user's own file at [path]; 409 when it is in the album already (or the album is gone). */
-    suspend fun add(credentials: ClientCredentials, album: String, path: String)
+    suspend fun add(credentials: ClientCredentials, album: String, path: String, shared: Boolean = false)
 
-    suspend fun remove(credentials: ClientCredentials, album: String, childName: String)
+    suspend fun remove(credentials: ClientCredentials, album: String, childName: String, shared: Boolean = false)
 
-    /** One own album with its collaborators, read now (Depth 0); 404 when it is gone. */
-    suspend fun album(credentials: ClientCredentials, album: String): RemoteAlbum
+    /** One album with its collaborators, read now (Depth 0); 404 when it is gone. */
+    suspend fun album(credentials: ClientCredentials, album: String, shared: Boolean = false): RemoteAlbum
 
     /**
      * Shares the album with exactly [collaborators] (SH-1, SH-2): users and groups left out lose it, with the photos
@@ -135,8 +145,12 @@ class LibraryAlbumService @Inject constructor(
         GetPhotoAlbumsRemoteOperation().execute(it)
     }.map { it.toRemote() }
 
-    override suspend fun items(credentials: ClientCredentials, album: String): List<RemoteAlbumItem> =
-        call(credentials) { GetPhotoAlbumItemsRemoteOperation(album).execute(it) }.map { it.toRemote() }
+    override suspend fun sharedAlbums(credentials: ClientCredentials): List<RemoteAlbum> = call(credentials) {
+        GetPhotoAlbumsRemoteOperation(PhotoAlbumHome.SHARED).execute(it)
+    }.map { it.toRemote() }
+
+    override suspend fun items(credentials: ClientCredentials, album: String, shared: Boolean): List<RemoteAlbumItem> =
+        call(credentials) { GetPhotoAlbumItemsRemoteOperation(album, home(shared)).execute(it) }.map { it.toRemote() }
 
     override suspend fun create(
         credentials: ClientCredentials,
@@ -165,17 +179,19 @@ class LibraryAlbumService @Inject constructor(
     override suspend fun rename(credentials: ClientCredentials, album: String, newName: String) =
         write(credentials) { RenamePhotoAlbumRemoteOperation(album, newName).execute(it) }
 
-    override suspend fun delete(credentials: ClientCredentials, album: String) =
-        write(credentials) { DeletePhotoAlbumRemoteOperation(album).execute(it) }
+    override suspend fun delete(credentials: ClientCredentials, album: String, shared: Boolean) =
+        write(credentials) { DeletePhotoAlbumRemoteOperation(album, home(shared)).execute(it) }
 
-    override suspend fun add(credentials: ClientCredentials, album: String, path: String) =
-        write(credentials) { AddToPhotoAlbumRemoteOperation(album, path).execute(it) }
+    override suspend fun add(credentials: ClientCredentials, album: String, path: String, shared: Boolean) =
+        write(credentials) { AddToPhotoAlbumRemoteOperation(album, path, home(shared)).execute(it) }
 
-    override suspend fun remove(credentials: ClientCredentials, album: String, childName: String) =
-        write(credentials) { RemoveFromPhotoAlbumRemoteOperation(album, childName).execute(it) }
+    override suspend fun remove(credentials: ClientCredentials, album: String, childName: String, shared: Boolean) =
+        write(credentials) { RemoveFromPhotoAlbumRemoteOperation(album, childName, home(shared)).execute(it) }
 
-    override suspend fun album(credentials: ClientCredentials, album: String): RemoteAlbum =
-        call(credentials) { GetPhotoAlbumRemoteOperation(album).execute(it) }.toRemote()
+    override suspend fun album(credentials: ClientCredentials, album: String, shared: Boolean): RemoteAlbum =
+        call(credentials) { GetPhotoAlbumRemoteOperation(album, home(shared)).execute(it) }.toRemote()
+
+    private fun home(shared: Boolean) = if (shared) PhotoAlbumHome.SHARED else PhotoAlbumHome.OWN
 
     override suspend fun setCollaborators(
         credentials: ClientCredentials,

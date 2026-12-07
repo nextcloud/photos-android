@@ -358,7 +358,8 @@ class LibraryViewModel @Inject constructor(
     fun toggleFavoriteSelection() {
         val current = state.value
         val account = current.account ?: return
-        val selected = selectedPhotos()
+        // Others' photos in a shared album are theirs to favourite (SH-3).
+        val selected = selectedPhotos().filter { it.entry.isInOwnFiles }
         val favorite = !selected.all { it.entry.favorite }
         // Actions on a stack apply to all its copies (TL-6).
         viewModelScope.launch { outbox.setFavorite(account.id, selected.flatMap { it.entry.allFileIds }, favorite) }
@@ -371,12 +372,13 @@ class LibraryViewModel @Inject constructor(
     /** How many files a delete of the selection removes; more than selected when stacks are selected (TL-6). */
     fun selectionFileCount(): Int = selectedPhotos().sumOf { it.entry.allFileIds.size }
 
-    /** Moves the selection to the server's trash, with Undo (SPEC §2 Deleting). */
+    /** Moves the selection to the server's trash, with Undo (SPEC §2 Deleting); never others' photos (SH-3). */
     fun deleteSelection() {
         val current = state.value
         val account = current.account ?: return
-        val ids = selectedFileIds()
+        val ids = selectedPhotos().filter { it.entry.isInOwnFiles }.flatMap { it.entry.allFileIds }
         setSelection(emptySet())
+        if (ids.isEmpty()) return
         viewModelScope.launch {
             val pending = outbox.delete(account.id, ids)
             deleted.value = DeletedNotice(ids.size, pending)

@@ -20,7 +20,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.model.Album
+import com.nextcloud.photos.core.model.AlbumCollaborator
 import com.nextcloud.photos.core.model.AlbumCover
+import com.nextcloud.photos.core.model.AlbumOwner
 import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
 import com.nextcloud.photos.core.model.AlbumSortOrder
 import org.junit.Rule
@@ -50,11 +52,28 @@ class AlbumHeaderScreenshotTest {
         coverChosen = true,
     )
 
-    private fun showHeader(album: Album, darkTheme: Boolean = false, sharedWith: List<String> = emptyList()) {
+    private val sharedWith = listOf(
+        AlbumCollaborator("anna", "Anna Lima", AlbumCollaborator.Type.USER),
+        AlbumCollaborator("family", "Family", AlbumCollaborator.Type.GROUP),
+        AlbumCollaborator("Token0123456789abcdefABCDEF01234", "Public link", AlbumCollaborator.Type.LINK),
+    )
+
+    /** Shared with the user by Bob (SH-3): the title without the owner, Bob's avatar and name. */
+    private val porto = Album(
+        id = 3,
+        name = "Porto weekend",
+        itemCount = 18,
+        cover = AlbumCover(12),
+        dateStart = 1_746_000_000,
+        dateEnd = 1_746_200_000,
+        owner = AlbumOwner("bob", "Bob Example"),
+    )
+
+    private fun showHeader(album: Album, darkTheme: Boolean = false) {
         compose.setContent {
             PhotosTheme(darkTheme = darkTheme) {
                 Surface {
-                    AlbumHeader(album, TestCovers, sharedWith = sharedWith, publicLink = sharedWith.isNotEmpty())
+                    AlbumHeader(album, TestCovers)
                 }
             }
         }
@@ -62,11 +81,18 @@ class AlbumHeaderScreenshotTest {
     }
 
     @Test
-    fun header() = showHeader(lisbon, sharedWith = listOf("Anna", "Family"))
+    fun header() = showHeader(lisbon.copy(collaborators = sharedWith))
 
     @Test
     @Config(qualifiers = "+night")
-    fun headerDark() = showHeader(lisbon, darkTheme = true, sharedWith = listOf("Anna", "Family"))
+    fun headerDark() = showHeader(lisbon.copy(collaborators = sharedWith), darkTheme = true)
+
+    @Test
+    fun sharedWithMeHeader() = showHeader(porto)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun sharedWithMeHeaderDark() = showHeader(porto, darkTheme = true)
 
     /** A stock server: no description; a new album has neither photos nor dates. */
     @Test

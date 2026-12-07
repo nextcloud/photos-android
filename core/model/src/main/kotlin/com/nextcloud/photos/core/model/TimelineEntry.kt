@@ -40,4 +40,7 @@ data class TimelineEntry(
 ) {
     /** This entry and the copies stacked under it. */
     val allFileIds: List<Long> get() = listOf(fileId) + stackMembers
+
+    /** In the user's own files; false for others' photos in a shared album, which can only be viewed (SH-3). */
+    val isInOwnFiles: Boolean get() = MediaPaths.isInOwnFiles(path)
 }

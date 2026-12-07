@@ -65,10 +65,17 @@ import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumCover
 import com.nextcloud.photos.core.model.AlbumSortOrder
 
-/** Draws an album's cover photo; the app provides it (Coil with the account's previews, SPEC §5.4). */
+/**
+ * Draws an album's cover photo and the avatars of the people it is shared with (SH-1, SH-3); the app provides them
+ * (Coil with the account's previews and avatars, SPEC §5.4). Without avatars, people show with their initials.
+ */
 fun interface AlbumCovers {
     @Composable
     fun Cover(cover: AlbumCover, modifier: Modifier)
+
+    /** The avatar of the user [userId] of the account's server. */
+    @Composable
+    fun Avatar(userId: String, displayName: String, modifier: Modifier) = InitialsAvatar(displayName, modifier)
 
     companion object {
         /** No pictures, for previews and tests: the card's background shows. */
@@ -83,6 +90,8 @@ data class AlbumCardActions(
     /** "Edit album": name, location, description (AL-3). */
     val onEdit: (Album) -> Unit = {},
     val onDelete: (Album) -> Unit = {},
+    /** Leave an album shared with the user (SH-3). */
+    val onLeave: (Album) -> Unit = {},
     val onRetry: () -> Unit = {},
     /** The list's order (AL-1). */
     val onSort: (AlbumSortOrder) -> Unit = {},
@@ -229,8 +238,15 @@ fun AlbumCard(
     selected: Boolean = false,
 ) {
     var menu by rememberSaveable { mutableStateOf(false) }
-    val editLabel = stringResource(R.string.albums_edit)
-    val deleteLabel = stringResource(R.string.albums_delete)
+    // A shared album can only be left (SH-3); an own one edited or deleted.
+    val menuEntries = if (album.sharedWithMe) {
+        listOf(stringResource(R.string.albums_leave) to { actions.onLeave(album) })
+    } else {
+        listOf(
+            stringResource(R.string.albums_edit) to { actions.onEdit(album) },
+            stringResource(R.string.albums_delete) to { actions.onDelete(album) },
+        )
+    }
     val subtitle = albumSubtitle(album)
     Box(modifier) {
         Column(
@@ -240,15 +256,18 @@ fun AlbumCard(
                 .combinedClickable(onClick = { actions.onOpen(album) }, onLongClick = { menu = true })
                 .semantics {
                     this.selected = selected
-                    customActions = listOf(
-                        CustomAccessibilityAction(editLabel) { actions.onEdit(album).let { true } },
-                        CustomAccessibilityAction(deleteLabel) { actions.onDelete(album).let { true } },
-                    )
+                    customActions = menuEntries.map { (label, action) ->
+                        CustomAccessibilityAction(label) { action().let { true } }
+                    }
                 }
                 .padding(4.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            AlbumCoverBox(album.cover, covers, selected, offline = album.availableOffline)
+            Box {
+                AlbumCoverBox(album.cover, covers, selected, offline = album.availableOffline)
+                // Who shared it, or who it is shared with (SH-1, SH-3).
+                AlbumPeople(album, covers, Modifier.align(Alignment.BottomStart).padding(6.dp))
+            }
             Text(
                 album.name,
                 style = MaterialTheme.typography.titleSmall,
@@ -265,14 +284,12 @@ fun AlbumCard(
             )
         }
         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text(editLabel) }, onClick = {
-                menu = false
-                actions.onEdit(album)
-            })
-            DropdownMenuItem(text = { Text(deleteLabel) }, onClick = {
-                menu = false
-                actions.onDelete(album)
-            })
+            menuEntries.forEach { (label, action) ->
+                DropdownMenuItem(text = { Text(label) }, onClick = {
+                    menu = false
+                    action()
+                })
+            }
         }
     }
 }
@@ -323,10 +340,16 @@ fun AlbumCoverBox(
     }
 }
 
-/** "12 items · Mar – Jun 2025", or "Waiting to sync" while a change has not reached the server. */
+/**
+ * "12 items · Mar – Jun 2025", or "Waiting to sync" while a change has not reached the server; for an album shared
+ * with the user its owner first, "Bob · 12 items" (SH-3).
+ */
 @Composable
 fun albumSubtitle(album: Album): String {
     val count = pluralStringResource(R.plurals.albums_items, album.itemCount, album.itemCount)
+    album.owner?.let { owner ->
+        return stringResource(R.string.albums_shared_subtitle, owner.displayName, count)
+    }
     if (!album.synced) {
         return stringResource(
             R.string.albums_subtitle,

@@ -13,8 +13,10 @@ import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.TimelineEntry
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
 /**
@@ -31,6 +33,10 @@ class AlbumPhotos @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     fun timeline(account: AccountId, albumId: Long): Flow<List<TimelineEntry>> =
         orders.photos(account).flatMapLatest { order -> library.albumTimeline(account, albumId, order) }
+
+    /** Whether the album was shared with the user by someone else (SH-3). */
+    fun sharedWithMe(account: AccountId, albumId: Long): Flow<Boolean> =
+        albums.album(account, albumId).map { it?.sharedWithMe == true }.distinctUntilChanged()
 
     /** "Use as album cover": the shared covers file, and the server's cover where Photos has it. */
     suspend fun useAsCover(account: Account, albumId: Long, fileId: Long) {

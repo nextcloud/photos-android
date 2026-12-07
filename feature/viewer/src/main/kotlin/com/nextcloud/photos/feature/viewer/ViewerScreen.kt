@@ -341,14 +341,16 @@ private fun viewerKeyActions(
     onPrevious = { pager.turn(-1, scope) },
     onNext = { pager.turn(1, scope) },
     onClose = onClose,
+    // Others' photos in a shared album can only be looked at (SH-3).
     onFavorite = {
-        val item = current
+        val item = current?.takeIf { it.isInOwnFiles }
         item?.let { viewModel.toggleFavorite(it, currentId ?: it.fileId) }
         item != null
     },
     onDelete = {
-        currentId?.let(viewModel::delete)
-        currentId != null
+        val id = currentId?.takeIf { current?.isInOwnFiles != false }
+        id?.let(viewModel::delete)
+        id != null
     },
     onInfo = {
         viewModel.showInfo(!state.infoVisible)
@@ -427,6 +429,7 @@ private fun ViewerTopBar(
     }
 }
 
+@Suppress("CyclomaticComplexMethod") // each action shows only where it applies (own photos, albums, sharing)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ViewerTopBarActions(
@@ -442,6 +445,7 @@ private fun ViewerTopBarActions(
         current?.let { viewModel.offline(it.fileId) } ?: kotlinx.coroutines.flow.flowOf(OfflineState())
     }.collectAsState(initial = OfflineState())
     val pinned = offline.pinned
+    val albumShared by viewModel.albumShared.collectAsState()
     TopAppBar(
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = Color.Black.copy(alpha = CHROME_ALPHA),
@@ -456,13 +460,17 @@ private fun ViewerTopBarActions(
         },
         actions = {
             current?.let { item ->
-                IconButton(onClick = { viewModel.toggleFavorite(item, leaderId ?: item.fileId) }) {
-                    Icon(
-                        if (item.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
-                        contentDescription = stringResource(
-                            if (item.favorite) R.string.viewer_unfavorite else R.string.viewer_favorite,
-                        ),
-                    )
+                // Others' photos in a shared album can only be looked at, shared and saved (SH-3).
+                val own = item.isInOwnFiles
+                if (own) {
+                    IconButton(onClick = { viewModel.toggleFavorite(item, leaderId ?: item.fileId) }) {
+                        Icon(
+                            if (item.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = stringResource(
+                                if (item.favorite) R.string.viewer_unfavorite else R.string.viewer_favorite,
+                            ),
+                        )
+                    }
                 }
                 files.onShare?.let { share ->
                     IconButton(onClick = { share(item) }) {
@@ -472,8 +480,10 @@ private fun ViewerTopBarActions(
                 IconButton(onClick = { viewModel.showInfo(true) }) {
                     Icon(Icons.Outlined.Info, contentDescription = stringResource(R.string.viewer_info))
                 }
-                IconButton(onClick = { viewModel.delete(leaderId ?: item.fileId) }) {
-                    Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.viewer_delete))
+                if (own) {
+                    IconButton(onClick = { viewModel.delete(leaderId ?: item.fileId) }) {
+                        Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.viewer_delete))
+                    }
                 }
                 IconButton(onClick = { menu = true }) {
                     Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.viewer_more))
@@ -503,7 +513,7 @@ private fun ViewerTopBarActions(
                         },
                     )
                     // Only the user's own files can be in albums (AL-4).
-                    if (onAddToAlbum != null && item.mountType.isNullOrEmpty()) {
+                    if (onAddToAlbum != null && item.mountType.isNullOrEmpty() && own) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.viewer_add_to_album)) },
                             onClick = {
@@ -512,8 +522,8 @@ private fun ViewerTopBarActions(
                             },
                         )
                     }
-                    // Paging through an album: this photo can become its cover (AL-7).
-                    if (viewModel.inAlbum) {
+                    // Paging through an own album: this photo can become its cover (AL-7).
+                    if (viewModel.inAlbum && !albumShared) {
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.viewer_use_as_cover)) },
                             onClick = {

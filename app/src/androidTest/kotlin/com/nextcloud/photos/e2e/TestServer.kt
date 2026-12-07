@@ -167,6 +167,46 @@ object TestServer {
         return client.newCall(request).execute().use { it.body.string() }
     }
 
+    /** bob of scripts/test-server.sh, who shares albums with [USER] (SH-3). */
+    private const val BOB = "bob"
+    private const val BOB_PASSWORD = "bob-Photos-2026"
+
+    private fun asBob(builder: Request.Builder) =
+        client.newCall(builder.header("Authorization", Credentials.basic(BOB, BOB_PASSWORD)).build()).execute()
+
+    /** bob creates the album [name] with his photo Frog.jpg and shares it with [USER] (SH-3). */
+    fun shareAlbumFromBob(name: String) {
+        val home = "$url/remote.php/dav/files/$BOB/"
+        // The first request of a user copies the sample photos into the account.
+        asBob(Request.Builder().url(home).header("Depth", "0").method("PROPFIND", null)).close()
+        val album = "$url/remote.php/dav/photos/$BOB/albums/" + Uri.encode(name)
+        asBob(Request.Builder().url(album).method("MKCOL", null)).use { check(it.isSuccessful) { "MKCOL ${it.code}" } }
+        asBob(
+            Request.Builder().url(
+                home + "Photos/Frog.jpg",
+            ).header("Destination", "$album/Frog.jpg").method("COPY", null),
+        ).use { check(it.isSuccessful) { "COPY ${it.code}" } }
+        val share = """<?xml version="1.0"?><d:propertyupdate xmlns:d="DAV:" xmlns:nc="http://nextcloud.org/ns">""" +
+            """<d:set><d:prop><nc:collaborators>[{"id":"$USER","label":"$USER","type":0}]</nc:collaborators>""" +
+            "</d:prop></d:set></d:propertyupdate>"
+        asBob(
+            Request.Builder().url(album).method("PROPPATCH", share.toRequestBody("application/xml".toMediaType())),
+        ).use { check(it.isSuccessful) { "PROPPATCH ${it.code}" } }
+    }
+
+    /** `nc:collaborators` of bob's album [name] (XML), for checks with `contains`. */
+    fun bobsAlbumCollaborators(name: String): String = asBob(
+        Request.Builder()
+            .url("$url/remote.php/dav/photos/$BOB/albums/" + Uri.encode(name))
+            .header("Depth", "0")
+            .method("PROPFIND", COLLABORATORS.toRequestBody("application/xml".toMediaType())),
+    ).use { it.body.string() }
+
+    /** bob deletes his album [name]. */
+    fun deleteBobsAlbum(name: String) {
+        asBob(Request.Builder().url("$url/remote.php/dav/photos/$BOB/albums/" + Uri.encode(name)).delete()).close()
+    }
+
     private const val HTTP_NOT_FOUND = 404
     private const val ALLPROP = """<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:allprop/></d:propfind>"""
     private const val COLLABORATORS =

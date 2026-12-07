@@ -15,7 +15,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.model.Album
+import com.nextcloud.photos.core.model.AlbumCollaborator
 import com.nextcloud.photos.core.model.AlbumCover
+import com.nextcloud.photos.core.model.AlbumOwner
 import com.nextcloud.photos.feature.albums.AlbumCovers
 import com.nextcloud.photos.feature.albums.AlbumsUiState
 import org.junit.Rule
@@ -24,7 +26,10 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The Collections tab with albums (SPEC §6.1, AL-1): phone, dark, and a tablet with an album open (list-detail). */
+/**
+ * The Collections tab with albums (SPEC §6.1, AL-1): phone, dark, and a tablet with an album open (list-detail); with
+ * albums shared with the user and an own album shared with people (SH-1, SH-3).
+ */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CollectionsAlbumsScreenshotTest {
@@ -59,16 +64,53 @@ class CollectionsAlbumsScreenshotTest {
         ),
     )
 
-    private fun capture(darkTheme: Boolean = false, selected: OpenCollection? = null) {
+    private val bob = AlbumOwner("bob", "Bob Example")
+
+    /** Two own albums, one shared with people and a link (SH-1), and three albums shared with the user (SH-3). */
+    private val withShared = AlbumsUiState(
+        available = true,
+        loaded = true,
+        albums = listOf(
+            albums.albums[0].copy(
+                collaborators = listOf(
+                    AlbumCollaborator("anna", "Anna Lima", AlbumCollaborator.Type.USER),
+                    AlbumCollaborator("family", "Family", AlbumCollaborator.Type.GROUP),
+                    AlbumCollaborator("Token0123456789abcdefABCDEF01234", "Public link", AlbumCollaborator.Type.LINK),
+                ),
+            ),
+            albums.albums[2],
+        ),
+        shared = listOf(
+            Album(11, "Porto weekend", itemCount = 18, cover = AlbumCover(14), owner = bob),
+            Album(
+                12,
+                "Kids' drawings",
+                itemCount = 64,
+                cover = AlbumCover(15),
+                owner = AlbumOwner("anna", "Anna Lima"),
+            ),
+            Album(13, "Wedding", itemCount = 0, owner = bob),
+        ),
+    )
+
+    private fun capture(darkTheme: Boolean = false, selected: OpenCollection? = null, state: AlbumsUiState = albums) {
         compose.setContent {
             PhotosTheme(darkTheme = darkTheme) {
                 MainTabs {
-                    CollectionsScreen(onOpen = {}, albums = albums, covers = covers, selected = selected)
+                    CollectionsScreen(onOpen = {}, albums = state, covers = covers, selected = selected)
                 }
             }
         }
         compose.onRoot().captureRoboImage()
     }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1100dp-xxhdpi")
+    fun sharedWithMe() = capture(state = withShared)
+
+    @Test
+    @Config(qualifiers = "w411dp-h1100dp-night-xxhdpi")
+    fun sharedWithMeDark() = capture(darkTheme = true, state = withShared)
 
     @Test
     @Config(qualifiers = "w411dp-h891dp-xxhdpi")

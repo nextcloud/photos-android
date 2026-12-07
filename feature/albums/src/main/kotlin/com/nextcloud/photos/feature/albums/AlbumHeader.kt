@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,24 +37,20 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.model.Album
+import com.nextcloud.photos.core.model.AlbumCollaborator
 
 /**
  * The top of an open album (AL-2, as iOS's album hero): its cover, the dates of its photos, how many there are, its
- * place, who it is shared with (shown only; sharing is changed in the share sheet, SH-1) and its description (AL-3,
- * Photos with the extended API). A long description opens on a tap.
- *
- * @param sharedWith names of the users and groups the album is shared with, and whether it has a public link
+ * place, who it is shared with with their avatars (shown only; sharing is changed in the share sheet, SH-1) or who
+ * shared it with the user (SH-3), and its description (AL-3, Photos with the extended API). A long description opens
+ * on a tap.
  */
 @Composable
-fun AlbumHeader(
-    album: Album,
-    covers: AlbumCovers,
-    modifier: Modifier = Modifier,
-    sharedWith: List<String> = emptyList(),
-    publicLink: Boolean = false,
-) {
+fun AlbumHeader(album: Album, covers: AlbumCovers, modifier: Modifier = Modifier) {
+    val people = album.collaborators.filter { it.type != AlbumCollaborator.Type.LINK }
+    val publicLink = album.collaborators.any { it.type == AlbumCollaborator.Type.LINK }
+    val sharedWith = people.map { it.label.ifEmpty { it.id } }
     val context = LocalContext.current
     val dates = remember(album.dateStart, album.dateEnd) { fullDateRange(context, album.dateStart, album.dateEnd) }
     val count = pluralStringResource(R.plurals.albums_items, album.itemCount, album.itemCount)
@@ -83,10 +78,18 @@ fun AlbumHeader(
                     )
                 }
                 if (album.location.isNotEmpty()) HeaderLine(Icons.Outlined.Place, album.location)
+                val owner = album.owner
                 val shared =
                     sharedWith + listOfNotNull(stringResource(R.string.albums_public_link).takeIf { publicLink })
-                if (shared.isNotEmpty()) {
-                    HeaderLine(Icons.Outlined.Group, stringResource(R.string.albums_shared_with, shared.joinToString()))
+                when {
+                    owner != null -> PeopleLine(
+                        album,
+                        covers,
+                        stringResource(R.string.albums_shared_by, owner.displayName),
+                    )
+
+                    shared.isNotEmpty() ->
+                        PeopleLine(album, covers, stringResource(R.string.albums_shared_with, shared.joinToString()))
                 }
             }
         }
@@ -94,18 +97,20 @@ fun AlbumHeader(
     }
 }
 
-/** [AlbumHeader] with who the album is shared with, as the last album listing or the share sheet saw it. */
+/** Who shared the album or who it is shared with: their avatars and names (SH-1, SH-3). */
 @Composable
-fun AlbumHeader(album: Album, covers: AlbumCovers, viewModel: AlbumsViewModel, modifier: Modifier = Modifier) {
-    val sharingFlow = remember(album.id) { viewModel.sharing(album.id) }
-    val sharing by sharingFlow.collectAsStateWithLifecycle(null)
-    AlbumHeader(
-        album = album,
-        covers = covers,
-        modifier = modifier,
-        sharedWith = sharing?.people?.map { it.label }.orEmpty(),
-        publicLink = sharing?.linkToken != null,
-    )
+private fun PeopleLine(album: Album, covers: AlbumCovers, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        AlbumPeople(album, covers, size = HEADER_AVATAR, describe = false)
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 8.dp),
+        )
+    }
 }
 
 @Composable
@@ -152,3 +157,4 @@ private const val MILLIS = 1000L
 private const val DESCRIPTION_LINES = 3
 private val COVER_SIZE = 104.dp
 private val LINE_ICON = 16.dp
+private val HEADER_AVATAR = 28.dp
