@@ -48,8 +48,11 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import coil3.SingletonImageLoader
 import coil3.compose.LocalPlatformContext
+import com.nextcloud.photos.backup.DevicePhotoRoute
 import com.nextcloud.photos.core.designsystem.StateMessage
+import com.nextcloud.photos.core.domain.backup.BackupSummary
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.DeviceMediaIds
 import com.nextcloud.photos.core.ui.LocalCovered
 import com.nextcloud.photos.core.ui.LocalTileLocators
 import com.nextcloud.photos.core.ui.TileLocators
@@ -75,6 +78,7 @@ import com.nextcloud.photos.home.CollectionsPane
 import com.nextcloud.photos.home.HomeScreen
 import com.nextcloud.photos.home.MainTab
 import com.nextcloud.photos.home.MainTabs
+import com.nextcloud.photos.images.deviceThumbnail
 import com.nextcloud.photos.images.rememberAlbumCovers
 import com.nextcloud.photos.images.rememberLazyGridTiles
 import com.nextcloud.photos.images.rememberTileImageLoader
@@ -83,12 +87,15 @@ import com.nextcloud.photos.navigation.AboutRoute
 import com.nextcloud.photos.navigation.AccountsRoute
 import com.nextcloud.photos.navigation.AddPhotosRoute
 import com.nextcloud.photos.navigation.BackupFolderRoute
+import com.nextcloud.photos.navigation.BackupScreenRoute
 import com.nextcloud.photos.navigation.BackupSettingsRoute
 import com.nextcloud.photos.navigation.BackupSetupRoute
+import com.nextcloud.photos.navigation.DevicePhotoRoute
 import com.nextcloud.photos.navigation.FullScreenOverlaySceneStrategy
 import com.nextcloud.photos.navigation.HomeRoute
 import com.nextcloud.photos.navigation.LicensesRoute
 import com.nextcloud.photos.navigation.LoginRoute
+import com.nextcloud.photos.navigation.NotBackedUpListRoute
 import com.nextcloud.photos.navigation.Route
 import com.nextcloud.photos.navigation.ServerInfoRoute
 import com.nextcloud.photos.navigation.SettingsRoute
@@ -101,8 +108,10 @@ import com.nextcloud.photos.navigation.coveredByOverlayDecorator
 import com.nextcloud.photos.navigation.openDetail
 import kotlinx.coroutines.launch
 import com.nextcloud.photos.feature.backup.BackupFolderRoute as BackupFolderScreenRoute
+import com.nextcloud.photos.feature.backup.BackupOverviewRoute as BackupOverviewScreenRoute
 import com.nextcloud.photos.feature.backup.BackupSettingsRoute as BackupSettingsScreenRoute
 import com.nextcloud.photos.feature.backup.BackupSetupRoute as BackupSetupScreenRoute
+import com.nextcloud.photos.feature.backup.NotBackedUpRoute as NotBackedUpScreenRoute
 import com.nextcloud.photos.feature.login.LoginRoute as LoginScreen
 import com.nextcloud.photos.feature.settings.AboutRoute as AboutScreenRoute
 import com.nextcloud.photos.feature.settings.AccountsRoute as AccountsScreenRoute
@@ -123,10 +132,13 @@ fun PhotosApp(
     loginLink: String?,
     onLoginLinkConsumed: () -> Unit,
     modifier: Modifier = Modifier,
+    openBackup: Boolean = false,
+    onOpenBackupConsumed: () -> Unit = {},
     viewModel: AppViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val backupOffer by viewModel.backupOffer.collectAsStateWithLifecycle()
+    val backupSummary by viewModel.backupSummary.collectAsStateWithLifecycle()
     val wipedAccount by viewModel.wipedAccount.collectAsStateWithLifecycle()
     wipedAccount?.let { label ->
         AlertDialog(
@@ -158,6 +170,7 @@ fun PhotosApp(
                 onLoginLinkConsumed = onLoginLinkConsumed,
                 onSwitchAccount = viewModel::switchTo,
                 onRemoveAccount = viewModel::remove,
+                backup = BackupEntry(backupSummary, openBackup, onOpenBackupConsumed),
             )
         }
     }
@@ -172,6 +185,7 @@ private fun SignedInApp(
     onLoginLinkConsumed: () -> Unit,
     onSwitchAccount: (AccountId) -> Unit,
     onRemoveAccount: (AccountId) -> Unit,
+    backup: BackupEntry = BackupEntry(),
 ) {
     val backStack = rememberNavBackStack(HomeRoute)
     val imageLoader = SingletonImageLoader.get(LocalPlatformContext.current)
@@ -207,9 +221,12 @@ private fun SignedInApp(
     LaunchedEffect(backupOffer) {
         if (backupOffer && backStack.none { it is BackupSetupRoute }) backStack.add(BackupSetupRoute)
     }
+    // The backup screen from a backup notification or the Quick Settings tiles' long press (SPEC §7.18.6).
+    LaunchedEffect(backup.open) { backStack.openBackupScreen(backup) }
+    val openPhoto: (Long, Long?) -> Unit = { fileId, album -> backStack.add(photoRoute(fileId, album)) }
     // The viewer is drawn over the screen it was opened from (SPEC §6.2); settings are list-detail (§6.1).
     val overlayShown = remember {
-        derivedStateOf { backStack.lastOrNull().let { it is ViewerRoute || it is ShareViaNextcloudRoute } }
+        derivedStateOf { isOverlay(backStack.lastOrNull()) }
     }
     // "Share via Nextcloud" over the viewer: the viewer stays composed under it but gets no keys and no TalkBack.
     val viewerCovered = remember { derivedStateOf { backStack.lastOrNull() is ShareViaNextcloudRoute } }
@@ -246,6 +263,8 @@ private fun SignedInApp(
                             onRemoveAccount = onRemoveAccount,
                             onOpenSettings = { backStack.add(SettingsRoute) },
                             onManageAccounts = { backStack.add(AccountsRoute) },
+                            backupSummary = backup.summary,
+                            onOpenBackup = { backStack.add(BackupScreenRoute) },
                             uploadActions = { UploadActions(onOpenUploads = { backStack.add(UploadsRoute) }) },
                         ) { actions ->
                             MainTabs { tab ->
@@ -257,7 +276,7 @@ private fun SignedInApp(
                                         when (tab) {
                                             MainTab.LIBRARY -> LibraryRoute(
                                                 images = tileImages,
-                                                onOpenPhoto = { backStack.add(ViewerRoute(it)) },
+                                                onOpenPhoto = { openPhoto(it, null) },
                                                 actions = actions,
                                                 onLogIn = { backStack.add(LoginRoute()) },
                                                 onAddToAlbum = onAddToAlbum,
@@ -279,9 +298,7 @@ private fun SignedInApp(
                                                     CollectionDetail(
                                                         open = open,
                                                         images = tileImages,
-                                                        onOpenPhoto = { id, album ->
-                                                            backStack.add(ViewerRoute(id, album))
-                                                        },
+                                                        onOpenPhoto = { id, album -> openPhoto(id, album) },
                                                         onBack = onBack,
                                                         onLogIn = { backStack.add(LoginRoute()) },
                                                         onAddToAlbum = onAddToAlbum,
@@ -329,6 +346,9 @@ private fun SignedInApp(
                             }
                         }
                     }
+                    entry<DevicePhotoRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
+                        DevicePhotoRoute(mediaStoreId = route.mediaStoreId, onClose = { backStack.removeLastOrNull() })
+                    }
                     entry<ShareViaNextcloudRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
                         NextcloudShareRoute(fileId = route.fileId, onClose = { backStack.removeLastOrNull() })
                     }
@@ -352,6 +372,22 @@ private fun SignedInApp(
                         BackupSettingsScreenRoute(
                             onBack = { backStack.removeLastOrNull() },
                             onOpenFolder = { backStack.add(BackupFolderRoute(it)) },
+                            onOpenOverview = { backStack.toggleBackup(BackupScreenRoute, from = BackupSettingsRoute) },
+                        )
+                    }
+                    entry<BackupScreenRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
+                        BackupOverviewScreenRoute(
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenNotBackedUp = { backStack.add(NotBackedUpListRoute) },
+                            onOpenSettings = { backStack.toggleBackup(BackupSettingsRoute, from = BackupScreenRoute) },
+                            onOpenFolder = { backStack.add(BackupFolderRoute(it)) },
+                        )
+                    }
+                    entry<NotBackedUpListRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
+                        NotBackedUpScreenRoute(
+                            thumbnail = remember(imageLoader) { deviceThumbnail(imageLoader) },
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpen = { backStack.add(DevicePhotoRoute(it)) },
                         )
                     }
                     entry<BackupFolderRoute>(metadata = ListDetailSceneStrategy.detailPane()) { route ->
@@ -401,6 +437,40 @@ private fun SignedInApp(
             SnackbarHost(messages, Modifier.padding(bottom = MESSAGE_BOTTOM))
         }
     }
+}
+
+/**
+ * The backup in the account menu (SPEC §7.18.7) and the request to open the backup screen from a notification or the
+ * Quick Settings tiles (§7.18.6).
+ */
+data class BackupEntry(
+    val summary: BackupSummary? = null,
+    val open: Boolean = false,
+    val onOpenConsumed: () -> Unit = {},
+)
+
+/** A device photo (SPEC §7.18.7) opens from MediaStore; the server's photos in the viewer. */
+private fun photoRoute(fileId: Long, album: Long?): Route =
+    DeviceMediaIds.mediaStoreId(fileId)?.let(::DevicePhotoRoute) ?: ViewerRoute(fileId, album)
+
+/** Screens drawn over the one they were opened from (SPEC §6.2). */
+private fun isOverlay(key: NavKey?): Boolean =
+    key is ViewerRoute || key is ShareViaNextcloudRoute || key is DevicePhotoRoute
+
+/** The backup screen from a backup notification or the Quick Settings tiles' long press (SPEC §7.18.6). */
+private fun MutableList<NavKey>.openBackupScreen(backup: BackupEntry) {
+    if (!backup.open) return
+    if (lastOrNull() !is BackupScreenRoute) add(BackupScreenRoute)
+    backup.onOpenConsumed()
+}
+
+/**
+ * The backup screen and Settings › Backup link to each other: going to [route] from [from] returns to it when it is
+ * right below, instead of stacking the two again and again.
+ */
+private fun MutableList<NavKey>.toggleBackup(route: Route, from: Route) {
+    val below = getOrNull(size - 2)
+    if (lastOrNull() == from && below == route) removeAt(size - 1) else add(route)
 }
 
 /** Above the navigation bar, where the screens' own snackbars are. */

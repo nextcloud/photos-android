@@ -314,6 +314,12 @@ class FakeBackupSettingsStore : BackupSettingsStore {
     override suspend fun setDeveloperEngine(on: Boolean) {
         developerEngine.value = on
     }
+
+    private val lastRuns = MutableStateFlow<Map<AccountId, Long>>(emptyMap())
+
+    override fun lastRun(account: AccountId): Flow<Long?> = lastRuns.map { it[account] }
+
+    override suspend fun setLastRun(account: AccountId, time: Long) = lastRuns.update { it + (account to time) }
 }
 
 /** A debuggable build's developer switch, in memory. */
@@ -340,5 +346,9 @@ class RecordingBackupCommands : BackupCommands {
 
     override suspend fun backUpNow(account: AccountId) {
         calls += "now"
+    }
+
+    override suspend fun backUp(account: AccountId, mediaStoreIds: Collection<Long>) {
+        calls += "backUp ${mediaStoreIds.joinToString()}"
     }
 }

@@ -248,6 +248,8 @@ class BackupViewModel @Inject constructor(
 
     fun setIncludeEdited(value: Boolean) = change { it.copy(includeEdited = value) }
 
+    fun setShowInLibrary(value: Boolean) = change { it.copy(showInLibrary = value) }
+
     // Runs (SPEC §7.18.5)
 
     /** The developer switch of debuggable builds: runs the backup engine for testing. */

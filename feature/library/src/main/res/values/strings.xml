@@ -43,6 +43,10 @@
     <string name="library_tile_live">Live photo, %1$s</string>
     <string name="library_tile_favorite">favourite</string>
     <string name="library_tile_offline">available offline</string>
+    <string name="library_tile_not_backed_up">not backed up</string>
+    <string name="library_tile_backing_up">backing up</string>
+    <string name="library_tile_backup_failed">not backed up, the upload failed</string>
+    <string name="library_back_up_now">Back up now</string>
     <string name="library_make_offline">Make available offline</string>
     <string name="library_remove_offline">Remove from offline</string>
     <plurals name="library_selected">

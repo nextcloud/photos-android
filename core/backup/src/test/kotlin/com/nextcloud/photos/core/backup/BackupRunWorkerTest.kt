@@ -89,6 +89,8 @@ class BackupRunWorkerTest {
                     BackupNotifications(appContext),
                     scheduler,
                     BackupTiles(appContext),
+                    backup.store,
+                    { backup.now },
                 )
             },
         )

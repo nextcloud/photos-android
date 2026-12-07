@@ -267,6 +267,8 @@ private fun PhotoMenu(
         if (!selected) selection.onChange(setOf(id))
         action()
     }
+    // Device photos (SPEC §7.18.7) can be opened and backed up; the server's actions are not theirs.
+    val deviceOnly = targets.all { it.entry.isOnDevice }
     Box(Modifier.offset { IntOffset(request.x.roundToInt(), request.y.roundToInt()) }) {
         DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
             DropdownMenuItem(text = { Text(stringResource(R.string.library_menu_open)) }, onClick = {
@@ -282,6 +284,8 @@ private fun PhotoMenu(
                     selection.onChange(if (selected) state.selection - id else state.selection + id)
                 },
             )
+            BackUpItem(selection.onBackUp?.takeIf { targets.any { it.entry.isOnDevice } }, onTargets)
+            if (deviceOnly) return@DropdownMenu
             DropdownMenuItem(
                 text = {
                     Text(stringResource(if (allFavorite) R.string.library_unfavorite else R.string.library_favorite))
@@ -342,14 +346,23 @@ private fun PhotoMenu(
     }
 }
 
+/** "Back up now" for device photos (SPEC §7.18.7); nothing when [backUp] is null. */
+@Composable
+private fun BackUpItem(backUp: (() -> Unit)?, onTargets: (() -> Unit) -> Unit) {
+    if (backUp == null) return
+    DropdownMenuItem(text = { Text(stringResource(R.string.library_back_up_now)) }, onClick = { onTargets(backUp) })
+}
+
 /**
  * The photos of a drag to other apps (SPEC §6.6): content URIs of their originals, which are downloaded when the
  * receiving app opens them. A stack gives the copy its tile shows.
  */
 internal fun dragClip(context: Context, account: AccountId, photos: List<GridItem.Photo>, label: String): ClipData? {
-    if (photos.isEmpty()) return null
-    val uris = photos.map { OriginalUris.of(context, account, it.entry.fileId) }
-    val mimeTypes = photos.map { it.entry.mimeType }.distinct().toTypedArray()
+    // Device photos (SPEC §7.18.7) have no server original to hand over.
+    val files = photos.filterNot { it.entry.isOnDevice }
+    if (files.isEmpty()) return null
+    val uris = files.map { OriginalUris.of(context, account, it.entry.fileId) }
+    val mimeTypes = files.map { it.entry.mimeType }.distinct().toTypedArray()
     val description = ClipDescription(label, mimeTypes).apply {
         extras = PersistableBundle().apply { putString(OriginalUris.EXTRA_ACCOUNT, account.value) }
     }

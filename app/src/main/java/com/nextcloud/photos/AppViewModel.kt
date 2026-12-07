@@ -9,6 +9,8 @@ package com.nextcloud.photos
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.backup.BackupSettingsStore
+import com.nextcloud.photos.core.backup.BackupStatusSource
+import com.nextcloud.photos.core.backup.NotBackedUpSource
 import com.nextcloud.photos.core.data.accounts.AccountHealth
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.accounts.UnauthorizedOutcome
@@ -16,6 +18,7 @@ import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.managed.ManagedConfigurationRepository
 import com.nextcloud.photos.core.data.settings.SettingsRepository
+import com.nextcloud.photos.core.domain.backup.BackupSummary
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.AppSettings
@@ -58,6 +61,7 @@ sealed interface AppUiState {
 
 /** Decides between sign-in and the library, and switches accounts (SPEC §4.3). */
 @HiltViewModel
+@Suppress("LongParameterList") // what the whole app shows: accounts, theme, MDM, certificates, network, backup
 class AppViewModel @Inject constructor(
     private val accounts: AccountRepository,
     private val features: ServerFeaturesRepository,
@@ -67,6 +71,8 @@ class AppViewModel @Inject constructor(
     private val certificates: CertificateTrust,
     network: NetworkMonitor,
     backupSettings: BackupSettingsStore,
+    backupStatus: BackupStatusSource,
+    notBackedUp: NotBackedUpSource,
 ) : ViewModel() {
 
     /** A server certificate waiting for "Trust this certificate?" (SPEC §5.1). */
@@ -93,6 +99,17 @@ class AppViewModel @Inject constructor(
     ) { shown, configuration, account ->
         account != null && !account.isDemo && !shown && !configuration.disableBackup
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    /** The backup of the current account in one line, for the account menu (SPEC §7.18.7); null while off. */
+    val backupSummary: StateFlow<BackupSummary?> = accounts.currentAccount.flatMapLatest { account ->
+        if (account == null) {
+            flowOf(null)
+        } else {
+            combine(backupStatus.status(account.id), notBackedUp.all(account.id)) { status, items ->
+                BackupSummary.of(status, items.size)
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     private val _wipedAccount = MutableStateFlow<String?>(null)
 

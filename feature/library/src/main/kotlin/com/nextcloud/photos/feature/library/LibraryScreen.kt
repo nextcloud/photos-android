@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -82,6 +83,7 @@ import com.nextcloud.photos.core.designsystem.ThemePreviews
 import com.nextcloud.photos.core.domain.timeline.CaptureTime
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.model.Album
+import com.nextcloud.photos.core.model.DeviceBackup
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineFilter
@@ -207,6 +209,7 @@ fun LibraryRoute(
                 media.removeOffline(viewModel.selectedFileIds())
                 viewModel.setSelection(emptySet())
             },
+            onBackUp = viewModel::backUpSelection,
         ),
         snackbar = snackbar,
     )
@@ -294,6 +297,8 @@ data class SelectionActions(
     /** "Make available offline" and "Remove from offline" (SPEC §7.19). */
     val onMakeOffline: () -> Unit = {},
     val onRemoveOffline: () -> Unit = {},
+    /** "Back up now" on the selected device photos (SPEC §7.18.7); null where the Library has none. */
+    val onBackUp: (() -> Unit)? = null,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -475,7 +480,10 @@ private fun LibraryTopBar(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SelectionBar(state: LibraryUiState, actions: SelectionActions, requestDelete: () -> Unit) {
-    val selectedPhotos = state.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in state.selection }
+    val selected = state.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in state.selection }
+    // Device photos (SPEC §7.18.7) can only be backed up; the server's actions apply to the rest.
+    val backUp = actions.onBackUp?.takeIf { selected.any { it.entry.isOnDevice } }
+    val selectedPhotos = selected.filterNot { it.entry.isOnDevice }
     val allFavorite = selectedPhotos.isNotEmpty() && selectedPhotos.all { it.entry.favorite }
     // Others' photos in a shared album can only be looked at, shared and saved (SH-3).
     val anyOwn = selectedPhotos.any { it.entry.isInOwnFiles }
@@ -488,6 +496,12 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions, reque
         },
         title = { Text(pluralStringResource(R.plurals.library_selected, state.selection.size, state.selection.size)) },
         actions = {
+            backUp?.let {
+                IconButton(onClick = it) {
+                    Icon(Icons.Outlined.CloudUpload, contentDescription = stringResource(R.string.library_back_up_now))
+                }
+            }
+            if (selectedPhotos.isEmpty()) return@TopAppBar
             if (allOwn) {
                 IconButton(onClick = actions.onFavorite) {
                     Icon(
@@ -629,7 +643,13 @@ internal fun describe(
     }
     val favorite = if (entry.favorite) ", " + resources.getString(R.string.library_tile_favorite) else ""
     val offline = if (entry.availableOffline) ", " + resources.getString(R.string.library_tile_offline) else ""
-    return text + favorite + offline
+    val device = when (entry.device) {
+        null -> ""
+        DeviceBackup.NOT_BACKED_UP -> ", " + resources.getString(R.string.library_tile_not_backed_up)
+        DeviceBackup.UPLOADING -> ", " + resources.getString(R.string.library_tile_backing_up)
+        DeviceBackup.FAILED -> ", " + resources.getString(R.string.library_tile_backup_failed)
+    }
+    return text + favorite + offline + device
 }
 
 /** "1 minute, 5 seconds" in the device's language. */

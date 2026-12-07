@@ -38,6 +38,8 @@ class TileProbes(scope: CoroutineScope, private val probe: suspend (List<Long>) 
 
     /** A tile is on screen. */
     fun shown(entry: TimelineEntry) {
+        // A device photo (SPEC §7.18.7) has no server file to read.
+        if (entry.isOnDevice) return
         val wanted = when (entry.kind) {
             MediaKind.VIDEO -> entry.durationMs == null
 

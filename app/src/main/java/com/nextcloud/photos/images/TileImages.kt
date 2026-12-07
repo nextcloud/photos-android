@@ -32,7 +32,9 @@ import com.nextcloud.android.common.ui.image.model.PreviewSize
 import com.nextcloud.android.common.ui.image.view.loadNextcloudPreview
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AlbumCover
+import com.nextcloud.photos.core.model.DeviceMediaIds
 import com.nextcloud.photos.core.model.MediaItem
+import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.feature.albums.AlbumCovers
 import com.nextcloud.photos.feature.library.grid.LazyGridTiles
@@ -46,6 +48,15 @@ fun rememberTileImageLoader(account: Account, imageLoader: ImageLoader): TileIma
     remember(account.id, account.serverUrl, imageLoader) {
         object : TileImageLoader {
             override fun load(view: ImageView, entry: TimelineEntry, sizePx: Int) {
+                // A device photo that is not backed up yet (SPEC §7.18.7): MediaStore's thumbnail.
+                val device = DeviceMediaIds.mediaStoreId(entry.fileId)
+                if (device != null) {
+                    view.loadDeviceThumbnail(
+                        DeviceThumbnailRequest(device, entry.kind == MediaKind.VIDEO, sizePx),
+                        imageLoader,
+                    )
+                    return
+                }
                 view.loadNextcloudPreview(tileRequest(account, entry, sizePx), imageLoader, blurHash = entry.blurHash)
             }
 

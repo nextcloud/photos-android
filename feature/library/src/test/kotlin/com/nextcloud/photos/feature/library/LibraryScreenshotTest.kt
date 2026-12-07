@@ -15,6 +15,8 @@ import com.nextcloud.photos.core.data.library.SyncStatus
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.domain.timeline.Grouping
 import com.nextcloud.photos.core.domain.timeline.TimelineSections
+import com.nextcloud.photos.core.model.DeviceBackup
+import com.nextcloud.photos.core.model.DeviceMediaIds
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.core.model.TimelineFilter
@@ -59,6 +61,30 @@ class LibraryScreenshotTest {
     private val offlineItems = TimelineSections.flatten(
         TimelineSections.group(
             entries.mapIndexed { i, entry -> entry.copy(availableOffline = i % 3 == 0, offlinePinned = i % 3 == 0) },
+            Grouping.DAY,
+            ZoneOffset.UTC,
+        ),
+    )
+
+    /** Every fourth photo is on the device only and not backed up yet (SPEC §7.18.7): one uploads, one failed. */
+    private val deviceItems = TimelineSections.flatten(
+        TimelineSections.group(
+            entries.mapIndexed { i, entry ->
+                if (i % 4 != 2) {
+                    entry
+                } else {
+                    entry.copy(
+                        fileId = DeviceMediaIds.of(entry.fileId),
+                        stackMembers = emptyList(),
+                        favorite = false,
+                        device = when (i) {
+                            6 -> DeviceBackup.UPLOADING
+                            10 -> DeviceBackup.FAILED
+                            else -> DeviceBackup.NOT_BACKED_UP
+                        },
+                    )
+                }
+            },
             Grouping.DAY,
             ZoneOffset.UTC,
         ),
@@ -158,18 +184,51 @@ class LibraryScreenshotTest {
         capture(LibraryUiState(items = offlineItems, loaded = true, sync = synced), darkTheme = true)
 
     @Test
+    fun gridNotBackedUp() = capture(LibraryUiState(items = deviceItems, loaded = true, sync = synced))
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun gridNotBackedUpDark() =
+        capture(LibraryUiState(items = deviceItems, loaded = true, sync = synced), darkTheme = true)
+
+    @Test
+    @Config(fontScale = 2.0f)
+    fun gridNotBackedUpLargeFont() = capture(LibraryUiState(items = deviceItems, loaded = true, sync = synced))
+
+    /** A selection with device photos: "Back up now" next to the server's actions. */
+    @Test
+    fun selectionWithDevicePhotos() = capture(
+        LibraryUiState(
+            items = deviceItems,
+            loaded = true,
+            selection = setOf(100L, DeviceMediaIds.of(98L)),
+        ),
+        selection = SelectionActions(onBackUp = {}),
+    )
+
+    @Test
     @Config(qualifiers = "+night")
     fun gridDark() = capture(LibraryUiState(items = items, loaded = true, sync = synced), darkTheme = true)
 
     private fun failed(failure: NetworkFailure) = SyncStatus(failure = failure)
 
-    private fun capture(state: LibraryUiState, darkTheme: Boolean = false, fixedFilter: TimelineFilter? = null) {
-        compose.setContent { Screen(state, darkTheme, fixedFilter) }
+    private fun capture(
+        state: LibraryUiState,
+        darkTheme: Boolean = false,
+        fixedFilter: TimelineFilter? = null,
+        selection: SelectionActions = SelectionActions(),
+    ) {
+        compose.setContent { Screen(state, darkTheme, fixedFilter, selection) }
         compose.onRoot().captureRoboImage()
     }
 
     @Composable
-    private fun Screen(state: LibraryUiState, darkTheme: Boolean, fixedFilter: TimelineFilter?) {
+    private fun Screen(
+        state: LibraryUiState,
+        darkTheme: Boolean,
+        fixedFilter: TimelineFilter?,
+        selection: SelectionActions,
+    ) {
         PhotosTheme(darkTheme = darkTheme) {
             LibraryScreen(
                 state = state,
@@ -180,6 +239,7 @@ class LibraryScreenshotTest {
                 onOpenPhoto = {},
                 fixedFilter = fixedFilter,
                 onBack = fixedFilter?.let { {} },
+                selection = selection,
             )
         }
     }

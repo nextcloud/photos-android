@@ -35,4 +35,21 @@
     <string name="collection_videos">Videos</string>
     <string name="collections_choose">Choose a collection</string>
     <string name="settings_choose">Choose a setting</string>
+    <!-- The backup in the account menu (SPEC §7.18.7) -->
+    <string name="backup_summary_all">All backed up</string>
+    <string name="backup_summary_checking">Checking backup…</string>
+    <plurals name="backup_summary_not_backed_up">
+        <item quantity="one">%1$d not backed up</item>
+        <item quantity="other">%1$d not backed up</item>
+    </plurals>
+    <plurals name="backup_summary_backing_up">
+        <item quantity="one">Backing up · %1$d left</item>
+        <item quantity="other">Backing up · %1$d left</item>
+    </plurals>
+    <plurals name="backup_summary_stopped">
+        <item quantity="one">Backup stopped · %1$d not backed up</item>
+        <item quantity="other">Backup stopped · %1$d not backed up</item>
+    </plurals>
+    <string name="backup_summary_stopped_none">Backup stopped</string>
+    <string name="backup_summary_open">Open backup</string>
 </resources>

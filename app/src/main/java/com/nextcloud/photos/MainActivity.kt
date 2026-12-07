@@ -8,6 +8,7 @@ package com.nextcloud.photos
 
 import android.content.Intent
 import android.os.Bundle
+import android.service.quicksettings.TileService
 import android.view.KeyEvent
 import android.view.KeyboardShortcutGroup
 import android.view.Menu
@@ -31,6 +32,7 @@ import androidx.core.graphics.toColorInt
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.nextcloud.photos.core.backup.BackupIntents
 import com.nextcloud.photos.core.data.demo.DemoLibrary
 import com.nextcloud.photos.core.designsystem.ColorSource
 import com.nextcloud.photos.core.designsystem.NEXTCLOUD_BLUE
@@ -60,6 +62,9 @@ class MainActivity : ComponentActivity() {
 
     /** An nc://login link from the intent, until the UI has shown it. */
     private var loginLink by mutableStateOf<String?>(null)
+
+    /** A backup notification or the Quick Settings tiles' long press asks for the backup screen (SPEC §7.18.6). */
+    private var openBackup by mutableStateOf(false)
 
     /** Keyboard shortcuts of the screen on top (SPEC §6.6). */
     private val hardwareKeys = HardwareKeys()
@@ -98,6 +103,8 @@ class MainActivity : ComponentActivity() {
                     PhotosApp(
                         loginLink = loginLink,
                         onLoginLinkConsumed = { loginLink = null },
+                        openBackup = openBackup,
+                        onOpenBackupConsumed = { openBackup = false },
                         viewModel = appViewModel,
                         // The benchmarks find Compose elements by their test tags (SPEC §13).
                         modifier = if (BuildConfig.DEMO_MODE) {
@@ -159,6 +166,9 @@ class MainActivity : ComponentActivity() {
         DemoLaunch.from(intent)?.let { demo ->
             composeGrid = demo.composeGrid
             demo.items?.let { count -> lifecycleScope.launch { demoLibrary.open(count) } }
+        }
+        if (intent.action == BackupIntents.OPEN_BACKUP || intent.action == TileService.ACTION_QS_TILE_PREFERENCES) {
+            openBackup = true
         }
         val data = intent.data ?: return
         if (intent.action == Intent.ACTION_VIEW && data.scheme == LOGIN_SCHEME && data.host == LOGIN_HOST) {

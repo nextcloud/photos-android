@@ -16,6 +16,8 @@ import com.nextcloud.photos.core.backup.BackupConditions
 import com.nextcloud.photos.core.backup.BackupControl
 import com.nextcloud.photos.core.backup.BackupCoordinator
 import com.nextcloud.photos.core.backup.BackupLedger
+import com.nextcloud.photos.core.backup.BackupLedgerReader
+import com.nextcloud.photos.core.backup.BackupNextCheck
 import com.nextcloud.photos.core.backup.BackupRunCleanup
 import com.nextcloud.photos.core.backup.BackupRunner
 import com.nextcloud.photos.core.backup.BackupScanner
@@ -28,12 +30,15 @@ import com.nextcloud.photos.core.backup.DataStoreBackupSettingsStore
 import com.nextcloud.photos.core.backup.DeviceFolderSource
 import com.nextcloud.photos.core.backup.DeviceMediaSource
 import com.nextcloud.photos.core.backup.FilesAutoUploadDetector
+import com.nextcloud.photos.core.backup.LedgerNotBackedUp
 import com.nextcloud.photos.core.backup.MediaPermissionSource
 import com.nextcloud.photos.core.backup.MediaStoreDeviceFolders
 import com.nextcloud.photos.core.backup.MediaStoreDeviceMedia
+import com.nextcloud.photos.core.backup.NotBackedUpSource
 import com.nextcloud.photos.core.backup.PhotosConfigServerFolders
 import com.nextcloud.photos.core.backup.ServerFilesAutoUploadDetector
 import com.nextcloud.photos.core.backup.ServerFolders
+import com.nextcloud.photos.core.backup.WorkManagerBackupNextCheck
 import com.nextcloud.photos.core.data.accounts.AccountCleanup
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import dagger.Binds
@@ -47,6 +52,7 @@ import dagger.multibindings.IntoSet
 /** Backup setup and settings (SPEC §7.18.1, §7.18.2), the ledger (§7.18.3) and the runs (§7.18.5). */
 @Module
 @InstallIn(SingletonComponent::class)
+@Suppress("TooManyFunctions") // one binding per interface
 abstract class BackupModule {
     @Binds
     abstract fun settingsStore(impl: DataStoreBackupSettingsStore): BackupSettingsStore
@@ -83,6 +89,15 @@ abstract class BackupModule {
     abstract fun commands(impl: BackupControl): BackupCommands
 
     @Binds
+    abstract fun ledgerReader(impl: BackupLedger): BackupLedgerReader
+
+    @Binds
+    abstract fun notBackedUp(impl: LedgerNotBackedUp): NotBackedUpSource
+
+    @Binds
+    abstract fun nextCheck(impl: WorkManagerBackupNextCheck): BackupNextCheck
+
+    @Binds
     @IntoSet
     abstract fun runCleanup(impl: BackupRunCleanup): AccountCleanup
 
@@ -101,6 +116,8 @@ interface BackupLedgerEntryPoint {
     fun scanner(): BackupScanner
 
     fun ledger(): BackupLedger
+
+    fun commands(): BackupCommands
 
     fun store(): BackupSettingsStore
 

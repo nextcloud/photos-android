@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
  * needs the user (server full, login) shows a notification.
  */
 @HiltWorker
-@Suppress("LongParameterList") // the run and what shows it
+@Suppress("LongParameterList") // the run, what shows it and what it records
 class BackupRunWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
@@ -47,6 +47,8 @@ class BackupRunWorker @AssistedInject constructor(
     private val notifications: BackupNotifications,
     private val scheduler: BackupScheduler,
     private val tiles: BackupTiles,
+    private val store: BackupSettingsStore,
+    private val clock: BackupClock,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun getForegroundInfo(): ForegroundInfo =
@@ -89,6 +91,7 @@ class BackupRunWorker @AssistedInject constructor(
         PhotosLog.i(TAG, "Backup run: $result")
         return when (result) {
             is RunResult.Done -> {
+                store.setLastRun(id, clock.now())
                 if (result.phase == BackupPhase.WAITING_FOR_WIFI) scheduler.waitForUnmetered(id)
                 if (result.failed > 0) notifications.problem(id, result.phase, result.failed)
                 Result.success()

@@ -11,6 +11,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.nextcloud.photos.core.data.accounts.AccountCleanup
@@ -21,6 +22,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
@@ -43,6 +45,11 @@ interface BackupSettingsStore {
     val developerEngine: Flow<Boolean>
 
     suspend fun setDeveloperEngine(on: Boolean)
+
+    /** When the last backup run of [account] went through (epoch milliseconds), for the backup screen (§7.18.6). */
+    fun lastRun(account: AccountId): Flow<Long?> = flowOf(null)
+
+    suspend fun setLastRun(account: AccountId, time: Long) = Unit
 }
 
 /** "backup" preferences: not part of Android backup (only "settings" is, data_extraction_rules.xml). */
@@ -73,7 +80,17 @@ class DataStoreBackupSettingsStore @Inject constructor(@param:ApplicationContext
     }
 
     override suspend fun remove(account: AccountId) {
-        context.backupStore.edit { it.remove(key(account)) }
+        context.backupStore.edit {
+            it.remove(key(account))
+            it.remove(lastRunKey(account))
+        }
+    }
+
+    override fun lastRun(account: AccountId): Flow<Long?> =
+        context.backupStore.data.map { it[lastRunKey(account)] }.distinctUntilChanged()
+
+    override suspend fun setLastRun(account: AccountId, time: Long) {
+        context.backupStore.edit { it[lastRunKey(account)] = time }
     }
 
     override val developerEngine: Flow<Boolean> =
@@ -90,6 +107,8 @@ class DataStoreBackupSettingsStore @Inject constructor(@param:ApplicationContext
     } ?: BackupSettings()
 
     private fun key(account: AccountId) = stringPreferencesKey("account_${account.value}")
+
+    private fun lastRunKey(account: AccountId) = longPreferencesKey("last_run_${account.value}")
 
     private companion object {
         const val TAG = "BackupSettings"
