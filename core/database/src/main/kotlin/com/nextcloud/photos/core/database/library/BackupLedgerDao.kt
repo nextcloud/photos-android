@@ -59,6 +59,25 @@ interface BackupLedgerDao {
     )
     suspend fun waiting(volume: String, afterId: Long, limit: Int): List<BackupLedgerEntity>
 
+    /**
+     * Rows that duplicate protection has not decided yet (SPEC §7.18.4), oldest modification first, [limit] at a time
+     * after the row ([afterModified], [afterId]); a pass that was interrupted leaves `RECONCILING` rows, taken again.
+     */
+    @Query(
+        """SELECT * FROM backup_ledger WHERE present = 1 AND media_store_id IS NOT NULL
+        AND state IN ('PENDING', 'RECONCILING')
+        AND (date_modified > :afterModified OR (date_modified = :afterModified AND id > :afterId))
+        ORDER BY date_modified, id LIMIT :limit""",
+    )
+    suspend fun undecided(afterModified: Long, afterId: Long, limit: Int): List<BackupLedgerEntity>
+
+    /** Rows on the server with one of [sizes] bytes: the own ledger of duplicate protection (layer 1). */
+    @Query("SELECT * FROM backup_ledger WHERE state IN ('UPLOADED', 'MATCHED') AND size IN (:sizes)")
+    suspend fun onServerWithSizes(sizes: List<Long>): List<BackupLedgerEntity>
+
+    @Query("SELECT * FROM backup_ledger WHERE id IN (:ids)")
+    suspend fun byIds(ids: List<Long>): List<BackupLedgerEntity>
+
     /** Rows of files on volumes no backed-up folder is on any more. */
     @Query("SELECT * FROM backup_ledger WHERE present = 1 AND volume NOT IN (:volumes)")
     suspend fun outside(volumes: List<String>): List<BackupLedgerEntity>
