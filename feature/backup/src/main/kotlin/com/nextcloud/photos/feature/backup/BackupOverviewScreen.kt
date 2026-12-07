@@ -8,6 +8,7 @@ package com.nextcloud.photos.feature.backup
 
 import android.content.res.Resources
 import android.text.format.DateUtils
+import android.text.format.Formatter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.HourglassEmpty
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Settings
@@ -57,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.backup.BackupStatusText
 import com.nextcloud.photos.core.model.BackupLedgerItem
 import com.nextcloud.photos.core.model.BackupPhase
+import com.nextcloud.photos.core.model.FreeUpEstimate
 import com.nextcloud.photos.core.model.UploadError
 
 /** The backup screen (SPEC §7.18.6), from Settings › Backup, the account menu and the Quick Settings tiles. */
@@ -67,6 +70,7 @@ fun BackupOverviewRoute(
     onOpenSettings: () -> Unit,
     onOpenFolder: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenFreeUp: () -> Unit = {},
     viewModel: BackupOverviewViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -88,6 +92,7 @@ fun BackupOverviewRoute(
             onOpenNotBackedUp = onOpenNotBackedUp,
             onOpenSettings = onOpenSettings,
             onOpenFolder = onOpenFolder,
+            onOpenFreeUp = onOpenFreeUp,
         ),
         modifier = modifier,
     )
@@ -112,6 +117,7 @@ fun BackupOverviewScreen(state: BackupOverviewState, actions: BackupOverviewActi
         }
         if (!state.engineAvailable) item(key = "later") { LaterVersionNote() }
         item(key = "status") { StatusCard(state, actions) }
+        freeUpCard(state, actions)
         if (state.on) {
             item(key = "permission") {
                 PermissionNotes(state.permission, asked = false, onRequest = actions.onRequestPermission)
@@ -142,6 +148,7 @@ fun BackupOverviewScreen(state: BackupOverviewState, actions: BackupOverviewActi
         countRow("on-server", R.string.backup_overview_on_server, state.counts.onServer, Icons.Outlined.CloudSync)
         countRow("waiting", R.string.backup_overview_waiting, state.counts.waiting, Icons.Outlined.HourglassEmpty)
         countRow("failed", R.string.backup_overview_failed, state.counts.failed, Icons.Outlined.ErrorOutline)
+        state.freeUp?.let { estimate -> item(key = "free-up") { FreeUpRow(estimate, actions.onOpenFreeUp) } }
         if (state.counts.skipped > 0) {
             countRow(
                 "skipped",
@@ -326,9 +333,56 @@ private fun FolderRow(folder: FolderSummary, actions: BackupOverviewActions) {
     )
 }
 
+private fun LazyListScope.freeUpCard(state: BackupOverviewState, actions: BackupOverviewActions) {
+    val estimate = state.freeUp ?: return
+    if (estimate.worthOffering && state.status?.phase == BackupPhase.UP_TO_DATE) {
+        item(key = "free-up-card") { FreeUpCard(estimate, actions.onOpenFreeUp) }
+    }
+}
+
+/** "Free up 3.2 GB on this phone": offered while the backup is up to date and it is worth it (as iOS §22.1). */
+@Composable
+private fun FreeUpCard(estimate: FreeUpEstimate, onOpen: () -> Unit) {
+    val context = LocalContext.current
+    NoteCard(
+        title = stringResource(R.string.free_up_card_title, Formatter.formatShortFileSize(context, estimate.bytes)),
+        text = pluralStringResource(R.plurals.free_up_card_text, estimate.count, estimate.count),
+        actions = { TextButton(onClick = onOpen) { Text(stringResource(R.string.free_up_card_action)) } },
+        modifier = Modifier.testTag(FREE_UP_CARD_TAG),
+    )
+}
+
+@Composable
+private fun FreeUpRow(estimate: FreeUpEstimate, onOpen: () -> Unit) {
+    val context = LocalContext.current
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.free_up_row)) },
+        supportingContent = {
+            Text(
+                if (estimate.count > 0) {
+                    stringResource(
+                        R.string.free_up_row_estimate,
+                        Formatter.formatShortFileSize(context, estimate.bytes),
+                        pluralStringResource(R.plurals.backup_overview_items, estimate.count, estimate.count),
+                    )
+                } else {
+                    stringResource(R.string.free_up_row_summary)
+                },
+            )
+        },
+        leadingContent = { Icon(Icons.Outlined.PhoneAndroid, contentDescription = null) },
+        trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
+        modifier = Modifier.clickable(onClick = onOpen).testTag(FREE_UP_ROW_TAG),
+    )
+}
+
 /** "5 minutes ago", "in 3 hours". */
 private fun relative(time: Long, now: Long): String =
     DateUtils.getRelativeTimeSpanString(time, now, DateUtils.MINUTE_IN_MILLIS).toString()
 
 /** Test tag of the status card (emulator test). */
 const val STATUS_TAG = "backup-status"
+
+/** Test tags of the free-up offers (SPEC §7.18.8). */
+const val FREE_UP_CARD_TAG = "free-up-card"
+const val FREE_UP_ROW_TAG = "free-up-row"

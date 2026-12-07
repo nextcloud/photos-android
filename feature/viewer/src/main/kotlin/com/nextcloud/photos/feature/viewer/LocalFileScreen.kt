@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +45,8 @@ import androidx.compose.ui.text.style.TextOverflow
  * @param onUpload null while there is no account to upload to
  * @param subtitle below the name: a device photo's backup state (SPEC §7.18.7)
  * @param uploadLabel what the upload button does ("Upload to Nextcloud", "Back up now")
+ * @param onDelete deletes the file from the device (a device photo, SPEC §7.18.7); null: not offered
+ * @param deleteLabel what the delete button says ("Delete from this phone")
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -55,6 +58,8 @@ fun LocalFileScreen(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     uploadLabel: String = stringResource(R.string.viewer_upload),
+    onDelete: (() -> Unit)? = null,
+    deleteLabel: String = "",
 ) {
     var chrome by rememberSaveable { mutableStateOf(true) }
     Box(modifier.fillMaxSize().background(Color.Black)) {
@@ -112,6 +117,11 @@ fun LocalFileScreen(
                                 Icons.Outlined.CloudUpload,
                                 contentDescription = uploadLabel,
                             )
+                        }
+                    }
+                    if (onDelete != null) {
+                        IconButton(onClick = onDelete) {
+                            Icon(Icons.Outlined.Delete, contentDescription = deleteLabel)
                         }
                     }
                 },

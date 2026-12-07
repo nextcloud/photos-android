@@ -56,6 +56,10 @@ data object BackupScreenRoute : Route
 @Serializable
 data object NotBackedUpListRoute : Route
 
+/** "Free up space on this phone" (SPEC §7.18.8). */
+@Serializable
+data object FreeUpRoute : Route
+
 /** A device photo that is not backed up yet (SPEC §7.18.7), by its MediaStore `_ID`. */
 @Serializable
 data class DevicePhotoRoute(val mediaStoreId: Long) : Route

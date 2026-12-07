@@ -28,8 +28,11 @@ import com.nextcloud.photos.core.backup.BackupStatusSource
 import com.nextcloud.photos.core.backup.BackupStatusTracker
 import com.nextcloud.photos.core.backup.DataStoreBackupSettingsStore
 import com.nextcloud.photos.core.backup.DeviceFolderSource
+import com.nextcloud.photos.core.backup.DeviceFreeUp
 import com.nextcloud.photos.core.backup.DeviceMediaSource
 import com.nextcloud.photos.core.backup.FilesAutoUploadDetector
+import com.nextcloud.photos.core.backup.FreeUpEstimator
+import com.nextcloud.photos.core.backup.FreeUpService
 import com.nextcloud.photos.core.backup.LedgerNotBackedUp
 import com.nextcloud.photos.core.backup.MediaPermissionSource
 import com.nextcloud.photos.core.backup.MediaStoreDeviceFolders
@@ -95,6 +98,12 @@ abstract class BackupModule {
     abstract fun notBackedUp(impl: LedgerNotBackedUp): NotBackedUpSource
 
     @Binds
+    abstract fun freeUpEstimator(impl: DeviceFreeUp): FreeUpEstimator
+
+    @Binds
+    abstract fun freeUpService(impl: DeviceFreeUp): FreeUpService
+
+    @Binds
     abstract fun nextCheck(impl: WorkManagerBackupNextCheck): BackupNextCheck
 
     @Binds
@@ -128,4 +137,6 @@ interface BackupLedgerEntryPoint {
     fun scheduler(): BackupScheduler
 
     fun coordinator(): BackupCoordinator
+
+    fun freeUp(): DeviceFreeUp
 }

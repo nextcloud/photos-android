@@ -6,6 +6,8 @@
  */
 package com.nextcloud.photos.core.testing
 
+import android.app.PendingIntent
+import android.content.ClipData
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Intent
@@ -22,6 +24,10 @@ import java.io.File
  * `MediaStore.getVersion` and `MediaStore.getGeneration`, with `GENERATION_ADDED`/`GENERATION_MODIFIED` kept as
  * MediaProvider keeps them, `IS_PENDING` rows left out, and partial access ([showOnly]) as Android 14's "Select
  * photos". File contents ([insert] `bytes`) can be opened.
+ *
+ * Removal as Android 11+ has it: `MediaStore.createTrashRequest`/`createDeleteRequest` are recorded ([requests]) and
+ * only applied when the test plays the user who allows them ([allowRequests]); trashed files are left out of queries.
+ * `ContentResolver.delete` (Android 10 and older) removes a file directly.
  */
 @Suppress("TooManyFunctions") // a ContentProvider plus what tests change
 class FakeMediaStore : ContentProvider() {
@@ -44,13 +50,22 @@ class FakeMediaStore : ContentProvider() {
 
     private var visibleIds: Set<Long>? = null
 
+    /** A request of `MediaStore.create*Request` that waits for the user: the method and the files' URIs. */
+    data class Request(val method: String, val uris: List<Uri>)
+
+    /** The system requests the app created, in order; [allowRequests] applies and clears them. */
+    val requests = mutableListOf<Request>()
+
+    /** Every file a request or a delete ever removed or trashed. */
+    val removed = mutableListOf<Long>()
+
     override fun onCreate(): Boolean {
         db = SQLiteDatabase.create(null)
         db.execSQL(
             """CREATE TABLE files (_id INTEGER PRIMARY KEY AUTOINCREMENT, volume_name TEXT, relative_path TEXT,
             _display_name TEXT, mime_type TEXT, media_type INTEGER, _size INTEGER, datetaken INTEGER,
             date_modified INTEGER, date_added INTEGER, generation_added INTEGER, generation_modified INTEGER,
-            _data TEXT, is_pending INTEGER DEFAULT 0, is_favorite INTEGER DEFAULT 0)""",
+            _data TEXT, is_pending INTEGER DEFAULT 0, is_favorite INTEGER DEFAULT 0, is_trashed INTEGER DEFAULT 0)""",
         )
         return true
     }
@@ -68,6 +83,7 @@ class FakeMediaStore : ContentProvider() {
         dateTaken: Long? = dateModified * MILLIS,
         bytes: ByteArray? = null,
         pending: Boolean = false,
+        favorite: Boolean = false,
         data: String = "/storage/emulated/0/$relativePath$displayName",
     ): Long {
         generation++
@@ -85,6 +101,7 @@ class FakeMediaStore : ContentProvider() {
             put("generation_modified", generation)
             put("_data", data)
             put("is_pending", if (pending) 1 else 0)
+            put("is_favorite", if (favorite) 1 else 0)
         }
         val id = db.insert("files", null, values)
         bytes?.let { contents[id] = it }
@@ -108,6 +125,32 @@ class FakeMediaStore : ContentProvider() {
         db.delete("files", "_id = ?", arrayOf(id.toString()))
         contents.remove(id)
     }
+
+    /** The user allows every waiting request: trash requests move the files to the trash, delete requests delete. */
+    fun allowRequests() {
+        requests.forEach { request ->
+            request.uris.forEach { uri ->
+                val id = uri.lastPathSegment!!.toLong()
+                removed += id
+                if (request.method == TRASH_REQUEST) {
+                    db.execSQL("UPDATE files SET is_trashed = 1 WHERE _id = ?", arrayOf(id))
+                } else {
+                    remove(id)
+                }
+            }
+        }
+        requests.clear()
+    }
+
+    /** Whether the file [id] is in the trash. */
+    fun trashed(id: Long): Boolean =
+        db.rawQuery("SELECT is_trashed FROM files WHERE _id = ?", arrayOf(id.toString())).use {
+            it.moveToFirst() && it.getInt(0) == 1
+        }
+
+    /** Whether the file [id] is still in the media database (also in the trash). */
+    fun exists(id: Long): Boolean =
+        db.rawQuery("SELECT _id FROM files WHERE _id = ?", arrayOf(id.toString())).use { it.moveToFirst() }
 
     /** Partial access: only [ids] are visible to the app (null: all). Picking photos does not change generations. */
     fun showOnly(ids: Set<Long>?) {
@@ -169,6 +212,7 @@ class FakeMediaStore : ContentProvider() {
         val where = buildList {
             add("media_type = $mediaType")
             add("is_pending = 0")
+            add("is_trashed = 0")
             if (volume != "external") add("volume_name = '$volume'")
             segments.getOrNull(ID_SEGMENT)?.let { add("_id = $it") }
             visibleIds?.let { ids -> add("_id IN (${ids.joinToString(",").ifEmpty { "-1" }})") }
@@ -183,7 +227,22 @@ class FakeMediaStore : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? = when (method) {
         "get_version" -> Bundle().apply { putString(Intent.EXTRA_TEXT, version) }
         "get_generation" -> Bundle().apply { putLong(Intent.EXTRA_INDEX, generation) }
+        TRASH_REQUEST, DELETE_REQUEST -> request(method, extras)
         else -> null
+    }
+
+    @Suppress("DEPRECATION")
+    private fun request(method: String, extras: Bundle?): Bundle {
+        val clip = extras?.getParcelable<ClipData>("clip_data")
+        val uris = clip?.let { (0 until it.itemCount).map { index -> it.getItemAt(index).uri } }.orEmpty()
+        requests += Request(method, uris)
+        val intent = PendingIntent.getActivity(
+            context,
+            requests.size,
+            Intent("com.nextcloud.photos.test.MEDIA_REQUEST"),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        return Bundle().apply { putParcelable("result", intent) }
     }
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor? {
@@ -199,7 +258,13 @@ class FakeMediaStore : ContentProvider() {
 
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
 
-    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int = 0
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int {
+        val id = uri.lastPathSegment?.toLongOrNull() ?: return 0
+        if (!exists(id)) return 0
+        removed += id
+        remove(id)
+        return 1
+    }
 
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?): Int =
         0
@@ -216,6 +281,8 @@ class FakeMediaStore : ContentProvider() {
 
     companion object {
         const val PRIMARY = "external_primary"
+        const val TRASH_REQUEST = "create_trash_request"
+        const val DELETE_REQUEST = "create_delete_request"
         const val DEFAULT_SIZE = 1000L
         const val DEFAULT_TIME = 1_764_900_000L
         private const val MILLIS = 1000L

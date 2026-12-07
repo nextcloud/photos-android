@@ -156,6 +156,12 @@ class SettingsScreenshotTest {
         )
     }
 
+    /** With backup on: "Free up space on this phone" (SPEC §7.18.8). */
+    @Test
+    fun storageWithFreeUp() = capture {
+        StorageScreen(state = StorageUiState(previewBytes = 0, originalsBytes = 0), onBack = {}, onOpenFreeUp = {})
+    }
+
     /** Nothing kept offline yet: where the items will appear, no "Remove all". */
     @Test
     fun storageEmpty() = capture {

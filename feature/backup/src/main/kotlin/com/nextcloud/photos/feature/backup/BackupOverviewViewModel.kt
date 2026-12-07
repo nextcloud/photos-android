@@ -15,6 +15,7 @@ import com.nextcloud.photos.core.backup.BackupLedgerReader
 import com.nextcloud.photos.core.backup.BackupNextCheck
 import com.nextcloud.photos.core.backup.BackupSettingsStore
 import com.nextcloud.photos.core.backup.BackupStatusSource
+import com.nextcloud.photos.core.backup.FreeUpEstimator
 import com.nextcloud.photos.core.backup.MediaAccess
 import com.nextcloud.photos.core.backup.MediaPermissionSource
 import com.nextcloud.photos.core.backup.MediaPermissionState
@@ -25,16 +26,19 @@ import com.nextcloud.photos.core.model.BackupLedgerItem
 import com.nextcloud.photos.core.model.BackupSettings
 import com.nextcloud.photos.core.model.BackupState
 import com.nextcloud.photos.core.model.BackupStatus
+import com.nextcloud.photos.core.model.FreeUpEstimate
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -93,6 +97,8 @@ data class BackupOverviewState(
     val nextCheck: Long? = null,
     /** Now, for the relative times ("5 minutes ago"); fixed in screenshot tests. */
     val now: Long = 0L,
+    /** What "Free up space" (SPEC §7.18.8) would offer, from the ledger alone; null while it cannot run. */
+    val freeUp: FreeUpEstimate? = null,
 ) {
     /** Backup is on for this account and can run. */
     val on: Boolean get() = engineAvailable && settings.wanted && !managedOff
@@ -115,6 +121,7 @@ class BackupOverviewViewModel @Inject constructor(
     statuses: BackupStatusSource,
     nextCheck: BackupNextCheck,
     private val commands: BackupCommands,
+    private val estimator: FreeUpEstimator,
 ) : ViewModel() {
     private val permission = MutableStateFlow(permissions.state())
     private val now = MutableStateFlow(System.currentTimeMillis())
@@ -144,6 +151,23 @@ class BackupOverviewViewModel @Inject constructor(
         }
     }
 
+    /** The estimate again whenever the ledger's counts, the keep options or the access change. */
+    private val freeUp: Flow<FreeUpEstimate?> = combine(
+        account,
+        availability.enabled,
+        managed.configuration.map { it.disableBackup },
+        permission.map { it.access == MediaAccess.FULL },
+    ) { id, enabled, managedOff, full -> id.takeIf { enabled && !managedOff && full } }
+        .flatMapLatest { id ->
+            if (id == null) {
+                flowOf(null)
+            } else {
+                combine(ledger.counts(id), store.freeUpOptions) { _, options -> options }
+                    .mapLatest { options -> estimator.estimate(id, options) }
+            }
+        }
+        .distinctUntilChanged()
+
     private val status = combine(account, availability.enabled) { id, enabled -> id.takeIf { enabled } }
         .flatMapLatest { id -> if (id == null) flowOf(null) else statuses.status(id) }
 
@@ -154,7 +178,8 @@ class BackupOverviewViewModel @Inject constructor(
         status,
         ledgerState,
         combine(permission, nextCheck.nextCheck(), now) { p, next, now -> Triple(p, next, now) },
-    ) { (settings, enabled, managedOff), status, ledger, (permission, next, now) ->
+        freeUp,
+    ) { (settings, enabled, managedOff), status, ledger, (permission, next, now), freeUp ->
         BackupOverviewState(
             loaded = true,
             settings = settings,
@@ -168,6 +193,7 @@ class BackupOverviewViewModel @Inject constructor(
             lastRun = ledger.lastRun,
             nextCheck = next,
             now = now,
+            freeUp = freeUp,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), BackupOverviewState())
 

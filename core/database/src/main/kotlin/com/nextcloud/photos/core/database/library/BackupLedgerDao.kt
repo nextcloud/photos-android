@@ -81,6 +81,13 @@ interface BackupLedgerDao {
     @Query("SELECT * FROM backup_ledger WHERE state IN ('UPLOADED', 'MATCHED') AND size IN (:sizes)")
     suspend fun onServerWithSizes(sizes: List<Long>): List<BackupLedgerEntity>
 
+    /** The files on the device that are on the server: what "Free up space" may offer (SPEC §7.18.8). */
+    @Query(
+        """SELECT * FROM backup_ledger WHERE present = 1 AND media_store_id IS NOT NULL
+        AND state IN ('UPLOADED', 'MATCHED') ORDER BY COALESCE(date_taken, date_modified * 1000) DESC, id DESC""",
+    )
+    suspend fun onServerOnDevice(): List<BackupLedgerEntity>
+
     @Query("SELECT * FROM backup_ledger WHERE id IN (:ids)")
     suspend fun byIds(ids: List<Long>): List<BackupLedgerEntity>
 

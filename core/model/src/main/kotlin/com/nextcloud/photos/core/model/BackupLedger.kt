@@ -81,6 +81,7 @@ enum class BackupSkipReason {
  * @param dateAdded `DATE_ADDED` in seconds
  * @param generationAdded `GENERATION_ADDED` (Android 11+), null before
  * @param generationModified `GENERATION_MODIFIED` (Android 11+), null before
+ * @param favorite `IS_FAVORITE` (Android 11+; false before), for "Free up space" (SPEC §7.18.8)
  */
 data class DeviceMedia(
     val id: Long,
@@ -95,6 +96,7 @@ data class DeviceMedia(
     val dateAdded: Long,
     val generationAdded: Long? = null,
     val generationModified: Long? = null,
+    val favorite: Boolean = false,
 )
 
 /**

@@ -20,6 +20,8 @@ import com.nextcloud.photos.core.model.BackupPhase
 import com.nextcloud.photos.core.model.BackupSettings
 import com.nextcloud.photos.core.model.BackupState
 import com.nextcloud.photos.core.model.BackupStatus
+import com.nextcloud.photos.core.model.FreeUpEstimate
+import com.nextcloud.photos.core.model.FreeUpOptions
 import com.nextcloud.photos.core.model.ManagedConfiguration
 import com.nextcloud.photos.core.testing.FakeAccountRepository
 import kotlinx.coroutines.Dispatchers
@@ -111,6 +113,7 @@ class BackupOverviewViewModelTest {
         statuses = { flowOf(BackupStatus(BackupPhase.WAITING, total = 4)) },
         nextCheck = { flowOf(NEXT) },
         commands = commands,
+        estimator = { _, options -> if (options.keepFavorites) FreeUpEstimate(12, 345_000_000) else FreeUpEstimate() },
     )
 
     @Before
@@ -141,6 +144,19 @@ class BackupOverviewViewModelTest {
         assertEquals("/InstantUpload/Camera", state.folders[0].remotePath)
         assertEquals(BackupCounts(backedUp = 10, failed = 1), state.folders[0].counts)
         assertEquals("", state.folders[1].key)
+    }
+
+    @Test
+    fun theFreeUpEstimateFollowsTheKeepOptions() = runTest {
+        val viewModel = viewModel()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
+
+        assertEquals(FreeUpEstimate(12, 345_000_000), viewModel.state.first { it.freeUp != null }.freeUp)
+        store.setFreeUpOptions(FreeUpOptions(keepFavorites = false))
+        assertEquals(FreeUpEstimate(), viewModel.state.first { it.freeUp?.count == 0 }.freeUp)
+
+        availability.developerEngine.value = false
+        assertEquals(null, viewModel.state.first { !it.engineAvailable }.freeUp)
     }
 
     @Test

@@ -7,6 +7,7 @@
 package com.nextcloud.photos.feature.backup
 
 import com.nextcloud.photos.core.model.DateSubfolders
+import com.nextcloud.photos.core.model.FreeUpKeepPeriod
 
 /** The actions of the setup step, as callbacks (the screen is stateless). */
 data class BackupSetupActions(
@@ -72,4 +73,21 @@ data class BackupOverviewActions(
     val onOpenNotBackedUp: () -> Unit = {},
     val onOpenSettings: () -> Unit = {},
     val onOpenFolder: (String) -> Unit = {},
+    /** Opens "Free up space on this phone" (SPEC §7.18.8). */
+    val onOpenFreeUp: () -> Unit = {},
+)
+
+/** The actions of the free-up screen and its review. */
+data class FreeUpActions(
+    val onBack: () -> Unit = {},
+    val onCheck: () -> Unit = {},
+    val onKeepRecent: (FreeUpKeepPeriod) -> Unit = {},
+    val onKeepFavorites: (Boolean) -> Unit = {},
+    val onReview: () -> Unit = {},
+    val onToggle: (Long) -> Unit = {},
+    val onSelectAll: () -> Unit = {},
+    val onDeselectAll: () -> Unit = {},
+    /** After the app's own confirmation. */
+    val onFreeUp: () -> Unit = {},
+    val onRequestPermission: () -> Unit = {},
 )
