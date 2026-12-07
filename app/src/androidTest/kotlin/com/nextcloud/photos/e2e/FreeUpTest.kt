@@ -16,12 +16,13 @@ import android.provider.MediaStore
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -115,8 +116,15 @@ class FreeUpTest {
             compose.onNode(hasContentDescription("Accounts")).performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag(BACKUP_SUMMARY_TAG), TIMEOUT)
             compose.onNode(hasTestTag(BACKUP_SUMMARY_TAG)).performClick()
-            compose.waitUntilAtLeastOneExists(hasTestTag(FREE_UP_ROW_TAG), TIMEOUT)
-            compose.onNode(hasTestTag(FREE_UP_ROW_TAG)).performScrollTo().performClick()
+            compose.waitUntilAtLeastOneExists(hasText("Not backed up yet"), TIMEOUT)
+            // The row is further down the list (not composed until scrolled to), once the estimate is there.
+            eventually(TIMEOUT) {
+                val lists = compose.onAllNodes(hasScrollToNodeAction())
+                lists.fetchSemanticsNodes().indices.any { index ->
+                    runCatching { lists[index].performScrollToNode(hasTestTag(FREE_UP_ROW_TAG)) }.isSuccess
+                }
+            }
+            compose.onNode(hasTestTag(FREE_UP_ROW_TAG)).performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag(FREE_UP_BUTTON_TAG), TIMEOUT)
 
             // Only this photo: other Camera photos of the emulator stay.
