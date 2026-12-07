@@ -59,6 +59,8 @@
     <string name="library_delete">Delete</string>
     <string name="library_share">Share</string>
     <string name="library_share_via_nextcloud">Share via Nextcloud</string>
+    <!-- SH-4: an album with the selected photos and a public link -->
+    <string name="library_share_link">Share as link</string>
     <string name="library_save">Save to device</string>
     <string name="library_export">Export to folder…</string>
     <string name="library_open_with">Open with…</string>

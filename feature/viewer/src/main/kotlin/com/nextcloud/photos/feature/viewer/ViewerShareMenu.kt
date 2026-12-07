@@ -12,7 +12,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.nextcloud.photos.core.model.MediaItem
 
-/** "Share via Nextcloud" (SH-7) and "Open with" (SPEC §7.24) in the viewer's menu, where they are available. */
+/**
+ * "Share via Nextcloud" (SH-7), "Share as link" (SH-4) and "Open with" (SPEC §7.24) in the viewer's menu, where they
+ * are available.
+ */
 @Composable
 internal fun ShareMenuItems(item: MediaItem, files: ViewerFileActions, onDone: () -> Unit) {
     files.onShareViaNextcloud?.let { share ->
@@ -21,6 +24,16 @@ internal fun ShareMenuItems(item: MediaItem, files: ViewerFileActions, onDone: (
             onClick = {
                 onDone()
                 share(item)
+            },
+        )
+    }
+    // Only the user's own files can be in the link's album (SH-4).
+    files.onShareLink?.takeIf { item.isInOwnFiles && item.mountType.isNullOrEmpty() }?.let { shareLink ->
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.viewer_share_link)) },
+            onClick = {
+                onDone()
+                shareLink(item)
             },
         )
     }
@@ -34,3 +47,7 @@ internal fun ShareMenuItems(item: MediaItem, files: ViewerFileActions, onDone: (
         )
     }
 }
+
+/** "Share as link" for the viewer's photo (SH-4); not where sharing to other apps is turned off. */
+internal fun shareLinkAction(share: ((List<Long>) -> Unit)?, canShare: Boolean): ((MediaItem) -> Unit)? =
+    share?.takeIf { canShare }?.let { { item: MediaItem -> it(listOf(item.fileId)) } }

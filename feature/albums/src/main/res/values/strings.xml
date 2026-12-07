@@ -100,4 +100,29 @@
     <string name="albums_leave">Leave album</string>
     <string name="albums_leave_title">Leave \"%s\"?</string>
     <string name="albums_leave_message">The album is removed from your albums, and the photos you added to it are taken out of it. %s and the others keep the album and their photos. Your photos stay in your library.</string>
+    <!-- SH-4: quick share of a selection as an album with a public link -->
+    <string name="albums_quick_share_title">Share as link</string>
+    <!-- Name of the album created when photos are shared by link. %s is today's date, e.g. "Shared on 7 Dec 2026". -->
+    <string name="albums_quick_share_name">Shared on %s</string>
+    <plurals name="albums_quick_share_message">
+        <item quantity="one">A new album “%1$s” is created with this item, and gets a public link.</item>
+        <item quantity="other">A new album “%1$s” is created with these %2$d items, and gets a public link.</item>
+    </plurals>
+    <plurals name="albums_quick_share_not_own">
+        <item quantity="one">%d item shared with you is left out: only your own photos and videos can be shared by link.</item>
+        <item quantity="other">%d items shared with you are left out: only your own photos and videos can be shared by link.</item>
+    </plurals>
+    <string name="albums_quick_share_none_own">These items were shared with you. Only your own photos and videos can be shared by link.</string>
+    <string name="albums_quick_share_offline">You\'re offline. Creating a link needs a connection to your server.</string>
+    <string name="albums_quick_share_failed">Couldn\'t create the link. Nothing was changed on your server.</string>
+    <string name="albums_quick_share_create">Create link</string>
+    <!-- While photos are copied into the new album: "Adding 3 of 10…" -->
+    <string name="albums_quick_share_adding">Adding %1$d of %2$d…</string>
+    <string name="albums_quick_share_linking">Creating the link…</string>
+    <plurals name="albums_quick_share_done">
+        <item quantity="one">Album “%1$s” with %2$d item. Anyone with the link can view it without an account.</item>
+        <item quantity="other">Album “%1$s” with %2$d items. Anyone with the link can view them without an account.</item>
+    </plurals>
+    <string name="albums_quick_share_manage">The album is in your albums: change its photos or turn off the link with Share album, or delete it.</string>
+    <string name="albums_quick_share_close">Done</string>
 </resources>
