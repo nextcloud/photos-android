@@ -47,6 +47,11 @@
                     android:host="login"
                     android:scheme="nc" />
             </intent-filter>
+            <!-- A long press on the backup Quick Settings tiles opens the backup screen (SPEC §7.18.5, §7.18.6) -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
         </activity>
         <!-- Share target: images and videos from other apps are uploaded (SPEC §7.17, §7.24) -->
         <activity

@@ -13,6 +13,7 @@ import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.BackupLedgerItem
 import com.nextcloud.photos.core.model.BackupPhase
 import com.nextcloud.photos.core.model.BackupSettings
+import com.nextcloud.photos.core.model.BackupState
 import com.nextcloud.photos.core.model.BackupStatus
 import com.nextcloud.photos.core.model.UploadError
 import javax.inject.Inject
@@ -59,6 +60,7 @@ class BackupRunner @Inject constructor(
     private val uploader: BackupUploader,
     private val databases: LibraryDatabases,
     private val clock: BackupClock,
+    private val priority: BackupPriority,
 ) {
     /**
      * @param manual the user asked for it ("Back up now", the tile): a full pass, failed files are tried again, and
@@ -76,11 +78,13 @@ class BackupRunner @Inject constructor(
         }
         val dao = databases.get(account.id).backupLedgerDao()
         if (manual) dao.retryFailed(clock.now())
+        val first = priority.of(account.id)
         val run = Run(account, store.current(account.id), manual, Progress(status))
         for (pass in 0 until MAX_PASSES) {
             run.pass(first = pass == 0)?.let { return it }
             if (!run.foundNew) break
         }
+        priority.done(account.id, first)
         return run.finish()
     }
 
@@ -109,6 +113,14 @@ class BackupRunner @Inject constructor(
             val queue = dao.queueSize()
             progress.queue(queue.count, queue.bytes)
             foundNew = false
+            // What the user asked for goes first (SPEC §7.18.7 "Back up now" on chosen photos).
+            val first = priority.of(account.id)
+            if (first.isNotEmpty()) {
+                dao.byMediaStoreIds(first.toList())
+                    .filter { it.present && it.state in UPLOADABLE }
+                    .sortedWith(compareBy({ it.dateModified }, { it.id }))
+                    .forEach { row -> consider(row.toModel())?.let { return it } }
+            }
             var afterModified = Long.MIN_VALUE
             var afterId = 0L
             while (true) {
@@ -259,6 +271,9 @@ class BackupRunner @Inject constructor(
 
         /** Passes per run: after the queue, another look for photos taken meanwhile. */
         const val MAX_PASSES = 3
+
+        /** The states the queue of a run takes (`nextToUpload`). */
+        val UPLOADABLE = setOf(BackupState.QUEUED.name, BackupState.UPLOADING.name)
     }
 }
 

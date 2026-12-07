@@ -383,4 +383,10 @@ class MemoryBackupSettingsStore : BackupSettingsStore {
     override suspend fun setDeveloperEngine(on: Boolean) {
         developerEngine.value = on
     }
+
+    private val lastRuns = MutableStateFlow<Map<AccountId, Long>>(emptyMap())
+
+    override fun lastRun(account: AccountId): Flow<Long?> = lastRuns.map { it[account] }
+
+    override suspend fun setLastRun(account: AccountId, time: Long) = lastRuns.update { it + (account to time) }
 }

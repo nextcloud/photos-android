@@ -8,6 +8,8 @@ package com.nextcloud.photos.feature.library
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.nextcloud.photos.core.backup.BackupCommands
+import com.nextcloud.photos.core.backup.NotBackedUpSource
 import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
 import com.nextcloud.photos.core.data.accounts.AccountHealth
 import com.nextcloud.photos.core.data.accounts.AccountStorage
@@ -25,6 +27,7 @@ import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.domain.media.ByteSource
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.BackupLedgerItem
 import com.nextcloud.photos.core.model.PhotosConfig
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.testing.FakeAccountRepository
@@ -36,6 +39,7 @@ import com.nextcloud.photos.core.testing.FakeSettingsRepository
 import com.nextcloud.photos.core.testing.FakeSharedFileService
 import io.mockk.mockk
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import java.nio.ByteBuffer
 import java.time.Clock
@@ -73,6 +77,28 @@ class LibraryTestEnvironment {
     val probes = MediaProbes(databases) { _, item ->
         probed += item.fileId
         MemoryByteSource(mp4(durationMs = 42_000))
+    }
+
+    /** The ledger's device photos that are not backed up yet (SPEC §7.18.7). */
+    val device = MutableStateFlow<List<BackupLedgerItem>>(emptyList())
+    val deviceSource = object : NotBackedUpSource {
+        override fun library(account: AccountId): Flow<List<BackupLedgerItem>> = device
+
+        override fun all(account: AccountId): Flow<List<BackupLedgerItem>> = device
+    }
+
+    /** "Back up now" on chosen device photos: their MediaStore ids. */
+    val backedUp = mutableListOf<List<Long>>()
+    val backup = object : BackupCommands {
+        override suspend fun pause(account: AccountId) = Unit
+
+        override suspend fun resume(account: AccountId) = Unit
+
+        override suspend fun backUpNow(account: AccountId) = Unit
+
+        override suspend fun backUp(account: AccountId, mediaStoreIds: Collection<Long>) {
+            backedUp += mediaStoreIds.toList()
+        }
     }
 
     suspend fun signIn(userId: String = "alice", server: String = "https://cloud.example.com"): Account =

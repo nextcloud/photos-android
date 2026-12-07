@@ -39,6 +39,8 @@ data class BackupSettings(
     val includeEdited: Boolean = true,
     /** The user paused backup (notification, Quick Settings tile); it waits until resumed (SPEC §7.18.5). */
     val paused: Boolean = false,
+    /** Photos of this device that are not backed up yet show in the Library with a badge (SPEC §7.18.7; default on). */
+    val showInLibrary: Boolean = true,
 ) {
     /** The settings of [folder]; a folder never seen gets the defaults (Camera on, others off). */
     fun folder(folder: DeviceFolder): BackupFolder =

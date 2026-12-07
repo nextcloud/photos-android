@@ -21,17 +21,56 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** What the backup screen (SPEC §7.18.6) and the device photos of the Library (§7.18.7) read from the ledger. */
+interface BackupLedgerReader {
+    /** How many files on the device are in each state. */
+    fun counts(account: AccountId): Flow<Map<BackupState, Int>>
+
+    /** The files on the device that are not on the server yet and not left out by choice, newest first. */
+    fun notBackedUp(account: AccountId): Flow<List<BackupLedgerItem>>
+
+    /** The files whose upload failed, with the reason, newest failure first. */
+    fun failed(account: AccountId): Flow<List<BackupLedgerItem>>
+
+    /** How many files of each backed-up folder (`RELATIVE_PATH`) are in each state. */
+    fun folderCounts(account: AccountId): Flow<Map<String, Map<BackupState, Int>>>
+
+    /** One file as the ledger knows it, null while it has no row. */
+    fun item(account: AccountId, mediaStoreId: Long): Flow<BackupLedgerItem?>
+}
+
 /** Reads the backup ledger of an account (SPEC §7.18.3), for duplicate protection, the backup screen and tests. */
 @Singleton
-class BackupLedger @Inject constructor(private val databases: LibraryDatabases, private val media: DeviceMediaSource) {
-    /** How many files on the device are in each state. */
-    fun counts(account: AccountId): Flow<Map<BackupState, Int>> =
+class BackupLedger @Inject constructor(private val databases: LibraryDatabases, private val media: DeviceMediaSource) :
+    BackupLedgerReader {
+    override fun counts(account: AccountId): Flow<Map<BackupState, Int>> =
         databases.get(account).backupLedgerDao().observeCounts().map { rows ->
             rows.mapNotNull { row -> enumOrNull<BackupState>(row.state)?.let { it to row.count } }.toMap()
         }
 
     suspend fun items(account: AccountId): List<BackupLedgerItem> =
         databases.get(account).backupLedgerDao().all().map { it.toModel() }
+
+    override fun notBackedUp(account: AccountId): Flow<List<BackupLedgerItem>> =
+        databases.get(account).backupLedgerDao().observeNotBackedUp().map { rows -> rows.map { it.toModel() } }
+
+    override fun failed(account: AccountId): Flow<List<BackupLedgerItem>> =
+        databases.get(account).backupLedgerDao().observeFailed().map { rows -> rows.map { it.toModel() } }
+
+    override fun folderCounts(account: AccountId): Flow<Map<String, Map<BackupState, Int>>> =
+        databases.get(account).backupLedgerDao().observeFolderCounts().map { rows ->
+            rows.groupBy { it.folder }.mapValues { (_, counts) ->
+                counts.mapNotNull { row -> enumOrNull<BackupState>(row.state)?.let { it to row.count } }.toMap()
+            }
+        }
+
+    override fun item(account: AccountId, mediaStoreId: Long): Flow<BackupLedgerItem?> =
+        databases.get(account).backupLedgerDao().observeByMediaStoreId(mediaStoreId).map { it?.toModel() }
+
+    /** The failed files among [mediaStoreIds] wait for their upload again, with new attempts. */
+    suspend fun retry(account: AccountId, mediaStoreIds: Collection<Long>) {
+        databases.get(account).backupLedgerDao().retry(mediaStoreIds.toList(), System.currentTimeMillis())
+    }
 
     /**
      * The SHA-256 of a file (hex), computed the first time it is asked for and kept until the file changes (SPEC

@@ -24,6 +24,12 @@ interface BackupCommands {
     suspend fun resume(account: AccountId)
 
     suspend fun backUpNow(account: AccountId)
+
+    /**
+     * "Back up now" on chosen photos (SPEC §7.18.7): they go first in a run that starts now, and a failed one is tried
+     * again at once.
+     */
+    suspend fun backUp(account: AccountId, mediaStoreIds: Collection<Long>)
 }
 
 /**
@@ -36,6 +42,8 @@ class BackupControl @Inject constructor(
     private val scheduler: BackupScheduler,
     private val notifications: BackupNotifications,
     private val tiles: BackupTiles,
+    private val ledger: BackupLedger,
+    private val priority: BackupPriority,
 ) : BackupCommands {
     /** Stops the run; nothing runs until [resume]. Uploads in progress keep their chunks for later. */
     override suspend fun pause(account: AccountId) {
@@ -64,6 +72,13 @@ class BackupControl @Inject constructor(
         notifications.clear(account)
         scheduler.runNow(account)
         tiles.refresh()
+    }
+
+    override suspend fun backUp(account: AccountId, mediaStoreIds: Collection<Long>) {
+        if (mediaStoreIds.isEmpty()) return
+        ledger.retry(account, mediaStoreIds)
+        priority.add(account, mediaStoreIds)
+        backUpNow(account)
     }
 
     /** The on/off of the tile and Settings › Backup. On starts a run at once. */

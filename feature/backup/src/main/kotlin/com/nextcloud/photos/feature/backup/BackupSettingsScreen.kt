@@ -9,9 +9,11 @@ package com.nextcloud.photos.feature.backup
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BugReport
@@ -19,7 +21,9 @@ import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Photo
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -44,13 +48,14 @@ import com.nextcloud.photos.core.model.BackupStatus
 
 /**
  * Settings › Backup (SPEC §7.18.2, §7.25): the choices of the current account, and while the engine runs its status
- * with "Back up now" (§7.18.5; the backup screen of §7.18.6 follows).
+ * with "Back up now" (§7.18.5) and the way to the backup screen (§7.18.6).
  */
 @Composable
 fun BackupSettingsRoute(
     onBack: () -> Unit,
     onOpenFolder: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenOverview: () -> Unit = {},
     viewModel: BackupViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -79,6 +84,8 @@ fun BackupSettingsRoute(
             onBackUpNow = viewModel::backUpNow,
             onPause = viewModel::pause,
             onResume = viewModel::resume,
+            onShowInLibrary = viewModel::setShowInLibrary,
+            onOpenOverview = onOpenOverview,
         ),
         modifier = modifier,
     )
@@ -111,10 +118,7 @@ fun BackupSettingsScreen(state: BackupUiState, actions: BackupSettingsActions, m
                 onChange = actions.onWanted,
             )
         }
-        val status = state.status
-        if (state.engineAvailable && state.settings.wanted && status != null) {
-            item(key = "status") { RunStatusRow(status, actions) }
-        }
+        runItems(state, actions)
         item(key = "permission") {
             PermissionNotes(state.permission, state.permissionAsked, onRequest = actions.onRequestPermission)
         }
@@ -184,6 +188,15 @@ fun BackupSettingsScreen(state: BackupUiState, actions: BackupSettingsActions, m
                 summary = stringResource(R.string.backup_upload_existing_summary),
             )
         }
+        item(key = "show-in-library") {
+            SwitchRow(
+                stringResource(R.string.backup_show_in_library),
+                Icons.Outlined.PhotoLibrary,
+                state.settings.showInLibrary,
+                actions.onShowInLibrary,
+                summary = stringResource(R.string.backup_show_in_library_summary),
+            )
+        }
         item(key = "edited") {
             SwitchRow(
                 stringResource(R.string.backup_include_edited),
@@ -194,6 +207,25 @@ fun BackupSettingsScreen(state: BackupUiState, actions: BackupSettingsActions, m
             )
         }
     }
+}
+
+/** While backup is wanted: where it stands (SPEC §7.18.5) and the way to the backup screen (§7.18.6). */
+private fun LazyListScope.runItems(state: BackupUiState, actions: BackupSettingsActions) {
+    if (!state.settings.wanted) return
+    val status = state.status
+    if (state.engineAvailable && status != null) item(key = "status") { RunStatusRow(status, actions) }
+    item(key = "overview") { OverviewRow(actions.onOpenOverview) }
+}
+
+/** "Backup status": the backup screen (SPEC §7.18.6). */
+@Composable
+private fun OverviewRow(onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.backup_overview_open)) },
+        leadingContent = { Icon(Icons.Outlined.Insights, contentDescription = null) },
+        trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = null) },
+        modifier = Modifier.clickable(onClick = onClick),
+    )
 }
 
 /** Where the backup stands, with "Back up now" and pause or resume (SPEC §7.18.5). */

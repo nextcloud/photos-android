@@ -16,6 +16,11 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.BackupLedgerItem
+import com.nextcloud.photos.core.model.BackupState
+import com.nextcloud.photos.core.model.DeviceBackup
+import com.nextcloud.photos.core.model.DeviceMediaIds
+import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.core.testing.remotePhoto
@@ -73,10 +78,16 @@ class LibraryViewModelTest {
                     SavedStateHandle(),
                     env.network,
                     env.orders,
+                    env.deviceSource,
+                    env.backup,
                 )
             }
         },
     )[LibraryViewModel::class.java]
+
+    private companion object {
+        const val T = 1_780_000_000L
+    }
 
     private suspend fun ReceiveTurbine<LibraryUiState>.awaitUntil(
         predicate: (LibraryUiState) -> Boolean,
@@ -171,6 +182,57 @@ class LibraryViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun devicePhotosThatAreNotBackedUpStandAmongTheServersPhotos() = runTest {
+        env.server.put(remotePhoto(1, time = T + 100), remotePhoto(2, time = T + 300))
+        env.device.value = listOf(device(10, T + 200), device(11, T + 400, BackupState.FAILED))
+        val viewModel = viewModel()
+        viewModel.state.test {
+            val state = awaitUntil { it.photoCount == 4 && !it.sync.running }
+            val photos = state.items.filterIsInstance<GridItem.Photo>().map { it.entry }
+            assertEquals(
+                listOf(DeviceMediaIds.of(11), 2L, DeviceMediaIds.of(10), 1L),
+                photos.map { it.fileId },
+            )
+            assertEquals(DeviceBackup.FAILED, photos.first().device)
+
+            // The server's actions leave device photos out; "Back up now" takes them.
+            viewModel.setSelection(setOf(DeviceMediaIds.of(10), 2L))
+            assertEquals(listOf(2L), viewModel.selectedFileIds())
+            viewModel.backUpSelection()
+            assertEquals(listOf(listOf(10L)), env.backedUp)
+
+            // Once backed up the device photo leaves the timeline (its server copy shows after the next sync).
+            env.device.value = listOf(device(11, T + 400, BackupState.FAILED))
+            awaitUntil { it.photoCount == 3 }
+
+            // Favourites have no device photos (and none of the server's photos is one).
+            viewModel.setFilter(TimelineFilter.FAVORITES)
+            awaitUntil { it.filter == TimelineFilter.FAVORITES && it.photoCount == 0 }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private fun device(id: Long, time: Long, state: BackupState = BackupState.QUEUED) = BackupLedgerItem(
+        mediaStoreId = id,
+        volume = "external_primary",
+        relativePath = "DCIM/Camera/",
+        displayName = "IMG_$id.jpg",
+        mimeType = "image/jpeg",
+        video = false,
+        size = 1,
+        dateTaken = time * 1000,
+        dateModified = time,
+        dateAdded = time,
+        generationAdded = null,
+        generationModified = null,
+        folder = "DCIM/Camera/",
+        state = state,
+        remotePath = null,
+        firstSeen = 0,
+        updatedAt = 0,
+    )
 
     @Test
     fun emptyServerEndsInTheEmptyStateAfterTheFirstSync() = runTest {

@@ -25,6 +25,9 @@ data class BackupLedgerKeyRow(
 
 data class BackupStateCount(val state: String, val count: Int)
 
+/** How many files of a backed-up folder are in a state (the backup screen's folder list, SPEC §7.18.6). */
+data class BackupFolderStateCount(val folder: String, val state: String, val count: Int)
+
 /** How many files wait for their upload and how many bytes they have. */
 data class BackupQueueSize(val count: Int, val bytes: Long)
 
@@ -164,6 +167,37 @@ interface BackupLedgerDao {
 
     @Query("SELECT state, COUNT(*) AS count FROM backup_ledger WHERE present = 1 GROUP BY state")
     fun observeCounts(): Flow<List<BackupStateCount>>
+
+    @Query("SELECT folder, state, COUNT(*) AS count FROM backup_ledger WHERE present = 1 GROUP BY folder, state")
+    fun observeFolderCounts(): Flow<List<BackupFolderStateCount>>
+
+    /**
+     * The files on the device that are not on the server and not left out by choice (SPEC §7.18.6, §7.18.7): waiting,
+     * being looked for or uploaded, or failed; newest first.
+     */
+    @Query(
+        """SELECT * FROM backup_ledger WHERE present = 1 AND media_store_id IS NOT NULL
+        AND state IN ('PENDING', 'RECONCILING', 'QUEUED', 'UPLOADING', 'FAILED')
+        ORDER BY COALESCE(date_taken, date_modified * 1000) DESC, id DESC""",
+    )
+    fun observeNotBackedUp(): Flow<List<BackupLedgerEntity>>
+
+    /** The files whose upload failed, newest first (the backup screen's list with the reasons, SPEC §7.18.6). */
+    @Query(
+        """SELECT * FROM backup_ledger WHERE present = 1 AND media_store_id IS NOT NULL AND state = 'FAILED'
+        ORDER BY updated_at DESC, id DESC""",
+    )
+    fun observeFailed(): Flow<List<BackupLedgerEntity>>
+
+    @Query("SELECT * FROM backup_ledger WHERE media_store_id = :id")
+    fun observeByMediaStoreId(id: Long): Flow<BackupLedgerEntity?>
+
+    /** "Back up now" on chosen files: the failed ones among them wait for their upload again, with new attempts. */
+    @Query(
+        """UPDATE backup_ledger SET state = 'QUEUED', attempts = 0, updated_at = :now WHERE state = 'FAILED'
+        AND present = 1 AND media_store_id IN (:ids)""",
+    )
+    suspend fun retry(ids: List<Long>, now: Long): Int
 
     @Query("SELECT * FROM backup_volume WHERE volume = :volume")
     suspend fun volume(volume: String): BackupVolumeEntity?

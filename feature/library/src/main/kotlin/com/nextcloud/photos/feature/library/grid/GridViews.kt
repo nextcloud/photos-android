@@ -18,14 +18,15 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.nextcloud.photos.core.model.DeviceBackup
 import com.nextcloud.photos.feature.library.R
 
 /** Colours from the Compose theme, handed to the Views of the grid. */
 data class GridColors(val placeholder: Int, val headerText: Int, val background: Int, val selection: Int)
 
 /**
- * A square tile: the photo plus badges for video (with its duration), Live/motion photo, available offline and
- * favourite (SPEC §6.4).
+ * A square tile: the photo plus badges for video (with its duration), Live/motion photo, available offline,
+ * favourite (SPEC §6.4) and not backed up (§7.18.7).
  * With a mouse it lifts under the pointer and shows its check, which selects it (SPEC §6.6, as iOS `GridHoverLift`);
  * the keyboard cursor is a ring around it.
  */
@@ -110,6 +111,22 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
     }
     private val favoriteBadge = endBadge(R.drawable.ic_tile_favorite)
 
+    /** A device photo that is not backed up yet (SPEC §7.18.7), top end on a dark disc; device photos have no stack. */
+    private val deviceBadge = ImageView(context).apply {
+        val size = dp(DEVICE_BADGE_DP)
+        layoutParams = LayoutParams(size, size, Gravity.TOP or Gravity.END)
+            .apply { setMargins(0, dp(BADGE_MARGIN_DP), dp(BADGE_MARGIN_DP), 0) }
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(CAPSULE_COLOR)
+        }
+        val padding = dp(DEVICE_BADGE_PADDING_DP)
+        setPadding(padding, padding, padding, padding)
+        setColorFilter(Color.WHITE)
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        visibility = GONE
+    }
+
     /** A copy is on the device (SPEC §6.4, §7.19), left of the favourite heart. */
     private val offlineBadge = endBadge(R.drawable.ic_tile_offline)
     private val endBadges = LinearLayout(context).apply {
@@ -127,6 +144,7 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         addView(kindBadge)
         addView(endBadges)
         addView(stackBadge)
+        addView(deviceBadge)
         addView(check)
         isFocusable = true
         outlineProvider = ViewOutlineProvider.BOUNDS
@@ -169,6 +187,7 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
     /**
      * @param duration the video's duration as text ("0:42"), null while unknown or for photos
      * @param offline a copy is kept on the device (SPEC §7.19)
+     * @param device a device photo's backup (SPEC §7.18.7), null for the server's files
      */
     @Suppress("LongParameterList")
     fun bindBadges(
@@ -178,7 +197,16 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         stackSize: Int = 1,
         duration: String? = null,
         offline: Boolean = false,
+        device: DeviceBackup? = null,
     ) {
+        deviceBadge.visibility = if (device != null) VISIBLE else GONE
+        deviceBadge.setImageResource(
+            when (device) {
+                DeviceBackup.UPLOADING -> R.drawable.ic_tile_backing_up
+                DeviceBackup.FAILED -> R.drawable.ic_tile_backup_failed
+                else -> R.drawable.ic_tile_not_backed_up
+            },
+        )
         stackBadge.visibility = if (stackSize > 1) VISIBLE else GONE
         stackBadge.text = stackSize.toString()
         kindBadge.visibility = if (video || live) VISIBLE else GONE
@@ -224,6 +252,8 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
 
     private companion object {
         const val BADGE_DP = 16
+        const val DEVICE_BADGE_DP = 22
+        const val DEVICE_BADGE_PADDING_DP = 3
         const val DURATION_SP = 11f
         const val DURATION_GAP_DP = 3
         const val DURATION_MIN_TILE_DP = 64

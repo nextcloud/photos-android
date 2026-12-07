@@ -163,7 +163,8 @@ class BackupNotifications @Inject constructor(@param:ApplicationContext private 
 
     private fun id(account: AccountId, base: Int) = base + (account.value.hashCode() and ACCOUNT_MASK) * KINDS
 
-    private fun openApp(): PendingIntent? = context.packageManager.getLaunchIntentForPackage(context.packageName)
+    /** A tap opens the backup screen (SPEC §7.18.6). */
+    private fun openApp(): PendingIntent? = BackupIntents.openBackup(context)
         ?.let { PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE) }
 
     private fun action(action: String, account: AccountId): PendingIntent = PendingIntent.getBroadcast(

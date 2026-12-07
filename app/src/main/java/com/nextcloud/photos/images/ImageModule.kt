@@ -10,6 +10,7 @@ import android.content.Context
 import coil3.ImageLoader
 import com.nextcloud.android.common.ui.image.NextcloudAccountCallFactory
 import com.nextcloud.android.common.ui.image.coil.NextcloudImageLoader
+import com.nextcloud.android.common.ui.image.coil.NextcloudImageLoader.addNextcloudComponents
 import com.nextcloud.photos.BuildConfig
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.media.AccountHttp
@@ -77,6 +78,12 @@ object ImageModule {
         previews: ResizableDiskCache,
     ): ImageLoader = NextcloudImageLoader.create(context, callFactories, File(context.cacheDir, PREVIEW_CACHE)) {
         diskCache { previews }
+        // The registry is built anew here: the Nextcloud components again, and the device's thumbnails (§7.18.7).
+        components {
+            addNextcloudComponents(callFactories)
+            add(DeviceThumbnailFetcher.Factory(context))
+            add(DeviceThumbnailFetcher.Key)
+        }
     }
 
     /** The preview cache with the limit of Settings › Storage (default 2 GB, SPEC §5.4). */

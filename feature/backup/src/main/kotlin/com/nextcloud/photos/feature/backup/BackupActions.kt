@@ -39,6 +39,9 @@ data class BackupSettingsActions(
     val onBackUpNow: () -> Unit = {},
     val onPause: () -> Unit = {},
     val onResume: () -> Unit = {},
+    val onShowInLibrary: (Boolean) -> Unit = {},
+    /** Opens the backup screen (SPEC §7.18.6). */
+    val onOpenOverview: () -> Unit = {},
 )
 
 /** The actions of one folder's settings. */
@@ -55,4 +58,18 @@ data class BackupFolderActions(
     val onBrowseUp: () -> Unit = {},
     val onUsePicked: () -> Unit = {},
     val onClosePicker: () -> Unit = {},
+)
+
+/** The actions of the backup screen. */
+data class BackupOverviewActions(
+    val onBack: () -> Unit = {},
+    val onBackUpNow: () -> Unit = {},
+    val onPause: () -> Unit = {},
+    val onResume: () -> Unit = {},
+    val onRetry: (Long) -> Unit = {},
+    val onTurnOn: () -> Unit = {},
+    val onRequestPermission: () -> Unit = {},
+    val onOpenNotBackedUp: () -> Unit = {},
+    val onOpenSettings: () -> Unit = {},
+    val onOpenFolder: (String) -> Unit = {},
 )

@@ -9,6 +9,8 @@ package com.nextcloud.photos.feature.library
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nextcloud.photos.core.backup.BackupCommands
+import com.nextcloud.photos.core.backup.NotBackedUpSource
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.albums.AlbumSortOrders
@@ -21,6 +23,7 @@ import com.nextcloud.photos.core.data.media.MediaProbes
 import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.settings.SettingsRepository
+import com.nextcloud.photos.core.domain.backup.DeviceTimeline
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.domain.timeline.Grouping
 import com.nextcloud.photos.core.domain.timeline.TimelineSections
@@ -29,6 +32,7 @@ import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
+import com.nextcloud.photos.core.model.DeviceMediaIds
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkFailure
@@ -172,6 +176,8 @@ class LibraryViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
     network: NetworkMonitor,
     orders: AlbumSortOrders,
+    private val device: NotBackedUpSource,
+    private val backup: BackupCommands,
 ) : ViewModel() {
 
     private val online = network.online
@@ -221,8 +227,16 @@ class LibraryViewModel @Inject constructor(
             } else {
                 val entries = when {
                     query.pickFor != null -> library.albumCandidates(account.id, query.pickFor)
+
                     query.album != null -> library.albumTimeline(account.id, query.album, query.photoOrder)
-                    else -> library.timeline(account.id, query.filter, query.stack)
+
+                    // The device's photos that are not backed up yet stand among the server's (SPEC §7.18.7).
+                    else -> combine(
+                        library.timeline(account.id, query.filter, query.stack),
+                        device.library(account.id),
+                    ) { server, device ->
+                        DeviceTimeline.merge(server, device, query.filter, ZoneId.systemDefault())
+                    }
                 }
                 entries.map { entries ->
                     val zone = ZoneId.systemDefault()
@@ -350,9 +364,30 @@ class LibraryViewModel @Inject constructor(
         selection.value = ids
     }
 
-    /** The selected photos. Reads the selection itself, so that a selection just set (a key, a menu) counts. */
-    private fun selectedPhotos(): List<GridItem.Photo> =
-        state.value.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in selection.value }
+    /**
+     * The selected server photos. Reads the selection itself, so that a selection just set (a key, a menu) counts.
+     * Device photos (SPEC §7.18.7) have no server file: the server's actions leave them out.
+     */
+    private fun selectedPhotos(): List<GridItem.Photo> = state.value.items.filterIsInstance<GridItem.Photo>()
+        .filter { it.entry.fileId in selection.value && !it.entry.isOnDevice }
+
+    /** The selected device photos' MediaStore ids (SPEC §7.18.7). */
+    fun selectedDevicePhotos(): List<Long> = selection.value.mapNotNull(DeviceMediaIds::mediaStoreId)
+
+    /** "Back up now" on the selected device photos (SPEC §7.18.7): they go first in a run that starts now. */
+    fun backUpSelection() {
+        val ids = selectedDevicePhotos()
+        val account = state.value.account ?: return
+        setSelection(emptySet())
+        if (ids.isNotEmpty()) viewModelScope.launch { backup.backUp(account.id, ids) }
+    }
+
+    /** "Back up now" on one device photo. */
+    fun backUp(fileId: Long) {
+        val id = DeviceMediaIds.mediaStoreId(fileId) ?: return
+        val account = state.value.account ?: return
+        viewModelScope.launch { backup.backUp(account.id, listOf(id)) }
+    }
 
     /** Favourite the selection; if all are favourites already, remove them from favourites. */
     fun toggleFavoriteSelection() {

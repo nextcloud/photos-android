@@ -37,7 +37,15 @@ data class TimelineEntry(
     val availableOffline: Boolean = false,
     /** The user made this file available offline ("Remove from offline" applies to it, SPEC §7.19). */
     val offlinePinned: Boolean = false,
+    /**
+     * A photo or video on this device that is not backed up yet (SPEC §7.18.7, TL-8A): it has no server file, its
+     * [fileId] is a [DeviceMediaIds] id. Null for the server's files.
+     */
+    val device: DeviceBackup? = null,
 ) {
+    /** On this device only, not on the server (SPEC §7.18.7). */
+    val isOnDevice: Boolean get() = device != null
+
     /** This entry and the copies stacked under it. */
     val allFileIds: List<Long> get() = listOf(fileId) + stackMembers
 

@@ -48,6 +48,18 @@ data object BackupSetupRoute : Route
 @Serializable
 data object BackupSettingsRoute : Route
 
+/** The backup screen (SPEC §7.18.6). */
+@Serializable
+data object BackupScreenRoute : Route
+
+/** "Not backed up yet" of the backup screen (SPEC §7.18.6). */
+@Serializable
+data object NotBackedUpListRoute : Route
+
+/** A device photo that is not backed up yet (SPEC §7.18.7), by its MediaStore `_ID`. */
+@Serializable
+data class DevicePhotoRoute(val mediaStoreId: Long) : Route
+
 /** Settings of one device folder; [folderKey] is the feature's `folderKey(volume, relativePath)`. */
 @Serializable
 data class BackupFolderRoute(val folderKey: String) : Route

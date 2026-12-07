@@ -53,7 +53,8 @@ class BackupHarness(
     private val credentials = AccountCredentialsProvider(accounts)
     private val media = MediaStoreDeviceMedia(context)
     private val lock = BackupPassLock()
-    private var now = START
+    var now = START
+        private set
     var managed = ManagedConfiguration()
 
     /** The device's network, battery saver, data saver and power, as the runs see them. */
@@ -79,7 +80,7 @@ class BackupHarness(
 
         override fun current() = managed
     }
-    private val ledger = BackupLedger(databases, media)
+    val ledger = BackupLedger(databases, media)
     private val scanner = BackupScanner(
         databases = databases,
         store = store,
@@ -123,6 +124,8 @@ class BackupHarness(
         newUploadId = { "upload-${++uploadIds}-${System.nanoTime()}" },
     )
 
+    val priority = BackupPriority()
+
     val runner = BackupRunner(
         availability = availability,
         store = store,
@@ -134,6 +137,7 @@ class BackupHarness(
         uploader = uploader,
         databases = databases,
         clock = { now },
+        priority = priority,
     )
 
     /** What the runs reported, in order. */

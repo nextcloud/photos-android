@@ -89,4 +89,55 @@
     <string name="backup_picker_root">All files</string>
     <string name="backup_picker_use">Use this folder</string>
     <string name="backup_picker_no_subfolders">No subfolders</string>
+
+    <!-- The backup screen (SPEC §7.18.6) -->
+    <string name="backup_overview_open">Backup status</string>
+    <string name="backup_overview_settings">Backup settings</string>
+    <string name="backup_overview_settings_summary">Folders, Wi-Fi and charging</string>
+    <string name="backup_overview_off">Backup is off</string>
+    <string name="backup_overview_turn_on">Turn on backup</string>
+    <string name="backup_overview_last">Last backup: %1$s</string>
+    <string name="backup_overview_last_never">No backup run yet</string>
+    <string name="backup_overview_next">Next check: %1$s</string>
+    <string name="backup_overview_section_photos">Photos and videos on this phone</string>
+    <string name="backup_overview_not_backed_up">Not backed up yet</string>
+    <string name="backup_overview_not_backed_up_none">Everything is backed up</string>
+    <plurals name="backup_overview_items">
+        <item quantity="one">%1$d photo or video</item>
+        <item quantity="other">%1$d photos and videos</item>
+    </plurals>
+    <string name="backup_overview_backed_up">Backed up</string>
+    <string name="backup_overview_on_server">Already on your Nextcloud</string>
+    <string name="backup_overview_waiting">Waiting</string>
+    <string name="backup_overview_failed">Failed</string>
+    <string name="backup_overview_skipped">Left out</string>
+    <string name="backup_overview_skipped_summary">Taken before backup began; turn on \"Back up existing photos\" to include them</string>
+    <string name="backup_overview_section_failed">Could not be backed up</string>
+    <string name="backup_overview_retry">Retry</string>
+    <string name="backup_overview_no_folders">No folders are backed up.</string>
+    <plurals name="backup_overview_folder_safe">
+        <item quantity="one">%1$d backed up</item>
+        <item quantity="other">%1$d backed up</item>
+    </plurals>
+    <plurals name="backup_overview_folder_waiting">
+        <item quantity="one">%1$d not yet</item>
+        <item quantity="other">%1$d not yet</item>
+    </plurals>
+    <string name="backup_failed_unreadable">The file cannot be read on this phone</string>
+    <string name="backup_failed_rejected">The server refused the file</string>
+    <string name="backup_failed_quota">Your Nextcloud is full</string>
+    <string name="backup_failed_login">Log in again</string>
+    <string name="backup_failed_other">The upload failed several times</string>
+    <string name="backup_show_in_library">Show in Library</string>
+    <string name="backup_show_in_library_summary">Photos that are not backed up yet appear in the Library with a badge</string>
+
+    <!-- Device photos that are not backed up yet (SPEC §7.18.7) -->
+    <plurals name="backup_not_backed_up_title">
+        <item quantity="one">%1$d not backed up</item>
+        <item quantity="other">%1$d not backed up</item>
+    </plurals>
+    <string name="backup_item_not_backed_up">Not backed up</string>
+    <string name="backup_item_uploading">Backing up</string>
+    <string name="backup_item_failed">Not backed up: the upload failed</string>
+    <string name="backup_item_backed_up">Backed up</string>
 </resources>

@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -40,6 +42,8 @@ import androidx.compose.ui.text.style.TextOverflow
  *
  * @param image draws the photo (the app's image loader)
  * @param onUpload null while there is no account to upload to
+ * @param subtitle below the name: a device photo's backup state (SPEC §7.18.7)
+ * @param uploadLabel what the upload button does ("Upload to Nextcloud", "Back up now")
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,6 +53,8 @@ fun LocalFileScreen(
     onClose: () -> Unit,
     onUpload: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    uploadLabel: String = stringResource(R.string.viewer_upload),
 ) {
     var chrome by rememberSaveable { mutableStateOf(true) }
     Box(modifier.fillMaxSize().background(Color.Black)) {
@@ -78,7 +84,19 @@ fun LocalFileScreen(
                     navigationIconContentColor = Color.White,
                     actionIconContentColor = Color.White,
                 ),
-                title = { Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = {
+                    Column {
+                        Text(file.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        subtitle?.let {
+                            Text(
+                                it,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
                         Icon(
@@ -92,7 +110,7 @@ fun LocalFileScreen(
                         IconButton(onClick = onUpload) {
                             Icon(
                                 Icons.Outlined.CloudUpload,
-                                contentDescription = stringResource(R.string.viewer_upload),
+                                contentDescription = uploadLabel,
                             )
                         }
                     }
