@@ -30,6 +30,11 @@ data class ServerFeatures(
     val publicLinkPasswordEnforced: Boolean = false,
     /** Public links need an expiry date (`files_sharing.public.expire_date.enforced`). */
     val publicLinkExpiryEnforced: Boolean = false,
+    /**
+     * The Sharing app's API (Nextcloud 36+, capability `sharing.api_versions` with "v1"): "Share via Nextcloud" for
+     * photos with the android-common share screen (SH-7). Not offered on servers with only files_sharing.
+     */
+    val sharingApi: Boolean = false,
     /** The Photos WebDAV root (albums, places) answers. */
     val photosDav: Boolean = false,
     val places: Boolean = false,

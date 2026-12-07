@@ -96,6 +96,7 @@ fun CollectionDetail(
     onAddToAlbum: ((List<Long>) -> Unit)?,
     adding: AlbumAdding? = null,
     covers: AlbumCovers = AlbumCovers.None,
+    onShareViaNextcloud: ((fileId: Long) -> Unit)? = null,
 ) {
     when (open) {
         is OpenCollection.Filter -> LibraryRoute(
@@ -105,6 +106,7 @@ fun CollectionDetail(
             onBack = onBack,
             onLogIn = onLogIn,
             onAddToAlbum = onAddToAlbum,
+            onShareViaNextcloud = onShareViaNextcloud,
         )
 
         is OpenCollection.Album -> {
@@ -130,6 +132,7 @@ fun CollectionDetail(
                     onAddToAlbum = onAddToAlbum,
                     albumHeader = { AlbumHeader(it, covers) },
                     onUseAsCover = albums::setCover,
+                    onShareViaNextcloud = onShareViaNextcloud,
                 )
             }
             if (adding == null) {

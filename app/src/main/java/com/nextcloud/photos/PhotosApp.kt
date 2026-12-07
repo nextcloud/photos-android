@@ -60,6 +60,7 @@ import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.grid.LocalLazyGridTiles
 import com.nextcloud.photos.feature.library.search.SearchRoute
 import com.nextcloud.photos.feature.settings.LicensesScreen
+import com.nextcloud.photos.feature.sharing.NextcloudShareRoute
 import com.nextcloud.photos.feature.upload.UploadActions
 import com.nextcloud.photos.feature.upload.UploadDropTarget
 import com.nextcloud.photos.feature.upload.UploadEvents
@@ -89,6 +90,7 @@ import com.nextcloud.photos.navigation.LoginRoute
 import com.nextcloud.photos.navigation.Route
 import com.nextcloud.photos.navigation.ServerInfoRoute
 import com.nextcloud.photos.navigation.SettingsRoute
+import com.nextcloud.photos.navigation.ShareViaNextcloudRoute
 import com.nextcloud.photos.navigation.StorageRoute
 import com.nextcloud.photos.navigation.TimelineFoldersRoute
 import com.nextcloud.photos.navigation.UploadsRoute
@@ -177,6 +179,12 @@ private fun SignedInApp(
     // "Add to album" for a selection or the viewer's photo (AL-4); the sheet shows over everything.
     var addToAlbum by remember { mutableStateOf<List<Long>?>(null) }
     val onAddToAlbum: ((List<Long>) -> Unit)? = if (state.features?.photosDav == true) ({ addToAlbum = it }) else null
+    // "Share via Nextcloud" (SH-7) only where the server has the Sharing app's API (Nextcloud 36+).
+    val onShareViaNextcloud: ((Long) -> Unit)? = if (state.features?.sharingApi == true) {
+        { fileId -> backStack.add(ShareViaNextcloudRoute(fileId)) }
+    } else {
+        null
+    }
     val messages = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     // Photos and videos dropped from other apps and windows are uploaded (SPEC §6.6, §7.24); onto an album, they go
@@ -198,7 +206,10 @@ private fun SignedInApp(
         if (backupOffer && backStack.none { it is BackupSetupRoute }) backStack.add(BackupSetupRoute)
     }
     // The viewer is drawn over the screen it was opened from (SPEC §6.2); settings are list-detail (§6.1).
-    val overlayShown = remember { derivedStateOf { backStack.lastOrNull() is ViewerRoute } }
+    val overlayShown = remember {
+        derivedStateOf { backStack.lastOrNull().let { it is ViewerRoute || it is ShareViaNextcloudRoute } }
+    }
+    val overlayTop = remember { derivedStateOf<Any?> { backStack.lastOrNull()?.toString() } }
     val listDetail = rememberListDetailSceneStrategy<NavKey>(
         // Back closes the detail next to the list, as on a phone.
         backNavigationBehavior = BackNavigationBehavior.PopLatest,
@@ -219,7 +230,7 @@ private fun SignedInApp(
                 entryDecorators = listOf(
                     rememberSaveableStateHolderNavEntryDecorator(),
                     rememberViewModelStoreNavEntryDecorator(),
-                    coveredByOverlayDecorator(overlayShown),
+                    coveredByOverlayDecorator(overlayShown, overlayTop),
                 ),
                 entryProvider = entryProvider {
                     entry<HomeRoute> {
@@ -247,6 +258,7 @@ private fun SignedInApp(
                                                 actions = actions,
                                                 onLogIn = { backStack.add(LoginRoute()) },
                                                 onAddToAlbum = onAddToAlbum,
+                                                onShareViaNextcloud = onShareViaNextcloud,
                                             )
 
                                             MainTab.COLLECTIONS -> CollectionsPane(
@@ -272,6 +284,7 @@ private fun SignedInApp(
                                                         onAddToAlbum = onAddToAlbum,
                                                         adding = albumAdding.takeIf { onAddToAlbum != null },
                                                         covers = albumCovers,
+                                                        onShareViaNextcloud = onShareViaNextcloud,
                                                     )
                                                 },
                                             )
@@ -304,7 +317,11 @@ private fun SignedInApp(
                             onClose = { backStack.removeLastOrNull() },
                             albumId = route.albumId,
                             onAddToAlbum = onAddToAlbum,
+                            onShareViaNextcloud = onShareViaNextcloud,
                         )
+                    }
+                    entry<ShareViaNextcloudRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
+                        NextcloudShareRoute(fileId = route.fileId, onClose = { backStack.removeLastOrNull() })
                     }
                     entry<SettingsRoute>(
                         metadata = ListDetailSceneStrategy.listPane(detailPlaceholder = { SettingsPlaceholder() }),

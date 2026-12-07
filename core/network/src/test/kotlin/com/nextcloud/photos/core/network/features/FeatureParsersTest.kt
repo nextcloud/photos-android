@@ -109,4 +109,17 @@ class FeatureParsersTest {
         assertNull(stock.albumsSortOrder)
         assertNull(stock.albumPhotosSortOrder)
     }
+
+    @Test
+    fun sharingApiOnlyWithTheSharingAppCapability() {
+        fun capabilities(sharing: String) = FeatureParsers.ocsData(
+            """{"ocs":{"meta":{"statuscode":200},"data":{"capabilities":{$sharing}}}}""",
+        )
+        val nextcloud36 = capabilities(""""sharing":{"api_versions":["v1"],"source_types":[]}""")
+        val nextcloud33 = capabilities(""""files_sharing":{"api_enabled":true}""")
+        assertTrue(FeatureParsers.sharingApi(nextcloud36))
+        assertFalse(FeatureParsers.sharingApi(nextcloud33))
+        assertFalse(FeatureParsers.sharingApi(capabilities(""""sharing":{"api_versions":["v2"]}""")))
+        assertFalse(FeatureParsers.sharingApi(null))
+    }
 }

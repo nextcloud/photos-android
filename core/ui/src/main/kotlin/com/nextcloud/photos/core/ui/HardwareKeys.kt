@@ -153,10 +153,13 @@ val LocalHardwareKeys = staticCompositionLocalOf<HardwareKeys?> { null }
  * @param group the screen's entry in the system's shortcut list
  * @param onZoom Ctrl and the scroll wheel, in zoom steps (positive: larger photos)
  * @param onKey returns whether the key was used; unused keys go on to the views
+ *
+ * A screen covered by another one ([LocalCovered], for example the viewer under "Share via Nextcloud") gets no keys.
  */
 @Composable
 fun KeyShortcuts(group: ShortcutGroup?, onZoom: (Int) -> Boolean = { false }, onKey: (KeyPress) -> Boolean) {
     val keys = LocalHardwareKeys.current ?: return
+    if (LocalCovered.current) return
     val currentGroup by rememberUpdatedState(group)
     val currentOnKey by rememberUpdatedState(onKey)
     val currentOnZoom by rememberUpdatedState(onZoom)

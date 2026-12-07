@@ -98,6 +98,7 @@ dependencies {
     implementation(projects.feature.upload)
     implementation(projects.feature.albums)
     implementation(projects.feature.backup)
+    implementation(projects.feature.sharing)
     implementation(projects.core.backup)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.hilt.work)

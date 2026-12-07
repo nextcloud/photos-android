@@ -47,6 +47,13 @@ class NextcloudClientFactory @Inject constructor(
         )
     }
 
+    /**
+     * The OkHttp client under [nextcloudClient], for libraries that make their own requests (the android-common share
+     * screen): certificate trust as for the app's own calls, and for SSO accounts the requests go through the Files
+     * app (the interceptor drops the Authorization header these libraries set).
+     */
+    fun okHttpClient(credentials: ClientCredentials): OkHttpClient = nextcloudClient(credentials).client
+
     /** Jackrabbit-based client for operations that still need it (for example remote wipe). */
     fun ownCloudClient(credentials: ClientCredentials): OwnCloudClient = when (credentials) {
         is ClientCredentials.Basic -> OwnCloudClientFactory.createOwnCloudClient(

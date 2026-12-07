@@ -2,9 +2,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 [versions]
 # Nextcloud libraries (JitPack commits until a release contains the needed changes)
-# android-common PRs #1143 (Login Flow v2 UI, account chooser) and #1144 (Coil 3 previews, avatars, BlurHash),
+# android-common PRs #1143 (Login Flow v2 UI, account chooser), #1144 (Coil 3 previews, avatars, BlurHash), #1145
+# (ContentUnavailableView action) and #1146 (share screen in Compose apps, own HTTP client, links off),
 # combined on the branch integration/photos-android for JitPack until they are merged (issue #12)
-androidCommon = "d31a3ab7d9468adca5a8cbe9bf4ab3fee4448edd"
+androidCommon = "efd2f397ac9028dd5e84ff08d1bc8d1c9269251b"
 # android-library PRs #2227 (Login Flow v2), #2228 (photos SEARCH), #2229 (file operations on NextcloudClient),
 # #2230 (albums), #2231 (upload), #2232 (album sharing), #2233 (shared file read/write with ETag), #2234 (backup
 # lookups by time and folder), #2235 (adding to albums shared with the user), combined on the branch

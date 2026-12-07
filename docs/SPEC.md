@@ -345,9 +345,15 @@ use the iOS file `/.nextcloud-photos/album-covers.json` (shared format, §11).
 
 ### 7.6 Sharing — M2
 
-SH-1 to SH-9 as iOS §7.6. Shares of photos and folders use the **android-common Compose share screen** (users, groups,
-Talk conversations, email, link with password and expiry, permissions). Partner sharing (received folder shares shown in
-the timeline with a badge) and activity in shared albums ("3 new photos in Lisbon 2025") are included.
+SH-1 to SH-9 as iOS §7.6. Shares of photos and folders ("Share via Nextcloud", SH-7) use the **android-common Compose
+share screen** (users, groups, teams, email, links; password, expiry, hide download, label, note and permissions as the
+server offers them). That screen works only with the **Sharing app's API** (`/ocs/v2.php/apps/sharing/api/v1`,
+Nextcloud 36+, capability `sharing.api_versions` with "v1"); unlike iOS, the files_sharing OCS API is not used, so
+"Share via Nextcloud" is offered only on Nextcloud 36 and newer and hidden on older servers (decided in the SH-7 PR;
+verification on Nextcloud 36 in issue #55). "Share" (the system share sheet with the originals) is a different action
+and stays on every server. With the managed `disableExternalSharing`, the share screen offers no links and no email.
+Partner sharing (received folder shares shown in the timeline with a badge) and activity in shared albums ("3 new photos
+in Lisbon 2025") are included.
 
 ### 7.7 Search, filters and smart albums — M5
 
@@ -693,7 +699,10 @@ commit via JitPack, and `includeBuild` during development.
 
 ### 15.2 android-common (UI)
 
-Usable as they are: `ServerTheme`, `MaterialSchemes`, the Compose share screen, `ContentUnavailableView`.
+Usable as they are: `ServerTheme`, `MaterialSchemes`, `ContentUnavailableView`. The Compose share screen needs the
+Sharing app's API (Nextcloud 36+, §7.6).
+- [ ] **Share screen in Compose apps**: `ShareScreen` as a composable, the HTTP client on the app's own OkHttp client
+      (certificate trust, SSO through the Files app), links off for managed devices (android-common#1146)
 - [ ] **Coil 3 support**: Nextcloud fetcher for previews and avatars via android-library (per-account credentials,
       SSO and own login), a preview URL builder (size, crop, mimeFallback), cache keys per account + ETag, and a BlurHash placeholder
 - [ ] Avatar loading on top of the Coil support
