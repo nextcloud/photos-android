@@ -111,6 +111,29 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun thePickerInsideAnAlbumOffersOwnPhotosThatAreNotInIt() = runTest {
+        env.server.put(remotePhoto(1), remotePhoto(2), remotePhoto(3), remotePhoto(4).copy(mountType = "shared"))
+        val albumId = env.albums.create(account.id, "Trip")
+        val viewModel = viewModel()
+        viewModel.setPicker(albumId)
+        viewModel.state.test {
+            val first = awaitUntil { it.photoCount == 3 && !it.sync.running && it.album != null }
+            assertTrue(first.picking)
+            assertEquals("Trip", first.album?.name)
+            // The shared photo is left out and counted (AL-4: only own files can be in albums).
+            assertEquals(1, first.sharedLeftOut)
+
+            env.albums.add(account.id, albumId, listOf(2))
+            val after = awaitUntil { it.photoCount == 2 }
+            assertEquals(listOf(3L, 1L), after.items.filterIsInstance<GridItem.Photo>().map { it.entry.fileId })
+
+            viewModel.setSelection(setOf(3L, 1L))
+            assertEquals(setOf(3L, 1L), viewModel.selectedFileIds().toSet())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun switchingTheAccountShowsOnlyTheOtherAccountsPhotos() = runTest {
         env.server.put(remotePhoto(1), remotePhoto(2))
         val viewModel = viewModel()

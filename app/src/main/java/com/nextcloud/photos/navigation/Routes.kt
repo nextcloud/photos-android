@@ -58,3 +58,7 @@ data object UploadsRoute : Route
 
 @Serializable
 data class ViewerRoute(val fileId: Long, val albumId: Long? = null) : Route
+
+/** "Add photos" inside an album (AL-4): the library's own photos that are not in [albumId] yet, to pick. */
+@Serializable
+data class AddPhotosRoute(val albumId: Long) : Route

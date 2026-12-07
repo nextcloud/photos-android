@@ -9,13 +9,18 @@ package com.nextcloud.photos.feature.upload
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -51,6 +56,32 @@ class DropScreenshotTest {
     @Config(qualifiers = "+night")
     fun albumHighlightDark() = capture(DropHint.ALBUM, darkTheme = true)
 
+    /** AL-4: an album card in the Collections list under a drag. */
+    @Test
+    fun albumCardHighlight() = captureCards(darkTheme = false)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun albumCardHighlightDark() = captureCards(darkTheme = true)
+
+    private fun captureCards(darkTheme: Boolean) {
+        composeRule.setContent {
+            PhotosTheme(darkTheme = darkTheme) {
+                Surface {
+                    Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        repeat(CARDS) { index ->
+                            Box(Modifier.size(CARD)) {
+                                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(TILE))
+                                if (index == 1) CardDropHighlight(Modifier.matchParentSize())
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        composeRule.onRoot().captureRoboImage()
+    }
+
     private fun capture(hint: DropHint, darkTheme: Boolean) {
         composeRule.setContent {
             PhotosTheme(darkTheme = darkTheme) {
@@ -80,6 +111,8 @@ class DropScreenshotTest {
     private companion object {
         const val COLUMNS = 5
         const val TILES = 20
+        const val CARDS = 3
+        val CARD = 160.dp
         val TILE = Color(0xFF8AA4B8)
     }
 }

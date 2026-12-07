@@ -21,7 +21,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /**
  * The share target (SPEC §7.17, §7.24): images and videos shared from other apps, with the account (when there are
- * several) and the folder; the files are copied into the app, then [onDone] closes the share.
+ * several), the folder and an album to add them to (AL-4, a new one too); the files are copied into the app, then
+ * [onDone] closes the share.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,7 +61,7 @@ fun ShareUploadScreen(
                 )
             }
             UploadSheetContent(sheet, actions, Modifier.navigationBarsPadding())
-            sheet.browser?.let { FolderPickerDialog(it, actions) }
+            UploadSheetDialogs(sheet, actions)
         }
     }
 }

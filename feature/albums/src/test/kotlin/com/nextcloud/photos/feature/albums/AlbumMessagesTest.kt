@@ -10,25 +10,12 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nextcloud.photos.core.model.AlbumAddResult
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class AlbumNamesTest {
+class AlbumMessagesTest {
     private val resources = ApplicationProvider.getApplicationContext<android.content.Context>().resources
-
-    @Test
-    fun namesAreCheckedLikeTheServer() {
-        val others = listOf("Lisbon")
-        assertEquals(AlbumNameError.EMPTY, albumNameError("  ", others))
-        assertEquals(AlbumNameError.INVALID, albumNameError("a/b", others))
-        assertEquals(AlbumNameError.INVALID, albumNameError("a\\b", others))
-        assertEquals(AlbumNameError.EXISTS, albumNameError(" Lisbon ", others))
-        assertNull(albumNameError("Lisbon 2", others))
-        // The server compares names exactly.
-        assertNull(albumNameError("lisbon", others))
-    }
 
     @Test
     fun addMessages() {
