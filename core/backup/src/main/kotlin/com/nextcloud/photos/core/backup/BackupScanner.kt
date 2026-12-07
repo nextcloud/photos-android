@@ -26,7 +26,6 @@ import com.nextcloud.photos.core.model.DeviceMediaKey
 import com.nextcloud.photos.core.model.FilenameRules
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -76,11 +75,10 @@ class BackupScanner @Inject constructor(
     private val managed: ManagedConfigurationRepository,
     private val media: DeviceMediaSource,
     private val clock: BackupClock,
+    private val lock: BackupPassLock = BackupPassLock(),
 ) {
-    private val mutex = Mutex()
-
     /** @param force compare everything ("Back up now", "Try again") */
-    suspend fun scan(account: AccountId, force: Boolean = false): ScanOutcome = mutex.withLock {
+    suspend fun scan(account: AccountId, force: Boolean = false): ScanOutcome = lock.mutex.withLock {
         withContext(Dispatchers.IO) { pass(account, force) }
     }
 

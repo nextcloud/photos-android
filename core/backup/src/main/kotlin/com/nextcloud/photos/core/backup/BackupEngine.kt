@@ -7,10 +7,10 @@
 package com.nextcloud.photos.core.backup
 
 /**
- * Whether backup runs. Off until the engine of SPEC §7.18.4–§7.18.5 (duplicate protection layers 1–5, WorkManager
- * uploads) is in: until then the setup and Settings › Backup only store the user's choices, and say that backup starts
- * in a later version. Nothing in the app schedules backup work while this is false, not even the ledger's MediaStore
- * passes (§7.18.3, [BackupScanWorker]); only tests run [BackupScanner].
+ * Whether backup runs. Off until the uploads of SPEC §7.18.5 (WorkManager runs) are in: until then the setup and
+ * Settings › Backup only store the user's choices, and say that backup starts in a later version. Nothing in the app
+ * schedules backup work while this is false, not even the ledger's MediaStore passes (§7.18.3, [BackupScanWorker]) or
+ * duplicate protection (§7.18.4, [BackupReconciler]); only tests run [BackupScanner] and [BackupReconciler].
  */
 object BackupEngine {
     const val AVAILABLE: Boolean = false

@@ -18,7 +18,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
-import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -43,16 +42,7 @@ class BackupLedger @Inject constructor(private val databases: LibraryDatabases, 
         val row = dao.byMediaStoreId(mediaStoreId) ?: return@withContext null
         row.contentHash?.let { return@withContext it }
         val hash = runCatching {
-            media.open(row.volume, mediaStoreId, row.video)?.use { input ->
-                val digest = MessageDigest.getInstance(SHA_256)
-                val buffer = ByteArray(BUFFER_SIZE)
-                var read = input.read(buffer)
-                while (read >= 0) {
-                    digest.update(buffer, 0, read)
-                    read = input.read(buffer)
-                }
-                digest.digest().joinToString("") { "%02x".format(it) }
-            }
+            media.open(row.volume, mediaStoreId, row.video)?.use { LocalHashes.digest(it, SHA_256) }
         }.onFailure { PhotosLog.w(TAG, "File not readable for its checksum", it) }.getOrNull()
         // Kept only if the file is still as the ledger knows it; otherwise the next pass refreshes the row first.
         hash?.also { dao.setContentHash(mediaStoreId, it, row.size, row.dateModified) }
@@ -61,7 +51,6 @@ class BackupLedger @Inject constructor(private val databases: LibraryDatabases, 
     private companion object {
         const val TAG = "BackupLedger"
         const val SHA_256 = "SHA-256"
-        const val BUFFER_SIZE = 64 * 1024
     }
 }
 

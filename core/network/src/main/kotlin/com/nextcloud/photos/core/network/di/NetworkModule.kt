@@ -12,6 +12,8 @@ import com.nextcloud.photos.core.network.LibraryAlbumService
 import com.nextcloud.photos.core.network.LibraryFileOperations
 import com.nextcloud.photos.core.network.LibrarySharedFileService
 import com.nextcloud.photos.core.network.SharedFileService
+import com.nextcloud.photos.core.network.backup.BackupLookupService
+import com.nextcloud.photos.core.network.backup.LibraryBackupLookupService
 import com.nextcloud.photos.core.network.index.LibraryPhotoIndexService
 import com.nextcloud.photos.core.network.index.PhotoIndexService
 import com.nextcloud.photos.core.network.upload.LibraryUploadService
@@ -38,4 +40,7 @@ abstract class NetworkModule {
 
     @Binds
     abstract fun uploadService(impl: LibraryUploadService): UploadService
+
+    @Binds
+    abstract fun backupLookupService(impl: LibraryBackupLookupService): BackupLookupService
 }

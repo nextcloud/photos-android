@@ -11,7 +11,7 @@ plugins {
 }
 
 // Backup (SPEC §7.18): media permissions, device folders, settings, Files app detection, the ledger and its MediaStore
-// scanner. The rest of the engine (duplicate protection, runs) follows in later M3 pull requests.
+// scanner, duplicate protection. The runs (uploads) follow in a later M3 pull request.
 dependencies {
     api(projects.core.data)
     implementation(projects.core.database)
@@ -27,4 +27,9 @@ dependencies {
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.test.ext.junit)
     testImplementation(libs.androidx.work.testing)
+}
+
+// Real-server tests run only with -Pphotos.testServer=<url> (scripts/test-server.sh).
+tasks.withType<Test>().configureEach {
+    systemProperty("photos.testServer", providers.gradleProperty("photos.testServer").getOrElse(""))
 }

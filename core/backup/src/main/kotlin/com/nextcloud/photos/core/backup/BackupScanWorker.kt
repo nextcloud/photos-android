@@ -29,7 +29,8 @@ import java.util.concurrent.TimeUnit
 /**
  * Keeps the backup ledgers up to date (SPEC §7.18.3): a pass for every account with backup on when MediaStore reports
  * a change (WorkManager content URI triggers, the system's `ContentObserver` that also wakes the app, as the Files
- * app's `ContentObserverWork`), and a periodic pass that also catches what no trigger reports (deletions).
+ * app's `ContentObserverWork`), and a periodic pass that also catches what no trigger reports (deletions). After each
+ * pass, duplicate protection decides for the new files whether the server has them already (§7.18.4).
  *
  * Scheduled only while [BackupEngine.AVAILABLE]: until the engine is switched on nothing runs on users' devices.
  */
@@ -39,10 +40,16 @@ class BackupScanWorker @AssistedInject constructor(
     @Assisted params: WorkerParameters,
     private val accounts: AccountRepository,
     private val scanner: BackupScanner,
+    private val reconciler: BackupReconciler,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
-        accounts.accounts.first().forEach { scanner.scan(it.id) }
+        accounts.accounts.first().forEach {
+            scanner.scan(it.id)
+            // Duplicate protection right after the pass (SPEC §7.18.4); a server that cannot be asked leaves the
+            // files waiting for the next pass. Nothing is uploaded yet.
+            reconciler.reconcile(it)
+        }
         // A content URI trigger fires once: listen again for the next change.
         if (inputData.getBoolean(TRIGGERED, false)) {
             WorkManager.getInstance(applicationContext)
