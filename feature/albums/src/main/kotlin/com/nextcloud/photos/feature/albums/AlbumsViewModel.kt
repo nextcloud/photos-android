@@ -18,11 +18,13 @@ import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumAddResult
 import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
+import com.nextcloud.photos.core.model.AlbumSharing
 import com.nextcloud.photos.core.model.AlbumSortOrder
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -40,6 +42,8 @@ import javax.inject.Inject
 data class AlbumsUiState(
     /** The server has the Photos app's albums (SPEC §5.2); without it the albums are hidden, not disabled. */
     val available: Boolean = false,
+    /** Own albums can be shared (SH-1, SH-2): albums are available and sharing is on on the server. */
+    val sharingAvailable: Boolean = false,
     val albums: List<Album> = emptyList(),
     /** False until the index answered. */
     val loaded: Boolean = false,
@@ -106,6 +110,7 @@ class AlbumsViewModel @Inject constructor(
             sortOrder = AlbumSorting.effective(order, lastModified),
             sortChoices = AlbumSorting.choices(lastModified),
             descriptions = features?.albumDescription == true,
+            sharingAvailable = albumSharingAvailable(features),
         )
     }.combine(photoOrder) { state, photoOrder ->
         state.copy(photoOrder = photoOrder)
@@ -116,6 +121,11 @@ class AlbumsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { available.collect { if (it) refresh(force = false) } }
+    }
+
+    /** Who the album is shared with as last seen (SH-1, SH-2), for its header; null while unknown. */
+    fun sharing(albumId: Long): Flow<AlbumSharing?> = account.flatMapLatest { account ->
+        if (account == null) flowOf(null) else repository.sharing(account.id, albumId)
     }
 
     /** Reads the album list from the server; without [force] only when it was not read for a while. */

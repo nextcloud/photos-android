@@ -97,7 +97,7 @@ fun CollectionDetail(
                     album = open.id,
                     albumActions = { AlbumMenu(open.id, onDeleted = onBack) },
                     onAddToAlbum = onAddToAlbum,
-                    albumHeader = { AlbumHeader(it, covers) },
+                    albumHeader = { AlbumHeader(it, covers, albums) },
                     onUseAsCover = albums::setCover,
                 )
             }

@@ -10,12 +10,16 @@ import com.nextcloud.android.lib.resources.photos.albums.AddToPhotoAlbumRemoteOp
 import com.nextcloud.android.lib.resources.photos.albums.CreatePhotoAlbumRemoteOperation
 import com.nextcloud.android.lib.resources.photos.albums.DeletePhotoAlbumRemoteOperation
 import com.nextcloud.android.lib.resources.photos.albums.GetPhotoAlbumItemsRemoteOperation
+import com.nextcloud.android.lib.resources.photos.albums.GetPhotoAlbumRemoteOperation
 import com.nextcloud.android.lib.resources.photos.albums.GetPhotoAlbumsRemoteOperation
 import com.nextcloud.android.lib.resources.photos.albums.PhotoAlbum
+import com.nextcloud.android.lib.resources.photos.albums.PhotoAlbumCollaborator
 import com.nextcloud.android.lib.resources.photos.albums.PhotoAlbumItem
 import com.nextcloud.android.lib.resources.photos.albums.RemoveFromPhotoAlbumRemoteOperation
 import com.nextcloud.android.lib.resources.photos.albums.RenamePhotoAlbumRemoteOperation
+import com.nextcloud.android.lib.resources.photos.albums.SearchPhotoAlbumShareesRemoteOperation
 import com.nextcloud.android.lib.resources.photos.albums.UpdatePhotoAlbumRemoteOperation
+import com.nextcloud.photos.core.model.AlbumCollaborator
 import com.owncloud.android.lib.common.operations.RemoteOperationResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -38,6 +42,8 @@ data class RemoteAlbum(
     val description: String? = null,
     /** `d:getlastmodified` in epoch seconds, only on Photos with the extended API. */
     val lastModified: Long? = null,
+    /** Users, groups and the public link it is shared with (SH-1, SH-2). */
+    val collaborators: List<AlbumCollaborator> = emptyList(),
 )
 
 /** A photo or video of an album (photos-server-api.md §6.2); times are epoch seconds. */
@@ -104,8 +110,21 @@ interface AlbumService {
     suspend fun add(credentials: ClientCredentials, album: String, path: String)
 
     suspend fun remove(credentials: ClientCredentials, album: String, childName: String)
+
+    /** One own album with its collaborators, read now (Depth 0); 404 when it is gone. */
+    suspend fun album(credentials: ClientCredentials, album: String): RemoteAlbum
+
+    /**
+     * Shares the album with exactly [collaborators] (SH-1, SH-2): users and groups left out lose it, with the photos
+     * they added; a link entry with an empty id makes a new public link. Fails for unknown users or groups.
+     */
+    suspend fun setCollaborators(credentials: ClientCredentials, album: String, collaborators: List<AlbumCollaborator>)
+
+    /** Users and groups whose name or id matches [query] (the server's autocomplete), without the user. */
+    suspend fun searchSharees(credentials: ClientCredentials, query: String): List<AlbumCollaborator>
 }
 
+@Suppress("TooManyFunctions") // one per album request of the Photos app
 @Singleton
 class LibraryAlbumService @Inject constructor(
     private val clients: NextcloudClientFactory,
@@ -155,6 +174,20 @@ class LibraryAlbumService @Inject constructor(
     override suspend fun remove(credentials: ClientCredentials, album: String, childName: String) =
         write(credentials) { RemoveFromPhotoAlbumRemoteOperation(album, childName).execute(it) }
 
+    override suspend fun album(credentials: ClientCredentials, album: String): RemoteAlbum =
+        call(credentials) { GetPhotoAlbumRemoteOperation(album).execute(it) }.toRemote()
+
+    override suspend fun setCollaborators(
+        credentials: ClientCredentials,
+        album: String,
+        collaborators: List<AlbumCollaborator>,
+    ) = write(credentials) {
+        UpdatePhotoAlbumRemoteOperation(album, collaborators = collaborators.map { c -> c.toLibrary() }).execute(it)
+    }
+
+    override suspend fun searchSharees(credentials: ClientCredentials, query: String): List<AlbumCollaborator> =
+        call(credentials) { SearchPhotoAlbumShareesRemoteOperation(query).execute(it) }.mapNotNull { it.toModel() }
+
     private suspend fun <T : Any> call(
         credentials: ClientCredentials,
         operation: (com.nextcloud.common.NextcloudClient) -> RemoteOperationResult<T>,
@@ -182,6 +215,7 @@ class LibraryAlbumService @Inject constructor(
         coverFileId = coverFileId,
         description = description,
         lastModified = lastModified,
+        collaborators = collaborators.mapNotNull { it.toModel() },
     )
 
     private fun PhotoAlbumItem.toRemote() = RemoteAlbumItem(
@@ -212,3 +246,20 @@ class LibraryAlbumService @Inject constructor(
         const val DEFAULT_MIME = "application/octet-stream"
     }
 }
+
+private fun PhotoAlbumCollaborator.toModel(): AlbumCollaborator? = when (type) {
+    PhotoAlbumCollaborator.TYPE_USER -> AlbumCollaborator(id, label, AlbumCollaborator.Type.USER)
+    PhotoAlbumCollaborator.TYPE_GROUP -> AlbumCollaborator(id, label, AlbumCollaborator.Type.GROUP)
+    PhotoAlbumCollaborator.TYPE_LINK -> AlbumCollaborator(id, label, AlbumCollaborator.Type.LINK)
+    else -> null
+}
+
+private fun AlbumCollaborator.toLibrary() = PhotoAlbumCollaborator(
+    id = id,
+    label = label,
+    type = when (type) {
+        AlbumCollaborator.Type.USER -> PhotoAlbumCollaborator.TYPE_USER
+        AlbumCollaborator.Type.GROUP -> PhotoAlbumCollaborator.TYPE_GROUP
+        AlbumCollaborator.Type.LINK -> PhotoAlbumCollaborator.TYPE_LINK
+    },
+)

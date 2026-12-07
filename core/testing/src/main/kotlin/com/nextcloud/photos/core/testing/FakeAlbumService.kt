@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.core.testing
 
+import com.nextcloud.photos.core.model.AlbumCollaborator
 import com.nextcloud.photos.core.network.AlbumService
 import com.nextcloud.photos.core.network.ClientCredentials
 import com.nextcloud.photos.core.network.NetworkException
@@ -23,22 +24,63 @@ class FakeAlbumService(var files: Map<String, RemoteAlbumItem> = emptyMap()) : A
     val locations = mutableMapOf<String, String>()
     val descriptions = mutableMapOf<String, String>()
     val covers = mutableMapOf<String, Long>()
+
+    /** Collaborators per album; a new link gets [nextLinkToken]. */
+    val collaborators = mutableMapOf<String, List<AlbumCollaborator>>()
+
+    /** Users and groups the server knows, for [searchSharees] and to refuse unknown ones (as the server does). */
+    var sharees: List<AlbumCollaborator> = emptyList()
+    var nextLinkToken = "Token0123456789abcdefABCDEF01234"
     val calls = mutableListOf<String>()
     var failure: NetworkException? = null
 
     override suspend fun albums(credentials: ClientCredentials): List<RemoteAlbum> {
         record("albums")
-        return albums.map { (name, items) ->
-            RemoteAlbum(
-                name = name,
-                location = locations[name].orEmpty(),
-                itemCount = items.size,
-                lastPhotoFileId = items.lastOrNull()?.fileId,
-                dateStart = items.minOfOrNull { it.modifiedTime },
-                dateEnd = items.maxOfOrNull { it.modifiedTime },
-                coverFileId = covers[name]?.takeIf { it > 0 },
-                description = descriptions[name],
-            )
+        return albums.keys.map(::remote)
+    }
+
+    private fun remote(name: String): RemoteAlbum {
+        val items = albums.getValue(name)
+        return RemoteAlbum(
+            name = name,
+            location = locations[name].orEmpty(),
+            itemCount = items.size,
+            lastPhotoFileId = items.lastOrNull()?.fileId,
+            dateStart = items.minOfOrNull { it.modifiedTime },
+            dateEnd = items.maxOfOrNull { it.modifiedTime },
+            coverFileId = covers[name]?.takeIf { it > 0 },
+            description = descriptions[name],
+            collaborators = collaborators[name].orEmpty(),
+        )
+    }
+
+    override suspend fun album(credentials: ClientCredentials, album: String): RemoteAlbum {
+        record("album $album")
+        if (album !in albums) throw status(HTTP_NOT_FOUND)
+        return remote(album)
+    }
+
+    override suspend fun setCollaborators(
+        credentials: ClientCredentials,
+        album: String,
+        collaborators: List<AlbumCollaborator>,
+    ) {
+        record("share $album ${collaborators.joinToString(",") { it.key }}")
+        if (album !in albums) throw status(HTTP_NOT_FOUND)
+        val known = sharees.map { it.key }.toSet()
+        if (collaborators.any { it.type != AlbumCollaborator.Type.LINK && it.key !in known }) {
+            throw status(HTTP_BAD_REQUEST)
+        }
+        val oldLink = this.collaborators[album].orEmpty().firstOrNull { it.type == AlbumCollaborator.Type.LINK }
+        this.collaborators[album] = collaborators.map {
+            if (it.type == AlbumCollaborator.Type.LINK) oldLink ?: it.copy(id = nextLinkToken) else it
+        }
+    }
+
+    override suspend fun searchSharees(credentials: ClientCredentials, query: String): List<AlbumCollaborator> {
+        record("search $query")
+        return sharees.filter {
+            it.id.contains(query, ignoreCase = true) || it.label.contains(query, ignoreCase = true)
         }
     }
 
@@ -111,6 +153,7 @@ class FakeAlbumService(var files: Map<String, RemoteAlbumItem> = emptyMap()) : A
     private fun status(code: Int) = NetworkException(NetworkFailure.OTHER, "HTTP $code", httpStatus = code)
 
     private companion object {
+        const val HTTP_BAD_REQUEST = 400
         const val HTTP_NOT_FOUND = 404
         const val HTTP_METHOD_NOT_ALLOWED = 405
         const val HTTP_CONFLICT = 409

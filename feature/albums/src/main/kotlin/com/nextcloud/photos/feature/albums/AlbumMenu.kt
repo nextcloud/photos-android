@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -22,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -31,8 +33,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
 
 /**
- * The open album's top bar menu: edit (AL-3), the order of its photos (AL-2), back to the automatic cover after one
- * was chosen (AL-7), available offline (AL-8), delete; after a delete the album closes ([onDeleted]).
+ * The open album's top bar actions: "Share album" (SH-1, SH-2) when the server shares albums, and the menu: edit
+ * (AL-3), the order of its photos (AL-2), back to the automatic cover after one was chosen (AL-7), available offline
+ * (AL-8), delete; after a delete the album closes ([onDeleted]).
  */
 @Composable
 fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel = hiltViewModel()) {
@@ -40,6 +43,13 @@ fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel =
     val album = state.albums.find { it.id == albumId } ?: return
     var open by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<AlbumDialog?>(null) }
+    var sharing by rememberSaveable { mutableStateOf(false) }
+    if (state.sharingAvailable) {
+        IconButton(onClick = { sharing = true }) {
+            Icon(Icons.Outlined.PersonAdd, contentDescription = stringResource(R.string.albums_share))
+        }
+    }
+    if (sharing) AlbumShareSheet(albumId, onDismiss = { sharing = false })
     Box {
         IconButton(onClick = { open = true }) {
             Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.albums_menu))
