@@ -23,8 +23,11 @@ import com.nextcloud.photos.feature.albums.AlbumHeader
 import com.nextcloud.photos.feature.albums.AlbumMenu
 import com.nextcloud.photos.feature.albums.AlbumsViewModel
 import com.nextcloud.photos.feature.discover.folders.FolderImages
+import com.nextcloud.photos.feature.library.ArchiveRoute
 import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
+import com.nextcloud.photos.feature.library.trash.RecentlyDeletedRoute
+import com.nextcloud.photos.feature.library.trash.TrashPreviews
 import com.nextcloud.photos.feature.upload.AlbumCardDropTarget
 import com.nextcloud.photos.feature.upload.UploadDropTarget
 import com.nextcloud.photos.feature.upload.UploadViewModel
@@ -44,6 +47,7 @@ fun CollectionsList(
     covers: AlbumCovers,
     adding: AlbumAdding? = null,
     folders: Boolean = false,
+    trashbin: Boolean = false,
     viewModel: AlbumsViewModel = hiltViewModel(),
 ) {
     val albums by viewModel.state.collectAsStateWithLifecycle()
@@ -55,6 +59,7 @@ fun CollectionsList(
         selected = selected,
         albums = albums,
         covers = covers,
+        trashbin = trashbin,
         albumActions = AlbumCardActions(
             onNew = { dialog = AlbumDialog.Create },
             onEdit = { dialog = AlbumDialog.Edit(it) },
@@ -104,8 +109,25 @@ fun CollectionDetail(
     folderImages: FolderImages = FolderImages.None,
     onShareFolder: ((fileId: Long, name: String) -> Unit)? = null,
     onShareLink: ((List<Long>) -> Unit)? = null,
+    onOpenArchived: (fileId: Long) -> Unit = {},
+    trashPreviews: TrashPreviews = TrashPreviews.None,
 ) {
     when (open) {
+        OpenCollection.Archive -> ArchiveRoute(
+            images = images,
+            onOpenPhoto = onOpenArchived,
+            onBack = onBack,
+            onLogIn = onLogIn,
+            onAddToAlbum = onAddToAlbum,
+            onShareViaNextcloud = onShareViaNextcloud,
+        )
+
+        OpenCollection.RecentlyDeleted -> RecentlyDeletedRoute(
+            previews = trashPreviews,
+            onBack = onBack,
+            onLogIn = onLogIn,
+        )
+
         is OpenCollection.Folder -> FolderDetail(
             open = open,
             images = images,

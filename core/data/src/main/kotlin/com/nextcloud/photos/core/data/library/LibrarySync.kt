@@ -16,6 +16,7 @@ import com.nextcloud.photos.core.database.library.SyncStateEntity
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.ArchivePaths
 import com.nextcloud.photos.core.model.PhotosConfig
 import com.nextcloud.photos.core.model.isDemo
 import com.nextcloud.photos.core.network.ClientCredentials
@@ -56,6 +57,8 @@ data class SyncStatus(
  *   what is gone, at most every 10 minutes unless the user asked;
  * - rows of files with queued operations (outbox) are never overwritten;
  * - the timeline folders (TL-7) are read from the server before each sync; items of folders that left are removed;
+ * - the archive folder `/.archive` (SPEC §7.13) is synced like a timeline folder after them, its items are the
+ *   archived ones; below the other folders (a timeline folder "/") it is left out;
  * - the capture time zones of new photos are read afterwards ([CaptureOffsets], TL-2);
  * - then the offline files are brought in step: new versions downloaded, removed files deleted (SPEC §7.19).
  */
@@ -121,15 +124,16 @@ class LibrarySync @Inject constructor(
         val db = databases.get(account.id)
         // Folders that left the timeline: forget their sync state and their items. Not on the defaults, which are
         // only a guess while the server's settings are unknown.
+        val roots = (config.sourceFolders + ArchivePaths.ROOT).distinct()
         db.withTransaction {
-            db.syncStateDao().deleteOtherRoots(config.sourceFolders)
+            db.syncStateDao().deleteOtherRoots(roots)
             if (known != null) {
-                val removed = db.syncStateDao().deleteItemsOfOtherRoots(config.sourceFolders)
+                val removed = db.syncStateDao().deleteItemsOfOtherRoots(roots)
                 if (removed > 0) PhotosLog.i(TAG, "Removed $removed items of former timeline folders")
             }
         }
         val context = SyncContext(account.id, db, credentials, config, reason)
-        config.sourceFolders.forEach { root -> syncRoot(context, root) }
+        roots.forEach { root -> syncRoot(context, root) }
     }
 
     private suspend fun syncRoot(context: SyncContext, root: String) {
@@ -222,6 +226,8 @@ class LibrarySync @Inject constructor(
         var listed = 0
         pages(context, root, IndexQuery.All) { page -> listed += store(context, root, page, generation) }
         val dao = context.db.mediaDao()
+        // Rows with queued operations stay: an archived photo is in the archive folder before the server moved it.
+        dao.markSeen(context.db.outboxDao().pendingFileIds(), generation)
         val known = dao.reconcileRows(root).size
         val missing = known - listed
         if (known > MASS_DELETE_MIN_ITEMS && missing * 2 > known) {
@@ -251,7 +257,7 @@ class LibrarySync @Inject constructor(
 
     /** Stores a page and returns how many of its items belong to the timeline. */
     private suspend fun store(context: SyncContext, root: String, page: List<RemotePhoto>, generation: Long): Int {
-        val visible = page.filterNot { item -> context.excluded(item.path) }
+        val visible = page.filterNot { item -> context.excluded(item.path, root) }
         context.db.withTransaction {
             val pending = context.db.outboxDao().pendingFileIds().toSet()
             context.db.mediaDao().upsertExceptPending(visible.map { it.toEntity(root, generation) }, pending)
@@ -273,8 +279,12 @@ class LibrarySync @Inject constructor(
         val mimeTypes = config.imageMimes + config.videoMimes
         private val nomedia = config.nomediaPaths.map { it.trimEnd('/') + "/" }
 
-        /** Files below .nomedia folders are not part of the timeline (§7.11). */
-        fun excluded(path: String) = nomedia.any { path.startsWith(it) }
+        /**
+         * Files below .nomedia folders are not part of the timeline (§7.11); archived files are only synced from the
+         * archive folder (§7.13), not from a timeline folder above it.
+         */
+        fun excluded(path: String, root: String) =
+            nomedia.any { path.startsWith(it) } || (root != ArchivePaths.ROOT && ArchivePaths.isArchived(path))
     }
 
     private companion object {

@@ -24,6 +24,10 @@
     <string name="viewer_remove_offline">Remove from offline</string>
     <string name="viewer_deleted">Moved to Recently deleted</string>
     <string name="viewer_undo">Undo</string>
+    <string name="viewer_archive">Archive</string>
+    <string name="viewer_unarchive">Unarchive</string>
+    <string name="viewer_archived">Archived</string>
+    <string name="viewer_unarchived">Moved back to the library</string>
     <string name="viewer_keys_title">Viewer</string>
     <string name="viewer_key_previous">Previous photo</string>
     <string name="viewer_key_next">Next photo</string>

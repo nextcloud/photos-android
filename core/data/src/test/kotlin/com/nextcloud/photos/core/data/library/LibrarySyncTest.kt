@@ -241,4 +241,65 @@ class LibrarySyncTest {
         assertNull(dao.get(1))
         assertFalse(timelineIds().isNotEmpty())
     }
+
+    @Test
+    fun archivedPhotosAreSyncedFromTheArchiveFolderAndLeftOutOfTheTimeline() = runTest {
+        server.put(remotePhoto(1), remotePhoto(2, path = "/.archive/Photos/IMG_2.jpg"))
+
+        sync.sync(account, SyncReason.LAUNCH)
+
+        assertEquals(listOf(1L), timelineIds())
+        assertEquals(listOf(2L), dao.observeTimeline(null, false, archived = true).first().map { it.fileId })
+        assertEquals("/.archive", dao.get(2)!!.sourceRoot)
+        assertEquals(1, dao.observeCount().first())
+    }
+
+    @Test
+    fun aTimelineFolderAboveTheArchiveLeavesTheArchivedPhotosToIt() = runTest {
+        config = PhotosConfig(sourceFolders = listOf("/"))
+        detected = config
+        server.put(remotePhoto(1), remotePhoto(2, path = "/.archive/Photos/IMG_2.jpg"))
+
+        sync.sync(account, SyncReason.LAUNCH)
+
+        assertEquals(listOf(1L), timelineIds())
+        assertEquals(listOf(2L), dao.observeTimeline(null, false, archived = true).first().map { it.fileId })
+    }
+
+    @Test
+    fun aPhotoArchivedOnTheWebMovesToTheArchive() = runTest {
+        server.put(remotePhoto(1), remotePhoto(2))
+        sync.sync(account, SyncReason.LAUNCH)
+        server.remove(2)
+        server.put(remotePhoto(2, path = "/.archive/Photos/IMG_2.jpg"))
+
+        sync.sync(account, SyncReason.SYNC_NOW)
+
+        assertEquals(listOf(1L), timelineIds())
+        assertEquals("/.archive/Photos/IMG_2.jpg", dao.get(2)!!.path)
+    }
+
+    @Test
+    fun aPhotoArchivedHereStaysInTheArchiveUntilTheServerMovedIt() = runTest {
+        server.put(remotePhoto(1), remotePhoto(2))
+        sync.sync(account, SyncReason.LAUNCH)
+        dao.move(2, "/.archive/Photos/IMG_2.jpg", "/.archive")
+        databases.get(account.id).outboxDao().upsert(
+            OutboxEntity(
+                kind = "Move",
+                payload = "{}",
+                fileId = 2,
+                etag = "e2",
+                state = "QUEUED",
+                createdAt = 0,
+                nextAttemptAt = 0,
+            ),
+        )
+        server.put(remotePhoto(3))
+
+        sync.sync(account, SyncReason.SYNC_NOW)
+
+        assertEquals(listOf(3L, 1L), timelineIds())
+        assertEquals(listOf(2L), dao.observeTimeline(null, false, archived = true).first().map { it.fileId })
+    }
 }

@@ -16,6 +16,8 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderShared
@@ -73,6 +75,7 @@ fun CollectionsScreen(
     albumActions: AlbumCardActions = AlbumCardActions(),
     albumDrops: AlbumDropTarget = AlbumDropTarget.None,
     folders: Boolean = false,
+    trashbin: Boolean = false,
 ) {
     val rows = listOf(
         Row(TimelineFilter.FAVORITES, R.string.collection_favorites, Icons.Outlined.FavoriteBorder),
@@ -149,16 +152,36 @@ fun CollectionsScreen(
                     dropTarget = albumDrops,
                     header = !folders,
                 )
+                // Utilities: Folders (FS-1, with the Photos app), the archive (SPEC §7.13, plain WebDAV, every server)
+                // and the trash bin (§7.14).
+                item(key = "utilities-header", span = fullWidth) {
+                    SectionTitle(stringResource(R.string.collections_utilities))
+                }
                 if (folders) {
-                    item(key = "utilities-header", span = fullWidth) {
-                        SectionTitle(stringResource(R.string.collections_utilities))
-                    }
                     item(key = "folders", span = fullWidth) {
                         CollectionRow(
                             label = R.string.collections_folders,
                             icon = Icons.Outlined.Folder,
                             selected = (selected as? OpenCollection.Folder)?.view == FolderView.FOLDERS,
                             onClick = { onOpen(OpenCollection.Folder(FolderView.FOLDERS)) },
+                        )
+                    }
+                }
+                item(key = "archive", span = fullWidth) {
+                    CollectionRow(
+                        label = R.string.collections_archive,
+                        icon = Icons.Outlined.Archive,
+                        selected = selected == OpenCollection.Archive,
+                        onClick = { onOpen(OpenCollection.Archive) },
+                    )
+                }
+                if (trashbin) {
+                    item(key = "recently-deleted", span = fullWidth) {
+                        CollectionRow(
+                            label = R.string.collections_recently_deleted,
+                            icon = Icons.Outlined.DeleteOutline,
+                            selected = selected == OpenCollection.RecentlyDeleted,
+                            onClick = { onOpen(OpenCollection.RecentlyDeleted) },
                         )
                     }
                 }
@@ -198,6 +221,7 @@ private fun CollectionsPreview() {
             onOpen = {},
             albums = AlbumsUiState(available = true, albums = albums, loaded = true),
             folders = true,
+            trashbin = true,
         )
     }
 }

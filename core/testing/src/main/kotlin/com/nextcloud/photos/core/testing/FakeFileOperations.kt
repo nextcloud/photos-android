@@ -14,6 +14,7 @@ import com.nextcloud.photos.core.network.NetworkException
 class FakeFileOperations : FileOperations {
     val favorites = mutableListOf<Pair<String, Boolean>>()
     val deletes = mutableListOf<Pair<String, String?>>()
+    val moves = mutableListOf<Pair<String, String>>()
     var failure: NetworkException? = null
 
     override suspend fun setFavorite(credentials: ClientCredentials, path: String, favorite: Boolean) {
@@ -24,5 +25,10 @@ class FakeFileOperations : FileOperations {
     override suspend fun delete(credentials: ClientCredentials, path: String, etag: String?) {
         failure?.let { throw it }
         deletes += path to etag
+    }
+
+    override suspend fun move(credentials: ClientCredentials, source: String, target: String) {
+        failure?.let { throw it }
+        moves += source to target
     }
 }

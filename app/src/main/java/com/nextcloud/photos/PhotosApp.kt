@@ -54,6 +54,8 @@ import com.nextcloud.photos.core.domain.backup.BackupSummary
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.DeviceMediaIds
 import com.nextcloud.photos.core.model.ServerFeatures
+import com.nextcloud.photos.core.ui.CloseInBackground
+import com.nextcloud.photos.core.ui.HiddenInRecents
 import com.nextcloud.photos.core.ui.LocalCovered
 import com.nextcloud.photos.core.ui.LocalTileLocators
 import com.nextcloud.photos.core.ui.TileLocators
@@ -86,6 +88,7 @@ import com.nextcloud.photos.images.rememberAlbumCovers
 import com.nextcloud.photos.images.rememberFolderImages
 import com.nextcloud.photos.images.rememberLazyGridTiles
 import com.nextcloud.photos.images.rememberTileImageLoader
+import com.nextcloud.photos.images.rememberTrashPreviews
 import com.nextcloud.photos.images.rememberViewerImage
 import com.nextcloud.photos.navigation.AboutRoute
 import com.nextcloud.photos.navigation.AccountsRoute
@@ -205,6 +208,7 @@ private fun SignedInApp(
     val viewerImage = rememberViewerImage(state.current, imageLoader)
     val albumCovers = rememberAlbumCovers(state.current, imageLoader)
     val folderImages = rememberFolderImages(state.current, imageLoader)
+    val trashPreviews = rememberTrashPreviews(state.current, imageLoader)
     // "Add to album" for a selection or the viewer's photo (AL-4); the sheet shows over everything.
     var addToAlbum by remember { mutableStateOf<List<Long>?>(null) }
     val onAddToAlbum: ((List<Long>) -> Unit)? = if (state.features?.photosDav == true) ({ addToAlbum = it }) else null
@@ -315,6 +319,7 @@ private fun SignedInApp(
                                                         adding = albumAdding.takeIf { onAddToAlbum != null },
                                                         // Folders and "Shared with you" need the Photos app (FS-1).
                                                         folders = state.features?.photosDav == true,
+                                                        trashbin = state.features?.trashbin == true,
                                                     )
                                                 },
                                                 detail = { open, onBack, onOpen ->
@@ -334,6 +339,10 @@ private fun SignedInApp(
                                                         folderImages = folderImages,
                                                         onShareFolder = onShareFolder,
                                                         onShareLink = onShareLink,
+                                                        onOpenArchived = {
+                                                            backStack.add(ViewerRoute(it, archive = true))
+                                                        },
+                                                        trashPreviews = trashPreviews,
                                                     )
                                                 },
                                             )
@@ -373,7 +382,13 @@ private fun SignedInApp(
                                     onAddToAlbum = onAddToAlbum,
                                     onShareViaNextcloud = onShareViaNextcloud,
                                     onShareLink = onShareLink,
+                                    archive = route.archive,
                                 )
+                                // An archived photo is not shown again after the app was in the background (§7.13).
+                                if (route.archive) {
+                                    HiddenInRecents()
+                                    CloseInBackground { backStack.remove(route) }
+                                }
                             }
                         }
                     }

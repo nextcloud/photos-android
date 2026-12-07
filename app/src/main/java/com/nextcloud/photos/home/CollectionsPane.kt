@@ -42,6 +42,12 @@ data class AlbumKey(val id: Long) : NavKey
 @Serializable
 data class FolderKey(val view: FolderView, val path: String) : NavKey
 
+@Serializable
+data object ArchiveKey : NavKey
+
+@Serializable
+data object RecentlyDeletedKey : NavKey
+
 /** What the Collections list opens next to it or instead of it. */
 sealed interface OpenCollection {
     /** Favourites, Photos or Videos. */
@@ -52,18 +58,28 @@ sealed interface OpenCollection {
 
     /** A folder of the Folders or "Shared with you" view (FS-1, FS-2); "/" for the view itself. */
     data class Folder(val view: FolderView, val path: String = FolderPaths.ROOT) : OpenCollection
+
+    /** The archive (SPEC §7.13). */
+    data object Archive : OpenCollection
+
+    /** The trash bin's photos and videos (SPEC §7.14). */
+    data object RecentlyDeleted : OpenCollection
 }
 
 private fun OpenCollection.key(): NavKey = when (this) {
     is OpenCollection.Filter -> CollectionKey(filter)
     is OpenCollection.Album -> AlbumKey(id)
     is OpenCollection.Folder -> FolderKey(view, FolderPaths.normalize(path))
+    OpenCollection.Archive -> ArchiveKey
+    OpenCollection.RecentlyDeleted -> RecentlyDeletedKey
 }
 
 private fun NavKey.opened(): OpenCollection? = when (this) {
     is CollectionKey -> OpenCollection.Filter(filter)
     is AlbumKey -> OpenCollection.Album(id)
     is FolderKey -> OpenCollection.Folder(view, path)
+    ArchiveKey -> OpenCollection.Archive
+    RecentlyDeletedKey -> OpenCollection.RecentlyDeleted
     else -> null
 }
 
@@ -132,6 +148,12 @@ fun CollectionsPane(
             }
             entry<FolderKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
                 detail(OpenCollection.Folder(key.view, key.path), { back() }, within)
+            }
+            entry<ArchiveKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                detail(OpenCollection.Archive, { back() }, within)
+            }
+            entry<RecentlyDeletedKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                detail(OpenCollection.RecentlyDeleted, { back() }, within)
             }
         },
     )

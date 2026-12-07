@@ -63,4 +63,7 @@
     <string name="state_other_title">Something went wrong</string>
     <string name="state_other_message">Your server sent an unexpected answer. Try again in a moment.</string>
     <string name="state_other_banner">Could not update your photos.</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_set_up">Set screen lock</string>
+    <string name="lock_needs_screen_lock">To keep it private, this needs a screen lock (PIN, pattern, password or fingerprint) on this device.</string>
 </resources>

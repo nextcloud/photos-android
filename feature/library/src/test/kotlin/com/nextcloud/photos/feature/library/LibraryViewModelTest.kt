@@ -27,6 +27,7 @@ import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.core.testing.remotePhoto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -82,6 +83,7 @@ class LibraryViewModelTest {
                     env.orders,
                     env.deviceSource,
                     env.backup,
+                    env.archives,
                 )
             }
         },
@@ -346,5 +348,43 @@ class LibraryViewModelTest {
             awaitUntil { it.deleted == null }
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    @Test
+    fun archivingTheSelectionMovesItToTheArchiveWithUndo() = runTest {
+        env.server.put(remotePhoto(1), remotePhoto(2), remotePhoto(3))
+        val library = viewModel()
+        library.state.test {
+            awaitUntil { it.photoCount == 3 && !it.sync.running }
+            library.setSelection(setOf(2L))
+            library.archiveSelection()
+            val archived = awaitUntil { it.archived != null && it.photoCount == 2 }
+            assertEquals(1, archived.archived?.count)
+            assertEquals(false, archived.archived?.unarchived)
+            assertEquals("/.archive/Photos/IMG_2.jpg", env.repository.item(account.id, 2).first()?.path)
+
+            library.undoArchive()
+            val back = awaitUntil { it.archived == null && it.photoCount == 3 }
+            assertEquals(listOf(3L, 2L, 1L), back.items.filterIsInstance<GridItem.Photo>().map { it.entry.fileId })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun theArchiveListsTheArchivedPhotosAndUnarchives() = runTest {
+        env.server.put(remotePhoto(1), remotePhoto(2, path = "/.archive/Photos/IMG_2.jpg"))
+        val archive = viewModel()
+        archive.setArchive()
+        archive.state.test {
+            val state = awaitUntil { it.archive && it.photoCount == 1 && !it.sync.running }
+            assertEquals(listOf(2L), state.items.filterIsInstance<GridItem.Photo>().map { it.entry.fileId })
+            archive.setSelection(setOf(2L))
+            archive.archiveSelection()
+            val after = awaitUntil { it.archived != null && it.photoCount == 0 }
+            assertEquals(true, after.archived?.unarchived)
+            cancelAndIgnoreRemainingEvents()
+        }
+        env.outbox.run(account)
+        assertEquals("/.archive/Photos/IMG_2.jpg" to "/Photos/IMG_2.jpg", env.files.moves.single())
     }
 }

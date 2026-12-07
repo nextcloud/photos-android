@@ -1,0 +1,39 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.library
+
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+
+/** "Moved to Recently deleted", "Removed from the album" and "Archived" with Undo (SPEC §7.3, AL-5, §7.13). */
+@Composable
+internal fun UndoSnackbars(state: LibraryUiState, selection: SelectionActions, snackbar: SnackbarHostState) {
+    val deletedText = state.deleted?.let {
+        val text = if (it.fromAlbum) R.plurals.library_removed_from_album else R.plurals.library_deleted
+        pluralStringResource(text, it.count, it.count)
+    }
+    val undoText = stringResource(R.string.library_undo)
+    LaunchedEffect(state.deleted) {
+        val text = deletedText ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar(text, actionLabel = undoText, duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) selection.onUndoDelete() else selection.onDeletedDismissed()
+    }
+    val archivedText = state.archived?.let {
+        val text = if (it.unarchived) R.plurals.library_unarchived else R.plurals.library_archived
+        pluralStringResource(text, it.count, it.count)
+    }
+    LaunchedEffect(state.archived) {
+        val text = archivedText ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar(text, actionLabel = undoText, duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) selection.onUndoArchive() else selection.onArchivedDismissed()
+    }
+}

@@ -20,11 +20,13 @@ import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.albums.AlbumSortOrders
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.folders.FolderRepository
+import com.nextcloud.photos.core.data.library.ArchiveRepository
 import com.nextcloud.photos.core.data.library.LibraryDatabases
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.library.LibrarySync
 import com.nextcloud.photos.core.data.media.MediaProbes
 import com.nextcloud.photos.core.data.outbox.Outbox
+import com.nextcloud.photos.core.data.trash.TrashRepository
 import com.nextcloud.photos.core.domain.media.ByteSource
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
@@ -39,6 +41,7 @@ import com.nextcloud.photos.core.testing.FakeNetworkMonitor
 import com.nextcloud.photos.core.testing.FakePhotoIndexService
 import com.nextcloud.photos.core.testing.FakeSettingsRepository
 import com.nextcloud.photos.core.testing.FakeSharedFileService
+import com.nextcloud.photos.core.testing.FakeTrashService
 import io.mockk.mockk
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,7 +70,11 @@ class LibraryTestEnvironment {
     val repository = LibraryRepository(databases)
     val sync = LibrarySync(databases, features, credentials, server, health, Clock.systemUTC())
     val albumService = FakeAlbumService()
-    val outbox = Outbox(databases, credentials, FakeFileOperations(), albumService, { }, Clock.systemUTC())
+    val files = FakeFileOperations()
+    val outbox = Outbox(databases, credentials, files, albumService, { }, Clock.systemUTC())
+    val archives = ArchiveRepository(outbox, features)
+    val trash = FakeTrashService()
+    val trashRepository = TrashRepository(credentials, trash, features, sync)
     val sharedFiles = FakeSharedFileService()
     val covers = AlbumCoverStore(AccountStorage(context), databases, credentials, sharedFiles, Clock.systemUTC())
     val albums = AlbumRepository(databases, credentials, albumService, { }, Clock.systemUTC(), covers)

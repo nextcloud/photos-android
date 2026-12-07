@@ -85,6 +85,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.designsystem.StateAction
 import com.nextcloud.photos.core.designsystem.StateMessage
+import com.nextcloud.photos.core.model.ArchivePaths
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.OfflineQuality
@@ -110,9 +111,10 @@ fun ViewerRoute(
     onAddToAlbum: ((fileIds: List<Long>) -> Unit)? = null,
     onShareViaNextcloud: ((fileId: Long) -> Unit)? = null,
     onShareLink: ((fileIds: List<Long>) -> Unit)? = null,
+    archive: Boolean = false,
     transition: ViewerTransition = rememberViewerTransition(),
     viewModel: ViewerViewModel = hiltViewModel<ViewerViewModel, ViewerViewModel.Factory> {
-        it.create(ViewerStart(fileId, albumId, folder))
+        it.create(ViewerStart(fileId, albumId, folder, archive))
     },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -163,6 +165,7 @@ private fun ViewerContent(
     val scope = rememberCoroutineScope()
     val media = rememberMediaActions(onMessage = { scope.launch { snackbar.showSnackbar(it) } })
     DeletedSnackbar(snackbar, state.deleted != null, viewModel)
+    ArchivedSnackbar(snackbar, state.archived, viewModel)
     // Opens out of the tile and closes into the tile of the photo shown then (SPEC §6.2).
     val close = transitionClose(transition, currentId, current, scope, onClose)
     ViewerKeys(viewerKeyActions(state, pager, scope, current, currentId, viewModel, close))
@@ -536,6 +539,21 @@ private fun ViewerTopBarActions(
                             onClick = {
                                 menu = false
                                 onAddToAlbum(listOf(item.fileId))
+                            },
+                        )
+                    }
+                    // Only the user's own files can be archived (SPEC §7.13, as the web app).
+                    if (own && item.mountType.isNullOrEmpty()) {
+                        val label = if (ArchivePaths.isArchived(item.path)) {
+                            R.string.viewer_unarchive
+                        } else {
+                            R.string.viewer_archive
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(label)) },
+                            onClick = {
+                                menu = false
+                                viewModel.archive(item, leaderId ?: item.fileId)
                             },
                         )
                     }

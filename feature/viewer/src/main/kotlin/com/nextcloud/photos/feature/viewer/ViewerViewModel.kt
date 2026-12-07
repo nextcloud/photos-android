@@ -15,9 +15,11 @@ import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.media.AccountHttp
 import com.nextcloud.photos.core.data.offline.OfflineCopy
 import com.nextcloud.photos.core.data.outbox.Outbox
+import com.nextcloud.photos.core.data.outbox.PendingArchive
 import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.ArchivePaths
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MotionVideo
 import com.nextcloud.photos.core.model.PhotoExif
@@ -50,6 +52,8 @@ data class ViewerUiState(
     val chromeVisible: Boolean = true,
     val infoVisible: Boolean = false,
     val deleted: PendingDelete? = null,
+    /** The last archive or unarchive (SPEC §7.13), while its Undo snackbar shows. */
+    val archived: PendingArchive? = null,
     /** False while the device has no network: only previews saved on the device show (SPEC §6.3). */
     val online: Boolean = true,
     /** Zooming beyond the 4096 preview loads the original without asking ("Load originals automatically", §5.4). */
@@ -57,10 +61,15 @@ data class ViewerUiState(
 )
 
 /**
- * The photo the viewer opens with, and the album (AL-2) or the folder (FS-1, FS-2, its path) it pages through; both
- * null: the timeline.
+ * The photo the viewer opens with, and the album (AL-2) or the folder (FS-1, FS-2, its path) it pages through, or the
+ * archive ([archive], SPEC §7.13); none: the timeline.
  */
-data class ViewerStart(val fileId: Long, val albumId: Long? = null, val folder: String? = null)
+data class ViewerStart(
+    val fileId: Long,
+    val albumId: Long? = null,
+    val folder: String? = null,
+    val archive: Boolean = false,
+)
 
 /** A file kept offline (SPEC §7.19): its copy on the device, and whether the user made it available offline. */
 data class OfflineState(val copy: OfflineCopy? = null, val pinned: Boolean = false)
@@ -92,6 +101,7 @@ class ViewerViewModel @AssistedInject constructor(
     network: NetworkMonitor,
     private val albumPhotos: AlbumPhotos,
 ) : ViewModel() {
+    private val archives get() = media.archives
 
     /** Creates the viewer for the photo it opens with; the pager starts there and pages the timeline or [albumId]. */
     @AssistedFactory
@@ -120,6 +130,9 @@ class ViewerViewModel @AssistedInject constructor(
 
                 // A folder's photos, newest first as its grid (FS-1, FS-2).
                 start.folder != null -> library.folderTimeline(account.id, start.folder)
+
+                // The archive's photos (SPEC §7.13), in the order its grid shows them.
+                start.archive -> library.archive(account.id)
 
                 else -> library.timeline(account.id, TimelineFilter.ALL, stack)
             }
@@ -243,6 +256,26 @@ class ViewerViewModel @AssistedInject constructor(
             val pending = outbox.delete(account.id, stackOf(leaderId))
             ui.value = ui.value.copy(deleted = pending)
         }
+    }
+
+    /** Archives the photo (all copies of its stack, TL-6), or unarchives it when it is archived (SPEC §7.13). */
+    fun archive(item: MediaItem, leaderId: Long = item.fileId) {
+        val account = state.value.account ?: return
+        viewModelScope.launch {
+            val pending = archives.archive(account, stackOf(leaderId), archive = !ArchivePaths.isArchived(item.path))
+            if (pending.count > 0) ui.value = ui.value.copy(archived = pending)
+        }
+    }
+
+    fun undoArchive() {
+        val pending = ui.value.archived ?: return
+        val account = state.value.account ?: return
+        ui.value = ui.value.copy(archived = null)
+        viewModelScope.launch { archives.undo(account, pending) }
+    }
+
+    fun dismissArchived() {
+        ui.value = ui.value.copy(archived = null)
     }
 
     fun undoDelete() {

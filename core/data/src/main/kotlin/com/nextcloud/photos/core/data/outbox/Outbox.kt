@@ -10,10 +10,12 @@ import androidx.room.withTransaction
 import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
 import com.nextcloud.photos.core.data.library.LibraryDatabases
 import com.nextcloud.photos.core.database.library.LibraryDatabase
+import com.nextcloud.photos.core.database.library.MediaEntity
 import com.nextcloud.photos.core.database.library.OutboxEntity
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.ArchivePaths
 import com.nextcloud.photos.core.model.MediaPaths
 import com.nextcloud.photos.core.network.AlbumService
 import com.nextcloud.photos.core.network.ClientCredentials
@@ -28,6 +30,11 @@ import kotlin.math.min
 
 /** What [Outbox.delete] (or a removal from an album) queued, for Undo. */
 data class PendingDelete(val account: AccountId, val operationIds: List<Long>)
+
+/** What [Outbox.archive] queued, for Undo: the moves by file id. */
+data class PendingArchive(val account: AccountId, val archived: Boolean, val operations: Map<Long, Long>) {
+    val count: Int get() = operations.size
+}
 
 /**
  * The outbox (SPEC §4.2, as iOS §5.4.5): writes are applied to the index at once and sent later by [OutboxWorker].
@@ -107,6 +114,60 @@ class Outbox @Inject constructor(
     }
 
     /**
+     * Archives ([archive] true) or unarchives the files (SPEC §7.13): their rows move into or out of the archive at
+     * once, and the server moves them to `/.archive/<path>` or back. Files already where they should be, and files
+     * that are not the user's own ([canMove], as the web app) are left alone. An unarchived file that is not below a
+     * timeline folder ([timelineFolders]) leaves the index. Returns what was queued, for Undo.
+     */
+    suspend fun archive(
+        account: AccountId,
+        fileIds: List<Long>,
+        archive: Boolean,
+        timelineFolders: List<String>,
+        canMove: (MediaEntity) -> Boolean = { true },
+    ): PendingArchive {
+        val db = databases.get(account)
+        val now = clock.millis()
+        val queued = db.withTransaction {
+            db.mediaDao().getAll(fileIds.distinct())
+                .filter { ArchivePaths.isArchived(it.path) != archive && canMove(it) }
+                .associate { row ->
+                    val target = if (archive) ArchivePaths.archived(row.path) else ArchivePaths.original(row.path)
+                    val root = if (archive) ArchivePaths.ROOT else timelineRoot(target, timelineFolders)
+                    if (root == null) {
+                        db.mediaDao().delete(listOf(row.fileId))
+                    } else {
+                        db.mediaDao().move(row.fileId, target, root)
+                    }
+                    val operation = OutboxOperation.Move(row.path, target, row)
+                    row.fileId to db.outboxDao().upsert(outboxEntity(operation, row.fileId, row.etag, now))
+                }
+        }
+        if (queued.isNotEmpty()) scheduler.schedule(delayMillis = 0)
+        return PendingArchive(account, archive, queued)
+    }
+
+    /**
+     * Undo of [archive]: moves that were not sent yet are taken back, the others are moved back. Returns how many
+     * files go back.
+     */
+    suspend fun undo(pending: PendingArchive, timelineFolders: List<String>): Int {
+        val db = databases.get(pending.account)
+        val sent = db.withTransaction {
+            pending.operations.filter { (_, id) ->
+                val entity = db.outboxDao().get(id)?.takeIf { it.state == OUTBOX_QUEUED && it.attempts == 0 }
+                if (entity != null) {
+                    db.outboxDao().delete(id)
+                    (entity.operation() as? OutboxOperation.Move)?.let { db.mediaDao().upsert(listOf(it.row)) }
+                }
+                entity == null
+            }.keys.toList()
+        }
+        if (sent.isNotEmpty()) archive(pending.account, sent, !pending.archived, timelineFolders)
+        return pending.count
+    }
+
+    /**
      * Undo of [delete] or of a removal from an album: what is still queued is taken back and its rows return. Returns
      * how many came back.
      */
@@ -164,6 +225,7 @@ class Outbox @Inject constructor(
         when (operation) {
             is OutboxOperation.Favorite -> files.setFavorite(credentials, operation.path, operation.favorite)
             is OutboxOperation.Delete -> files.delete(credentials, operation.path, operation.etag)
+            is OutboxOperation.Move -> files.move(credentials, operation.source, operation.target)
             is OutboxOperation.AlbumOperation -> albumOperations.send(db, operation, credentials)
         }
 
@@ -171,7 +233,7 @@ class Outbox @Inject constructor(
     private fun isDone(operation: OutboxOperation, error: Throwable) = when (operation) {
         is OutboxOperation.Delete -> (error as? NetworkException)?.httpStatus == HTTP_NOT_FOUND
         is OutboxOperation.AlbumOperation -> albumOperations.isDone(operation, error)
-        is OutboxOperation.Favorite -> false
+        is OutboxOperation.Favorite, is OutboxOperation.Move -> false
     }
 
     private fun isTransient(error: Throwable): Boolean {
@@ -192,6 +254,9 @@ class Outbox @Inject constructor(
             }
 
             is OutboxOperation.Delete -> restore(db, operation)
+
+            // The file stays where it was; the next sync puts anything else right.
+            is OutboxOperation.Move -> db.mediaDao().upsert(listOf(operation.row))
 
             is OutboxOperation.AlbumOperation -> albumOperations.revert(db, operation)
         }
@@ -229,3 +294,8 @@ class Outbox @Inject constructor(
         private const val HTTP_SERVER_ERROR = 500
     }
 }
+
+/** The timeline folder [path] is in, or null when it is in none (it then leaves the library). */
+private fun timelineRoot(path: String, timelineFolders: List<String>): String? = timelineFolders
+    .filter { folder -> folder == "/" || path.startsWith(folder.trimEnd('/') + "/") }
+    .maxByOrNull { it.length }

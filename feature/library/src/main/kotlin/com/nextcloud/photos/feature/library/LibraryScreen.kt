@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
@@ -129,6 +130,7 @@ fun LibraryRoute(
     onShareViaNextcloud: ((fileId: Long) -> Unit)? = null,
     folder: FolderSource? = null,
     folderSlots: FolderSlots = FolderSlots(),
+    archive: Boolean = false,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -141,6 +143,8 @@ fun LibraryRoute(
     LaunchedEffect(album) { album?.let(viewModel::setAlbum) }
     // A folder (FS-1, FS-2): its own photos with the same grid; its subfolders come with [folderSlots].
     LaunchedEffect(folder) { folder?.let { viewModel.setFolder(it.view, it.path) } }
+    // The archive (SPEC §7.13): the archived photos with the same grid and selection.
+    LaunchedEffect(archive) { if (archive) viewModel.setArchive() }
     // Tiles on screen get their video duration and motion photo badge (SPEC §6.4).
     val tiles = remember(images, viewModel) { images.alsoOnBind(viewModel.tileProbes::shown) }
     LibraryScreen(
@@ -227,6 +231,9 @@ fun LibraryRoute(
                 viewModel.setSelection(emptySet())
             },
             onBackUp = viewModel::backUpSelection,
+            onArchive = viewModel::archiveSelection,
+            onUndoArchive = viewModel::undoArchive,
+            onArchivedDismissed = viewModel::dismissArchived,
         ),
         snackbar = snackbar,
     )
@@ -318,6 +325,10 @@ data class SelectionActions(
     val onRemoveOffline: () -> Unit = {},
     /** "Back up now" on the selected device photos (SPEC §7.18.7); null where the Library has none. */
     val onBackUp: (() -> Unit)? = null,
+    /** "Archive" (in the archive "Unarchive") for the selection (SPEC §7.13); null where it is not offered. */
+    val onArchive: (() -> Unit)? = null,
+    val onUndoArchive: () -> Unit = {},
+    val onArchivedDismissed: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -341,16 +352,7 @@ fun LibraryScreen(
     onAddPhotos: (() -> Unit)? = null,
     folderSlots: FolderSlots = FolderSlots(),
 ) {
-    val deletedText = state.deleted?.let {
-        val text = if (it.fromAlbum) R.plurals.library_removed_from_album else R.plurals.library_deleted
-        pluralStringResource(text, it.count, it.count)
-    }
-    val undoText = stringResource(R.string.library_undo)
-    LaunchedEffect(state.deleted) {
-        val text = deletedText ?: return@LaunchedEffect
-        val result = snackbar.showSnackbar(text, actionLabel = undoText, duration = SnackbarDuration.Short)
-        if (result == SnackbarResult.ActionPerformed) selection.onUndoDelete() else selection.onDeletedDismissed()
-    }
+    UndoSnackbars(state, selection, snackbar)
     BackHandler(enabled = state.selection.isNotEmpty()) { selection.onClear() }
     var confirmDelete by remember { mutableStateOf(false) }
     if (confirmDelete) DeleteStacksDialog(selection, onDismiss = { confirmDelete = false })
@@ -471,6 +473,12 @@ private fun LibraryBody(
                 ),
                 action = add?.let { StateAction(stringResource(R.string.library_add_photos), it) },
             )
+        } else if (state.archive) {
+            StateMessage(
+                icon = Icons.Outlined.Archive,
+                title = stringResource(R.string.library_archive_empty_title),
+                message = stringResource(R.string.library_archive_empty_message),
+            )
         } else {
             EmptyState(state.filter, actions)
         }
@@ -500,7 +508,8 @@ private fun LibraryTopBar(
                     Text(folderTitle.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     FolderLine(state)
                 } else {
-                    Text(stringResource(fixedFilter?.label() ?: R.string.library_title))
+                    val title = if (state.archive) R.string.library_archive_title else fixedFilter?.label()
+                    Text(stringResource(title ?: R.string.library_title))
                     SyncLine(state.sync, state.online)
                 }
             }
@@ -513,7 +522,8 @@ private fun LibraryTopBar(
             }
         },
         actions = {
-            if (fixedFilter == null && album == null && state.folderSource == null) FilterMenu(state.filter, onFilter)
+            val fixedSource = fixedFilter != null || album != null || state.folderSource != null || state.archive
+            if (!fixedSource) FilterMenu(state.filter, onFilter)
             actions()
         },
     )
@@ -614,6 +624,9 @@ private fun overflowEntries(
     if (selectedPhotos.any { !it.entry.offlinePinned }) add(R.string.library_make_offline to actions.onMakeOffline)
     if (selectedPhotos.any { it.entry.offlinePinned }) add(R.string.library_remove_offline to actions.onRemoveOffline)
     add(R.string.library_export to actions.onExport)
+    // Only own files can be archived (SPEC §7.13, as the web app).
+    val archive = actions.onArchive?.takeIf { selectedPhotos.all { it.entry.isInOwnFiles } }
+    if (archive != null) add((if (state.archive) R.string.library_unarchive else R.string.library_archive) to archive)
 }
 
 @Composable

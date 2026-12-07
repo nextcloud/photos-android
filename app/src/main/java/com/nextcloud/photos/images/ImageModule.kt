@@ -83,6 +83,8 @@ object ImageModule {
             addNextcloudComponents(callFactories)
             add(DeviceThumbnailFetcher.Factory(context))
             add(DeviceThumbnailFetcher.Key)
+            add(TrashPreviewFetcher.Factory(callFactories))
+            add(TrashPreviewFetcher.Key)
         }
     }
 

@@ -90,11 +90,15 @@ object TestServer {
         client.newCall(request).execute().close()
     }
 
-    /** Uploads [bytes] as /Photos/[name] (fixtures the sample files lack, such as videos and motion photos). */
-    fun upload(name: String, bytes: ByteArray) {
+    /**
+     * Uploads [bytes] as /Photos/[name] (fixtures the sample files lack, such as videos and motion photos), with the
+     * modification time [mtime] (epoch seconds) when given.
+     */
+    fun upload(name: String, bytes: ByteArray, mtime: Long? = null) {
         val request = Request.Builder()
             .url("$url/remote.php/dav/files/$USER/Photos/" + Uri.encode(name))
             .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .apply { mtime?.let { header("X-OC-MTime", it.toString()) } }
             .put(bytes.toRequestBody())
             .build()
         client.newCall(request).execute().use { check(it.isSuccessful) { "PUT $name: HTTP ${it.code}" } }
