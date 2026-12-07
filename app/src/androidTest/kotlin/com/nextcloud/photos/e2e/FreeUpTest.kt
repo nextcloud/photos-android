@@ -6,13 +6,17 @@
  */
 package com.nextcloud.photos.e2e
 
+import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
 import android.provider.MediaStore
+import androidx.annotation.RequiresApi
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -26,6 +30,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
@@ -43,7 +48,6 @@ import dagger.hilt.android.EntryPointAccessors
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -85,6 +89,7 @@ class FreeUpTest {
     }
 
     @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R) // the system's trash
     fun aBackedUpPhotoGoesToThePhonesTrashAndStaysOnTheServer() {
         val photo = cameraPhoto(name)
         val id = photo.lastPathSegment!!.toLong()
@@ -145,7 +150,7 @@ class FreeUpTest {
             }
             compose.waitUntilAtLeastOneExists(hasTestTag(FREE_UP_DONE_TAG), TIMEOUT)
             compose.onNode(hasText("1 photo or video", substring = true)).assertExists()
-            assertFalse("in the trash, not in the gallery", visible(photo))
+            assertTrue("in the phone's trash", trashed(id))
             assertTrue("nothing is deleted on the server", TestServer.exists(remote))
             val row = runBlocking { entryPoint.ledger().items(account) }.first { it.mediaStoreId == id }
             assertTrue(row.state == BackupState.UPLOADED && !row.present)
@@ -157,9 +162,21 @@ class FreeUpTest {
         runCatching { compose.onAllNodes(hasTestTag(FREE_UP_DONE_TAG)).fetchSemanticsNodes().isNotEmpty() }
             .getOrDefault(false)
 
-    private fun visible(uri: Uri): Boolean =
-        context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns._ID), null, null, null)
-            ?.use { it.moveToFirst() } == true
+    /** Whether MediaStore has the photo [id] in its trash (a query for one item's URI shows trashed items too). */
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun trashed(id: Long): Boolean {
+        val args = Bundle().apply {
+            putString(ContentResolver.QUERY_ARG_SQL_SELECTION, "${MediaStore.MediaColumns._ID} = ?")
+            putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, arrayOf(id.toString()))
+            putInt(MediaStore.QUERY_ARG_MATCH_TRASHED, MediaStore.MATCH_INCLUDE)
+        }
+        return context.contentResolver.query(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            arrayOf(MediaStore.MediaColumns.IS_TRASHED),
+            args,
+            null,
+        )?.use { it.moveToFirst() && it.getInt(0) == 1 } == true
+    }
 
     /** A photo in DCIM/Camera, as the camera app would write it. */
     private fun cameraPhoto(name: String): Uri {
