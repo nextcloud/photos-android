@@ -17,8 +17,9 @@ import com.nextcloud.photos.core.network.RemoteAlbumItem
 /**
  * An in-memory Photos album tree that answers like Nextcloud 33 (405 for an existing name, 409 for a file in the album
  * already, 412 for a rename onto another album, 404 for what is gone). [files] are the user's files by path;
- * [failure] makes every call fail. [calls] records what was asked.
+ * [failure] makes every call fail. [calls] records what was asked; calls on [shared] albums say "shared".
  */
+@Suppress("TooManyFunctions") // one per album request, as AlbumService
 class FakeAlbumService(var files: Map<String, RemoteAlbumItem> = emptyMap()) : AlbumService {
     val albums = linkedMapOf<String, MutableList<RemoteAlbumItem>>()
     val locations = mutableMapOf<String, String>()
@@ -33,6 +34,40 @@ class FakeAlbumService(var files: Map<String, RemoteAlbumItem> = emptyMap()) : A
     var nextLinkToken = "Token0123456789abcdefABCDEF01234"
     val calls = mutableListOf<String>()
     var failure: NetworkException? = null
+
+    /** Albums shared with the user (SH-3), by server name `"<title> (<owner>)"`, with their owner in [owners]. */
+    val shared = linkedMapOf<String, MutableList<RemoteAlbumItem>>()
+    val owners = mutableMapOf<String, AlbumCollaborator>()
+
+    /** Adds an album [owner] shared with the user, named as the server names it. */
+    fun share(title: String, owner: AlbumCollaborator, items: List<RemoteAlbumItem> = emptyList()): String {
+        val name = "$title (${owner.id})"
+        shared[name] = items.toMutableList()
+        owners[name] = owner
+        return name
+    }
+
+    override suspend fun sharedAlbums(credentials: ClientCredentials): List<RemoteAlbum> {
+        record("list shared albums")
+        return shared.keys.map(::remoteShared)
+    }
+
+    private fun remoteShared(name: String): RemoteAlbum {
+        val items = shared.getValue(name)
+        return RemoteAlbum(
+            name = name,
+            location = "",
+            itemCount = items.size,
+            lastPhotoFileId = items.lastOrNull()?.fileId,
+            dateStart = items.minOfOrNull { it.modifiedTime },
+            dateEnd = items.maxOfOrNull { it.modifiedTime },
+            collaborators = listOfNotNull(owners[name]),
+        )
+    }
+
+    private fun tree(shared: Boolean) = if (shared) this.shared else albums
+
+    private fun label(shared: Boolean) = if (shared) "shared " else ""
 
     override suspend fun albums(credentials: ClientCredentials): List<RemoteAlbum> {
         record("albums")
@@ -54,10 +89,10 @@ class FakeAlbumService(var files: Map<String, RemoteAlbumItem> = emptyMap()) : A
         )
     }
 
-    override suspend fun album(credentials: ClientCredentials, album: String): RemoteAlbum {
-        record("album $album")
-        if (album !in albums) throw status(HTTP_NOT_FOUND)
-        return remote(album)
+    override suspend fun album(credentials: ClientCredentials, album: String, shared: Boolean): RemoteAlbum {
+        record("album ${label(shared)}$album")
+        if (album !in tree(shared)) throw status(HTTP_NOT_FOUND)
+        return if (shared) remoteShared(album) else remote(album)
     }
 
     override suspend fun setCollaborators(
@@ -84,9 +119,9 @@ class FakeAlbumService(var files: Map<String, RemoteAlbumItem> = emptyMap()) : A
         }
     }
 
-    override suspend fun items(credentials: ClientCredentials, album: String): List<RemoteAlbumItem> {
-        record("items $album")
-        return albums[album]?.toList() ?: throw status(HTTP_NOT_FOUND)
+    override suspend fun items(credentials: ClientCredentials, album: String, shared: Boolean): List<RemoteAlbumItem> {
+        record("items ${label(shared)}$album")
+        return tree(shared)[album]?.toList() ?: throw status(HTTP_NOT_FOUND)
     }
 
     override suspend fun create(
@@ -126,22 +161,23 @@ class FakeAlbumService(var files: Map<String, RemoteAlbumItem> = emptyMap()) : A
         covers.remove(album)?.let { covers[newName] = it }
     }
 
-    override suspend fun delete(credentials: ClientCredentials, album: String) {
-        record("delete $album")
-        albums.remove(album) ?: throw status(HTTP_NOT_FOUND)
+    override suspend fun delete(credentials: ClientCredentials, album: String, shared: Boolean) {
+        record("delete ${label(shared)}$album")
+        tree(shared).remove(album) ?: throw status(HTTP_NOT_FOUND)
     }
 
-    override suspend fun add(credentials: ClientCredentials, album: String, path: String) {
-        record("add $album $path")
-        val items = albums[album] ?: throw status(HTTP_CONFLICT)
-        val file = files[path] ?: throw status(HTTP_NOT_FOUND)
+    override suspend fun add(credentials: ClientCredentials, album: String, path: String, shared: Boolean) {
+        record("add ${label(shared)}$album $path")
+        val items = tree(shared)[album] ?: throw status(HTTP_CONFLICT)
+        // Only the user's own files, also in a shared album (403 otherwise).
+        val file = files[path] ?: throw status(if (shared) HTTP_FORBIDDEN else HTTP_NOT_FOUND)
         if (items.any { it.fileId == file.fileId }) throw status(HTTP_CONFLICT)
         items += file
     }
 
-    override suspend fun remove(credentials: ClientCredentials, album: String, childName: String) {
-        record("remove $album $childName")
-        val items = albums[album] ?: throw status(HTTP_NOT_FOUND)
+    override suspend fun remove(credentials: ClientCredentials, album: String, childName: String, shared: Boolean) {
+        record("remove ${label(shared)}$album $childName")
+        val items = tree(shared)[album] ?: throw status(HTTP_NOT_FOUND)
         if (!items.removeIf { it.childName == childName }) throw status(HTTP_NOT_FOUND)
     }
 
@@ -154,6 +190,7 @@ class FakeAlbumService(var files: Map<String, RemoteAlbumItem> = emptyMap()) : A
 
     private companion object {
         const val HTTP_BAD_REQUEST = 400
+        const val HTTP_FORBIDDEN = 403
         const val HTTP_NOT_FOUND = 404
         const val HTTP_METHOD_NOT_ALLOWED = 405
         const val HTTP_CONFLICT = 409
@@ -186,5 +223,9 @@ fun albumFile(fileId: Long, path: String = "/Photos/IMG_$fileId.jpg", modifiedTi
         blurHash = null,
         livePhotoPeer = null,
     )
+
+/** Another user's photo in a shared album (SH-3): no path in the user's files. */
+fun othersAlbumFile(fileId: Long, name: String = "IMG_$fileId.jpg") =
+    albumFile(fileId, "/$name").copy(ownerPath = null, permissions = "R")
 
 private const val ALBUM_FILE_TIME = 1_700_000_000L

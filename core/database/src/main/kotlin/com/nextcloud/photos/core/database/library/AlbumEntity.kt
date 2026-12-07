@@ -14,13 +14,13 @@ import androidx.room.PrimaryKey
 import kotlinx.serialization.Serializable
 
 /**
- * An own album (SPEC §5.3 `album`, as iOS `album`). [id] is local, so an album keeps it when renamed and has one before
- * the server knows it.
+ * An own album (SPEC §5.3 `album`, as iOS `album`), or one another user shared with the user ([owner] set, SH-3). [id]
+ * is local, so an album keeps it when renamed and has one before the server knows it.
  */
 @Entity(tableName = "album", indices = [Index(value = ["remote_name"])])
 data class AlbumEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    /** The name the user sees, also while a rename is queued. */
+    /** The name the user sees, also while a rename is queued; a shared album's title without `" (<owner>)"`. */
     val name: String,
     /** The name on the server; null until a queued create reached it. */
     @ColumnInfo(name = "remote_name") val remoteName: String?,
@@ -43,6 +43,15 @@ data class AlbumEntity(
     @ColumnInfo(name = "chosen_cover") val chosenCover: Long? = null,
     /** `d:getlastmodified` in epoch seconds (Photos with the extended API), for "Recently changed" (AL-1). */
     @ColumnInfo(name = "last_modified") val lastModified: Long? = null,
+    /** User id of who shared the album with the user (SH-3); null for an own album. */
+    val owner: String? = null,
+    /** Their display name. */
+    @ColumnInfo(name = "owner_name") val ownerName: String? = null,
+    /**
+     * Who an own album is shared with (SH-1, SH-2) as the last listing or the share sheet saw it, as the JSON list of
+     * `nc:collaborators` (`[{"id":"bob","label":"Bob","type":0}]`); empty when not shared or not read yet.
+     */
+    @ColumnInfo(defaultValue = "") val collaborators: String = "",
 )
 
 /**
@@ -70,7 +79,10 @@ data class AlbumItemEntity(
     @ColumnInfo(name = "child_name") val childName: String,
     /** "user", or "filters" when a smart filter pulled it in (it cannot be removed). */
     val origin: String?,
-    /** Below the user's files root. */
+    /**
+     * Below the user's files root; for another user's photo in a shared album its path in the album below the WebDAV
+     * root (`MediaPaths`, SH-3).
+     */
     val path: String,
     val name: String,
     @ColumnInfo(name = "mime_type") val mimeType: String,
@@ -113,4 +125,9 @@ data class AlbumRow(
     @ColumnInfo(name = "last_modified") val lastModified: Long? = null,
     /** The cover is one the user chose (covers file or `nc:cover`), not the server's pick. */
     @ColumnInfo(name = "cover_chosen") val coverChosen: Boolean = false,
+    /** Shared with the user by this user (SH-3); null for an own album. */
+    val owner: String? = null,
+    @ColumnInfo(name = "owner_name") val ownerName: String? = null,
+    /** [AlbumEntity.collaborators]. */
+    val collaborators: String = "",
 )

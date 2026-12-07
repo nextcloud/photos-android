@@ -20,6 +20,9 @@ package com.nextcloud.photos.core.model
  * @param description the album's description (AL-3, AL-7; Photos with the extended API only, else empty)
  * @param lastModified when the album last changed (epoch seconds; Photos with the extended API only)
  * @param coverChosen the cover was chosen by the user (in this app, on iOS or on the web), not picked by the server
+ * @param owner who shared the album with the user (SH-3); null for the user's own albums. [name] is then the title
+ *   without the server's `" (<owner>)"` suffix
+ * @param collaborators who an own album is shared with (SH-1, SH-2), as last read from the server
  */
 data class Album(
     val id: Long,
@@ -34,7 +37,15 @@ data class Album(
     val description: String = "",
     val lastModified: Long? = null,
     val coverChosen: Boolean = false,
-)
+    val owner: AlbumOwner? = null,
+    val collaborators: List<AlbumCollaborator> = emptyList(),
+) {
+    /** Another user shared it with the user (SH-3): photos can be added and the user's own removed, nothing else. */
+    val sharedWithMe: Boolean get() = owner != null
+}
+
+/** The user who shared an album with the user (SH-3): the only collaborator the server lists on such an album. */
+data class AlbumOwner(val id: String, val displayName: String)
 
 /** The photo on an album's card; [etag] and [blurHash] are known once the photo is in the index or the album. */
 data class AlbumCover(val fileId: Long, val etag: String = "", val blurHash: String? = null)

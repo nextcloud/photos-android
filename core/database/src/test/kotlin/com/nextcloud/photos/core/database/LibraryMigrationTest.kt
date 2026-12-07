@@ -211,6 +211,36 @@ class LibraryMigrationTest {
         }
     }
 
+    /** 7 → 8 adds the owner of albums shared with the user and who own albums are shared with (SH-1, SH-3). */
+    @Test
+    fun version7To8KeepsAlbumsAsOwnAndUnshared() = runTest {
+        helper.createDatabase(NAME, 7).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO album (id, name, remote_name, location, item_count, last_photo, date_start, date_end,
+                    deleted, content_fetched_at, description, server_cover, chosen_cover, last_modified)
+                VALUES (3, 'Lisbon', 'Lisbon', '', 2, 11, 100, 200, 0, NULL, '', NULL, NULL, NULL)
+                """.trimIndent(),
+            )
+        }
+        helper.runMigrationsAndValidate(NAME, 8, true).close()
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val database = Room.databaseBuilder(context, LibraryDatabase::class.java, NAME).build()
+        try {
+            val album = database.albumDao().get(3)!!
+            assertNull(album.owner)
+            assertNull(album.ownerName)
+            assertEquals("", album.collaborators)
+            database.albumDao().setCollaborators("Lisbon", """[{"id":"bob","label":"Bob","type":0}]""")
+            val row = database.albumDao().observeAlbums().first().single()
+            assertEquals("""[{"id":"bob","label":"Bob","type":0}]""", row.collaborators)
+            assertNull(row.owner)
+        } finally {
+            database.close()
+        }
+    }
+
     private fun ledgerRow(mediaStoreId: Long, name: String = "a.jpg") = BackupLedgerEntity(
         mediaStoreId = mediaStoreId,
         volume = "external_primary",

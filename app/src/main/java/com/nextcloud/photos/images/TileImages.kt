@@ -22,12 +22,16 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.util.CoilUtils
+import com.nextcloud.android.common.ui.image.compose.NextcloudAvatar
 import com.nextcloud.android.common.ui.image.compose.NextcloudPreviewImage
+import com.nextcloud.android.common.ui.image.model.AvatarSize
+import com.nextcloud.android.common.ui.image.model.NextcloudAvatarRequest
 import com.nextcloud.android.common.ui.image.model.NextcloudPreviewRequest
 import com.nextcloud.android.common.ui.image.model.PreviewCrop
 import com.nextcloud.android.common.ui.image.model.PreviewSize
 import com.nextcloud.android.common.ui.image.view.loadNextcloudPreview
 import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.AlbumCover
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.feature.albums.AlbumCovers
@@ -52,28 +56,45 @@ fun rememberTileImageLoader(account: Account, imageLoader: ImageLoader): TileIma
         }
     }
 
-/** Album covers (AL-1): square previews sized for a card, BlurHash while loading. */
+/**
+ * Album covers (AL-1): square previews sized for a card, BlurHash while loading; and the avatars of the people an album
+ * is shared with or by (SH-1, SH-3).
+ */
 @Composable
 fun rememberAlbumCovers(account: Account, imageLoader: ImageLoader): AlbumCovers =
-    remember(account.id, account.serverUrl, imageLoader) {
-        AlbumCovers { cover, modifier ->
-            NextcloudPreviewImage(
-                request = NextcloudPreviewRequest(
-                    accountKey = account.id.value,
-                    serverUrl = account.serverUrl,
-                    fileId = cover.fileId,
-                    etag = cover.etag,
-                    size = PreviewSize.forPixels(COVER_PIXELS, PreviewCrop.SQUARE),
-                    crop = PreviewCrop.SQUARE,
-                    mimeFallback = true,
-                ),
-                contentDescription = null,
-                blurHash = cover.blurHash,
-                imageLoader = imageLoader,
-                modifier = modifier,
-            )
-        }
+    remember(account.id, account.serverUrl, imageLoader) { AccountAlbumCovers(account, imageLoader) }
+
+private class AccountAlbumCovers(private val account: Account, private val imageLoader: ImageLoader) : AlbumCovers {
+    @Composable
+    override fun Cover(cover: AlbumCover, modifier: Modifier) {
+        NextcloudPreviewImage(
+            request = NextcloudPreviewRequest(
+                accountKey = account.id.value,
+                serverUrl = account.serverUrl,
+                fileId = cover.fileId,
+                etag = cover.etag,
+                size = PreviewSize.forPixels(COVER_PIXELS, PreviewCrop.SQUARE),
+                crop = PreviewCrop.SQUARE,
+                mimeFallback = true,
+            ),
+            contentDescription = null,
+            blurHash = cover.blurHash,
+            imageLoader = imageLoader,
+            modifier = modifier,
+        )
     }
+
+    @Composable
+    override fun Avatar(userId: String, displayName: String, modifier: Modifier) {
+        NextcloudAvatar(
+            request = NextcloudAvatarRequest(account.id.value, account.serverUrl, userId, AvatarSize.SMALL),
+            displayName = displayName,
+            contentDescription = null,
+            modifier = modifier,
+            imageLoader = imageLoader,
+        )
+    }
+}
 
 /** The same tiles for the experimental Compose grid of the benchmark builds (SPEC §13). */
 @Composable

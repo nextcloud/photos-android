@@ -14,6 +14,7 @@ import com.nextcloud.photos.core.database.library.OutboxEntity
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.MediaPaths
 import com.nextcloud.photos.core.network.AlbumService
 import com.nextcloud.photos.core.network.ClientCredentials
 import com.nextcloud.photos.core.network.FileOperations
@@ -46,7 +47,10 @@ class Outbox @Inject constructor(
 
     fun pendingCount(account: AccountId): Flow<Int> = databases.get(account).outboxDao().observePendingCount()
 
-    /** Favourite or not, for files of the index and files only known from albums (AL-2). */
+    /**
+     * Favourite or not, for files of the index and files only known from albums (AL-2); not for others' photos in
+     * shared albums, which only their owner can favourite (SH-3).
+     */
     suspend fun setFavorite(account: AccountId, fileIds: List<Long>, favorite: Boolean) {
         val db = databases.get(account)
         val now = clock.millis()
@@ -54,9 +58,10 @@ class Outbox @Inject constructor(
             val rows = db.mediaDao().getAll(fileIds).map { Triple(it.fileId, it.etag, it.path) }
             val known = rows.map { it.first }.toSet()
             val albumOnly = db.albumItemDao().anyItems(fileIds.filterNot { it in known })
+                .filter { MediaPaths.isInOwnFiles(it.path) }
                 .map { Triple(it.fileId, it.etag, it.path) }
             db.mediaDao().setFavorite(known.toList(), favorite)
-            db.albumItemDao().setFavorite(fileIds, favorite)
+            db.albumItemDao().setFavorite((rows + albumOnly).map { it.first }, favorite)
             (rows + albumOnly).forEach { (fileId, etag, path) ->
                 db.outboxDao().upsert(outboxEntity(OutboxOperation.Favorite(path, favorite), fileId, etag, now))
             }
@@ -66,17 +71,20 @@ class Outbox @Inject constructor(
 
     /**
      * Removes the photos from the library and its albums now and moves them to the server's trash after
-     * [UNDO_WINDOW_MS], so Undo within that time never touches the server.
+     * [UNDO_WINDOW_MS], so Undo within that time never touches the server. Others' photos in shared albums are not
+     * the user's to delete and stay (SH-3).
      */
     suspend fun delete(account: AccountId, fileIds: List<Long>): PendingDelete {
         val db = databases.get(account)
         val now = clock.millis()
         val ids = db.withTransaction {
             val rows = db.mediaDao().getAll(fileIds).associateBy { it.fileId }
-            val albumItems = db.albumItemDao().itemsOfFiles(fileIds).groupBy { it.fileId }
+            val albumItems = db.albumItemDao().itemsOfFiles(fileIds).filter { MediaPaths.isInOwnFiles(it.path) }
+                .groupBy { it.fileId }
+            val deletable = fileIds.distinct().filter { it in rows || it in albumItems }
             db.mediaDao().delete(rows.keys.toList())
-            db.albumItemDao().deleteItemsOfFiles(fileIds)
-            fileIds.distinct().mapNotNull { fileId ->
+            db.albumItemDao().deleteItemsOfFiles(deletable)
+            deletable.mapNotNull { fileId ->
                 val row = rows[fileId]
                 val places = albumItems[fileId].orEmpty()
                 val path = row?.path ?: places.firstOrNull()?.path ?: return@mapNotNull null

@@ -29,7 +29,7 @@ import androidx.room.TypeConverters
         BackupVolumeEntity::class,
         BackupFolderEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
     // 2: media_probe (video durations, motion photos); 3: media_capture (capture time zones, TL-2);
     // 4: album, album_item, outbox.album_id (AL-1, AL-2); 5: offline_pin, offline_file (available offline, §7.19);
@@ -42,6 +42,7 @@ import androidx.room.TypeConverters
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 7, to = 8),
     ],
 )
 @TypeConverters(LibraryConverters::class)

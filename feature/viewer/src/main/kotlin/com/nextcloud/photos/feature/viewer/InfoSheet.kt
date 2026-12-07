@@ -136,7 +136,8 @@ private fun CameraRows(exif: PhotoExif) {
 @Composable
 private fun FileRows(item: MediaItem, context: android.content.Context) {
     InfoRow(R.string.info_name, item.name)
-    InfoRow(R.string.info_folder, item.path.substringBeforeLast('/').ifEmpty { "/" })
+    // Others' photos in a shared album are not in the user's folders (SH-3).
+    if (item.isInOwnFiles) InfoRow(R.string.info_folder, item.path.substringBeforeLast('/').ifEmpty { "/" })
     if (item.width != null && item.height != null) {
         val megapixels = String.format(Locale.getDefault(), "%.1f", item.width!! * item.height!! / MEGA)
         InfoRow(

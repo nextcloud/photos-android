@@ -24,7 +24,8 @@ interface AlbumDao {
      */
     @Query(
         """
-        SELECT a.id, a.name, a.remote_name, a.location, a.description, a.last_modified,
+        SELECT a.id, a.name, a.remote_name, a.location, a.description, a.last_modified, a.owner, a.owner_name,
+            a.collaborators,
             CASE WHEN a.content_fetched_at IS NULL
                 THEN MAX(a.item_count, (SELECT COUNT(*) FROM album_item i WHERE i.album_id = a.id))
                 ELSE (SELECT COUNT(*) FROM album_item i WHERE i.album_id = a.id) END AS item_count,
@@ -71,12 +72,16 @@ interface AlbumDao {
     @Query("UPDATE album SET chosen_cover = NULL WHERE chosen_cover IS NOT NULL")
     suspend fun clearChosenCovers()
 
-    @Query("UPDATE album SET chosen_cover = :cover WHERE name = :name")
+    @Query("UPDATE album SET chosen_cover = :cover WHERE name = :name AND owner IS NULL")
     suspend fun setChosenCover(name: String, cover: Long)
 
-    /** Other rows of the server's album [remoteName] (listed while this one's create was queued). */
-    @Query("DELETE FROM album WHERE remote_name = :remoteName AND id != :keep")
+    /** Other rows of the server's own album [remoteName] (listed while this one's create was queued). */
+    @Query("DELETE FROM album WHERE remote_name = :remoteName AND id != :keep AND owner IS NULL")
     suspend fun deleteOthers(remoteName: String, keep: Long)
+
+    /** Who the own album [remoteName] is shared with (SH-1, SH-2), as JSON ([AlbumEntity.collaborators]). */
+    @Query("UPDATE album SET collaborators = :collaborators WHERE remote_name = :remoteName AND owner IS NULL")
+    suspend fun setCollaborators(remoteName: String, collaborators: String)
 }
 
 /** The photos and videos of albums (SPEC §7.5). */

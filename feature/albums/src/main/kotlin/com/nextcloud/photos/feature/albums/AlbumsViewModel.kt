@@ -20,13 +20,11 @@ import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumAddResult
 import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
-import com.nextcloud.photos.core.model.AlbumSharing
 import com.nextcloud.photos.core.model.AlbumSortOrder
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -46,7 +44,10 @@ data class AlbumsUiState(
     val available: Boolean = false,
     /** Own albums can be shared (SH-1, SH-2): albums are available and sharing is on on the server. */
     val sharingAvailable: Boolean = false,
+    /** The user's own albums. */
     val albums: List<Album> = emptyList(),
+    /** Albums other users shared with the user (SH-3), in the same order. */
+    val shared: List<Album> = emptyList(),
     /** False until the index answered. */
     val loaded: Boolean = false,
     val refreshing: Boolean = false,
@@ -62,7 +63,10 @@ data class AlbumsUiState(
     val descriptions: Boolean = false,
     /** The order of an album's photos (AL-2). */
     val photoOrder: AlbumPhotosSortOrder = AlbumPhotosSortOrder.DEFAULT,
-)
+) {
+    /** An own or shared album. */
+    fun album(id: Long): Album? = albums.find { it.id == id } ?: shared.find { it.id == id }
+}
 
 /** What an add to an album did, for a message. */
 data class AddedNotice(val album: String, val result: AlbumAddResult)
@@ -102,9 +106,11 @@ class AlbumsViewModel @Inject constructor(
 
     val state: StateFlow<AlbumsUiState> = combine(ui, serverFeatures, albums, order) { ui, features, albums, order ->
         val lastModified = features?.albumLastModified == true
+        val (shared, own) = albums.orEmpty().partition { it.sharedWithMe }
         ui.copy(
             available = features?.photosDav == true,
-            albums = albums?.let { AlbumSorting.sorted(it, order, lastModified) }.orEmpty(),
+            albums = AlbumSorting.sorted(own, order, lastModified),
+            shared = AlbumSorting.sorted(shared, order, lastModified),
             loaded = albums != null,
             sortOrder = AlbumSorting.effective(order, lastModified),
             sortChoices = AlbumSorting.choices(lastModified),
@@ -120,11 +126,6 @@ class AlbumsViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { available.collect { if (it) refresh(force = false) } }
-    }
-
-    /** Who the album is shared with as last seen (SH-1, SH-2), for its header; null while unknown. */
-    fun sharing(albumId: Long): Flow<AlbumSharing?> = account.flatMapLatest { account ->
-        if (account == null) flowOf(null) else repository.sharing(account.id, albumId)
     }
 
     /** Reads the album list from the server; without [force] only when it was not read for a while. */
@@ -190,6 +191,7 @@ class AlbumsViewModel @Inject constructor(
         }
     }
 
+    /** Deletes an own album, or leaves one shared with the user (SH-3). */
     fun delete(albumId: Long) {
         viewModelScope.launch { account.first()?.let { repository.delete(it.id, albumId) } }
     }
@@ -206,7 +208,7 @@ class AlbumsViewModel @Inject constructor(
     fun add(albumId: Long, fileIds: List<Long>) {
         viewModelScope.launch {
             val current = account.first() ?: return@launch
-            val name = state.value.albums.find { it.id == albumId }?.name ?: return@launch
+            val name = state.value.album(albumId)?.name ?: return@launch
             val result = repository.add(current.id, albumId, fileIds)
             ui.update { it.copy(added = AddedNotice(name, result)) }
         }

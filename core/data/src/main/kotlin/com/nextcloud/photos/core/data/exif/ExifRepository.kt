@@ -28,9 +28,12 @@ class ExifRepository @Inject constructor(
 ) {
     private val cache = LruCache<String, PhotoExif>(CACHE_SIZE)
 
-    /** The photo's EXIF; empty for videos and photos without any; failures are thrown (offline, server errors). */
+    /**
+     * The photo's EXIF; empty for videos, photos without any and others' photos in shared albums (the server reads it
+     * only from the user's own files, SH-3); failures are thrown (offline, server errors).
+     */
     suspend fun exif(account: Account, item: MediaItem): PhotoExif {
-        if (item.kind != MediaKind.IMAGE) return PhotoExif()
+        if (item.kind != MediaKind.IMAGE || !item.isInOwnFiles) return PhotoExif()
         val key = "${account.id}/${item.fileId}/${item.etag}"
         cache.get(key)?.let { return it }
         val tags = service.exifTags(credentials.credentials(account), item.path)

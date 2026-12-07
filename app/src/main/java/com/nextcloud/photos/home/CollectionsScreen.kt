@@ -46,9 +46,11 @@ import com.nextcloud.photos.feature.albums.AlbumGridPadding
 import com.nextcloud.photos.feature.albums.AlbumsUiState
 import com.nextcloud.photos.feature.albums.albumsSection
 import com.nextcloud.photos.feature.albums.fullWidthRow
+import com.nextcloud.photos.feature.albums.sharedAlbumsSection
 
 /**
- * The Collections tab (SPEC §6.1): the collections that come from the library itself, then the albums (AL-1) as cards.
+ * The Collections tab (SPEC §6.1): the collections that come from the library itself, then the albums (AL-1) and the
+ * albums shared with the user (SH-3) as cards.
  * People, places, shared and utilities are added with their milestones (a missing feature is hidden, not disabled).
  *
  * @param selected the collection open next to the list (list-detail), highlighted
@@ -103,11 +105,21 @@ fun CollectionsScreen(
                         modifier = Modifier.fullWidthRow().clickable { onOpen(open) },
                     )
                 }
+                val cardActions = albumActions.copy(onOpen = { onOpen(OpenCollection.Album(it.id)) })
+                val selectedId = (selected as? OpenCollection.Album)?.id
                 albumsSection(
                     state = albums,
                     covers = covers,
-                    actions = albumActions.copy(onOpen = { onOpen(OpenCollection.Album(it.id)) }),
-                    selectedId = (selected as? OpenCollection.Album)?.id,
+                    actions = cardActions,
+                    selectedId = selectedId,
+                    dropTarget = albumDrops,
+                )
+                // Albums other users shared with the user (SH-3); own photos can be dropped onto them too.
+                sharedAlbumsSection(
+                    state = albums,
+                    covers = covers,
+                    actions = cardActions,
+                    selectedId = selectedId,
                     dropTarget = albumDrops,
                 )
             }

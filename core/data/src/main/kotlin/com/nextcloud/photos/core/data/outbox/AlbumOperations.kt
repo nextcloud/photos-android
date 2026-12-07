@@ -20,8 +20,9 @@ import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
 
 /**
- * Sends album operations (AL-1…AL-5) and settles them in the index: the album's server name after a create or rename,
- * the row after a delete; a permanent failure undoes the optimistic change.
+ * Sends album operations (AL-1…AL-5; SH-3 on albums shared with the user) and settles them in the index: the
+ * album's server name after a create or rename, the row after a delete; a permanent failure undoes the optimistic
+ * change.
  */
 internal class AlbumOperations(private val albums: AlbumService) {
 
@@ -36,17 +37,18 @@ internal class AlbumOperations(private val albums: AlbumService) {
             return
         }
         // Earlier operations of the album ran first, so its server name is current.
-        val name =
-            db.albumDao().get(operation.albumId)?.remoteName
-                ?: throw NetworkException(NetworkFailure.OTHER, "Album no longer on this device")
+        val album = db.albumDao().get(operation.albumId)
+        val name = album?.remoteName ?: throw NetworkException(NetworkFailure.OTHER, "Album no longer on this device")
+        // An album shared with the user (SH-3): delete leaves it, adds and removes go to its place in `sharedalbums`.
+        val shared = album.owner != null
         when (operation) {
             is RenameAlbum -> albums.rename(credentials, name, operation.name)
 
-            is DeleteAlbum -> albums.delete(credentials, name)
+            is DeleteAlbum -> albums.delete(credentials, name, shared)
 
-            is AddToAlbum -> albums.add(credentials, name, operation.item.path)
+            is AddToAlbum -> albums.add(credentials, name, operation.item.path, shared)
 
-            is RemoveFromAlbum -> albums.remove(credentials, name, operation.item.childName)
+            is RemoveFromAlbum -> albums.remove(credentials, name, operation.item.childName, shared)
 
             is UpdateAlbum -> albums.update(
                 credentials,

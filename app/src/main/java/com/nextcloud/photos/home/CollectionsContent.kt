@@ -30,8 +30,9 @@ import com.nextcloud.photos.feature.upload.UploadViewModel
 import com.nextcloud.photos.feature.upload.rememberAddFromDevice
 
 /**
- * The Collections list with the account's albums (AL-1, AL-3): sorted, new album, edit and delete from a card. With
- * [adding], photos and videos dropped onto a card go into that album (AL-4, SPEC §7.24).
+ * The Collections list with the account's albums (AL-1, AL-3): sorted, new album, edit and delete from a card; and the
+ * albums shared with the user, which can be left from a card (SH-3). With [adding], photos and videos dropped onto a
+ * card go into that album (AL-4, SPEC §7.24).
  */
 @Composable
 fun CollectionsList(
@@ -56,6 +57,7 @@ fun CollectionsList(
             onNew = { dialog = AlbumDialog.Create },
             onEdit = { dialog = AlbumDialog.Edit(it) },
             onDelete = { dialog = AlbumDialog.Delete(it) },
+            onLeave = { dialog = AlbumDialog.Leave(it) },
             onRetry = { viewModel.refresh() },
             onSort = viewModel::setSortOrder,
         ),
@@ -126,7 +128,7 @@ fun CollectionDetail(
                     },
                     onAddPhotos = adding?.let { { it.onPickPhotos(open.id) } },
                     onAddToAlbum = onAddToAlbum,
-                    albumHeader = { AlbumHeader(it, covers, albums) },
+                    albumHeader = { AlbumHeader(it, covers) },
                     onUseAsCover = albums::setCover,
                 )
             }

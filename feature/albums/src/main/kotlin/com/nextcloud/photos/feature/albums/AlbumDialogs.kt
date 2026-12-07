@@ -146,6 +146,26 @@ fun DeleteAlbumDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> Unit
     )
 }
 
+/**
+ * "Leave "Lisbon"?" (SH-3): the album goes from the user's list, and the server takes out the photos they added; the
+ * photos themselves stay in their files.
+ */
+@Composable
+fun LeaveAlbumDialog(name: String, owner: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.albums_leave_title, name)) },
+        text = { Text(stringResource(R.string.albums_leave_message, owner)) },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                onConfirm()
+            }) { Text(stringResource(R.string.albums_leave)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.albums_cancel)) } },
+    )
+}
+
 /** Which album dialog is open. */
 sealed interface AlbumDialog {
     data object Create : AlbumDialog
@@ -154,11 +174,14 @@ sealed interface AlbumDialog {
     data class Edit(val album: Album) : AlbumDialog
 
     data class Delete(val album: Album) : AlbumDialog
+
+    /** Leave an album shared with the user (SH-3). */
+    data class Leave(val album: Album) : AlbumDialog
 }
 
 /**
  * The album dialogs on the current account's albums: create (then [onCreated] with the new album's id), edit, delete
- * (then [onDeleted]).
+ * or leave (then [onDeleted]).
  */
 @Composable
 fun AlbumDialogHost(
@@ -207,5 +230,16 @@ fun AlbumDialogHost(
             viewModel.delete(dialog.album.id)
             onDeleted(dialog.album.id)
         }, onDismiss = onDismiss)
+
+        // Leaving is a delete in the shared album's place on the server (SH-3).
+        is AlbumDialog.Leave -> LeaveAlbumDialog(
+            name = dialog.album.name,
+            owner = dialog.album.owner?.displayName.orEmpty(),
+            onConfirm = {
+                viewModel.delete(dialog.album.id)
+                onDeleted(dialog.album.id)
+            },
+            onDismiss = onDismiss,
+        )
     }
 }

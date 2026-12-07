@@ -35,16 +35,18 @@ import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
 /**
  * The open album's top bar actions: "Share album" (SH-1, SH-2) when the server shares albums, and the menu: edit
  * (AL-3), the order of its photos (AL-2), back to the automatic cover after one was chosen (AL-7), available offline
- * (AL-8), delete; after a delete the album closes ([onDeleted]).
+ * (AL-8), delete; after a delete the album closes ([onDeleted]). An album shared with the user (SH-3) has only the
+ * order, available offline and "Leave album".
  */
 @Composable
 fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val album = state.albums.find { it.id == albumId } ?: return
+    val album = state.album(albumId) ?: return
+    val own = !album.sharedWithMe
     var open by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<AlbumDialog?>(null) }
     var sharing by rememberSaveable { mutableStateOf(false) }
-    if (state.sharingAvailable) {
+    if (state.sharingAvailable && own) {
         IconButton(onClick = { sharing = true }) {
             Icon(Icons.Outlined.PersonAdd, contentDescription = stringResource(R.string.albums_share))
         }
@@ -55,23 +57,27 @@ fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel =
             Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.albums_menu))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.albums_edit)) }, onClick = {
-                open = false
-                dialog = AlbumDialog.Edit(album)
-            })
+            if (own) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.albums_edit)) }, onClick = {
+                    open = false
+                    dialog = AlbumDialog.Edit(album)
+                })
+            }
             AlbumPhotoOrderItems(state.photoOrder) {
                 open = false
                 viewModel.setPhotoOrder(it)
             }
-            if (album.coverChosen) {
+            if (own && album.coverChosen) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.albums_reset_cover)) }, onClick = {
                     open = false
                     viewModel.setCover(album.id, null)
                 })
             }
-            DropdownMenuItem(text = { Text(stringResource(R.string.albums_delete)) }, onClick = {
+            DropdownMenuItem(text = {
+                Text(stringResource(if (own) R.string.albums_delete else R.string.albums_leave))
+            }, onClick = {
                 open = false
-                dialog = AlbumDialog.Delete(album)
+                dialog = if (own) AlbumDialog.Delete(album) else AlbumDialog.Leave(album)
             })
             // AL-8: its photos stay on the device and follow the album (SPEC §7.19).
             val offlineLabel =
