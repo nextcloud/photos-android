@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.OfflinePin
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material.icons.outlined.PhotoSizeSelectLarge
 import androidx.compose.material.icons.outlined.Wifi
@@ -49,11 +50,17 @@ import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.OfflineQuality
 
 @Composable
-fun StorageRoute(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: StorageViewModel = hiltViewModel()) {
+fun StorageRoute(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    onOpenFreeUp: (() -> Unit)? = null,
+    viewModel: StorageViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     StorageScreen(
         state = state,
         onBack = onBack,
+        onOpenFreeUp = onOpenFreeUp,
         onPreviewLimit = viewModel::setPreviewLimit,
         onClearCache = viewModel::clearCache,
         onWifiOnly = viewModel::setWifiOnly,
@@ -77,6 +84,8 @@ fun StorageScreen(
     onWifiOnly: (Boolean) -> Unit = {},
     onQuality: (OfflineQuality) -> Unit = {},
     onRemoveAllOffline: () -> Unit = {},
+    /** "Free up space on this phone" (SPEC §7.18.8); null while backup does not run. */
+    onOpenFreeUp: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val size: (Long) -> String = { Formatter.formatShortFileSize(context, it) }
@@ -124,6 +133,17 @@ fun StorageScreen(
                 trailingContent = { if (state.clearing) CircularProgressIndicator() },
                 modifier = Modifier.clickable(enabled = !state.clearing, onClick = onClearCache),
             )
+        }
+        if (onOpenFreeUp != null) {
+            sectionHeader(R.string.storage_section_device)
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.storage_free_up)) },
+                    supportingContent = { Text(stringResource(R.string.storage_free_up_summary)) },
+                    leadingContent = { Icon(Icons.Outlined.PhoneAndroid, contentDescription = null) },
+                    modifier = Modifier.clickable(onClick = onOpenFreeUp),
+                )
+            }
         }
         sectionHeader(R.string.storage_section_offline)
         item {

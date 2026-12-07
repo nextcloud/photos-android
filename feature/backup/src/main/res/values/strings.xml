@@ -140,4 +140,94 @@
     <string name="backup_item_uploading">Backing up</string>
     <string name="backup_item_failed">Not backed up: the upload failed</string>
     <string name="backup_item_backed_up">Backed up</string>
+
+    <!-- Free up space on this device (SPEC §7.18.8) -->
+    <string name="free_up_title">Free up space</string>
+    <string name="free_up_row">Free up space on this phone</string>
+    <string name="free_up_row_summary">Remove photos and videos from this phone that are safely on your Nextcloud</string>
+    <string name="free_up_row_estimate">About %1$s from %2$s</string>
+    <string name="free_up_card_title">Free up %1$s on this phone</string>
+    <plurals name="free_up_card_text">
+        <item quantity="one">%1$d photo or video is safely on your Nextcloud</item>
+        <item quantity="other">%1$d photos and videos are safely on your Nextcloud</item>
+    </plurals>
+    <string name="free_up_card_action">Review</string>
+    <string name="free_up_checking">Checking with your Nextcloud…</string>
+    <string name="free_up_checking_folders">Checking with your Nextcloud: folder %1$d of %2$d</string>
+    <string name="free_up_comparing">Comparing checksums: %1$d of %2$d</string>
+    <plurals name="free_up_ready">
+        <item quantity="one">%1$d photo or video is safely on your Nextcloud and can be removed from this phone</item>
+        <item quantity="other">%1$d photos and videos are safely on your Nextcloud and can be removed from this phone</item>
+    </plurals>
+    <plurals name="free_up_chosen">
+        <item quantity="one">%1$d of %2$d chosen</item>
+        <item quantity="other">%1$d of %2$d chosen</item>
+    </plurals>
+    <string name="free_up_review">Review photos</string>
+    <string name="free_up_button">Free up %1$s</string>
+    <string name="free_up_nothing">Nothing to remove right now</string>
+    <string name="free_up_nothing_text">Only photos and videos that are backed up, checked on your Nextcloud and not kept by the options below can be removed.</string>
+    <string name="free_up_failed">Your Nextcloud could not be reached</string>
+    <string name="free_up_failed_text">Nothing is removed before the server confirms that it has each photo.</string>
+    <string name="free_up_try_again">Try again</string>
+    <string name="free_up_server_note">Nothing is deleted on your Nextcloud.</string>
+    <string name="free_up_trash_note">Removed photos go to this phone\'s trash. The space comes free when the trash is emptied, by itself after 30 days.</string>
+    <string name="free_up_delete_note">Removed photos are deleted from this phone for good; they stay on your Nextcloud.</string>
+    <string name="free_up_section_keep">Keep on this phone</string>
+    <string name="free_up_keep_recent">Recent photos</string>
+    <string name="free_up_keep_favorites">Favourites</string>
+    <string name="free_up_keep_favorites_summary">Photos you marked as favourite in your gallery app</string>
+    <string name="free_up_period_none">None</string>
+    <string name="free_up_period_week">Last 7 days</string>
+    <string name="free_up_period_month">Last 30 days</string>
+    <string name="free_up_period_three_months">Last 3 months</string>
+    <string name="free_up_period_six_months">Last 6 months</string>
+    <string name="free_up_period_year">Last year</string>
+    <string name="free_up_section_staying">Staying on this phone</string>
+    <string name="free_up_reason_favorite">Favourites</string>
+    <string name="free_up_reason_recent">Recent</string>
+    <string name="free_up_reason_changed">Changed since the backup</string>
+    <string name="free_up_reason_incomplete">Not completely backed up</string>
+    <string name="free_up_reason_not_verified">Not verified on your Nextcloud</string>
+    <string name="free_up_tally">%1$s · %2$s</string>
+    <string name="free_up_confirm_title">Remove %1$s from this phone?</string>
+    <plurals name="free_up_confirm_count">
+        <item quantity="one">%1$d photo or video</item>
+        <item quantity="other">%1$d photos and videos</item>
+    </plurals>
+    <string name="free_up_confirm_text">They stay on your Nextcloud. Each one is checked with the server once more right before it is removed, and Android asks you to confirm.</string>
+    <string name="free_up_confirm_action">Remove</string>
+    <string name="free_up_cancel">Cancel</string>
+    <plurals name="free_up_done_trash">
+        <item quantity="one">%1$d photo or video (%2$s) moved to this phone\'s trash</item>
+        <item quantity="other">%1$d photos and videos (%2$s) moved to this phone\'s trash</item>
+    </plurals>
+    <plurals name="free_up_done_deleted">
+        <item quantity="one">%1$d photo or video (%2$s) removed from this phone</item>
+        <item quantity="other">%1$d photos and videos (%2$s) removed from this phone</item>
+    </plurals>
+    <string name="free_up_done_trash_text">The space comes free when the trash is emptied: in your gallery app, or by itself after 30 days. They stay on your Nextcloud.</string>
+    <string name="free_up_done_nothing">Nothing was removed</string>
+    <plurals name="free_up_done_changed">
+        <item quantity="one">%1$d stayed because it changed since the first check.</item>
+        <item quantity="other">%1$d stayed because they changed since the first check.</item>
+    </plurals>
+    <string name="free_up_done">Done</string>
+    <string name="free_up_waiting">Waiting for your confirmation…</string>
+    <string name="free_up_unavailable_backup">Free up space works with backup: only photos that are backed up can be removed.</string>
+    <string name="free_up_unavailable_partial">Allow access to all photos and videos to free up space. With only some of them, the counts would mislead.</string>
+    <string name="free_up_unavailable_access">Allow access to your photos and videos to free up space.</string>
+    <string name="free_up_review_hint">Tap a photo to keep it on this phone.</string>
+    <string name="free_up_select_all">Select all</string>
+    <string name="free_up_deselect_all">Deselect all</string>
+    <string name="free_up_item_stays">Stays</string>
+    <string name="free_up_item_goes">Will be removed</string>
+
+    <!-- Delete one device photo (SPEC §7.18.7, as iOS §21.1.1) -->
+    <string name="device_delete">Delete from this phone</string>
+    <string name="device_delete_title">Delete from this phone?</string>
+    <string name="device_delete_not_backed_up">This photo is not backed up yet. It is not on your Nextcloud.</string>
+    <string name="device_delete_backed_up">This photo is backed up and stays on your Nextcloud.</string>
+    <string name="device_delete_trash">It goes to this phone\'s trash, where it stays for 30 days.</string>
+    <string name="device_delete_permanent">It is deleted from this phone for good.</string>
 </resources>

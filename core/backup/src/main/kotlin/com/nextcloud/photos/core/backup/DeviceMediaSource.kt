@@ -42,7 +42,7 @@ interface DeviceMediaSource {
     /** The files below [folders] (relative paths, subfolders included) on [volume], with what a pass compares. */
     fun keys(volume: String, folders: List<String>): List<DeviceMediaKey>?
 
-    /** The files with these ids on [volume], as far as they still exist. */
+    /** The files with these ids on [volume], as far as they still exist (not in the trash). */
     fun read(volume: String, ids: List<Long>): List<DeviceMedia>?
 
     /** The EXIF `DateTime` of a photo, "" when it has none, null when the file could not be read. */
@@ -191,7 +191,7 @@ class MediaStoreDeviceMedia @Inject constructor(@param:ApplicationContext privat
             add(ID)
             if (modern) addAll(listOf(VOLUME_NAME, RELATIVE_PATH, DISPLAY_NAME)) else add(DATA)
             addAll(listOf(MIME_TYPE, SIZE, DATE_TAKEN, DATE_MODIFIED, DATE_ADDED))
-            if (withGenerations) addAll(listOf(GENERATION_ADDED, GENERATION_MODIFIED))
+            if (withGenerations) addAll(listOf(GENERATION_ADDED, GENERATION_MODIFIED, IS_FAVORITE))
         }
 
     private fun row(cursor: Cursor, volume: String, video: Boolean): DeviceMedia? {
@@ -216,6 +216,7 @@ class MediaStoreDeviceMedia @Inject constructor(@param:ApplicationContext privat
             dateAdded = long(DATE_ADDED) ?: 0,
             generationAdded = if (withGenerations) long(GENERATION_ADDED) else null,
             generationModified = if (withGenerations) long(GENERATION_MODIFIED) else null,
+            favorite = withGenerations && long(IS_FAVORITE) == 1L,
         )
     }
 
@@ -275,5 +276,6 @@ class MediaStoreDeviceMedia @Inject constructor(@param:ApplicationContext privat
         const val DATE_ADDED = MediaStore.MediaColumns.DATE_ADDED
         const val GENERATION_ADDED = MediaStore.MediaColumns.GENERATION_ADDED
         const val GENERATION_MODIFIED = MediaStore.MediaColumns.GENERATION_MODIFIED
+        const val IS_FAVORITE = MediaStore.MediaColumns.IS_FAVORITE
     }
 }

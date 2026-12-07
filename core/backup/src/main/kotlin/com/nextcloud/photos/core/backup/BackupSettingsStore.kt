@@ -18,6 +18,7 @@ import com.nextcloud.photos.core.data.accounts.AccountCleanup
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.BackupSettings
+import com.nextcloud.photos.core.model.FreeUpOptions
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -50,6 +51,11 @@ interface BackupSettingsStore {
     fun lastRun(account: AccountId): Flow<Long?> = flowOf(null)
 
     suspend fun setLastRun(account: AccountId, time: Long) = Unit
+
+    /** What "Free up space" keeps on this device (SPEC §7.18.8): a preference of the device, for every account. */
+    val freeUpOptions: Flow<FreeUpOptions> get() = flowOf(FreeUpOptions())
+
+    suspend fun setFreeUpOptions(options: FreeUpOptions) = Unit
 }
 
 /** "backup" preferences: not part of Android backup (only "settings" is, data_extraction_rules.xml). */
@@ -93,6 +99,18 @@ class DataStoreBackupSettingsStore @Inject constructor(@param:ApplicationContext
         context.backupStore.edit { it[lastRunKey(account)] = time }
     }
 
+    override val freeUpOptions: Flow<FreeUpOptions> = context.backupStore.data.map { preferences ->
+        preferences[FREE_UP]?.let {
+            runCatching { json.decodeFromString(FreeUpOptions.serializer(), it) }
+                .onFailure { error -> PhotosLog.w(TAG, "Unreadable free up options, using defaults", error) }
+                .getOrNull()
+        } ?: FreeUpOptions()
+    }.distinctUntilChanged()
+
+    override suspend fun setFreeUpOptions(options: FreeUpOptions) {
+        context.backupStore.edit { it[FREE_UP] = json.encodeToString(FreeUpOptions.serializer(), options) }
+    }
+
     override val developerEngine: Flow<Boolean> =
         context.backupStore.data.map { it[DEVELOPER_ENGINE] == true }.distinctUntilChanged()
 
@@ -114,6 +132,7 @@ class DataStoreBackupSettingsStore @Inject constructor(@param:ApplicationContext
         const val TAG = "BackupSettings"
         val OFFER_SHOWN = booleanPreferencesKey("offer_shown")
         val DEVELOPER_ENGINE = booleanPreferencesKey("developer_engine")
+        val FREE_UP = stringPreferencesKey("free_up_options")
     }
 }
 

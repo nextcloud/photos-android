@@ -10,6 +10,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.backup.BackupCommands
 import com.nextcloud.photos.core.backup.BackupLedgerReader
+import com.nextcloud.photos.core.backup.DeviceMediaRemover
+import com.nextcloud.photos.core.backup.FreeUpService
 import com.nextcloud.photos.core.backup.NotBackedUpSource
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.model.AccountId
@@ -73,6 +75,9 @@ class DevicePhotoViewModel @Inject constructor(
     private val accounts: AccountRepository,
     private val ledger: BackupLedgerReader,
     private val commands: BackupCommands,
+    private val freeUp: FreeUpService,
+    /** "Delete from this phone": the system's removal, which the screen drives. */
+    val remover: DeviceMediaRemover,
 ) : ViewModel() {
     private val mediaStoreId = MutableStateFlow<Long?>(null)
 
@@ -91,6 +96,17 @@ class DevicePhotoViewModel @Inject constructor(
     fun backUpNow() {
         val id = mediaStoreId.value ?: return
         viewModelScope.launch { accounts.currentAccount.first()?.let { commands.backUp(it.id, listOf(id)) } }
+    }
+
+    /**
+     * The system's confirmation for "Delete from this phone" is over: if the file left the device, its ledger row
+     * follows (a row on the server stays, not on the device; any other goes), and the viewer closes.
+     */
+    fun deleteFinished() {
+        val item = state.value.item ?: return
+        viewModelScope.launch {
+            accounts.currentAccount.first()?.let { freeUp.removed(it.id, listOf(item)) }
+        }
     }
 
     private companion object {

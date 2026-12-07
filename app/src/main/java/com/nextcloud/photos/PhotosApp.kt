@@ -95,6 +95,7 @@ import com.nextcloud.photos.navigation.BackupScreenRoute
 import com.nextcloud.photos.navigation.BackupSettingsRoute
 import com.nextcloud.photos.navigation.BackupSetupRoute
 import com.nextcloud.photos.navigation.DevicePhotoRoute
+import com.nextcloud.photos.navigation.FreeUpRoute
 import com.nextcloud.photos.navigation.FullScreenOverlaySceneStrategy
 import com.nextcloud.photos.navigation.HomeRoute
 import com.nextcloud.photos.navigation.LicensesRoute
@@ -115,6 +116,7 @@ import com.nextcloud.photos.feature.backup.BackupFolderRoute as BackupFolderScre
 import com.nextcloud.photos.feature.backup.BackupOverviewRoute as BackupOverviewScreenRoute
 import com.nextcloud.photos.feature.backup.BackupSettingsRoute as BackupSettingsScreenRoute
 import com.nextcloud.photos.feature.backup.BackupSetupRoute as BackupSetupScreenRoute
+import com.nextcloud.photos.feature.backup.FreeUpRoute as FreeUpScreenRoute
 import com.nextcloud.photos.feature.backup.NotBackedUpRoute as NotBackedUpScreenRoute
 import com.nextcloud.photos.feature.login.LoginRoute as LoginScreen
 import com.nextcloud.photos.feature.settings.AboutRoute as AboutScreenRoute
@@ -416,6 +418,13 @@ private fun SignedInApp(
                             onOpenNotBackedUp = { backStack.add(NotBackedUpListRoute) },
                             onOpenSettings = { backStack.toggleBackup(BackupSettingsRoute, from = BackupScreenRoute) },
                             onOpenFolder = { backStack.add(BackupFolderRoute(it)) },
+                            onOpenFreeUp = { backStack.add(FreeUpRoute) },
+                        )
+                    }
+                    entry<FreeUpRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
+                        FreeUpScreenRoute(
+                            thumbnail = remember(imageLoader) { deviceThumbnail(imageLoader) },
+                            onBack = { backStack.removeLastOrNull() },
                         )
                     }
                     entry<NotBackedUpListRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
@@ -429,7 +438,11 @@ private fun SignedInApp(
                         BackupFolderScreenRoute(folderKey = route.folderKey, onBack = { backStack.removeLastOrNull() })
                     }
                     entry<StorageRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
-                        StorageScreenRoute(onBack = { backStack.removeLastOrNull() })
+                        StorageScreenRoute(
+                            onBack = { backStack.removeLastOrNull() },
+                            // Only while backup runs for this account: what it frees is what backup put on the server.
+                            onOpenFreeUp = if (backup.summary != null) ({ backStack.add(FreeUpRoute) }) else null,
+                        )
                     }
                     entry<TimelineFoldersRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
                         TimelineFoldersScreenRoute(onBack = { backStack.removeLastOrNull() })

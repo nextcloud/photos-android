@@ -105,6 +105,9 @@ class BackupHarness(
         clock = { now },
     )
 
+    /** "Free up space" (SPEC §7.18.8) over the same ledger, MediaStore and server. */
+    val freeUp = DeviceFreeUp(databases, media, lookup, credentials, { now })
+
     val availability = object : BackupAvailability {
         override val developerSwitch = false
         override val enabled: Flow<Boolean> get() = flowOf(engineOn)
@@ -180,6 +183,12 @@ class BackupHarness(
     fun markUploading(mediaStoreId: Long) = runBlocking {
         val dao = databases.get(id).backupLedgerDao()
         dao.upsert(listOf(dao.byMediaStoreId(mediaStoreId)!!.copy(state = BackupState.UPLOADING.name)))
+    }
+
+    /** A MediaStore pass alone. */
+    fun scan() = runBlocking {
+        now += MINUTE
+        scanner.scan(id)
     }
 
     fun cleanUp() = runBlocking { databases.cleanUp(id) }

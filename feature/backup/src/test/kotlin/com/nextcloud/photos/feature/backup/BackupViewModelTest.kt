@@ -29,6 +29,7 @@ import com.nextcloud.photos.core.model.BackupSettings
 import com.nextcloud.photos.core.model.BackupStatus
 import com.nextcloud.photos.core.model.DateSubfolders
 import com.nextcloud.photos.core.model.DeviceFolder
+import com.nextcloud.photos.core.model.FreeUpOptions
 import com.nextcloud.photos.core.model.ManagedConfiguration
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.testing.FakeAccountRepository
@@ -320,6 +321,12 @@ class FakeBackupSettingsStore : BackupSettingsStore {
     override fun lastRun(account: AccountId): Flow<Long?> = lastRuns.map { it[account] }
 
     override suspend fun setLastRun(account: AccountId, time: Long) = lastRuns.update { it + (account to time) }
+
+    override val freeUpOptions = MutableStateFlow(FreeUpOptions())
+
+    override suspend fun setFreeUpOptions(options: FreeUpOptions) {
+        freeUpOptions.value = options
+    }
 }
 
 /** A debuggable build's developer switch, in memory. */

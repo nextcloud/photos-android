@@ -89,6 +89,9 @@
     <string name="storage_originals_usage">%1$s, up to %2$s · for sharing and zooming in</string>
     <string name="storage_clear_cache">Clear cache</string>
     <string name="storage_clear_cache_summary">Previews and originals load again when needed. Photos available offline stay.</string>
+    <string name="storage_section_device">On this phone</string>
+    <string name="storage_free_up">Free up space on this phone</string>
+    <string name="storage_free_up_summary">Remove photos and videos from this phone that are safely on your Nextcloud</string>
     <string name="storage_section_offline">Available offline</string>
     <string name="storage_offline_items">Photos and videos</string>
     <string name="storage_offline_none">Photos, videos and albums you make available offline appear here.</string>
