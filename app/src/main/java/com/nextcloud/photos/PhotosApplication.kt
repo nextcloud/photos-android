@@ -15,6 +15,7 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import com.nextcloud.photos.core.backup.BackupCoordinator
 import com.nextcloud.photos.core.data.accounts.AccountRepository
+import com.nextcloud.photos.core.data.applock.AppLock
 import com.nextcloud.photos.core.data.library.LibrarySyncWorker
 import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.logging.PhotosLog
@@ -55,6 +56,9 @@ class PhotosApplication :
     @Inject
     lateinit var backup: BackupCoordinator
 
+    @Inject
+    lateinit var appLock: AppLock
+
     /** Coil's app-wide loader is the one with the Nextcloud components (android-common). */
     override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader.get()
 
@@ -73,6 +77,9 @@ class PhotosApplication :
         // (BackupEngine.AVAILABLE, or the developer switch of debuggable builds).
         @OptIn(DelicateCoroutinesApi::class)
         backup.start(GlobalScope)
+        // App lock (SPEC §7.25): locks the screens only; backup, uploads and sync go on.
+        @OptIn(DelicateCoroutinesApi::class)
+        appLock.start(this, GlobalScope)
         // New app passwords and removed accounts need new HTTP clients for images.
         @OptIn(DelicateCoroutinesApi::class)
         GlobalScope.launch { accounts.accounts.collect { callFactories.forget() } }

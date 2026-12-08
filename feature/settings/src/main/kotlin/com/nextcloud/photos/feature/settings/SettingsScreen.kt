@@ -9,6 +9,7 @@ package com.nextcloud.photos.feature.settings
 import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
@@ -22,8 +23,11 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -43,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.designsystem.ThemePreviews
+import com.nextcloud.photos.core.model.AppLockTimeout
 import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.ColorMode
 import com.nextcloud.photos.core.model.LoadOriginals
@@ -66,8 +71,11 @@ fun SettingsScreen(
     onLoadOriginals: (LoadOriginals) -> Unit = {},
     onOpenStorage: () -> Unit = {},
     onOpenBackup: (() -> Unit)? = null,
+    appLock: AppLockActions = AppLockActions(),
 ) {
     var themeDialog by rememberSaveable { mutableStateOf(false) }
+    var timeoutDialog by rememberSaveable { mutableStateOf(false) }
+    var noScreenLockDialog by rememberSaveable { mutableStateOf(false) }
     var originalsDialog by rememberSaveable { mutableStateOf(false) }
     var colorsDialog by rememberSaveable { mutableStateOf(false) }
     SettingsPage(title = stringResource(R.string.settings_title), onBack = onBack, modifier = modifier) {
@@ -168,6 +176,8 @@ fun SettingsScreen(
                 )
             }
         }
+        sectionHeader(R.string.settings_section_privacy)
+        appLockItems(state.settings, appLock, onTimeout = { timeoutDialog = true }) { noScreenLockDialog = true }
         sectionHeader(R.string.settings_section_advanced)
         item {
             ListItem(
@@ -221,6 +231,37 @@ fun SettingsScreen(
             onDismiss = { originalsDialog = false },
         )
     }
+    if (timeoutDialog) {
+        ChoiceDialog(
+            title = R.string.settings_app_lock_timeout,
+            options = AppLockTimeout.entries,
+            selected = state.settings.appLockTimeout,
+            label = { stringResource(it.label()) },
+            onSelected = {
+                timeoutDialog = false
+                appLock.onTimeout(it)
+            },
+            onDismiss = { timeoutDialog = false },
+        )
+    }
+    if (noScreenLockDialog) {
+        AlertDialog(
+            onDismissRequest = { noScreenLockDialog = false },
+            title = { Text(stringResource(R.string.settings_app_lock_no_screen_lock_title)) },
+            text = { Text(stringResource(R.string.settings_app_lock_no_screen_lock)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    noScreenLockDialog = false
+                    appLock.onOpenSecuritySettings()
+                }) { Text(stringResource(R.string.settings_app_lock_open_security)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { noScreenLockDialog = false }) {
+                    Text(stringResource(R.string.settings_cancel))
+                }
+            },
+        )
+    }
     if (colorsDialog) {
         ChoiceDialog(
             title = R.string.settings_colors,
@@ -264,6 +305,59 @@ internal fun <T> ChoiceDialog(
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
     )
+}
+
+/** App lock, and while it is on, when it locks and whether recent apps show the app. */
+private fun LazyListScope.appLockItems(
+    settings: AppSettings,
+    actions: AppLockActions,
+    onTimeout: () -> Unit,
+    onNoScreenLock: () -> Unit,
+) {
+    item {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.settings_app_lock)) },
+            supportingContent = { Text(stringResource(R.string.settings_app_lock_summary)) },
+            leadingContent = { Icon(Icons.Outlined.Lock, contentDescription = null) },
+            trailingContent = { Switch(checked = settings.appLock, onCheckedChange = null) },
+            modifier = Modifier.toggleable(value = settings.appLock, role = Role.Switch) { on ->
+                when {
+                    !on -> actions.onDisable()
+                    actions.deviceSecure -> actions.onEnable()
+                    else -> onNoScreenLock()
+                }
+            },
+        )
+    }
+    if (!settings.appLock) return
+    item {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.settings_app_lock_timeout)) },
+            supportingContent = { Text(stringResource(settings.appLockTimeout.label())) },
+            leadingContent = { Icon(Icons.Outlined.Timer, contentDescription = null) },
+            modifier = Modifier.clickable(onClick = onTimeout),
+        )
+    }
+    item {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.settings_app_lock_hide_in_recents)) },
+            supportingContent = { Text(stringResource(R.string.settings_app_lock_hide_in_recents_summary)) },
+            leadingContent = { Icon(Icons.Outlined.VisibilityOff, contentDescription = null) },
+            trailingContent = { Switch(checked = settings.appLockHideInRecents, onCheckedChange = null) },
+            modifier = Modifier.toggleable(
+                value = settings.appLockHideInRecents,
+                role = Role.Switch,
+                onValueChange = actions.onHideInRecents,
+            ),
+        )
+    }
+}
+
+private fun AppLockTimeout.label() = when (this) {
+    AppLockTimeout.IMMEDIATELY -> R.string.settings_app_lock_immediately
+    AppLockTimeout.ONE_MINUTE -> R.string.settings_app_lock_one_minute
+    AppLockTimeout.FIVE_MINUTES -> R.string.settings_app_lock_five_minutes
+    AppLockTimeout.FIFTEEN_MINUTES -> R.string.settings_app_lock_fifteen_minutes
 }
 
 private fun ThemeMode.label() = when (this) {

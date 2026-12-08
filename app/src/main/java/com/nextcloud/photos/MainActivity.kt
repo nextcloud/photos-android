@@ -14,14 +14,12 @@ import android.view.KeyboardShortcutGroup
 import android.view.Menu
 import android.view.MotionEvent
 import android.view.Window
-import android.view.WindowManager
 import android.widget.EditText
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -33,6 +31,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.nextcloud.photos.core.backup.BackupIntents
+import com.nextcloud.photos.core.data.applock.AppLock
 import com.nextcloud.photos.core.data.demo.DemoLibrary
 import com.nextcloud.photos.core.designsystem.ColorSource
 import com.nextcloud.photos.core.designsystem.NEXTCLOUD_BLUE
@@ -40,6 +39,7 @@ import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.model.ColorMode
 import com.nextcloud.photos.core.model.ThemeMode
 import com.nextcloud.photos.core.network.sso.SsoAccounts
+import com.nextcloud.photos.core.ui.AppLockGate
 import com.nextcloud.photos.core.ui.HardwareKeys
 import com.nextcloud.photos.core.ui.LocalHardwareKeys
 import com.nextcloud.photos.demo.DemoLaunch
@@ -56,6 +56,9 @@ class MainActivity : ComponentActivity() {
 
     @Inject
     lateinit var demoLibrary: DemoLibrary
+
+    @Inject
+    lateinit var appLock: AppLock
 
     /** Benchmark builds: the Compose grid instead of the RecyclerView (SPEC §13, [DemoLaunch]). */
     private var composeGrid by mutableStateOf(false)
@@ -79,13 +82,7 @@ class MainActivity : ComponentActivity() {
             val state by appViewModel.state.collectAsStateWithLifecycle()
             val settings by appViewModel.settings.collectAsStateWithLifecycle()
             val managed by appViewModel.managedConfiguration.collectAsStateWithLifecycle()
-            LaunchedEffect(managed.disableScreenshots) {
-                if (managed.disableScreenshots) {
-                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                } else {
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                }
-            }
+            SecureWindow(window, managed.disableScreenshots, appLock)
             val serverColor = (state as? AppUiState.SignedIn)?.features?.themeColor?.let(::parseColorOrNull)
             PhotosTheme(
                 darkTheme = when (settings.theme) {
@@ -100,19 +97,23 @@ class MainActivity : ComponentActivity() {
                     LocalHardwareKeys provides hardwareKeys,
                     LocalComposeGrid provides composeGrid,
                 ) {
-                    PhotosApp(
-                        loginLink = loginLink,
-                        onLoginLinkConsumed = { loginLink = null },
-                        openBackup = openBackup,
-                        onOpenBackupConsumed = { openBackup = false },
-                        viewModel = appViewModel,
-                        // The benchmarks find Compose elements by their test tags (SPEC §13).
-                        modifier = if (BuildConfig.DEMO_MODE) {
-                            Modifier.semantics { testTagsAsResourceId = true }
-                        } else {
-                            Modifier
-                        },
-                    )
+                    // The benchmarks find Compose elements by their test tags (SPEC §13).
+                    val modifier = if (BuildConfig.DEMO_MODE) {
+                        Modifier.semantics { testTagsAsResourceId = true }
+                    } else {
+                        Modifier
+                    }
+                    // Links, notifications and the Quick Settings tiles' long press wait for the unlock (SPEC §7.25).
+                    AppLockGate(appLock) {
+                        PhotosApp(
+                            loginLink = loginLink,
+                            onLoginLinkConsumed = { loginLink = null },
+                            openBackup = openBackup,
+                            onOpenBackupConsumed = { openBackup = false },
+                            viewModel = appViewModel,
+                            modifier = modifier,
+                        )
+                    }
                 }
             }
         }

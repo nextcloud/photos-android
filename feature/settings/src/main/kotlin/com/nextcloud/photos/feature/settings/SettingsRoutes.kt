@@ -8,14 +8,22 @@ package com.nextcloud.photos.feature.settings
 
 import android.content.Context
 import android.content.Intent
+import android.provider.Settings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.core.ui.LocalDeviceAuthenticator
+import com.nextcloud.photos.core.ui.rememberAppLockPrompt
 import java.io.File
 
 @Composable
@@ -32,6 +40,17 @@ fun SettingsRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val authenticator = LocalDeviceAuthenticator.current
+    var deviceSecure by remember { mutableStateOf(authenticator.isAvailable(context)) }
+    // Back from the device's settings with a screen lock now.
+    LifecycleResumeEffect(Unit) {
+        deviceSecure = authenticator.isAvailable(context)
+        onPauseOrDispose {}
+    }
+    // App lock goes on only after the user proved they can unlock it.
+    val turnOnAppLock = rememberAppLockPrompt(viewModel.appLock, stringResource(R.string.settings_app_lock_prompt)) {
+        if (it) viewModel.setAppLock(true)
+    }
     LaunchedEffect(state.export) {
         state.export?.let { file ->
             shareDiagnostics(context, file)
@@ -53,6 +72,20 @@ fun SettingsRoute(
         onLoadOriginals = viewModel::setLoadOriginals,
         onOpenStorage = onOpenStorage,
         onOpenBackup = onOpenBackup,
+        appLock = AppLockActions(
+            deviceSecure = deviceSecure,
+            onEnable = turnOnAppLock,
+            onDisable = { viewModel.setAppLock(false) },
+            onTimeout = viewModel::setAppLockTimeout,
+            onHideInRecents = viewModel::setAppLockHideInRecents,
+            onOpenSecuritySettings = {
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+            },
+        ),
         modifier = modifier,
     )
 }

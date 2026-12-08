@@ -77,4 +77,9 @@
     <string name="memory_year_in_review">%1$s in review</string>
     <!-- A range of dates: first day – last day -->
     <string name="memory_date_range">%1$s – %2$s</string>
+    <!-- App lock (SPEC §7.25) -->
+    <string name="app_lock_prompt_title">Unlock Nextcloud Photos</string>
+    <string name="app_lock_locked">Nextcloud Photos is locked</string>
+    <string name="app_lock_locked_message">Use your fingerprint, face or screen lock to open it.</string>
+    <string name="app_lock_needs_screen_lock">App lock needs a screen lock (PIN, pattern, password or fingerprint) on this device.</string>
 </resources>
