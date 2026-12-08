@@ -208,7 +208,8 @@ class AlbumsViewModel @Inject constructor(
     fun add(albumId: Long, fileIds: List<Long>) {
         viewModelScope.launch {
             val current = account.first() ?: return@launch
-            val name = state.value.album(albumId)?.name ?: return@launch
+            // From the index: the list shown may not have an album created a moment ago yet.
+            val name = repository.album(current.id, albumId).first()?.name ?: return@launch
             val result = repository.add(current.id, albumId, fileIds)
             ui.update { it.copy(added = AddedNotice(name, result)) }
         }

@@ -17,6 +17,7 @@ import com.nextcloud.photos.core.data.outbox.operation
 import com.nextcloud.photos.core.data.outbox.outboxEntity
 import com.nextcloud.photos.core.data.upload.UploadAlbums
 import com.nextcloud.photos.core.data.upload.UploadedMedia
+import com.nextcloud.photos.core.database.library.AlbumDao
 import com.nextcloud.photos.core.database.library.AlbumEntity
 import com.nextcloud.photos.core.database.library.AlbumItemEntity
 import com.nextcloud.photos.core.database.library.AlbumRow
@@ -38,6 +39,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -57,6 +59,9 @@ class AlbumRepository @Inject constructor(
     private val covers: AlbumCoverStore,
 ) : UploadAlbums {
     private val refreshedAt = ConcurrentHashMap<AccountId, Long>()
+
+    /** Counts album changes queued here, so a refresh knows when one happened while it read the listing. */
+    private val albumChanges = AtomicLong()
 
     fun albums(account: AccountId): Flow<List<Album>> =
         databases.get(account).albumDao().observeAlbums().distinctUntilChanged().map { rows ->
@@ -89,11 +94,27 @@ class AlbumRepository @Inject constructor(
         val last = refreshedAt[account.id]
         if (force || last == null || clock.millis() - last >= REFRESH_INTERVAL_MS) {
             val credentials = credentials.credentials(account)
-            val remote = service.albums(credentials)
-            val shared = service.sharedAlbums(credentials)
             val db = databases.get(account.id)
-            merge(db, remote)
-            mergeShared(db, shared)
+            var attempt = 0
+            while (true) {
+                attempt++
+                // The listing takes a while: an album change the outbox sends meanwhile may be missing from it.
+                val pendingBefore = db.outboxDao().pendingAlbumIds().toSet()
+                val changesBefore = albumChanges.get()
+                val remote = service.albums(credentials)
+                val shared = service.sharedAlbums(credentials)
+                val current = db.withTransaction {
+                    val stale = albumChanges.get() != changesBefore ||
+                        !db.outboxDao().pendingAlbumIds().toSet().containsAll(pendingBefore)
+                    if (!stale || attempt >= MAX_LISTING_ATTEMPTS) {
+                        // A stale listing only updates the albums it has: it neither adds nor removes any.
+                        merge(db, remote, current = !stale)
+                        mergeShared(db, shared, current = !stale)
+                    }
+                    !stale
+                }
+                if (current || attempt >= MAX_LISTING_ATTEMPTS) break
+            }
             refreshedAt[account.id] = clock.millis()
         }
         // The covers chosen on other devices (AL-7, read at most every 5 min); also puts the chosen covers on albums
@@ -101,8 +122,12 @@ class AlbumRepository @Inject constructor(
         covers.refresh(account, force)
     }
 
-    /** Writes a listing over the albums, keeping queued changes. */
-    private suspend fun merge(db: LibraryDatabase, remote: List<RemoteAlbum>) = db.withTransaction {
+    /**
+     * Writes a listing over the albums, keeping queued changes. A listing that is not [current] (an album change
+     * reached the server while it was read) only updates albums: a just-created album would be missing from it and
+     * a just-renamed one show under its old name.
+     */
+    private suspend fun merge(db: LibraryDatabase, remote: List<RemoteAlbum>, current: Boolean) = db.withTransaction {
         val dao = db.albumDao()
         val pending = db.outboxDao().pendingAlbumIds().toSet()
         val local = dao.all().filter { it.owner == null }
@@ -126,51 +151,60 @@ class AlbumRepository @Inject constructor(
                 collaborators = encodeCollaborators(album.collaborators),
             )
             if (existing == null) {
-                dao.insert(updated)
+                if (current) dao.insert(updated)
             } else if (updated != existing) {
                 dao.update(updated)
             }
         }
+        if (current) dropMissing(dao, local.filter { it.remoteName != null }, remote, pending)
+    }
+
+    /** Deletes the [local] albums the server's listing no longer has, except those with queued changes. */
+    private suspend fun dropMissing(
+        dao: AlbumDao,
+        local: List<AlbumEntity>,
+        remote: List<RemoteAlbum>,
+        pending: Set<Long>,
+    ) {
         val names = remote.map { it.name }.toSet()
-        local.filter { it.remoteName != null && it.remoteName !in names && it.id !in pending }
-            .forEach { dao.delete(it.id) }
+        local.filter { it.remoteName !in names && it.id !in pending }.forEach { dao.delete(it.id) }
     }
 
     /**
      * Writes the listing of albums shared with the user over theirs (SH-3): the title without the owner's id, the
      * owner from the album's only collaborator. An album the user is leaving stays hidden until the server has it.
      */
-    private suspend fun mergeShared(db: LibraryDatabase, remote: List<RemoteAlbum>) = db.withTransaction {
-        val dao = db.albumDao()
-        val pending = db.outboxDao().pendingAlbumIds().toSet()
-        val local = dao.all().filter { it.owner != null }
-        val byRemoteName = local.associateBy { it.remoteName }
-        remote.forEach { album ->
-            val owner = album.collaborators.firstOrNull()
-            val ownerId = owner?.id ?: album.name.substringAfterLast(" (").removeSuffix(")")
-            val existing = byRemoteName[album.name]
-            val updated = (existing ?: AlbumEntity(name = album.name, remoteName = album.name)).copy(
-                name = SharedAlbums.title(album.name, owner?.id),
-                location = album.location.orEmpty(),
-                description = album.description.orEmpty(),
-                serverCover = album.coverFileId,
-                itemCount = album.itemCount ?: 0,
-                lastPhoto = album.lastPhotoFileId,
-                dateStart = album.dateStart,
-                dateEnd = album.dateEnd,
-                lastModified = album.lastModified,
-                owner = ownerId,
-                ownerName = owner?.label?.ifEmpty { null } ?: ownerId,
-            )
-            if (existing == null) {
-                dao.insert(updated)
-            } else if (updated != existing) {
-                dao.update(updated)
+    private suspend fun mergeShared(db: LibraryDatabase, remote: List<RemoteAlbum>, current: Boolean) =
+        db.withTransaction {
+            val dao = db.albumDao()
+            val pending = db.outboxDao().pendingAlbumIds().toSet()
+            val local = dao.all().filter { it.owner != null }
+            val byRemoteName = local.associateBy { it.remoteName }
+            remote.forEach { album ->
+                val owner = album.collaborators.firstOrNull()
+                val ownerId = owner?.id ?: album.name.substringAfterLast(" (").removeSuffix(")")
+                val existing = byRemoteName[album.name]
+                val updated = (existing ?: AlbumEntity(name = album.name, remoteName = album.name)).copy(
+                    name = SharedAlbums.title(album.name, owner?.id),
+                    location = album.location.orEmpty(),
+                    description = album.description.orEmpty(),
+                    serverCover = album.coverFileId,
+                    itemCount = album.itemCount ?: 0,
+                    lastPhoto = album.lastPhotoFileId,
+                    dateStart = album.dateStart,
+                    dateEnd = album.dateEnd,
+                    lastModified = album.lastModified,
+                    owner = ownerId,
+                    ownerName = owner?.label?.ifEmpty { null } ?: ownerId,
+                )
+                if (existing == null) {
+                    if (current) dao.insert(updated)
+                } else if (updated != existing) {
+                    dao.update(updated)
+                }
             }
+            if (current) dropMissing(dao, local, remote, pending)
         }
-        val names = remote.map { it.name }.toSet()
-        local.filter { it.remoteName !in names && it.id !in pending }.forEach { dao.delete(it.id) }
-    }
 
     /**
      * Reads the album's photos (one PROPFIND, the server does not page); queued changes are applied on top. In a
@@ -413,7 +447,10 @@ class AlbumRepository @Inject constructor(
         now: Long,
         fileId: Long? = null,
         delay: Long = 0,
-    ): Long = db.outboxDao().upsert(outboxEntity(operation, fileId, etag = null, now = now, due = now + delay))
+    ): Long {
+        albumChanges.incrementAndGet()
+        return db.outboxDao().upsert(outboxEntity(operation, fileId, etag = null, now = now, due = now + delay))
+    }
 
     private fun AlbumRow.toAlbum() = Album(
         id = id,
@@ -442,6 +479,9 @@ class AlbumRepository @Inject constructor(
 
         /** The album list is expensive for the server (it counts every album's photos). */
         const val REFRESH_INTERVAL_MS = 10 * 60 * 1000L
+
+        /** Readings of the album lists before a refresh settles for one an album change raced with. */
+        private const val MAX_LISTING_ATTEMPTS = 3
         private const val UNDO_MS = com.nextcloud.photos.core.data.outbox.Outbox.UNDO_WINDOW_MS
     }
 }

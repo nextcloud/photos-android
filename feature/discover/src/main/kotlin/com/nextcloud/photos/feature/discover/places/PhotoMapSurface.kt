@@ -7,25 +7,37 @@
 package com.nextcloud.photos.feature.discover.places
 
 import androidx.annotation.VisibleForTesting
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nextcloud.android.common.ui.map.NextcloudMap
 import com.nextcloud.android.common.ui.map.rememberNextcloudMapState
+import com.nextcloud.photos.core.designsystem.StateAction
+import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.domain.map.PhotoCluster
+import com.nextcloud.photos.feature.discover.R
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
 import org.maplibre.compose.camera.CameraFit
 import org.maplibre.compose.camera.CameraPosition
+import org.maplibre.compose.map.StyleLoadState
 import org.maplibre.compose.util.DpPadding
 import org.maplibre.spatialk.geojson.BoundingBox
 import org.maplibre.spatialk.geojson.Position
@@ -60,7 +72,6 @@ val MapLibrePhotoMap = PhotoMapSurface { modifier, camera, clusters, contentPadd
     }
 }
 
-@OptIn(FlowPreview::class)
 @Composable
 private fun MapLibreMap(
     modifier: Modifier,
@@ -69,6 +80,25 @@ private fun MapLibreMap(
     contentPadding: PaddingValues,
     onViewport: (MapViewport) -> Unit,
     marker: @Composable (PhotoCluster, Modifier) -> Unit,
+) {
+    // A style that fails to load (no connection, tile server down) shows as such, with a retry, not as a blank map.
+    var attempt by rememberSaveable { mutableIntStateOf(0) }
+    key(attempt) {
+        MapLibreMapContent(modifier, camera, clusters, contentPadding, onViewport, marker, onRetry = { attempt++ })
+    }
+}
+
+@OptIn(FlowPreview::class)
+@Composable
+@Suppress("LongParameterList")
+private fun MapLibreMapContent(
+    modifier: Modifier,
+    camera: MapCamera,
+    clusters: List<PhotoCluster>,
+    contentPadding: PaddingValues,
+    onViewport: (MapViewport) -> Unit,
+    marker: @Composable (PhotoCluster, Modifier) -> Unit,
+    onRetry: () -> Unit,
 ) {
     val initial = (camera as? MapCamera.Center)?.let {
         CameraPosition(center = Position(it.longitude, it.latitude), zoom = it.zoom)
@@ -98,11 +128,35 @@ private fun MapLibreMap(
                 report(MapViewport(bounds.west, bounds.south, bounds.east, bounds.north, position.zoom))
             }
     }
-    NextcloudMap(state = state, modifier = modifier, contentPadding = contentPadding) {
-        clusters.forEach { cluster ->
-            key(cluster.key, cluster.longitude) {
-                marker(cluster, Modifier.placedAt(Position(cluster.longitude, cluster.latitude)))
+    MapOrFailure(failed = state.style.loadState is StyleLoadState.Failed, onRetry = onRetry, modifier = modifier) {
+        NextcloudMap(state = state, modifier = Modifier.fillMaxSize(), contentPadding = contentPadding) {
+            clusters.forEach { cluster ->
+                key(cluster.key, cluster.longitude) {
+                    marker(cluster, Modifier.placedAt(Position(cluster.longitude, cluster.latitude)))
+                }
             }
+        }
+    }
+}
+
+/**
+ * The [map], or when its style failed to load a message with a retry over the map's place (the map leaves the
+ * composition, so MapLibre gets no further calls for it).
+ */
+@Composable
+internal fun MapOrFailure(failed: Boolean, onRetry: () -> Unit, modifier: Modifier, map: @Composable () -> Unit) {
+    Box(modifier) {
+        if (failed) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceVariant) {
+                StateMessage(
+                    icon = Icons.Outlined.CloudOff,
+                    title = stringResource(R.string.places_map_failed_title),
+                    message = stringResource(R.string.places_map_failed_message),
+                    action = StateAction(stringResource(R.string.places_map_retry), onRetry),
+                )
+            }
+        } else {
+            map()
         }
     }
 }

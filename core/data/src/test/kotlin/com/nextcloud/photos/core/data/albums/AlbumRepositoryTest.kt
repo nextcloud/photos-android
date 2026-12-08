@@ -29,6 +29,7 @@ import com.nextcloud.photos.core.testing.FakeTagService
 import com.nextcloud.photos.core.testing.albumFile
 import com.nextcloud.photos.core.testing.remotePhoto
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -133,6 +134,59 @@ class AlbumRepositoryTest {
         albums.refresh(account)
 
         assertTrue(list().isEmpty())
+    }
+
+    /** The outbox runs [race] once, after the own albums were listed and before the refresh writes them. */
+    private fun raceTheListing(race: suspend () -> Unit) {
+        var raced = false
+        server.failing = { call ->
+            if (call == "list shared albums" && !raced) {
+                raced = true
+                runBlocking { race() }
+            }
+            null
+        }
+    }
+
+    @Test
+    fun anAlbumCreatedWhileTheListIsReadKeepsItsId() = runTest {
+        // Opening Collections refreshes the list; the user creates an album meanwhile and the outbox sends it.
+        val id = albums.create(account.id, "Trip")
+        raceTheListing { outbox.run(account) }
+
+        albums.refresh(account)
+
+        // The listing read before the create does not delete the album the user has open.
+        val trip = list().single()
+        assertEquals(id, trip.id)
+        assertTrue(trip.synced)
+        assertEquals(2, server.calls.count { it == "albums" })
+    }
+
+    @Test
+    fun anAlbumQueuedAndSentWhileTheListIsReadStays() = runTest {
+        var id = 0L
+        raceTheListing {
+            id = albums.create(account.id, "Trip")
+            outbox.run(account)
+        }
+
+        albums.refresh(account)
+
+        assertEquals(listOf(id), list().map { it.id })
+    }
+
+    @Test
+    fun aRenameSentWhileTheListIsReadLeavesNoGhost() = runTest {
+        server.albums["Old"] = mutableListOf()
+        albums.refresh(account)
+        val id = list().single().id
+        albums.rename(account.id, id, "New")
+        raceTheListing { outbox.run(account) }
+
+        albums.refresh(account)
+
+        assertEquals(listOf(id to "New"), list().map { it.id to it.name })
     }
 
     @Test

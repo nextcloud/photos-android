@@ -7,6 +7,11 @@
 package com.nextcloud.photos.e2e
 
 import android.view.View
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.ViewInteraction
 import androidx.test.espresso.assertion.ViewAssertions.matches
@@ -54,6 +59,26 @@ fun eventually(timeoutMillis: Long = 60_000, condition: () -> Boolean) {
         Thread.sleep(POLL_MS)
     }
     throw AssertionError("Condition not met within $timeoutMillis ms")
+}
+
+/**
+ * Scrolls the screen's lazy list or grid (Collections) to the node [matcher] finds, waiting until the list has it: a
+ * lazy list composes only what is on screen, and on the small emulator the album cards are below Favourites, Memories,
+ * Places, Photos and Videos. A node that is only composed can't be clicked when it is under the navigation bar.
+ */
+fun ComposeTestRule.scrollToItem(matcher: SemanticsMatcher, timeoutMillis: Long = 60_000) {
+    val end = System.currentTimeMillis() + timeoutMillis
+    var last: Throwable? = null
+    while (System.currentTimeMillis() < end) {
+        try {
+            onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(matcher)
+            return
+        } catch (@Suppress("TooGenericExceptionCaught") e: Throwable) {
+            last = e
+            Thread.sleep(POLL_MS)
+        }
+    }
+    throw AssertionError("No list item ${matcher.description} within $timeoutMillis ms", last)
 }
 
 private const val POLL_MS = 500L

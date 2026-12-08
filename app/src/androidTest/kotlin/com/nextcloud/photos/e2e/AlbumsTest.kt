@@ -15,7 +15,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -26,6 +25,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nextcloud.photos.MainActivity
 import org.hamcrest.Matchers.startsWith
 import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,7 +40,11 @@ class AlbumsTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private val album = "E2E album ${System.currentTimeMillis()}"
+    private val album = "$PREFIX${System.currentTimeMillis()}"
+
+    /** Albums left by earlier runs that did not get to clean up would push the cards further down. */
+    @Before
+    fun setUp() = TestServer.albumNames().filter { it.startsWith(PREFIX) }.forEach(TestServer::deleteAlbum)
 
     @After
     fun tearDown() = TestServer.deleteAlbum(album)
@@ -74,9 +78,8 @@ class AlbumsTest {
 
             // It is in Collections and opens as a grid.
             compose.onNode(hasText("Collections")).performClick()
-            compose.waitUntilAtLeastOneExists(hasText(album), TIMEOUT)
-            // On a small screen the card may be below the navigation bar.
-            compose.onNode(hasText(album)).performScrollTo().performClick()
+            compose.scrollToItem(hasText(album))
+            compose.onNode(hasText(album)).performClick()
             compose.waitUntilAtLeastOneExists(hasContentDescription("Album options"), TIMEOUT)
             compose.waitUntilAtLeastOneExists(hasText("1 item", substring = true), TIMEOUT)
 
@@ -99,15 +102,19 @@ class AlbumsTest {
     @Test
     fun addPhotosFromTheLibraryPicker() {
         signedIn().use {
+            compose.waitUntilAtLeastOneExists(hasText("Collections"), TIMEOUT)
             compose.onNode(hasText("Collections")).performClick()
-            compose.waitUntilAtLeastOneExists(hasText("New album"), TIMEOUT)
+            // The albums' header is below the collections rows on the small emulator.
+            compose.scrollToItem(hasText("New album"))
             compose.onNode(hasText("New album")).performClick()
             compose.waitUntilAtLeastOneExists(hasSetTextAction() and hasAnyAncestor(isDialog()), TIMEOUT)
             compose.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog()))[0].performTextInput(album)
             compose.onNode(hasText("Create") and hasAnyAncestor(isDialog())).performClick()
             eventually { TestServer.albumItemCount(album) == 0 }
 
-            // The new album opens empty and offers "Add photos" from the library.
+            // The new album opens empty and offers "Add photos" from the library. (A refresh of the album list that
+            // the server answered before the create used to delete the album here, the screen then stayed blank.)
+            compose.waitUntilAtLeastOneExists(hasContentDescription("Album options"), TIMEOUT)
             compose.waitUntilAtLeastOneExists(hasText("Add photos"), TIMEOUT)
             compose.onNode(hasText("Add photos")).performClick()
             compose.waitUntilAtLeastOneExists(hasText("Select photos to add"), TIMEOUT)
@@ -122,5 +129,6 @@ class AlbumsTest {
 
     private companion object {
         const val TIMEOUT = 60_000L
+        const val PREFIX = "E2E album "
     }
 }
