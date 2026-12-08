@@ -21,6 +21,8 @@ import com.nextcloud.photos.core.database.library.LibraryDatabase
 import com.nextcloud.photos.core.database.library.MediaCaptureEntity
 import com.nextcloud.photos.core.database.library.OfflineFileEntity
 import com.nextcloud.photos.core.database.library.OfflinePinEntity
+import com.nextcloud.photos.core.database.library.TagEntity
+import com.nextcloud.photos.core.database.library.TagMemberEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -307,6 +309,38 @@ class LibraryMigrationTest {
             // The timeline's state shows in the folder's grid.
             folders.upsertItems(listOf(folderItem(1)))
             assertEquals(true, folders.observeTimeline("/Photos").first().single().favorite)
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun version10To11KeepsTheIndexAndAddsTags() = runTest {
+        helper.createDatabase(NAME, 10).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO media (file_id, path, name, mime_type, kind, size, etag, modified_time, upload_time,
+                    capture_time, width, height, latitude, longitude, place, place_country, favorite, permissions,
+                    mount_type, owner_id, has_preview, blur_hash, live_photo_peer, is_live_photo_video, caption,
+                    source_root, sync_generation)
+                VALUES (1, '/Photos/a.jpg', 'a.jpg', 'image/jpeg', 'IMAGE', 10, 'e1', 100, NULL, 100, NULL, NULL,
+                    NULL, NULL, NULL, NULL, 1, NULL, NULL, NULL, 1, NULL, NULL, 0, NULL, '/Photos', 1)
+                """.trimIndent(),
+            )
+        }
+        helper.runMigrationsAndValidate(NAME, 11, true).close()
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val database = Room.databaseBuilder(context, LibraryDatabase::class.java, NAME).build()
+        try {
+            assertEquals("a.jpg", database.mediaDao().get(1)?.name)
+            val tags = database.tagDao()
+            tags.upsert(listOf(TagEntity(5, "Beach", true, true, true, null, count = 1, coverFileId = 1)))
+            tags.addMembers(listOf(TagMemberEntity(5, 1)))
+            assertEquals(-1, tags.get(5)?.membersCount)
+            // A tagged photo of the timeline is in the tag's grid, with the index's state.
+            assertEquals(true, tags.observeTimeline(5).first().single().favorite)
+            assertEquals("e1", tags.observeInUse().first().single().coverEtag)
         } finally {
             database.close()
         }

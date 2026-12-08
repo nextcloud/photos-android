@@ -24,6 +24,7 @@ import com.nextcloud.photos.core.model.FolderView
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.network.tags.RemoteTag
 import com.nextcloud.photos.core.testing.remotePhoto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -85,6 +86,7 @@ class LibraryViewModelTest {
                     env.backup,
                     env.archives,
                     env.memories,
+                    env.tags,
                 )
             }
         },
@@ -387,5 +389,28 @@ class LibraryViewModelTest {
         }
         env.outbox.run(account)
         assertEquals("/.archive/Photos/IMG_2.jpg" to "/Photos/IMG_2.jpg", env.files.moves.single())
+    }
+
+    /** A tag (TG-3) shows its photos from any folder; "Remove tag" takes them out through the outbox. */
+    @Test
+    fun aTagShowsItsPhotosAndRemovesTheTag() = runTest {
+        env.tagService.put(
+            RemoteTag(4, "Beach"),
+            remotePhoto(7, path = "/Other/a.jpg"),
+            remotePhoto(8, path = "/Other/b.jpg"),
+        )
+        env.tags.refreshList(account)
+        val viewModel = viewModel()
+        viewModel.setTag(4)
+        viewModel.state.test {
+            val state = awaitUntil { it.photoCount == 2 && !it.sync.running && it.tag != null }
+            assertEquals("Beach", state.tag?.name)
+            viewModel.setSelection(setOf(7L))
+            viewModel.removeSelectionFromTag()
+            awaitUntil { it.photoCount == 1 }
+            cancelAndIgnoreRemainingEvents()
+        }
+        env.outbox.run(account)
+        assertEquals(setOf(8L), env.tagService.members[4L])
     }
 }

@@ -8,7 +8,6 @@ package com.nextcloud.photos.core.network.index
 
 import com.nextcloud.android.lib.resources.files.GetEtagRemoteOperation
 import com.nextcloud.android.lib.resources.photos.SearchPhotosRemoteOperation
-import com.nextcloud.android.lib.resources.photos.model.PhotoEntry
 import com.nextcloud.android.lib.resources.photos.model.PhotoPropertySet
 import com.nextcloud.android.lib.resources.photos.model.PhotoSearchCursor
 import com.nextcloud.android.lib.resources.photos.model.PhotoSearchQuery
@@ -66,36 +65,5 @@ class LibraryPhotoIndexService @Inject constructor(
                 next = page.nextCursor?.let { IndexCursor(it.originalDateTime, it.fileIdsAtDateTime) },
             )
         }
-    }
-
-    private fun PhotoEntry.toRemotePhoto() = RemotePhoto(
-        fileId = fileId,
-        path = remotePath,
-        name = name,
-        mimeType = mimeType ?: DEFAULT_MIME,
-        size = size ?: 0,
-        etag = etag.orEmpty(),
-        modifiedTime = lastModified ?: originalDateTime ?: 0,
-        uploadTime = uploadTime,
-        originalDateTime = originalDateTime,
-        width = width,
-        height = height,
-        latitude = latitude,
-        longitude = longitude,
-        place = place,
-        placeCountry = placeCountry,
-        favorite = favorite == true,
-        permissions = permissions,
-        mountType = mountType?.takeIf { it.isNotEmpty() },
-        ownerId = ownerId,
-        hasPreview = hasPreview != false,
-        hidden = hidden == true,
-        blurHash = blurhash,
-        livePhotoPeer = livePhotoPeerFileId,
-        caption = caption,
-    )
-
-    private companion object {
-        const val DEFAULT_MIME = "application/octet-stream"
     }
 }

@@ -48,6 +48,10 @@
     <string name="info_place">Place</string>
     <string name="info_location">Location</string>
     <string name="info_caption">Caption</string>
+    <!-- Info pane: the photo's system tags (shared with Files and the web) -->
+    <string name="info_tags">Tags</string>
+    <string name="info_edit_tags">Edit tags</string>
+    <string name="info_add_tags">Add tags</string>
     <string name="info_camera">Camera</string>
     <string name="info_lens">Lens</string>
     <string name="info_exposure">Exposure</string>
@@ -58,6 +62,8 @@
     <string name="viewer_video_failed_message">Videos stream from your server. Check your connection and try again.</string>
     <string name="viewer_try_again">Try again</string>
     <string name="viewer_add_to_album">Add to album</string>
+    <!-- Viewer menu: opens the photo's tags -->
+    <string name="viewer_tags">Tags…</string>
     <string name="viewer_use_as_cover">Use as album cover</string>
     <!-- Memory slideshow (ME-4) -->
     <string name="slideshow_close">Close slideshow</string>

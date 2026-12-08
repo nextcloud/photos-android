@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.TimelineFilter
 
@@ -79,4 +81,36 @@ internal fun FolderLine(state: LibraryUiState) {
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
+}
+
+/** Under a tag's name (TG-3): how many photos have it, or that the device is offline or the photos load. */
+@Composable
+internal fun TagLine(state: LibraryUiState) {
+    val text = when {
+        !state.online -> stringResource(R.string.library_offline)
+        state.sync.running -> stringResource(R.string.library_folder_loading)
+        state.loaded -> pluralStringResource(R.plurals.library_album_items, state.photoCount, state.photoCount)
+        else -> return
+    }
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/**
+ * "Tags…" and, in a tag's grid, "Remove tag", on the user's own files (SPEC §7.10); the sheet tells what can't
+ * change.
+ */
+internal fun tagEntries(
+    state: LibraryUiState,
+    actions: SelectionActions,
+    selectedPhotos: List<GridItem.Photo>,
+): List<Pair<Int, () -> Unit>> = buildList {
+    if (selectedPhotos.none { it.entry.isInOwnFiles }) return@buildList
+    actions.onEditTags?.let { add(R.string.library_tags to it) }
+    actions.onRemoveFromTag?.takeIf { state.tag?.editable == true }?.let { add(R.string.library_remove_tag to it) }
 }

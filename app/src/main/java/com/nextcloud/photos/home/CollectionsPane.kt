@@ -54,6 +54,12 @@ data object MemoriesKey : NavKey
 @Serializable
 data class MemoryKey(val id: String) : NavKey
 
+@Serializable
+data object TagsKey : NavKey
+
+@Serializable
+data class TagKey(val id: Long) : NavKey
+
 /** What the Collections list opens next to it or instead of it. */
 sealed interface OpenCollection {
     /** Favourites, Photos or Videos. */
@@ -76,6 +82,12 @@ sealed interface OpenCollection {
 
     /** One memory (ME-4), opened from the memories. */
     data class Memory(val id: String) : OpenCollection
+
+    /** The tags on the user's photos (TG-1). */
+    data object Tags : OpenCollection
+
+    /** A tag's photos (TG-3), by the server's tag id. */
+    data class Tag(val id: Long) : OpenCollection
 }
 
 private fun OpenCollection.key(): NavKey = when (this) {
@@ -86,6 +98,8 @@ private fun OpenCollection.key(): NavKey = when (this) {
     OpenCollection.RecentlyDeleted -> RecentlyDeletedKey
     OpenCollection.Memories -> MemoriesKey
     is OpenCollection.Memory -> MemoryKey(id)
+    OpenCollection.Tags -> TagsKey
+    is OpenCollection.Tag -> TagKey(id)
 }
 
 private fun NavKey.opened(): OpenCollection? = when (this) {
@@ -96,6 +110,8 @@ private fun NavKey.opened(): OpenCollection? = when (this) {
     RecentlyDeletedKey -> OpenCollection.RecentlyDeleted
     MemoriesKey -> OpenCollection.Memories
     is MemoryKey -> OpenCollection.Memory(id)
+    TagsKey -> OpenCollection.Tags
+    is TagKey -> OpenCollection.Tag(id)
     else -> null
 }
 
@@ -176,6 +192,12 @@ fun CollectionsPane(
             }
             entry<MemoryKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
                 detail(OpenCollection.Memory(key.id), { back() }, within)
+            }
+            entry<TagsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                detail(OpenCollection.Tags, { back() }, within)
+            }
+            entry<TagKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                detail(OpenCollection.Tag(key.id), { back() }, within)
             }
         },
     )

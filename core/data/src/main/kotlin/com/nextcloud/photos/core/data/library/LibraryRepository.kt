@@ -6,8 +6,11 @@
  */
 package com.nextcloud.photos.core.data.library
 
+import androidx.sqlite.db.SimpleSQLiteQuery
 import com.nextcloud.photos.core.data.albums.toMediaItem
 import com.nextcloud.photos.core.data.folders.toMediaItem
+import com.nextcloud.photos.core.data.tags.toMediaItem
+import com.nextcloud.photos.core.database.library.ARCHIVE_ROOT
 import com.nextcloud.photos.core.database.library.TimelineRow
 import com.nextcloud.photos.core.domain.albums.AlbumSorting
 import com.nextcloud.photos.core.domain.stacks.Stacks
@@ -91,6 +94,18 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
         .map { rows -> CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone) }
 
     /**
+     * The photos and videos of the tag [tagId] (TG-3), newest first: the ones read with the tag's photos (any folder)
+     * and the timeline's photos that have it.
+     */
+    fun tagTimeline(
+        account: AccountId,
+        tagId: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Flow<List<TimelineEntry>> = databases.get(account).tagDao().observeTimeline(tagId)
+        .distinctUntilChanged()
+        .map { rows -> CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone) }
+
+    /**
      * The photos that can be added to the album (AL-4, the picker inside an album): the timeline's own files that are
      * not in it yet, in timeline order. Not stacked, so every copy can be picked.
      */
@@ -106,19 +121,20 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
     fun sharedCount(account: AccountId): Flow<Int> =
         databases.get(account).mediaDao().observeSharedCount().distinctUntilChanged()
 
-    /** A file of the index, or one only known from an album or a folder (outside the timeline folders). */
+    /** A file of the index, or one only known from an album, a folder or a tag (outside the timeline folders). */
     fun item(account: AccountId, fileId: Long): Flow<MediaItem?> {
         val db = databases.get(account)
         return combine(
             db.mediaDao().observe(fileId),
             db.albumItemDao().observeAnyItem(fileId),
             db.folderDao().observeAnyItem(fileId),
-        ) { media, album, folder ->
-            media?.toMediaItem() ?: folder?.toMediaItem() ?: album?.toMediaItem()
+            db.tagDao().observeAnyItem(fileId),
+        ) { media, album, folder, tag ->
+            media?.toMediaItem() ?: folder?.toMediaItem() ?: tag?.toMediaItem() ?: album?.toMediaItem()
         }
     }
 
-    /** Files of the index, and files only known from folders (FS-1, FS-2) or albums. */
+    /** Files of the index, and files only known from folders (FS-1, FS-2), tags (TG-3) or albums. */
     suspend fun items(account: AccountId, fileIds: List<Long>): List<MediaItem> {
         val db = databases.get(account)
         val media = db.mediaDao().getAll(fileIds).map { it.toMediaItem() }
@@ -131,8 +147,16 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
                 it.toMediaItem()
             }
         }
-        val stillMissing = missing - inFolders.map { it.fileId }.toSet()
-        val others = inFolders + if (stillMissing.isEmpty()) {
+        val notInFolders = missing - inFolders.map { it.fileId }.toSet()
+        val inTags = if (notInFolders.isEmpty()) {
+            emptyList()
+        } else {
+            db.tagDao().anyItems(notInFolders).map {
+                it.toMediaItem()
+            }
+        }
+        val stillMissing = notInFolders - inTags.map { it.fileId }.toSet()
+        val others = inFolders + inTags + if (stillMissing.isEmpty()) {
             emptyList()
         } else {
             db.albumItemDao().anyItems(stillMissing).map {
@@ -144,14 +168,25 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
     }
 
     /**
-     * Local search over name, folder, place, country and caption (SPEC §7.7, basic part): every word must match the
-     * start of a word, for example "lisb 2024" finds "Lisbon/2024/IMG_1.jpg". Newest first.
+     * Local search over name, folder, place, country, caption and tags (SPEC §7.7 basic part, SR-3): every word must
+     * match the start of a word of one of them, for example "lisb 2024" finds "Lisbon/2024/IMG_1.jpg" and "beach dog"
+     * a photo in "Beach/" with the tag "Dog". Newest first.
      */
     suspend fun search(account: AccountId, query: String, limit: Int = SEARCH_LIMIT): List<TimelineEntry> {
         val words = query.split(Regex("\\s+")).map { it.filter(Char::isLetterOrDigit) }.filter { it.isNotEmpty() }
         if (words.isEmpty()) return emptyList()
-        val match = words.joinToString(" ") { "$it*" }
-        return databases.get(account).mediaDao().search(match, limit).map { it.toMediaItem().toEntry() }
+        val args = mutableListOf<Any>()
+        val conditions = words.joinToString(" AND ") { word ->
+            args += "$word*"
+            args += "$word%"
+            args += "% $word%"
+            SEARCH_WORD
+        }
+        args += limit
+        val sql = "SELECT media.* FROM media WHERE media.is_live_photo_video = 0 " +
+            "AND media.source_root != '$ARCHIVE_ROOT' AND $conditions ORDER BY media.capture_time DESC LIMIT ?"
+        return databases.get(account).mediaDao().search(SimpleSQLiteQuery(sql, args.toTypedArray()))
+            .map { it.toMediaItem().toEntry() }
     }
 
     fun count(account: AccountId): Flow<Int> = databases.get(account).mediaDao().observeCount()
@@ -173,6 +208,11 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
 
     private companion object {
         const val SEARCH_LIMIT = 500
+
+        /** One word: the start of a word in the indexed text, or of a word of one of the file's visible tags. */
+        const val SEARCH_WORD = "(media.rowid IN (SELECT rowid FROM media_fts WHERE media_fts MATCH ?) " +
+            "OR media.file_id IN (SELECT mt.file_id FROM media_tag mt JOIN tag t ON t.id = mt.tag_id " +
+            "WHERE t.user_visible = 1 AND (t.name LIKE ? OR t.name LIKE ?)))"
     }
 
     private fun TimelineRow.toEntry(zone: ZoneId) =

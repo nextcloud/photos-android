@@ -79,6 +79,7 @@ data class ViewerRoute(
     val folder: String? = null,
     val archive: Boolean = false,
     val memory: String? = null,
+    val tag: Long? = null,
 ) : Route
 
 /** All memories, from "All memories" in the Library's strip (SPEC §7.12). */

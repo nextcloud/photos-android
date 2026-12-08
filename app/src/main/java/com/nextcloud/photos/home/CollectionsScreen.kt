@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -58,7 +59,8 @@ import com.nextcloud.photos.feature.albums.sharedAlbumsSection
 /**
  * The Collections tab (SPEC §6.1): the collections that come from the library itself, then the albums (AL-1); "Shared"
  * with the folders shared with the user (FS-2) and the albums shared with them (SH-3) as cards; and the utilities with
- * the Folders view (FS-1). Folders need the Photos app on the server ([folders]).
+ * the Folders view (FS-1), Tags (TG-1, [tags]), the archive and Recently deleted. Folders need the Photos app on the
+ * server ([folders]), Tags its system tags.
  * People, places, shared and utilities are added with their milestones (a missing feature is hidden, not disabled).
  *
  * @param selected the collection open next to the list (list-detail), highlighted
@@ -77,6 +79,7 @@ fun CollectionsScreen(
     albumDrops: AlbumDropTarget = AlbumDropTarget.None,
     folders: Boolean = false,
     trashbin: Boolean = false,
+    tags: Boolean = false,
 ) {
     val rows = listOf(
         Row(TimelineFilter.FAVORITES, R.string.collection_favorites, Icons.Outlined.FavoriteBorder),
@@ -170,6 +173,17 @@ fun CollectionsScreen(
                         )
                     }
                 }
+                // Tags (TG-1) where the server has system tags.
+                if (tags) {
+                    item(key = "tags", span = fullWidth) {
+                        CollectionRow(
+                            label = R.string.collections_tags,
+                            icon = Icons.AutoMirrored.Outlined.Label,
+                            selected = selected == OpenCollection.Tags || selected is OpenCollection.Tag,
+                            onClick = { onOpen(OpenCollection.Tags) },
+                        )
+                    }
+                }
                 item(key = "archive", span = fullWidth) {
                     CollectionRow(
                         label = R.string.collections_archive,
@@ -241,6 +255,7 @@ private fun CollectionsPreview() {
             albums = AlbumsUiState(available = true, albums = albums, loaded = true),
             folders = true,
             trashbin = true,
+            tags = true,
         )
     }
 }

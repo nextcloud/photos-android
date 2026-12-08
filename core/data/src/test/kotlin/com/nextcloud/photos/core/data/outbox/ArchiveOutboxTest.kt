@@ -22,6 +22,7 @@ import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.core.testing.FakeAccountRepository
 import com.nextcloud.photos.core.testing.FakeAlbumService
 import com.nextcloud.photos.core.testing.FakeFileOperations
+import com.nextcloud.photos.core.testing.FakeTagService
 import com.nextcloud.photos.core.testing.remotePhoto
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -55,6 +56,7 @@ class ArchiveOutboxTest {
             FakeAlbumService(),
             {},
             Clock.systemUTC(),
+            FakeTagService(),
         )
         library = LibraryRepository(databases)
         account =

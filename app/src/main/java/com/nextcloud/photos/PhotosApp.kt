@@ -66,6 +66,7 @@ import com.nextcloud.photos.feature.albums.AlbumsViewModel
 import com.nextcloud.photos.feature.albums.QuickShareSheet
 import com.nextcloud.photos.feature.albums.albumSharingAvailable
 import com.nextcloud.photos.feature.discover.memories.MemoriesStripRoute
+import com.nextcloud.photos.feature.discover.tags.TagPickerSheet
 import com.nextcloud.photos.feature.library.AlbumPickerRoute
 import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.grid.LocalLazyGridTiles
@@ -224,6 +225,9 @@ private fun SignedInApp(
     // "Add to album" for a selection or the viewer's photo (AL-4); the sheet shows over everything.
     var addToAlbum by remember { mutableStateOf<List<Long>?>(null) }
     val onAddToAlbum: ((List<Long>) -> Unit)? = if (state.features?.photosDav == true) ({ addToAlbum = it }) else null
+    // "Tags…" for a selection or the viewer's photo (SPEC §7.10) where the server has system tags.
+    var editTags by remember { mutableStateOf<List<Long>?>(null) }
+    val onEditTags = tagsAction(state.features) { editTags = it }
     // "Share via Nextcloud" (SH-7) only where the server has the Sharing app's API (Nextcloud 36+).
     val onShareViaNextcloud: ((Long) -> Unit)? = if (state.features?.sharingApi == true) {
         { fileId -> backStack.add(ShareViaNextcloudRoute(fileId)) }
@@ -335,6 +339,7 @@ private fun SignedInApp(
                                                         onAll = { backStack.add(AllMemoriesRoute) },
                                                     )
                                                 },
+                                                onEditTags = onEditTags,
                                             )
 
                                             MainTab.COLLECTIONS -> CollectionsPane(
@@ -349,6 +354,7 @@ private fun SignedInApp(
                                                         // Folders and "Shared with you" need the Photos app (FS-1).
                                                         folders = state.features?.photosDav == true,
                                                         trashbin = state.features?.trashbin == true,
+                                                        tags = state.features?.systemTags == true,
                                                     )
                                                 },
                                                 detail = { open, onBack, onOpen ->
@@ -374,6 +380,10 @@ private fun SignedInApp(
                                                         trashPreviews = trashPreviews,
                                                         memoryCovers = memoryCovers,
                                                         memoryActions = memoryActions,
+                                                        onEditTags = onEditTags,
+                                                        onOpenTagged = { id, tag ->
+                                                            backStack.add(ViewerRoute(id, tag = tag))
+                                                        },
                                                     )
                                                 },
                                             )
@@ -415,6 +425,8 @@ private fun SignedInApp(
                                     onShareLink = onShareLink,
                                     archive = route.archive,
                                     memory = route.memory,
+                                    tag = route.tag,
+                                    onEditTags = onEditTags,
                                 )
                                 // An archived photo is not shown again after the app was in the background (§7.13).
                                 if (route.archive) {
@@ -551,6 +563,7 @@ private fun SignedInApp(
             AddToAlbumSheet(fileIds = ids, covers = albumCovers, onDismiss = { addToAlbum = null })
         }
         QuickShareHost(quickShare, onDismiss = { quickShare = null })
+        TagPickerHost(editTags, onDismiss = { editTags = null })
         AlbumMessages(onMessage = { text -> scope.launch { messages.showSnackbar(text) } })
         Box(Modifier.fillMaxSize().navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) {
             SnackbarHost(messages, Modifier.padding(bottom = MESSAGE_BOTTOM))
@@ -619,6 +632,16 @@ private fun memoryActions(
 
 /** "Share as link" (SH-4) of [fileIds]; [name] is the album's name ("Shared on <date>" without). */
 private data class QuickShareRequest(val fileIds: List<Long>, val name: String? = null)
+
+/** The tag picker (SPEC §7.10) while [fileIds] are being tagged. */
+@Composable
+private fun TagPickerHost(fileIds: List<Long>?, onDismiss: () -> Unit) {
+    if (fileIds != null) TagPickerSheet(fileIds = fileIds, onDismiss = onDismiss)
+}
+
+/** "Tags…" (SPEC §7.10) where the server has system tags, else null. */
+private fun tagsAction(features: ServerFeatures?, open: (List<Long>) -> Unit): ((List<Long>) -> Unit)? =
+    open.takeIf { features?.systemTags == true }
 
 /** The "Share as link" sheet (SH-4) while [request] is being shared. */
 @Composable

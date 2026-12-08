@@ -275,4 +275,46 @@ object TestServer {
 
     /** "admin@10.0.2.2:8089", as the app labels the account. */
     fun label(server: String) = "$USER@" + server.substringAfter("://")
+
+    /** The names of the system tags of the photo [name] in /Photos (SPEC §7.10). */
+    fun tagsOf(name: String): Set<String> {
+        val fileId = propfind("$url/remote.php/dav/files/$USER/Photos/" + Uri.encode(name), FILE_ID, depth = "0")
+            .let { Regex("<oc:fileid>(\\d+)</oc:fileid>").find(it)?.groupValues?.get(1) } ?: return emptySet()
+        return names(propfind("$url/remote.php/dav/systemtags-relations/files/$fileId/", TAG_NAMES, depth = "1"))
+    }
+
+    /** Deletes the system tag [name] if it is there. */
+    fun deleteTag(name: String) {
+        val tags = propfind("$url/remote.php/dav/systemtags/", TAG_NAMES, depth = "1")
+        Regex("<oc:id>(\\d+)</oc:id><oc:display-name>([^<]*)</oc:display-name>").findAll(tags)
+            .filter { it.groupValues[2] == name }
+            .forEach { match ->
+                val request = Request.Builder()
+                    .url("$url/remote.php/dav/systemtags/" + match.groupValues[1])
+                    .header("Authorization", Credentials.basic(USER, PASSWORD))
+                    .delete()
+                    .build()
+                client.newCall(request).execute().close()
+            }
+    }
+
+    private fun propfind(target: String, body: String, depth: String): String {
+        val request = Request.Builder()
+            .url(target)
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .header("Depth", depth)
+            .method("PROPFIND", body.toRequestBody("application/xml".toMediaType()))
+            .build()
+        return client.newCall(request).execute().use { it.body.string() }
+    }
+
+    private fun names(xml: String): Set<String> =
+        Regex("<oc:display-name>([^<]*)</oc:display-name>").findAll(xml).map { it.groupValues[1] }.toSet()
+
+    private const val FILE_ID =
+        """<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">""" +
+            "<d:prop><oc:fileid/></d:prop></d:propfind>"
+    private const val TAG_NAMES =
+        """<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">""" +
+            "<d:prop><oc:id/><oc:display-name/></d:prop></d:propfind>"
 }

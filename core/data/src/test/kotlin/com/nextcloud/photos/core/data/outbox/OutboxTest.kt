@@ -20,6 +20,7 @@ import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.core.testing.FakeAccountRepository
 import com.nextcloud.photos.core.testing.FakeAlbumService
 import com.nextcloud.photos.core.testing.FakeFileOperations
+import com.nextcloud.photos.core.testing.FakeTagService
 import com.nextcloud.photos.core.testing.remotePhoto
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -41,6 +42,7 @@ import java.time.ZoneOffset
 class OutboxTest {
     private val files = FakeFileOperations()
     private val albums = FakeAlbumService()
+    private val tags = FakeTagService()
     private val accounts = FakeAccountRepository()
     private val scheduled = mutableListOf<Long>()
     private var now = Instant.parse("2026-12-03T10:00:00Z")
@@ -57,7 +59,8 @@ class OutboxTest {
     fun setUp() = runTest {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         databases = LibraryDatabases(context, AccountStorage(context))
-        outbox = Outbox(databases, AccountCredentialsProvider(accounts), files, albums, { scheduled += it }, clock)
+        outbox =
+            Outbox(databases, AccountCredentialsProvider(accounts), files, albums, { scheduled += it }, clock, tags)
         account =
             accounts.add(NewAccount.Own("https://cloud.example.com", "alice", "Alice", OwnCredentials("alice", "pw")))
         databases.get(

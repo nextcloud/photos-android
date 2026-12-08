@@ -29,6 +29,7 @@ import com.nextcloud.photos.core.domain.timeline.TimelineSections
 import com.nextcloud.photos.core.model.Folder
 import com.nextcloud.photos.core.model.FolderView
 import com.nextcloud.photos.core.model.MediaKind
+import com.nextcloud.photos.core.model.Tag
 import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import org.junit.Rule
@@ -117,4 +118,23 @@ class FolderGridScreenshotTest {
 
     @Test
     fun folderWithoutPhotos() = capture(loaded.copy(items = emptyList()))
+
+    /** A tag's photos (TG-3): its name and how many photos it has in the bar. */
+    private val tagged = LibraryUiState(
+        items = items,
+        loaded = true,
+        sync = SyncStatus(lastSuccess = 1),
+        tagId = 4,
+        tag = Tag(4, "Beach", count = 10),
+    )
+
+    @Test
+    fun tagGrid() = capture(tagged)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun tagGridDark() = capture(tagged, darkTheme = true)
+
+    @Test
+    fun tagWithoutPhotos() = capture(tagged.copy(items = emptyList()))
 }

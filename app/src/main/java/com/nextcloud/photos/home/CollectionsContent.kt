@@ -26,6 +26,7 @@ import com.nextcloud.photos.feature.albums.AlbumsViewModel
 import com.nextcloud.photos.feature.discover.folders.FolderImages
 import com.nextcloud.photos.feature.discover.memories.MemoriesRoute
 import com.nextcloud.photos.feature.discover.memories.MemoryCovers
+import com.nextcloud.photos.feature.discover.tags.TagsRoute
 import com.nextcloud.photos.feature.library.ArchiveRoute
 import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
@@ -51,6 +52,7 @@ fun CollectionsList(
     adding: AlbumAdding? = null,
     folders: Boolean = false,
     trashbin: Boolean = false,
+    tags: Boolean = false,
     viewModel: AlbumsViewModel = hiltViewModel(),
 ) {
     val albums by viewModel.state.collectAsStateWithLifecycle()
@@ -63,6 +65,7 @@ fun CollectionsList(
         albums = albums,
         covers = covers,
         trashbin = trashbin,
+        tags = tags,
         albumActions = AlbumCardActions(
             onNew = { dialog = AlbumDialog.Create },
             onEdit = { dialog = AlbumDialog.Edit(it) },
@@ -97,6 +100,7 @@ fun CollectionsList(
  * albums), an album has "Add photos" from the library or the device, and photos and videos dropped onto it are uploaded
  * into it, this app's own photos added to it (AL-4, SPEC §7.24).
  */
+@Suppress("CyclomaticComplexMethod") // one branch per kind of collection
 @Composable
 fun CollectionDetail(
     open: OpenCollection,
@@ -116,8 +120,21 @@ fun CollectionDetail(
     trashPreviews: TrashPreviews = TrashPreviews.None,
     memoryCovers: MemoryCovers = MemoryCovers.None,
     memoryActions: MemoryDetailActions? = null,
+    onEditTags: ((List<Long>) -> Unit)? = null,
+    onOpenTagged: (fileId: Long, tagId: Long) -> Unit = { _, _ -> },
 ) {
     when (open) {
+        OpenCollection.Tags, is OpenCollection.Tag -> TagCollection(
+            open = open,
+            images = images,
+            folderImages = folderImages,
+            onOpen = onOpen,
+            onOpenTagged = onOpenTagged,
+            onBack = onBack,
+            onLogIn = onLogIn,
+            actions = TagGridActions(onAddToAlbum, onShareViaNextcloud, onShareLink, onEditTags),
+        )
+
         OpenCollection.Archive -> ArchiveRoute(
             images = images,
             onOpenPhoto = onOpenArchived,
@@ -157,6 +174,7 @@ fun CollectionDetail(
             onShareViaNextcloud = onShareViaNextcloud,
             onShareFolder = onShareFolder,
             uploads = adding?.uploads,
+            onEditTags = onEditTags,
         )
 
         is OpenCollection.Filter -> LibraryRoute(
@@ -168,6 +186,7 @@ fun CollectionDetail(
             onAddToAlbum = onAddToAlbum,
             onShareViaNextcloud = onShareViaNextcloud,
             onShareLink = onShareLink,
+            onEditTags = onEditTags,
         )
 
         is OpenCollection.Album -> {
@@ -195,6 +214,7 @@ fun CollectionDetail(
                     albumHeader = { AlbumHeader(it, covers) },
                     onUseAsCover = albums::setCover,
                     onShareViaNextcloud = onShareViaNextcloud,
+                    onEditTags = onEditTags,
                 )
             }
             if (adding == null) {
@@ -233,3 +253,42 @@ class MemoryDetailActions(
     val onShareViaNextcloud: ((Long) -> Unit)? = null,
     val onSelectionShareLink: ((List<Long>) -> Unit)? = null,
 )
+
+/** What a tag's grid offers besides its photos (the app's sheets and screens). */
+class TagGridActions(
+    val onAddToAlbum: ((List<Long>) -> Unit)?,
+    val onShareViaNextcloud: ((fileId: Long) -> Unit)?,
+    val onShareLink: ((List<Long>) -> Unit)?,
+    val onEditTags: ((List<Long>) -> Unit)?,
+)
+
+/** The Tags view (TG-1), or a tag's photos in the library's grid (TG-3). */
+@Composable
+private fun TagCollection(
+    open: OpenCollection,
+    images: TileImageLoader,
+    folderImages: FolderImages,
+    onOpen: (OpenCollection) -> Unit,
+    onOpenTagged: (fileId: Long, tagId: Long) -> Unit,
+    onBack: () -> Unit,
+    onLogIn: () -> Unit,
+    actions: TagGridActions,
+) {
+    if (open is OpenCollection.Tag) {
+        LibraryRoute(
+            images = images,
+            onOpenPhoto = { onOpenTagged(it, open.id) },
+            onBack = onBack,
+            onLogIn = onLogIn,
+            onAddToAlbum = actions.onAddToAlbum,
+            onShareViaNextcloud = actions.onShareViaNextcloud,
+            onShareLink = actions.onShareLink,
+            tag = open.id,
+            onEditTags = actions.onEditTags,
+        )
+    } else {
+        TagsRoute(images = folderImages, onOpen = {
+            onOpen(OpenCollection.Tag(it.id))
+        }, onBack = onBack, onLogIn = onLogIn)
+    }
+}

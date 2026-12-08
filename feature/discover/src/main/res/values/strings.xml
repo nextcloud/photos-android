@@ -73,4 +73,32 @@
         <item quantity="other">%d photos were left out: only your own photos can be added to an album.</item>
     </plurals>
     <string name="memories_save_failed">The album could not be created</string>
+    <!-- The Tags view (TG-1): the collaborative system tags on the user's photos -->
+    <string name="tags_title">Tags</string>
+    <string name="tags_back">Back</string>
+    <string name="tags_empty_title">No tags yet</string>
+    <string name="tags_empty_message">Tags given to photos here, in Files or on the web appear here with their photos.</string>
+    <!-- On a tag card: how many photos and videos have the tag -->
+    <plurals name="tags_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <!-- TalkBack label of a tag card: "Beach, 12 items" -->
+    <string name="tags_tag_description">%1$s, %2$s</string>
+    <!-- The tag picker (TG-2): gives tags to and takes them from the chosen photos -->
+    <string name="tags_picker_title">Tags</string>
+    <string name="tags_picker_done">Done</string>
+    <string name="tags_picker_find">Find or create a tag</string>
+    <!-- Row in the tag picker that creates a tag with the typed name -->
+    <string name="tags_picker_create">Create tag “%1$s”</string>
+    <string name="tags_picker_none">No tags yet. Type a name above to create the first one.</string>
+    <string name="tags_picker_no_match">No tag has this name.</string>
+    <string name="tags_picker_shared">Tags are shared with Files and the other Nextcloud apps.</string>
+    <string name="tags_picker_offline">You are offline: changes are sent when the connection is back. New tags need the connection.</string>
+    <string name="tags_picker_create_failed">The tag could not be created. Try again.</string>
+    <string name="tags_picker_read_only">You can\'t change the tags of this photo.</string>
+    <plurals name="tags_picker_some_read_only">
+        <item quantity="one">%d item keeps its tags: you can\'t change it.</item>
+        <item quantity="other">%d items keep their tags: you can\'t change them.</item>
+    </plurals>
 </resources>

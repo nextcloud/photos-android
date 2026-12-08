@@ -9,6 +9,7 @@ package com.nextcloud.photos.core.data.outbox
 import androidx.room.withTransaction
 import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
 import com.nextcloud.photos.core.data.library.LibraryDatabases
+import com.nextcloud.photos.core.data.tags.toEntity
 import com.nextcloud.photos.core.database.library.LibraryDatabase
 import com.nextcloud.photos.core.database.library.MediaEntity
 import com.nextcloud.photos.core.database.library.OutboxEntity
@@ -17,11 +18,13 @@ import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.ArchivePaths
 import com.nextcloud.photos.core.model.MediaPaths
+import com.nextcloud.photos.core.model.Tag
 import com.nextcloud.photos.core.network.AlbumService
 import com.nextcloud.photos.core.network.ClientCredentials
 import com.nextcloud.photos.core.network.FileOperations
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.network.tags.TagService
 import kotlinx.coroutines.flow.Flow
 import java.time.Clock
 import javax.inject.Inject
@@ -41,6 +44,7 @@ data class PendingArchive(val account: AccountId, val archived: Boolean, val ope
  * Connection problems retry with exponential backoff up to an hour; permanent failures undo the optimistic change.
  * Operations of one file, and of one album, are sent one after another in the order they were queued.
  */
+@Suppress("TooManyFunctions") // one entry per kind of queued write; sending is shared
 @Singleton
 class Outbox @Inject constructor(
     private val databases: LibraryDatabases,
@@ -49,14 +53,15 @@ class Outbox @Inject constructor(
     albums: AlbumService,
     private val scheduler: OutboxScheduler,
     private val clock: Clock,
+    private val tags: TagService,
 ) {
     private val albumOperations = AlbumOperations(albums)
 
     fun pendingCount(account: AccountId): Flow<Int> = databases.get(account).outboxDao().observePendingCount()
 
     /**
-     * Favourite or not, for files of the index and files only known from folders (FS-1) or albums (AL-2); not for
-     * others' photos in shared albums, which only their owner can favourite (SH-3).
+     * Favourite or not, for files of the index and files only known from folders (FS-1), tags (TG-3) or albums (AL-2);
+     * not for others' photos in shared albums, which only their owner can favourite (SH-3).
      */
     suspend fun setFavorite(account: AccountId, fileIds: List<Long>, favorite: Boolean) {
         val db = databases.get(account)
@@ -66,14 +71,18 @@ class Outbox @Inject constructor(
             val known = rows.map { it.first }.toSet()
             val folderOnly = db.folderDao().anyItems(fileIds.filterNot { it in known })
                 .map { Triple(it.fileId, it.etag, it.path) }
-            val elsewhere = known + folderOnly.map { it.first }
+            val inFolders = known + folderOnly.map { it.first }
+            val tagOnly = db.tagDao().anyItems(fileIds.filterNot { it in inFolders })
+                .map { Triple(it.fileId, it.etag, it.path) }
+            val elsewhere = inFolders + tagOnly.map { it.first }
             val albumOnly = db.albumItemDao().anyItems(fileIds.filterNot { it in elsewhere })
                 .filter { MediaPaths.isInOwnFiles(it.path) }
                 .map { Triple(it.fileId, it.etag, it.path) }
-            val all = rows + folderOnly + albumOnly
+            val all = rows + folderOnly + tagOnly + albumOnly
             db.mediaDao().setFavorite(known.toList(), favorite)
             db.albumItemDao().setFavorite(all.map { it.first }, favorite)
             db.folderDao().setFavorite(all.map { it.first }, favorite)
+            db.tagDao().setFavorite(all.map { it.first }, favorite)
             all.forEach { (fileId, etag, path) ->
                 db.outboxDao().upsert(outboxEntity(OutboxOperation.Favorite(path, favorite), fileId, etag, now))
             }
@@ -94,23 +103,53 @@ class Outbox @Inject constructor(
             val albumItems = db.albumItemDao().itemsOfFiles(fileIds).filter { MediaPaths.isInOwnFiles(it.path) }
                 .groupBy { it.fileId }
             val folderItems = db.folderDao().itemsOfFiles(fileIds).groupBy { it.fileId }
-            val deletable = fileIds.distinct().filter { it in rows || it in albumItems || it in folderItems }
+            val tagItems = db.tagDao().itemsOfFiles(fileIds).groupBy { it.fileId }
+            val deletable = fileIds.distinct()
+                .filter { it in rows || it in albumItems || it in folderItems || it in tagItems }
             db.mediaDao().delete(rows.keys.toList())
             db.albumItemDao().deleteItemsOfFiles(deletable)
             db.folderDao().deleteItemsOfFiles(deletable)
+            db.tagDao().deleteItemsOfFiles(deletable)
             deletable.mapNotNull { fileId ->
                 val row = rows[fileId]
                 val places = albumItems[fileId].orEmpty()
                 val folders = folderItems[fileId].orEmpty()
-                val path = row?.path ?: folders.firstOrNull()?.path ?: places.firstOrNull()?.path
-                    ?: return@mapNotNull null
-                val etag = row?.etag ?: folders.firstOrNull()?.etag ?: places.first().etag
-                val operation = OutboxOperation.Delete(path, etag, row, places, folders)
+                val tagged = tagItems[fileId].orEmpty()
+                val path = row?.path ?: folders.firstOrNull()?.path ?: tagged.firstOrNull()?.path
+                    ?: places.firstOrNull()?.path ?: return@mapNotNull null
+                val etag = row?.etag ?: folders.firstOrNull()?.etag ?: tagged.firstOrNull()?.etag
+                    ?: places.first().etag
+                val operation = OutboxOperation.Delete(path, etag, row, places, folders, tagged)
                 db.outboxDao().upsert(outboxEntity(operation, fileId, etag, now, now + UNDO_WINDOW_MS))
             }
         }
         scheduler.schedule(delayMillis = UNDO_WINDOW_MS)
         return PendingDelete(account, ids)
+    }
+
+    /**
+     * Gives the files the tag ([assign]) or takes it away (SPEC §7.10, as iOS `setTag`): who has it changes at once
+     * (search, the info pane, the tag's grid) and the server follows when the connection allows. Files that already
+     * are as wanted are left alone. Returns how many files change.
+     */
+    suspend fun setTag(account: AccountId, fileIds: List<Long>, tag: Tag, assign: Boolean): Int {
+        val db = databases.get(account)
+        val now = clock.millis()
+        val count = db.withTransaction {
+            val dao = db.tagDao()
+            if (dao.get(tag.id) == null) dao.upsert(listOf(tag.toEntity()))
+            val have = dao.membersOf(fileIds).filter { it.tagId == tag.id }.map { it.fileId }.toSet()
+            val changes = fileIds.distinct().filter { (it in have) != assign }
+            changes.forEach { fileId ->
+                val item = if (assign) null else dao.item(tag.id, fileId)
+                val change = OutboxOperation.TagChange(fileId, tag.id, tag.name, assign, item)
+                TagChanges.apply(db, change)
+                db.outboxDao().upsert(outboxEntity(change, fileId, etag = null, now))
+            }
+            changes.size
+        }
+        if (count > 0) scheduler.schedule(delayMillis = 0)
+        return count
     }
 
     /**
@@ -224,16 +263,28 @@ class Outbox @Inject constructor(
     private suspend fun send(db: LibraryDatabase, operation: OutboxOperation, credentials: ClientCredentials) =
         when (operation) {
             is OutboxOperation.Favorite -> files.setFavorite(credentials, operation.path, operation.favorite)
+
             is OutboxOperation.Delete -> files.delete(credentials, operation.path, operation.etag)
+
             is OutboxOperation.Move -> files.move(credentials, operation.source, operation.target)
+
             is OutboxOperation.AlbumOperation -> albumOperations.send(db, operation, credentials)
+
+            is OutboxOperation.TagChange -> if (operation.assign) {
+                tags.assign(credentials, operation.fileId, operation.tagId)
+            } else {
+                tags.unassign(credentials, operation.fileId, operation.tagId)
+            }
         }
 
     /** A delete of a file that is gone already succeeded; album operations have their own cases. */
     private fun isDone(operation: OutboxOperation, error: Throwable) = when (operation) {
         is OutboxOperation.Delete -> (error as? NetworkException)?.httpStatus == HTTP_NOT_FOUND
+
         is OutboxOperation.AlbumOperation -> albumOperations.isDone(operation, error)
-        is OutboxOperation.Favorite, is OutboxOperation.Move -> false
+
+        // A tag the file has already (409) or lacks (404) is settled in android-library.
+        is OutboxOperation.Favorite, is OutboxOperation.Move, is OutboxOperation.TagChange -> false
     }
 
     private fun isTransient(error: Throwable): Boolean {
@@ -259,6 +310,8 @@ class Outbox @Inject constructor(
             is OutboxOperation.Move -> db.mediaDao().upsert(listOf(operation.row))
 
             is OutboxOperation.AlbumOperation -> albumOperations.revert(db, operation)
+
+            is OutboxOperation.TagChange -> TagChanges.revert(db, operation)
         }
     }
 
@@ -269,6 +322,7 @@ class Outbox @Inject constructor(
                 operation.row?.let { db.mediaDao().upsert(listOf(it)) }
                 db.albumItemDao().upsertItems(operation.albumItems.filter { db.albumDao().get(it.albumId) != null })
                 db.folderDao().upsertItems(operation.folderItems)
+                db.tagDao().upsertItems(operation.tagItems)
             }
 
             is OutboxOperation.RemoveFromAlbum -> albumOperations.revert(db, operation)

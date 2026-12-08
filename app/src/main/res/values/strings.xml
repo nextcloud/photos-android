@@ -43,6 +43,8 @@
     <string name="collections_folders">Folders</string>
     <string name="collections_memories">Memories</string>
     <string name="collections_choose">Choose a collection</string>
+    <!-- Collections › Utilities: the system tags on the photos -->
+    <string name="collections_tags">Tags</string>
     <string name="collections_archive">Archive</string>
     <string name="collections_recently_deleted">Recently deleted</string>
     <string name="settings_choose">Choose a setting</string>

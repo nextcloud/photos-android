@@ -9,8 +9,10 @@ package com.nextcloud.photos.core.database.library
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
 /** What the timeline grid needs per tile; small enough to keep 100 000 rows in memory (SPEC §13). */
@@ -194,6 +196,10 @@ interface MediaDao {
     )
     suspend fun search(query: String, limit: Int): List<MediaEntity>
 
+    /** A search built at run time (one condition per word, SPEC §7.7), see `LibraryRepository.search`. */
+    @RawQuery(observedEntities = [MediaEntity::class, TagMemberEntity::class, TagEntity::class])
+    suspend fun search(query: SupportSQLiteQuery): List<MediaEntity>
+
     /** Upserts a page, except rows of files with queued operations (server wins for everything else, iOS §5.4.5). */
     @Transaction
     suspend fun upsertExceptPending(items: List<MediaEntity>, pending: Set<Long>) {
@@ -290,6 +296,10 @@ interface OutboxDao {
 
     @Query("SELECT * FROM outbox WHERE album_id = :albumId AND state != 'FAILED' ORDER BY id")
     suspend fun pendingForAlbum(albumId: Long): List<OutboxEntity>
+
+    /** The operations of one kind still to be sent, in queue order (e.g. tag changes to apply over a listing). */
+    @Query("SELECT * FROM outbox WHERE kind = :kind AND state != 'FAILED' ORDER BY id")
+    suspend fun pendingOfKind(kind: String): List<OutboxEntity>
 
     /** Files whose delete is still queued. */
     @Query("SELECT file_id FROM outbox WHERE kind = 'Delete' AND file_id IS NOT NULL AND state != 'FAILED'")

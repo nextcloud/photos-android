@@ -82,6 +82,12 @@
     <string name="library_archive_title">Archive</string>
     <string name="library_archive_empty_title">No archived photos</string>
     <string name="library_archive_empty_message">Archived photos and videos are hidden from your library. Select photos and choose Archive to move them here.</string>
+    <!-- Selection menu: opens the tags of the selected photos (system tags, shared with Files and the web) -->
+    <string name="library_tags">Tags…</string>
+    <!-- Selection menu in a tag's photos: takes that tag from the selected photos -->
+    <string name="library_remove_tag">Remove tag</string>
+    <string name="library_tag_empty_title">No photos with this tag</string>
+    <string name="library_tag_empty_message">Photos and videos with this tag show here. Choose Tags… on a photo to give it this tag.</string>
     <string name="library_cancel">Cancel</string>
     <plurals name="library_delete_stacks_title">
         <item quantity="one">Delete %d item?</item>

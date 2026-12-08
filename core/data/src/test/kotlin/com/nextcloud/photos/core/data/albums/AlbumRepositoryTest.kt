@@ -25,6 +25,7 @@ import com.nextcloud.photos.core.testing.FakeAccountRepository
 import com.nextcloud.photos.core.testing.FakeAlbumService
 import com.nextcloud.photos.core.testing.FakeFileOperations
 import com.nextcloud.photos.core.testing.FakeSharedFileService
+import com.nextcloud.photos.core.testing.FakeTagService
 import com.nextcloud.photos.core.testing.albumFile
 import com.nextcloud.photos.core.testing.remotePhoto
 import kotlinx.coroutines.flow.first
@@ -72,7 +73,7 @@ class AlbumRepositoryTest {
         val credentials = AccountCredentialsProvider(accounts)
         covers = AlbumCoverStore(AccountStorage(context), databases, credentials, sharedFiles, clock)
         albums = AlbumRepository(databases, credentials, server, { }, clock, covers)
-        outbox = Outbox(databases, credentials, files, server, { }, clock)
+        outbox = Outbox(databases, credentials, files, server, { }, clock, FakeTagService())
         library = LibraryRepository(databases)
         account =
             accounts.add(NewAccount.Own("https://cloud.example.com", "alice", "Alice", OwnCredentials("alice", "pw")))

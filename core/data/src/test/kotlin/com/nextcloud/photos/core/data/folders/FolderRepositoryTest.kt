@@ -31,6 +31,7 @@ import com.nextcloud.photos.core.testing.FakeAlbumService
 import com.nextcloud.photos.core.testing.FakeFileOperations
 import com.nextcloud.photos.core.testing.FakeFolderService
 import com.nextcloud.photos.core.testing.FakePhotoIndexService
+import com.nextcloud.photos.core.testing.FakeTagService
 import com.nextcloud.photos.core.testing.remoteFolder
 import com.nextcloud.photos.core.testing.remotePhoto
 import kotlinx.coroutines.flow.Flow
@@ -73,7 +74,7 @@ class FolderRepositoryTest {
         val credentials = AccountCredentialsProvider(accounts)
         folders = FolderRepository(databases, credentials, service, index, features, Clock.systemUTC())
         library = LibraryRepository(databases)
-        outbox = Outbox(databases, credentials, files, FakeAlbumService(), { }, Clock.systemUTC())
+        outbox = Outbox(databases, credentials, files, FakeAlbumService(), { }, Clock.systemUTC(), FakeTagService())
         account =
             accounts.add(NewAccount.Own("https://cloud.example.com", "alice", "Alice", OwnCredentials("alice", "pw")))
     }

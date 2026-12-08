@@ -54,9 +54,9 @@ interface OfflineDao {
     suspend fun pinCount(): Int
 
     /**
-     * The files to keep offline, newest first (downloaded in this order): pinned files of the index or of a folder
-     * (FS-1, FS-2), and the photos of pinned albums as last read from the server (an album can hold files outside the
-     * timeline folders).
+     * The files to keep offline, newest first (downloaded in this order): pinned files of the index, of a folder
+     * (FS-1, FS-2) or of a tag (TG-3), and the photos of pinned albums as last read from the server (an album can hold
+     * files outside the timeline folders).
      */
     @Query(
         """
@@ -67,6 +67,11 @@ interface OfflineDao {
         SELECT i.file_id, i.path, i.name, i.mime_type, i.kind, i.size, i.etag, i.has_preview, i.capture_time
         FROM offline_pin p JOIN folder_item i ON i.file_id = p.target_id
         WHERE p.kind = 'FILE' AND p.target_id NOT IN (SELECT file_id FROM media)
+        UNION
+        SELECT i.file_id, i.path, i.name, i.mime_type, i.kind, i.size, i.etag, i.has_preview, i.capture_time
+        FROM offline_pin p JOIN tag_item i ON i.file_id = p.target_id
+        WHERE p.kind = 'FILE' AND p.target_id NOT IN (SELECT file_id FROM media)
+          AND p.target_id NOT IN (SELECT file_id FROM folder_item)
         UNION
         SELECT i.file_id, COALESCE(m.path, i.path), COALESCE(m.name, i.name), COALESCE(m.mime_type, i.mime_type),
             COALESCE(m.kind, i.kind), COALESCE(m.size, i.size), COALESCE(m.etag, i.etag),
@@ -79,13 +84,14 @@ interface OfflineDao {
     suspend fun wanted(): List<OfflineWantedRow>
 
     /**
-     * Pins of files neither the index nor a folder has (deleted on the server, or out of the timeline folders), and
-     * of albums that are gone (the album list is the server's).
+     * Pins of files neither the index, a folder nor a tag has (deleted on the server, or out of the timeline folders),
+     * and of albums that are gone (the album list is the server's).
      */
     @Query(
         """
         DELETE FROM offline_pin WHERE (kind = 'FILE' AND target_id NOT IN (SELECT file_id FROM media)
-                AND target_id NOT IN (SELECT file_id FROM folder_item))
+                AND target_id NOT IN (SELECT file_id FROM folder_item)
+                AND target_id NOT IN (SELECT file_id FROM tag_item))
             OR (kind = 'ALBUM' AND target_id NOT IN (SELECT id FROM album WHERE deleted = 0))
         """,
     )
@@ -161,6 +167,10 @@ interface OfflineDao {
             UNION
             SELECT i.file_id, i.etag FROM offline_pin p JOIN folder_item i ON i.file_id = p.target_id
             WHERE p.kind = 'FILE' AND p.target_id NOT IN (SELECT file_id FROM media)
+            UNION
+            SELECT i.file_id, i.etag FROM offline_pin p JOIN tag_item i ON i.file_id = p.target_id
+            WHERE p.kind = 'FILE' AND p.target_id NOT IN (SELECT file_id FROM media)
+              AND p.target_id NOT IN (SELECT file_id FROM folder_item)
             UNION
             SELECT i.file_id, COALESCE(m.etag, i.etag) FROM offline_pin p
                 JOIN album_item i ON i.album_id = p.target_id LEFT JOIN media m ON m.file_id = i.file_id
