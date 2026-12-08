@@ -14,5 +14,6 @@ dependencies {
     implementation(projects.core.network)
     implementation(projects.core.logging)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
     testImplementation(libs.mockk)
 }

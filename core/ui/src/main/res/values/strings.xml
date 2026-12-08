@@ -66,4 +66,15 @@
     <string name="lock_unlock">Unlock</string>
     <string name="lock_set_up">Set screen lock</string>
     <string name="lock_needs_screen_lock">To keep it private, this needs a screen lock (PIN, pattern, password or fingerprint) on this device.</string>
+    <!-- Title of an On this day memory (SPEC §7.12) -->
+    <plurals name="memory_years_ago">
+        <item quantity="one">%d year ago</item>
+        <item quantity="other">%d years ago</item>
+    </plurals>
+    <!-- Title of a trip memory with its two most frequent places, for example "Lisbon & Porto" -->
+    <string name="memory_trip_places">%1$s &amp; %2$s</string>
+    <!-- Title of the year recap memory, for example "2025 in review" -->
+    <string name="memory_year_in_review">%1$s in review</string>
+    <!-- A range of dates: first day – last day -->
+    <string name="memory_date_range">%1$s – %2$s</string>
 </resources>

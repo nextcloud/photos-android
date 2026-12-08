@@ -59,4 +59,17 @@
     <string name="viewer_try_again">Try again</string>
     <string name="viewer_add_to_album">Add to album</string>
     <string name="viewer_use_as_cover">Use as album cover</string>
+    <!-- Memory slideshow (ME-4) -->
+    <string name="slideshow_close">Close slideshow</string>
+    <string name="slideshow_play">Play</string>
+    <string name="slideshow_pause">Pause</string>
+    <string name="slideshow_play_pause">Play or pause</string>
+    <string name="slideshow_previous">Previous</string>
+    <string name="slideshow_next">Next</string>
+    <string name="slideshow_music_off">Turn music off</string>
+    <string name="slideshow_music_on">Turn music on</string>
+    <string name="slideshow_keys_title">Slideshow</string>
+    <!-- TalkBack: which slide shows, for example "Photo 3 of 12" -->
+    <string name="slideshow_photo_of">Photo %1$d of %2$d</string>
+    <string name="slideshow_video_of">Video %1$d of %2$d</string>
 </resources>

@@ -104,6 +104,18 @@ object TestServer {
         client.newCall(request).execute().use { check(it.isSuccessful) { "PUT $name: HTTP ${it.code}" } }
     }
 
+    /** Copies /Photos/[from] to /Photos/[to] on the server (the copy keeps the photo's EXIF). */
+    fun copy(from: String, to: String) {
+        val photos = "$url/remote.php/dav/files/$USER/Photos/"
+        val request = Request.Builder()
+            .url(photos + Uri.encode(from))
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .header("Destination", photos + Uri.encode(to))
+            .method("COPY", null)
+            .build()
+        client.newCall(request).execute().use { check(it.isSuccessful) { "COPY $from: HTTP ${it.code}" } }
+    }
+
     /** Deletes /Photos/[name]. */
     fun delete(name: String) {
         val request = Request.Builder()

@@ -56,6 +56,20 @@ data class ReconcileRow(
  */
 const val ARCHIVE_ROOT = "/.archive"
 
+/** What the memory rules need of an item (SPEC §7.12): a few columns, cheap for the whole library. */
+data class MemoryRow(
+    @ColumnInfo(name = "file_id") val fileId: Long,
+    @ColumnInfo(name = "capture_time") val captureTime: Long,
+    val favorite: Boolean,
+    val place: String?,
+    val etag: String,
+    @ColumnInfo(name = "blur_hash") val blurHash: String?,
+    /** EXIF `DateTimeOriginal` as UTC, once read (TL-2). */
+    @ColumnInfo(name = "local_time") val localTime: Long?,
+    /** EXIF `OffsetTimeOriginal` in seconds, once read (TL-2). */
+    @ColumnInfo(name = "capture_offset") val captureOffset: Int?,
+)
+
 @Suppress("TooManyFunctions") // the queries of the media index
 @Dao
 interface MediaDao {
@@ -106,6 +120,19 @@ interface MediaDao {
         """,
     )
     fun observeAlbumCandidates(albumId: Long): Flow<List<TimelineRow>>
+
+    /**
+     * Every photo and video of the timeline for the memories (SPEC §7.12); hidden Live Photo videos and archived items
+     * (§7.13) are left out.
+     */
+    @Query(
+        """
+        SELECT m.file_id, m.capture_time, m.favorite, m.place, m.etag, m.blur_hash, c.local_time, c.capture_offset
+        FROM media m LEFT JOIN media_capture c ON c.file_id = m.file_id AND c.etag = m.etag
+        WHERE m.is_live_photo_video = 0 AND m.source_root != '$ARCHIVE_ROOT'
+        """,
+    )
+    fun observeMemoryRows(): Flow<List<MemoryRow>>
 
     /** How many of the timeline's files are shared with the user (they can't be added to albums, AL-4). */
     @Query(

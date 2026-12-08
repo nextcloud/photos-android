@@ -15,6 +15,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -74,7 +75,9 @@ class AlbumsTest {
             // It is in Collections and opens as a grid.
             compose.onNode(hasText("Collections")).performClick()
             compose.waitUntilAtLeastOneExists(hasText(album), TIMEOUT)
-            compose.onNode(hasText(album)).performClick()
+            // On a small screen the card may be below the navigation bar.
+            compose.onNode(hasText(album)).performScrollTo().performClick()
+            compose.waitUntilAtLeastOneExists(hasContentDescription("Album options"), TIMEOUT)
             compose.waitUntilAtLeastOneExists(hasText("1 item", substring = true), TIMEOUT)
 
             // Remove the photo from the album: it stays in the library.

@@ -34,4 +34,43 @@
     <string name="folders_show_in_library_failed">Could not add the folder to the Library</string>
     <!-- Content description of the folder's menu button -->
     <string name="folders_more">More options</string>
+    <!-- Memories (SPEC §7.12) -->
+    <string name="memories_title">Memories</string>
+    <string name="memories_back">Back</string>
+    <string name="memories_all">All memories</string>
+    <string name="memories_on_this_day">On this day</string>
+    <string name="memories_year_in_review">Year in review</string>
+    <string name="memories_trips">Trips</string>
+    <string name="memories_empty_title">No memories yet</string>
+    <string name="memories_empty_message">Memories appear as your library grows.</string>
+    <string name="memories_gone_title">This memory is gone</string>
+    <string name="memories_gone_message">Its photos were deleted, or it was a memory of another day.</string>
+    <plurals name="memories_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <!-- Plays a memory as a slideshow -->
+    <string name="memories_play">Play slideshow</string>
+    <!-- Hides the memories at the top of the Library; Settings brings them back -->
+    <string name="memories_hide">Hide memories</string>
+    <!-- Content description of a memory's menu button -->
+    <string name="memories_more">More options</string>
+    <!-- Memory menu: makes a Nextcloud album of the memory's photos -->
+    <string name="memories_save_as_album">Save as album</string>
+    <!-- Memory menu: makes a public link (an album with a link) to the memory's photos -->
+    <string name="memories_share_link">Share as link…</string>
+    <!-- Memory menu: the music of memory slideshows -->
+    <string name="memories_music">Slideshow music</string>
+    <string name="memories_music_none">No music</string>
+    <string name="memories_music_choose">Choose audio file…</string>
+    <!-- Content description of the check mark at the music in use -->
+    <string name="memories_music_chosen">Chosen</string>
+    <string name="memories_music_failed">The music could not be used</string>
+    <!-- After saving a memory as an album; the argument is the album's name -->
+    <string name="memories_saved_as_album">Saved as the album “%1$s”</string>
+    <plurals name="memories_left_out">
+        <item quantity="one">%d photo was left out: only your own photos can be added to an album.</item>
+        <item quantity="other">%d photos were left out: only your own photos can be added to an album.</item>
+    </plurals>
+    <string name="memories_save_failed">The album could not be created</string>
 </resources>

@@ -113,8 +113,9 @@ fun ViewerRoute(
     onShareLink: ((fileIds: List<Long>) -> Unit)? = null,
     archive: Boolean = false,
     transition: ViewerTransition = rememberViewerTransition(),
+    memory: String? = null,
     viewModel: ViewerViewModel = hiltViewModel<ViewerViewModel, ViewerViewModel.Factory> {
-        it.create(ViewerStart(fileId, albumId, folder, archive))
+        it.create(ViewerStart(fileId, albumId, folder, archive, memory))
     },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()

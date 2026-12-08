@@ -53,13 +53,18 @@ import java.time.format.FormatStyle
 
 /**
  * "Share as link" for a selection or the viewer's photo (SPEC §7.6 SH-4): explains what is made, then creates an album
- * "Shared on <date>" with the own photos and a public link, and offers Copy, Share and the QR code. The sheet stays
- * open while the server works.
+ * "Shared on <date>" (or [name], a memory's for ME-4) with the own photos and a public link, and offers Copy, Share
+ * and the QR code. The sheet stays open while the server works.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun QuickShareSheet(fileIds: List<Long>, onDismiss: () -> Unit, viewModel: QuickShareViewModel = hiltViewModel()) {
-    val title = quickShareTitle(LocalDate.now())
+fun QuickShareSheet(
+    fileIds: List<Long>,
+    onDismiss: () -> Unit,
+    name: String? = null,
+    viewModel: QuickShareViewModel = hiltViewModel(),
+) {
+    val title = name ?: quickShareTitle(LocalDate.now())
     LaunchedEffect(fileIds) { viewModel.open(fileIds, title) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val working by rememberUpdatedState(state.status == QuickShareUiState.Status.WORKING)

@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.feature.albums.AlbumAddPhotosButton
 import com.nextcloud.photos.feature.albums.AlbumCardActions
 import com.nextcloud.photos.feature.albums.AlbumCovers
@@ -23,6 +24,8 @@ import com.nextcloud.photos.feature.albums.AlbumHeader
 import com.nextcloud.photos.feature.albums.AlbumMenu
 import com.nextcloud.photos.feature.albums.AlbumsViewModel
 import com.nextcloud.photos.feature.discover.folders.FolderImages
+import com.nextcloud.photos.feature.discover.memories.MemoriesRoute
+import com.nextcloud.photos.feature.discover.memories.MemoryCovers
 import com.nextcloud.photos.feature.library.ArchiveRoute
 import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
@@ -111,6 +114,8 @@ fun CollectionDetail(
     onShareLink: ((List<Long>) -> Unit)? = null,
     onOpenArchived: (fileId: Long) -> Unit = {},
     trashPreviews: TrashPreviews = TrashPreviews.None,
+    memoryCovers: MemoryCovers = MemoryCovers.None,
+    memoryActions: MemoryDetailActions? = null,
 ) {
     when (open) {
         OpenCollection.Archive -> ArchiveRoute(
@@ -127,6 +132,18 @@ fun CollectionDetail(
             onBack = onBack,
             onLogIn = onLogIn,
         )
+
+        // Collections › Memories (SPEC §7.12); a memory opens on top of it.
+        OpenCollection.Memories -> MemoriesRoute(
+            covers = memoryCovers,
+            onOpen = { onOpen(OpenCollection.Memory(it.id)) },
+            onPlay = { memory -> memoryActions?.onPlay?.invoke(memory) },
+            onBack = onBack,
+        )
+
+        is OpenCollection.Memory -> if (memoryActions != null) {
+            MemoryDetail(open.id, images, memoryCovers, memoryActions, onBack = onBack, onLogIn = onLogIn)
+        }
 
         is OpenCollection.Folder -> FolderDetail(
             open = open,
@@ -202,4 +219,17 @@ class AlbumAdding(
     val uploads: UploadViewModel,
     val onAddOwn: (albumId: Long, fileIds: List<Long>) -> Unit,
     val onPickPhotos: (albumId: Long) -> Unit,
+)
+
+/** What a memory's screen can do beyond its grid (ME-4); the app provides it, the features don't know each other. */
+class MemoryDetailActions(
+    val onOpenPhoto: (fileId: Long, memoryId: String) -> Unit,
+    val onPlay: (Memory) -> Unit,
+    /** "Save as album": the server has albums. */
+    val canSaveAsAlbum: Boolean,
+    /** "Share as link…" with the memory's photos and name; null where links can't be made. */
+    val onShareLink: ((fileIds: List<Long>, title: String) -> Unit)?,
+    val onAddToAlbum: ((List<Long>) -> Unit)? = null,
+    val onShareViaNextcloud: ((Long) -> Unit)? = null,
+    val onSelectionShareLink: ((List<Long>) -> Unit)? = null,
 )

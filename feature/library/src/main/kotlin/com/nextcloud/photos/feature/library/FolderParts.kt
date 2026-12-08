@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.nextcloud.photos.core.model.Album
+import com.nextcloud.photos.core.model.TimelineFilter
 
 /** The header of a folder or an album above [content], if this is one. */
 @Composable
@@ -20,12 +21,28 @@ internal fun WithHeader(
     state: LibraryUiState,
     folderSlots: FolderSlots,
     albumHeader: @Composable (Album) -> Unit,
+    timelineHeader: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    if (state.folderSource != null) {
-        WithFolderHeader(state, folderSlots, content)
-    } else {
-        WithAlbumHeader(state.album, albumHeader, content)
+    when {
+        state.folderSource != null -> WithFolderHeader(state, folderSlots, content)
+
+        // A memory's cover above its photos (ME-4); it scrolls away with them.
+        state.memoryId != null -> if (state.items.isNotEmpty()) {
+            CollapsingHeader(header = folderSlots.header, content = content)
+        } else {
+            content()
+        }
+
+        state.album != null -> WithAlbumHeader(state.album, albumHeader, content)
+
+        // The Library's memories (TL-3): above "All", not with a filter.
+        state.filter == TimelineFilter.ALL && !state.picking && !state.archive -> CollapsingHeader(
+            header = timelineHeader,
+            content = content,
+        )
+
+        else -> content()
     }
 }
 

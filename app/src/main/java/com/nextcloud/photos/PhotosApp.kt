@@ -65,6 +65,7 @@ import com.nextcloud.photos.feature.albums.AlbumMessages
 import com.nextcloud.photos.feature.albums.AlbumsViewModel
 import com.nextcloud.photos.feature.albums.QuickShareSheet
 import com.nextcloud.photos.feature.albums.albumSharingAvailable
+import com.nextcloud.photos.feature.discover.memories.MemoriesStripRoute
 import com.nextcloud.photos.feature.library.AlbumPickerRoute
 import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.grid.LocalLazyGridTiles
@@ -76,6 +77,7 @@ import com.nextcloud.photos.feature.upload.UploadDropTarget
 import com.nextcloud.photos.feature.upload.UploadEvents
 import com.nextcloud.photos.feature.upload.UploadSheetHost
 import com.nextcloud.photos.feature.upload.UploadViewModel
+import com.nextcloud.photos.feature.viewer.slideshow.MemorySlideshowRoute
 import com.nextcloud.photos.home.AlbumAdding
 import com.nextcloud.photos.home.CollectionDetail
 import com.nextcloud.photos.home.CollectionsList
@@ -83,16 +85,20 @@ import com.nextcloud.photos.home.CollectionsPane
 import com.nextcloud.photos.home.HomeScreen
 import com.nextcloud.photos.home.MainTab
 import com.nextcloud.photos.home.MainTabs
+import com.nextcloud.photos.home.MemoryDetail
+import com.nextcloud.photos.home.MemoryDetailActions
 import com.nextcloud.photos.images.deviceThumbnail
 import com.nextcloud.photos.images.rememberAlbumCovers
 import com.nextcloud.photos.images.rememberFolderImages
 import com.nextcloud.photos.images.rememberLazyGridTiles
+import com.nextcloud.photos.images.rememberMemoryCovers
 import com.nextcloud.photos.images.rememberTileImageLoader
 import com.nextcloud.photos.images.rememberTrashPreviews
 import com.nextcloud.photos.images.rememberViewerImage
 import com.nextcloud.photos.navigation.AboutRoute
 import com.nextcloud.photos.navigation.AccountsRoute
 import com.nextcloud.photos.navigation.AddPhotosRoute
+import com.nextcloud.photos.navigation.AllMemoriesRoute
 import com.nextcloud.photos.navigation.BackupFolderRoute
 import com.nextcloud.photos.navigation.BackupScreenRoute
 import com.nextcloud.photos.navigation.BackupSettingsRoute
@@ -103,11 +109,13 @@ import com.nextcloud.photos.navigation.FullScreenOverlaySceneStrategy
 import com.nextcloud.photos.navigation.HomeRoute
 import com.nextcloud.photos.navigation.LicensesRoute
 import com.nextcloud.photos.navigation.LoginRoute
+import com.nextcloud.photos.navigation.MemoryRoute
 import com.nextcloud.photos.navigation.NotBackedUpListRoute
 import com.nextcloud.photos.navigation.Route
 import com.nextcloud.photos.navigation.ServerInfoRoute
 import com.nextcloud.photos.navigation.SettingsRoute
 import com.nextcloud.photos.navigation.ShareViaNextcloudRoute
+import com.nextcloud.photos.navigation.SlideshowRoute
 import com.nextcloud.photos.navigation.StorageRoute
 import com.nextcloud.photos.navigation.TimelineFoldersRoute
 import com.nextcloud.photos.navigation.UploadsRoute
@@ -121,6 +129,7 @@ import com.nextcloud.photos.feature.backup.BackupSettingsRoute as BackupSettings
 import com.nextcloud.photos.feature.backup.BackupSetupRoute as BackupSetupScreenRoute
 import com.nextcloud.photos.feature.backup.FreeUpRoute as FreeUpScreenRoute
 import com.nextcloud.photos.feature.backup.NotBackedUpRoute as NotBackedUpScreenRoute
+import com.nextcloud.photos.feature.discover.memories.MemoriesRoute as DiscoverMemoriesRoute
 import com.nextcloud.photos.feature.login.LoginRoute as LoginScreen
 import com.nextcloud.photos.feature.settings.AboutRoute as AboutScreenRoute
 import com.nextcloud.photos.feature.settings.AccountsRoute as AccountsScreenRoute
@@ -211,6 +220,7 @@ private fun SignedInApp(
     val albumCovers = rememberAlbumCovers(state.current, imageLoader)
     val folderImages = rememberFolderImages(state.current, imageLoader)
     val trashPreviews = rememberTrashPreviews(state.current, imageLoader)
+    val memoryCovers = rememberMemoryCovers(state.current, imageLoader)
     // "Add to album" for a selection or the viewer's photo (AL-4); the sheet shows over everything.
     var addToAlbum by remember { mutableStateOf<List<Long>?>(null) }
     val onAddToAlbum: ((List<Long>) -> Unit)? = if (state.features?.photosDav == true) ({ addToAlbum = it }) else null
@@ -223,8 +233,17 @@ private fun SignedInApp(
     // The same for a folder (FS-1, FS-2), which is not in the index: its name comes along.
     val onShareFolder = shareFolder(state.features) { backStack.add(it) }
     // "Share as link" (SH-4): an album with a public link, where albums can be shared.
-    var quickShare by remember { mutableStateOf<List<Long>?>(null) }
-    val onShareLink = quickShareAction(state.features) { quickShare = it }
+    var quickShare by remember { mutableStateOf<QuickShareRequest?>(null) }
+    val onShareLink = quickShareAction(state.features) { quickShare = QuickShareRequest(it) }
+    // Memories (SPEC §7.12): a memory's screen, its slideshow and its menu (ME-4).
+    val memoryActions = memoryActions(
+        open = { backStack.add(it) },
+        albums = state.features?.photosDav == true,
+        onShareLink = onShareLink,
+        onShareMemory = { ids, title -> quickShare = QuickShareRequest(ids, title) },
+        onAddToAlbum = onAddToAlbum,
+        onShareViaNextcloud = onShareViaNextcloud,
+    )
     val messages = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     // Photos and videos dropped from other apps and windows are uploaded (SPEC §6.6, §7.24); onto an album, they go
@@ -308,6 +327,14 @@ private fun SignedInApp(
                                                 onAddToAlbum = onAddToAlbum,
                                                 onShareViaNextcloud = onShareViaNextcloud,
                                                 onShareLink = onShareLink,
+                                                timelineHeader = {
+                                                    MemoriesStripRoute(
+                                                        covers = memoryCovers,
+                                                        onOpen = { backStack.add(MemoryRoute(it.id)) },
+                                                        onPlay = memoryActions.onPlay,
+                                                        onAll = { backStack.add(AllMemoriesRoute) },
+                                                    )
+                                                },
                                             )
 
                                             MainTab.COLLECTIONS -> CollectionsPane(
@@ -345,6 +372,8 @@ private fun SignedInApp(
                                                             backStack.add(ViewerRoute(it, archive = true))
                                                         },
                                                         trashPreviews = trashPreviews,
+                                                        memoryCovers = memoryCovers,
+                                                        memoryActions = memoryActions,
                                                     )
                                                 },
                                             )
@@ -385,6 +414,7 @@ private fun SignedInApp(
                                     onShareViaNextcloud = onShareViaNextcloud,
                                     onShareLink = onShareLink,
                                     archive = route.archive,
+                                    memory = route.memory,
                                 )
                                 // An archived photo is not shown again after the app was in the background (§7.13).
                                 if (route.archive) {
@@ -393,6 +423,31 @@ private fun SignedInApp(
                                 }
                             }
                         }
+                    }
+                    entry<AllMemoriesRoute> {
+                        DiscoverMemoriesRoute(
+                            covers = memoryCovers,
+                            onOpen = { backStack.add(MemoryRoute(it.id)) },
+                            onPlay = memoryActions.onPlay,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<MemoryRoute> { route ->
+                        MemoryDetail(
+                            memoryId = route.id,
+                            images = tileImages,
+                            covers = memoryCovers,
+                            actions = memoryActions,
+                            onBack = { backStack.removeLastOrNull() },
+                            onLogIn = { backStack.add(LoginRoute()) },
+                        )
+                    }
+                    entry<SlideshowRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
+                        MemorySlideshowRoute(
+                            memoryId = route.memoryId,
+                            image = viewerImage,
+                            onClose = { backStack.removeLastOrNull() },
+                        )
                     }
                     entry<DevicePhotoRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
                         DevicePhotoRoute(mediaStoreId = route.mediaStoreId, onClose = { backStack.removeLastOrNull() })
@@ -519,7 +574,7 @@ private fun photoRoute(fileId: Long, album: Long?, folder: String? = null): Rout
 
 /** Screens drawn over the one they were opened from (SPEC §6.2). */
 private fun isOverlay(key: NavKey?): Boolean =
-    key is ViewerRoute || key is ShareViaNextcloudRoute || key is DevicePhotoRoute
+    key is ViewerRoute || key is ShareViaNextcloudRoute || key is DevicePhotoRoute || key is SlideshowRoute
 
 /** The backup screen from a backup notification or the Quick Settings tiles' long press (SPEC §7.18.6). */
 private fun MutableList<NavKey>.openBackupScreen(backup: BackupEntry) {
@@ -541,10 +596,34 @@ private fun MutableList<NavKey>.toggleBackup(route: Route, from: Route) {
 private fun quickShareAction(features: ServerFeatures?, open: (List<Long>) -> Unit): ((List<Long>) -> Unit)? =
     open.takeIf { albumSharingAvailable(features) }
 
-/** The "Share as link" sheet (SH-4) while [fileIds] are being shared. */
+/**
+ * What a memory's screen does (ME-4): photos open in the viewer paging through the memory, the slideshow over the
+ * screen; "Save as album" where the server has albums ([albums]), "Share as link…" where [onShareLink] can be made.
+ */
+private fun memoryActions(
+    open: (Route) -> Unit,
+    albums: Boolean,
+    onShareLink: ((List<Long>) -> Unit)?,
+    onShareMemory: (List<Long>, String) -> Unit,
+    onAddToAlbum: ((List<Long>) -> Unit)?,
+    onShareViaNextcloud: ((Long) -> Unit)?,
+) = MemoryDetailActions(
+    onOpenPhoto = { fileId, memory -> open(ViewerRoute(fileId, memory = memory)) },
+    onPlay = { open(SlideshowRoute(it.id)) },
+    canSaveAsAlbum = albums,
+    onShareLink = onShareMemory.takeIf { onShareLink != null },
+    onAddToAlbum = onAddToAlbum,
+    onShareViaNextcloud = onShareViaNextcloud,
+    onSelectionShareLink = onShareLink,
+)
+
+/** "Share as link" (SH-4) of [fileIds]; [name] is the album's name ("Shared on <date>" without). */
+private data class QuickShareRequest(val fileIds: List<Long>, val name: String? = null)
+
+/** The "Share as link" sheet (SH-4) while [request] is being shared. */
 @Composable
-private fun QuickShareHost(fileIds: List<Long>?, onDismiss: () -> Unit) {
-    if (fileIds != null) QuickShareSheet(fileIds = fileIds, onDismiss = onDismiss)
+private fun QuickShareHost(request: QuickShareRequest?, onDismiss: () -> Unit) {
+    if (request != null) QuickShareSheet(fileIds = request.fileIds, onDismiss = onDismiss, name = request.name)
 }
 
 /** Above the navigation bar, where the screens' own snackbars are. */

@@ -25,6 +25,7 @@ import com.nextcloud.photos.core.data.library.LibraryDatabases
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.library.LibrarySync
 import com.nextcloud.photos.core.data.media.MediaProbes
+import com.nextcloud.photos.core.data.memories.MemoriesRepository
 import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.trash.TrashRepository
 import com.nextcloud.photos.core.domain.media.ByteSource
@@ -81,6 +82,7 @@ class LibraryTestEnvironment {
     val folderService = FakeFolderService()
     val folders = FolderRepository(databases, credentials, folderService, server, features, Clock.systemUTC())
     val settings = FakeSettingsRepository()
+    val memories = MemoriesRepository(databases, repository, albums, Clock.systemUTC())
     val orders = AlbumSortOrders(settings, features, mockk(relaxed = true), credentials)
 
     /** File ids whose headers were read; every file is a 42-second MP4. */

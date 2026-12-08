@@ -48,6 +48,12 @@ data object ArchiveKey : NavKey
 @Serializable
 data object RecentlyDeletedKey : NavKey
 
+@Serializable
+data object MemoriesKey : NavKey
+
+@Serializable
+data class MemoryKey(val id: String) : NavKey
+
 /** What the Collections list opens next to it or instead of it. */
 sealed interface OpenCollection {
     /** Favourites, Photos or Videos. */
@@ -64,6 +70,12 @@ sealed interface OpenCollection {
 
     /** The trash bin's photos and videos (SPEC §7.14). */
     data object RecentlyDeleted : OpenCollection
+
+    /** All memories (SPEC §7.12). */
+    data object Memories : OpenCollection
+
+    /** One memory (ME-4), opened from the memories. */
+    data class Memory(val id: String) : OpenCollection
 }
 
 private fun OpenCollection.key(): NavKey = when (this) {
@@ -72,6 +84,8 @@ private fun OpenCollection.key(): NavKey = when (this) {
     is OpenCollection.Folder -> FolderKey(view, FolderPaths.normalize(path))
     OpenCollection.Archive -> ArchiveKey
     OpenCollection.RecentlyDeleted -> RecentlyDeletedKey
+    OpenCollection.Memories -> MemoriesKey
+    is OpenCollection.Memory -> MemoryKey(id)
 }
 
 private fun NavKey.opened(): OpenCollection? = when (this) {
@@ -80,6 +94,8 @@ private fun NavKey.opened(): OpenCollection? = when (this) {
     is FolderKey -> OpenCollection.Folder(view, path)
     ArchiveKey -> OpenCollection.Archive
     RecentlyDeletedKey -> OpenCollection.RecentlyDeleted
+    MemoriesKey -> OpenCollection.Memories
+    is MemoryKey -> OpenCollection.Memory(id)
     else -> null
 }
 
@@ -154,6 +170,12 @@ fun CollectionsPane(
             }
             entry<RecentlyDeletedKey>(metadata = ListDetailSceneStrategy.detailPane()) {
                 detail(OpenCollection.RecentlyDeleted, { back() }, within)
+            }
+            entry<MemoriesKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                detail(OpenCollection.Memories, { back() }, within)
+            }
+            entry<MemoryKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                detail(OpenCollection.Memory(key.id), { back() }, within)
             }
         },
     )

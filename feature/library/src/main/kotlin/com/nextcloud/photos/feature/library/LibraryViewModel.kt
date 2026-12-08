@@ -22,6 +22,7 @@ import com.nextcloud.photos.core.data.library.LibrarySync
 import com.nextcloud.photos.core.data.library.SyncReason
 import com.nextcloud.photos.core.data.library.SyncStatus
 import com.nextcloud.photos.core.data.media.MediaProbes
+import com.nextcloud.photos.core.data.memories.MemoriesRepository
 import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.outbox.PendingArchive
 import com.nextcloud.photos.core.data.outbox.PendingDelete
@@ -40,6 +41,7 @@ import com.nextcloud.photos.core.model.Folder
 import com.nextcloud.photos.core.model.FolderPaths
 import com.nextcloud.photos.core.model.FolderView
 import com.nextcloud.photos.core.model.LibraryZoomLevel
+import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.feature.library.grid.groupingFor
@@ -96,6 +98,10 @@ data class LibraryUiState(
     val archive: Boolean = false,
     /** The last archive or unarchive, while its Undo snackbar shows. */
     val archived: ArchivedNotice? = null,
+    /** The id of the memory shown, when this is a memory's photos (SPEC §7.12 ME-4). */
+    val memoryId: String? = null,
+    /** That memory; null while loading and once it is gone (another day, its photos deleted). */
+    val memory: Memory? = null,
 ) {
     val photoCount: Int get() = items.count { it is GridItem.Photo }
 
@@ -203,6 +209,7 @@ class LibraryViewModel @Inject constructor(
     private val device: NotBackedUpSource,
     private val backup: BackupCommands,
     private val archives: ArchiveRepository,
+    private val memories: MemoriesRepository,
 ) : ViewModel() {
 
     private val online = network.online
@@ -220,6 +227,7 @@ class LibraryViewModel @Inject constructor(
             FolderSource(FolderView.valueOf(savedState[KEY_FOLDER_VIEW] ?: FolderView.FOLDERS.name), path)
         },
     )
+    private val memoryId = MutableStateFlow<String?>(savedState[KEY_MEMORY])
     private val columns = MutableStateFlow(savedState[KEY_COLUMNS] ?: LibraryUiState.DEFAULT_COLUMNS)
     private val account = accounts.currentAccount
     private val albumContent = ContentLoader<Long>(viewModelScope, account) { account, id ->
@@ -257,6 +265,7 @@ class LibraryViewModel @Inject constructor(
         .combine(pickerAlbum) { query, picker -> query.copy(pickFor = picker) }
         .combine(folderSource) { query, folder -> query.copy(folder = folder?.path) }
         .combine(archive) { query, archive -> query.copy(archive = archive) }
+        .combine(memoryId) { query, memory -> query.copy(memory = memory) }
         // Most column changes keep the grouping (days or months): the timeline stays as it is.
         .distinctUntilChanged()
         .flatMapLatest { query ->
@@ -272,6 +281,9 @@ class LibraryViewModel @Inject constructor(
                     query.folder != null -> library.folderTimeline(account.id, query.folder)
 
                     query.archive -> library.archive(account.id)
+
+                    // A memory's photos, oldest first (ME-4).
+                    query.memory != null -> memories.timeline(account.id, query.memory)
 
                     // The device's photos that are not backed up yet stand among the server's (SPEC §7.18.7).
                     else -> combine(
@@ -322,6 +334,11 @@ class LibraryViewModel @Inject constructor(
     }
         .flatMapLatest { (account, album) ->
             if (account == null || album == null) flowOf(null) else albums.album(account.id, album)
+        }
+
+    private val memory = combine(account, memoryId) { account, id -> account to id }
+        .flatMapLatest { (account, id) ->
+            if (account == null || id == null) flowOf(null) else memories.memory(account.id, id)
         }
 
     private val folder = combine(account, folderSource) { account, source -> account to source }
@@ -377,6 +394,8 @@ class LibraryViewModel @Inject constructor(
         state.copy(folder = folder)
     }.combine(combine(archive, archived, ::Pair)) { state, (archive, archived) ->
         state.copy(archive = archive, archived = archived)
+    }.combine(memoryId.combine(memory, ::Pair)) { state, (id, memory) ->
+        state.copy(memoryId = id, memory = memory)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState())
 
     /** Tiles on screen whose header is read: video duration badge, motion photos (SPEC §6.4). */
@@ -422,6 +441,13 @@ class LibraryViewModel @Inject constructor(
         if (archive.value) return
         savedState[KEY_ARCHIVE] = true
         archive.value = true
+    }
+
+    /** Shows the photos of the memory [id] instead of the timeline (ME-4). */
+    fun setMemory(id: String) {
+        if (memoryId.value == id) return
+        savedState[KEY_MEMORY] = id
+        memoryId.value = id
     }
 
     /** Shows the library's photos that can be added to the album [id] (AL-4), for picking. */
@@ -578,6 +604,7 @@ class LibraryViewModel @Inject constructor(
         val pickFor: Long? = null,
         val folder: String? = null,
         val archive: Boolean = false,
+        val memory: String? = null,
     )
 
     private companion object {
@@ -588,6 +615,7 @@ class LibraryViewModel @Inject constructor(
         const val KEY_FOLDER_VIEW = "folderView"
         const val KEY_FOLDER_PATH = "folderPath"
         const val KEY_ARCHIVE = "archive"
+        const val KEY_MEMORY = "memory"
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }
