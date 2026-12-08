@@ -31,6 +31,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -88,6 +89,7 @@ import com.nextcloud.photos.home.MainTab
 import com.nextcloud.photos.home.MainTabs
 import com.nextcloud.photos.home.MemoryDetail
 import com.nextcloud.photos.home.MemoryDetailActions
+import com.nextcloud.photos.home.OpenCollection
 import com.nextcloud.photos.images.deviceThumbnail
 import com.nextcloud.photos.images.rememberAlbumCovers
 import com.nextcloud.photos.images.rememberFolderImages
@@ -104,11 +106,14 @@ import com.nextcloud.photos.navigation.BackupFolderRoute
 import com.nextcloud.photos.navigation.BackupScreenRoute
 import com.nextcloud.photos.navigation.BackupSettingsRoute
 import com.nextcloud.photos.navigation.BackupSetupRoute
+import com.nextcloud.photos.navigation.DeepLinkViewModel
 import com.nextcloud.photos.navigation.DevicePhotoRoute
 import com.nextcloud.photos.navigation.FreeUpRoute
 import com.nextcloud.photos.navigation.FullScreenOverlaySceneStrategy
 import com.nextcloud.photos.navigation.HomeRoute
 import com.nextcloud.photos.navigation.LicensesRoute
+import com.nextcloud.photos.navigation.LinkPrompt
+import com.nextcloud.photos.navigation.LinkTarget
 import com.nextcloud.photos.navigation.LoginRoute
 import com.nextcloud.photos.navigation.MemoryRoute
 import com.nextcloud.photos.navigation.NotBackedUpListRoute
@@ -153,6 +158,8 @@ fun PhotosApp(
     modifier: Modifier = Modifier,
     openBackup: Boolean = false,
     onOpenBackupConsumed: () -> Unit = {},
+    deepLink: String? = null,
+    onDeepLinkConsumed: () -> Unit = {},
     viewModel: AppViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -190,6 +197,7 @@ fun PhotosApp(
                 onSwitchAccount = viewModel::switchTo,
                 onRemoveAccount = viewModel::remove,
                 backup = BackupEntry(backupSummary, openBackup, onOpenBackupConsumed),
+                link = LinkEntry(deepLink, onDeepLinkConsumed),
             )
         }
     }
@@ -213,8 +221,15 @@ private fun SignedInApp(
     onSwitchAccount: (AccountId) -> Unit,
     onRemoveAccount: (AccountId) -> Unit,
     backup: BackupEntry = BackupEntry(),
+    link: LinkEntry = LinkEntry(),
 ) {
     val backStack = rememberNavBackStack(HomeRoute)
+    // The tab and the collection a link chooses (SPEC §4.6).
+    var selectedTab by rememberSaveable { mutableStateOf(MainTab.LIBRARY) }
+    var collectionRequest by remember { mutableStateOf<OpenCollection?>(null) }
+    DeepLinks(link) { target ->
+        backStack.openLink(target, onTab = { selectedTab = it }, onCollection = { collectionRequest = it })
+    }
     val imageLoader = SingletonImageLoader.get(LocalPlatformContext.current)
     val tileImages = rememberTileImageLoader(state.current, imageLoader)
     val viewerImage = rememberViewerImage(state.current, imageLoader)
@@ -316,7 +331,7 @@ private fun SignedInApp(
                             onOpenBackup = { backStack.add(BackupScreenRoute) },
                             uploadActions = { UploadActions(onOpenUploads = { backStack.add(UploadsRoute) }) },
                         ) { actions ->
-                            MainTabs { tab ->
+                            MainTabs(selected = selectedTab, onSelect = { selectedTab = it }) { tab ->
                                 // Each tab keeps its state (scroll position, open collection) while another one
                                 // shows, per account: after switching, nothing of the other account's screens is
                                 // reused (grids, scroll positions keyed by file ids, which repeat across servers).
@@ -343,6 +358,8 @@ private fun SignedInApp(
                                             )
 
                                             MainTab.COLLECTIONS -> CollectionsPane(
+                                                request = collectionRequest,
+                                                onRequestHandled = { collectionRequest = null },
                                                 list = { selected, onOpen ->
                                                     CollectionsList(
                                                         onOpen = onOpen,
@@ -580,6 +597,79 @@ data class BackupEntry(
     val open: Boolean = false,
     val onOpenConsumed: () -> Unit = {},
 )
+
+/** An nc-photos:// link the app was opened with (SPEC §4.6); [onConsumed] once it was taken. */
+data class LinkEntry(val url: String? = null, val onConsumed: () -> Unit = {})
+
+/**
+ * Opens [link] (SPEC §4.6) with [open] once it is resolved: at once in the account shown, after "Switch" for another
+ * logged-in account, or explains a link of an account that is not logged in here.
+ */
+@Composable
+private fun DeepLinks(link: LinkEntry, open: (LinkTarget) -> Unit) {
+    val links: DeepLinkViewModel = hiltViewModel()
+    LaunchedEffect(link.url) {
+        if (link.url != null) {
+            links.open(link.url)
+            link.onConsumed()
+        }
+    }
+    val target by links.target.collectAsStateWithLifecycle()
+    LaunchedEffect(target) {
+        target?.let {
+            open(it)
+            links.consumed()
+        }
+    }
+    val prompt by links.prompt.collectAsStateWithLifecycle()
+    when (val current = prompt) {
+        is LinkPrompt.SwitchAccount -> AlertDialog(
+            onDismissRequest = links::dismissPrompt,
+            title = { Text(stringResource(R.string.link_switch_account_title)) },
+            text = { Text(stringResource(R.string.link_switch_account_message, current.account.label)) },
+            confirmButton = {
+                TextButton(onClick = links::confirmSwitch) { Text(stringResource(R.string.link_switch_account)) }
+            },
+            dismissButton = {
+                TextButton(onClick = links::dismissPrompt) { Text(stringResource(R.string.link_cancel)) }
+            },
+        )
+
+        is LinkPrompt.UnknownAccount -> AlertDialog(
+            onDismissRequest = links::dismissPrompt,
+            title = { Text(stringResource(R.string.link_unknown_account_title)) },
+            text = { Text(stringResource(R.string.link_unknown_account_message, current.label)) },
+            confirmButton = { TextButton(onClick = links::dismissPrompt) { Text(stringResource(R.string.ok)) } },
+        )
+
+        null -> Unit
+    }
+}
+
+/** Goes where a link leads (SPEC §4.6): from the Library's root, so Back returns to the app's start. */
+internal fun MutableList<NavKey>.openLink(
+    target: LinkTarget,
+    onTab: (MainTab) -> Unit,
+    onCollection: (OpenCollection) -> Unit,
+) {
+    while (size > 1) removeAt(lastIndex)
+    when (target) {
+        LinkTarget.Home -> onTab(MainTab.LIBRARY)
+
+        is LinkTarget.Photo -> add(ViewerRoute(target.fileId))
+
+        is LinkTarget.Album -> {
+            onTab(MainTab.COLLECTIONS)
+            onCollection(OpenCollection.Album(target.id))
+        }
+
+        is LinkTarget.Memory -> add(MemoryRoute(target.id))
+
+        LinkTarget.OnThisDay -> add(AllMemoriesRoute)
+
+        LinkTarget.Search -> onTab(MainTab.SEARCH)
+    }
+}
 
 /** A device photo (SPEC §7.18.7) opens from MediaStore; the server's photos in the viewer. */
 private fun photoRoute(fileId: Long, album: Long?, folder: String? = null): Route =

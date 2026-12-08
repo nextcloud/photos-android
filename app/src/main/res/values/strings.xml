@@ -65,4 +65,14 @@
     </plurals>
     <string name="backup_summary_stopped_none">Backup stopped</string>
     <string name="backup_summary_open">Open backup</string>
+    <!-- A link (from a widget or another app, SPEC §4.6) is for another account logged in on this device -->
+    <string name="link_switch_account_title">Switch account?</string>
+    <!-- %1$s: the account, for example alice@cloud.example.com -->
+    <string name="link_switch_account_message">This link is for %1$s. Switch to that account to open it?</string>
+    <string name="link_switch_account">Switch</string>
+    <string name="link_cancel">Cancel</string>
+    <!-- A link is for an account that is not logged in on this device -->
+    <string name="link_unknown_account_title">Account not on this device</string>
+    <!-- %1$s: the account the link names, for example alice@cloud.example.com -->
+    <string name="link_unknown_account_message">This link is for %1$s, which is not logged in on this device. Add the account to open it.</string>
 </resources>

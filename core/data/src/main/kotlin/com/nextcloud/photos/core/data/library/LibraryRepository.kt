@@ -32,6 +32,7 @@ import javax.inject.Singleton
 
 /** Reads the library index of an account. The UI never waits for the network (SPEC §4.2). */
 @Singleton
+@Suppress("TooManyFunctions") // one reader per view of the library
 class LibraryRepository @Inject constructor(private val databases: LibraryDatabases) {
 
     /**
@@ -120,6 +121,14 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
     /** How many photos of the timeline are shared with the user; only own files can be in albums (AL-4). */
     fun sharedCount(account: AccountId): Flow<Int> =
         databases.get(account).mediaDao().observeSharedCount().distinctUntilChanged()
+
+    /**
+     * A `photo/<fileId>` link may open it (SPEC §4.6, as iOS `DeepLink.mayOpen`): file ids are easy to guess and a link
+     * can come from any app, so it opens only what the library shows anyway, never an archived photo (§7.13, which
+     * needs the Archive's own unlock) or the hidden video half of a Live Photo.
+     */
+    suspend fun mayOpen(account: AccountId, fileId: Long): Boolean = databases.get(account).mediaDao().get(fileId)
+        ?.let { !it.isLivePhotoVideo && it.sourceRoot != ARCHIVE_ROOT } == true
 
     /** A file of the index, or one only known from an album, a folder or a tag (outside the timeline folders). */
     fun item(account: AccountId, fileId: Long): Flow<MediaItem?> {

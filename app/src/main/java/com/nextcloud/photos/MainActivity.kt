@@ -36,6 +36,7 @@ import com.nextcloud.photos.core.data.demo.DemoLibrary
 import com.nextcloud.photos.core.designsystem.ColorSource
 import com.nextcloud.photos.core.designsystem.NEXTCLOUD_BLUE
 import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.domain.links.DeepLinks
 import com.nextcloud.photos.core.model.ColorMode
 import com.nextcloud.photos.core.model.ThemeMode
 import com.nextcloud.photos.core.network.sso.SsoAccounts
@@ -65,6 +66,9 @@ class MainActivity : ComponentActivity() {
 
     /** An nc://login link from the intent, until the UI has shown it. */
     private var loginLink by mutableStateOf<String?>(null)
+
+    /** An nc-photos:// link (SPEC §4.6) from a widget or another app, until the UI has opened it. */
+    private var deepLink by mutableStateOf<String?>(null)
 
     /** A backup notification or the Quick Settings tiles' long press asks for the backup screen (SPEC §7.18.6). */
     private var openBackup by mutableStateOf(false)
@@ -110,6 +114,8 @@ class MainActivity : ComponentActivity() {
                             onLoginLinkConsumed = { loginLink = null },
                             openBackup = openBackup,
                             onOpenBackupConsumed = { openBackup = false },
+                            deepLink = deepLink,
+                            onDeepLinkConsumed = { deepLink = null },
                             viewModel = appViewModel,
                             modifier = modifier,
                         )
@@ -174,6 +180,9 @@ class MainActivity : ComponentActivity() {
         val data = intent.data ?: return
         if (intent.action == Intent.ACTION_VIEW && data.scheme == LOGIN_SCHEME && data.host == LOGIN_HOST) {
             loginLink = data.toString()
+        }
+        if (intent.action == Intent.ACTION_VIEW && data.scheme.equals(DeepLinks.SCHEME, ignoreCase = true)) {
+            deepLink = data.toString()
         }
     }
 

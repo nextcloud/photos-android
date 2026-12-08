@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<resources>
+    <!-- Widget name in the launcher's widget picker (SPEC §7.22): one photo after another, filling the widget -->
+    <string name="widget_photo_frame">Photo frame</string>
+    <string name="widget_photo_frame_description">Your photos, one after another</string>
+    <!-- Widget name: a photo from this day in past years -->
+    <string name="widget_on_this_day">On this day</string>
+    <string name="widget_on_this_day_description">Photos from this day in past years</string>
+    <!-- Widget name: photos of the favourites or of one album, with its name -->
+    <string name="widget_album">Album</string>
+    <string name="widget_album_description">Your favourites or an album</string>
+    <!-- Widget name: the status of the backup of this phone's photos -->
+    <string name="widget_backup">Backup</string>
+    <string name="widget_backup_description">Whether your photos are backed up</string>
+    <!-- On a photo of the On this day widget: when it was taken -->
+    <plurals name="widget_years_ago">
+        <item quantity="one">%d year ago</item>
+        <item quantity="other">%d years ago</item>
+    </plurals>
+    <!-- Where a widget's photos come from -->
+    <string name="widget_source_favorites">Favourites</string>
+    <string name="widget_source_memories">Memories</string>
+    <string name="widget_source_library">Library</string>
+    <!-- A widget while app lock is on: it shows no photo -->
+    <string name="widget_locked">Locked</string>
+    <!-- A widget without an account on the device -->
+    <string name="widget_log_in">Open the app to log in</string>
+    <!-- A widget whose photos are not there (yet), or not on the device yet -->
+    <string name="widget_no_photos">No photos yet</string>
+    <!-- Widget configuration -->
+    <string name="widget_config_title">Widget</string>
+    <string name="widget_config_close">Close</string>
+    <string name="widget_config_done">Done</string>
+    <string name="widget_config_unknown">This widget is no longer on the home screen</string>
+    <string name="widget_config_account">Account</string>
+    <string name="widget_config_photos">Photos</string>
+    <string name="widget_config_albums">Albums</string>
+    <string name="widget_config_interval">Change photo</string>
+    <string name="widget_config_shuffle">Shuffle</string>
+    <string name="widget_interval_15_minutes">Every 15 minutes</string>
+    <string name="widget_interval_hour">Every hour</string>
+    <string name="widget_interval_3_hours">Every 3 hours</string>
+    <string name="widget_interval_day">Every day</string>
+</resources>
