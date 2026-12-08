@@ -6,6 +6,10 @@
  */
 package com.nextcloud.photos.feature.albums
 
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
@@ -64,6 +68,7 @@ class AlbumShareViewModelTest {
         ServerFeatures(serverVersion = "33.0.0", photosDav = true, publicLinks = true),
     )
     private val managed = MutableStateFlow(ManagedConfiguration())
+    private val store = ViewModelStore()
     private lateinit var databases: LibraryDatabases
     private lateinit var albums: AlbumRepository
     private lateinit var account: Account
@@ -96,23 +101,31 @@ class AlbumShareViewModelTest {
         server.albums["Lisbon"] = mutableListOf()
         albums.refresh(account)
         albumId = albums.albums(account.id).first().single().id
-        viewModel = AlbumShareViewModel(
-            accounts,
-            object : ServerFeaturesRepository {
-                override fun observe(id: AccountId): Flow<ServerFeatures?> = features
-                override suspend fun refresh(account: Account, force: Boolean) = Result.success(features.value!!)
-            },
-            object : ManagedConfigurationRepository {
-                override val configuration: Flow<ManagedConfiguration> = managed
-                override fun current() = managed.value
-            },
-            albums,
-            AlbumSharingRepository(databases, credentials, server, albums),
-        )
+        val factory = viewModelFactory {
+            initializer {
+                AlbumShareViewModel(
+                    accounts,
+                    object : ServerFeaturesRepository {
+                        override fun observe(id: AccountId): Flow<ServerFeatures?> = features
+                        override suspend fun refresh(account: Account, force: Boolean) =
+                            Result.success(features.value!!)
+                    },
+                    object : ManagedConfigurationRepository {
+                        override val configuration: Flow<ManagedConfiguration> = managed
+                        override fun current() = managed.value
+                    },
+                    albums,
+                    AlbumSharingRepository(databases, credentials, server, albums),
+                )
+            }
+        }
+        viewModel = ViewModelProvider(store, factory)[AlbumShareViewModel::class.java]
     }
 
     @After
     fun tearDown() = runTest(dispatcher) {
+        // The ViewModel first: its work must not touch Dispatchers.Main while the next test sets it.
+        store.clear()
         databases.cleanUp(account.id)
         Dispatchers.resetMain()
     }

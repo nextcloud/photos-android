@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
@@ -85,6 +86,8 @@ class AlbumSharingTest {
             // A public link: its address shows and the server has it.
             // The sheet's list composes only what is on screen: scroll to the switch.
             compose.onNode(hasTestTag(SHARE_LIST)).performScrollToNode(isToggleable())
+            // The server may answer before the sheet is done with bob: one change at a time, the switch waits.
+            compose.waitUntilAtLeastOneExists(isToggleable() and isEnabled(), TIMEOUT)
             compose.onNode(isToggleable()).performClick()
             eventually { TestServer.albumCollaborators(album).contains("<type>3</type>") }
             compose.waitUntilAtLeastOneExists(hasText("/index.php/apps/photos/public/", substring = true), TIMEOUT)
@@ -93,6 +96,10 @@ class AlbumSharingTest {
             compose.onNode(
                 hasTestTag(SHARE_LIST),
             ).performScrollToNode(hasContentDescription("Stop sharing with Bob Example"))
+            compose.waitUntilAtLeastOneExists(
+                hasContentDescription("Stop sharing with Bob Example") and isEnabled(),
+                TIMEOUT,
+            )
             compose.onNode(hasContentDescription("Stop sharing with Bob Example")).performClick()
             compose.onNode(hasText("Stop sharing") and hasAnyAncestor(isDialog())).performClick()
             eventually {
