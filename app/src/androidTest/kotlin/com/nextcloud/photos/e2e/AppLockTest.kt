@@ -7,6 +7,8 @@
 package com.nextcloud.photos.e2e
 
 import android.content.Intent
+import android.os.ParcelFileDescriptor
+import android.widget.EditText
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -97,18 +99,21 @@ class AppLockTest {
 
     /** Types the PIN into the system's prompt (BiometricPrompt with the device credential; no biometrics enrolled). */
     private fun enterPin() {
-        device.wait(Until.hasObject(By.res(SYSTEM_UI, "lockPassword")), PROMPT_TIMEOUT)
-        shell("input text $PIN")
-        shell("input keyevent $KEYCODE_ENTER")
+        val field = device.wait(Until.findObject(By.pkg(SYSTEM_UI).clazz(EditText::class.java)), PROMPT_TIMEOUT)
+            ?: throw AssertionError("The system's PIN prompt did not show")
+        field.text = PIN
+        device.pressEnter()
     }
 
-    private fun shell(command: String) =
-        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command).close()
+    /** Runs [command] and waits until it is done (its output is read to the end). */
+    private fun shell(command: String) {
+        val output = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        ParcelFileDescriptor.AutoCloseInputStream(output).use { it.readBytes() }
+    }
 
     private companion object {
         const val PIN = "1234"
         const val SYSTEM_UI = "com.android.systemui"
-        const val KEYCODE_ENTER = 66
         const val TIMEOUT = 60_000L
         const val PROMPT_TIMEOUT = 15_000L
     }
