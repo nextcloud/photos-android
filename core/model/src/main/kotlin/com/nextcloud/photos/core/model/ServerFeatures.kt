@@ -84,6 +84,11 @@ data class PhotosConfig(
     val albumsSortOrder: String? = null,
     /** The order of an album's photos (`albumPhotosSortOrder`: oldest, newest); null as [albumsSortOrder]. */
     val albumPhotosSortOrder: String? = null,
+    /**
+     * The server's daily On this day notification (`onThisDayNotifications`, Photos with the extended API; ME-1,
+     * SPEC §7.21); null when the server does not send it.
+     */
+    val onThisDayNotifications: Boolean? = null,
 ) {
     companion object {
         const val DEFAULT_FOLDER = "/Photos"

@@ -14,6 +14,19 @@ plugins {
     alias(libs.plugins.baselineprofile)
 }
 
+/** The Nextcloud push proxy (the Files app's and Talk's). */
+val pushProxy = "https://push-notifications.nextcloud.com"
+
+/** BuildConfig fields of the gplay flavor's Firebase app and their Gradle properties. */
+val firebaseProperties = listOf(
+    "FIREBASE_APP_ID" to "photos.firebase.appId",
+    "FIREBASE_API_KEY" to "photos.firebase.apiKey",
+    "FIREBASE_PROJECT_ID" to "photos.firebase.projectId",
+    "FIREBASE_SENDER_ID" to "photos.firebase.senderId",
+)
+
+fun gradleString(name: String, default: String): String = providers.gradleProperty(name).getOrElse(default)
+
 android {
     namespace = "com.nextcloud.photos"
 
@@ -25,6 +38,8 @@ android {
         testInstrumentationRunnerArguments["clearPackageData"] = "true"
         // The synthetic library of the benchmarks (SPEC §13); true only in the benchmark build types, see below.
         buildConfigField("boolean", "DEMO_MODE", "false")
+        // Push (SPEC §7.21): the Nextcloud push proxy, as the Files app; empty turns push through the proxy off.
+        buildConfigField("String", "PUSH_PROXY", "\"${gradleString("photos.pushProxy", pushProxy)}\"")
     }
 
     testOptions {
@@ -36,7 +51,15 @@ android {
         // F-Droid: no Play Services, UnifiedPush, no on-device ML
         create("generic") { dimension = "version" }
         // Google Play: FCM, ML Kit, Chromecast
-        create("gplay") { dimension = "version" }
+        create("gplay") {
+            dimension = "version"
+            // The Firebase app of Nextcloud Photos for Firebase Cloud Messaging (SPEC §7.21). Not in the repository:
+            // CI and release builds pass them as Gradle properties (secrets); without them the build has no push.
+            // TODO: the Photos app's Firebase app in the push proxy's Firebase project (as com.nextcloud.client).
+            firebaseProperties.forEach { (field, property) ->
+                buildConfigField("String", field, "\"${gradleString(property, "")}\"")
+            }
+        }
         // Nightly builds
         create("dev") {
             dimension = "version"
@@ -53,13 +76,23 @@ android {
      * Play Services code (Chromecast, SPEC §7.2) lives in src/gplay behind interfaces, with no-op implementations in
      * src/generic. The QA builds testers install from every PR use the gplay side (so Cast can be tested), the nightly
      * dev builds the generic one.
+     *
+     * Push (SPEC §7.21) is chosen apart from that: Firebase Cloud Messaging (src/fcm) only in gplay, which has the
+     * Firebase app; generic, qa and dev push through UnifiedPush (src/unifiedpush). Their manifests are added per
+     * variant below.
      */
     sourceSets {
+        getByName("gplay") { kotlin.directories.add("src/fcm/java") }
+        getByName("generic") { kotlin.directories.add("src/unifiedpush/java") }
         getByName("qa") {
             kotlin.directories.add("src/gplay/java")
+            kotlin.directories.add("src/unifiedpush/java")
             manifest.srcFile("src/gplay/AndroidManifest.xml")
         }
-        getByName("dev") { kotlin.directories.add("src/generic/java") }
+        getByName("dev") {
+            kotlin.directories.add("src/generic/java")
+            kotlin.directories.add("src/unifiedpush/java")
+        }
     }
 
     buildTypes {
@@ -85,6 +118,8 @@ val demoBuildTypes = setOf("nonMinifiedRelease", "benchmarkRelease")
 
 androidComponents {
     onVariants { variant ->
+        val push = if (variant.flavorName == "gplay") "fcm" else "unifiedpush"
+        variant.sources.manifests.addStaticManifestFile("src/$push/AndroidManifest.xml")
         if (variant.buildType in demoBuildTypes) {
             variant.buildConfigFields?.put(
                 "DEMO_MODE",
@@ -115,6 +150,13 @@ dependencies {
     implementation(projects.feature.discover)
     implementation(projects.widgets)
     implementation(projects.core.backup)
+    implementation(projects.core.notifications)
+    // Push (SPEC §7.21): Play Services only in gplay; UnifiedPush in the F-Droid, qa and dev builds
+    "gplayImplementation"(libs.firebase.messaging)
+    "gplayImplementation"(libs.play.services.base)
+    "genericImplementation"(libs.unifiedpush.connector)
+    "qaImplementation"(libs.unifiedpush.connector)
+    "devImplementation"(libs.unifiedpush.connector)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.hilt.work)
     implementation(libs.nextcloud.android.common.ui)

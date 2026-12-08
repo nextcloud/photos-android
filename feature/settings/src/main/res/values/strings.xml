@@ -138,4 +138,32 @@
         <item quantity="other">%1$d files (%2$s) are removed from this device. Nothing is deleted on the server.</item>
     </plurals>
     <string name="storage_offline_remove">Remove</string>
+    <!-- Settings › Notifications (SPEC §7.21) -->
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_notifications_summary">On this day, shared albums, comments</string>
+    <string name="notifications_title">Notifications</string>
+    <string name="notifications_off">Notifications are off</string>
+    <string name="notifications_off_summary">Allow them to hear about memories and shared albums</string>
+    <string name="notifications_allow">Allow</string>
+    <string name="notifications_categories">Notification categories</string>
+    <string name="notifications_categories_summary">Choose which notifications show and how, in the system settings</string>
+    <string name="notifications_on_this_day">On this day</string>
+    <string name="notifications_on_this_day_summary">A daily notification when you have photos from this day in earlier years. Stored on your server.</string>
+    <string name="notifications_section_push">Push</string>
+    <string name="notifications_push_firebase">Push through Google</string>
+    <string name="notifications_push_unified">Push through UnifiedPush</string>
+    <string name="notifications_push_firebase_ready">Firebase Cloud Messaging and the Nextcloud push proxy</string>
+    <string name="notifications_push_ready">Ready</string>
+    <string name="notifications_push_distributor">With %1$s. Tap to choose another distributor.</string>
+    <string name="notifications_push_not_configured">Push notifications are not set up in this build of the app</string>
+    <string name="notifications_push_no_play_services">Push notifications need Google Play services</string>
+    <string name="notifications_push_no_distributor">Install a UnifiedPush distributor app (for example ntfy) to get push notifications</string>
+    <string name="notifications_push_choose_distributor">Tap to choose a UnifiedPush distributor</string>
+    <string name="notifications_account_pending">Registering…</string>
+    <string name="notifications_account_registered">Receives notifications</string>
+    <string name="notifications_account_activating">Waiting for the server to confirm</string>
+    <string name="notifications_account_unsupported">The server cannot send push notifications</string>
+    <string name="notifications_account_no_web_push">The server has no web push (Nextcloud 34 or later, turned on by the administrator)</string>
+    <string name="notifications_account_files_app">Signed in through the Files app: its notifications come from the Files app</string>
+    <string name="notifications_account_failed">Could not register. The app tries again later.</string>
 </resources>

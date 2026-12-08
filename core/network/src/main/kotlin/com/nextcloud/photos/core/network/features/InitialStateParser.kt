@@ -48,6 +48,7 @@ object InitialStateParser {
             systemTagsEnabled = state["systemtags"].boolean() ?: defaults.systemTagsEnabled,
             albumsSortOrder = state["albumsSortOrder"].string(),
             albumPhotosSortOrder = state["albumPhotosSortOrder"].string(),
+            onThisDayNotifications = state["onThisDayNotifications"].boolean(),
         )
     }
 

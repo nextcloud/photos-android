@@ -35,4 +35,6 @@ dependencies {
 tasks.withType<Test>().configureEach {
     systemProperty("photos.testServer", providers.gradleProperty("photos.testServer").getOrElse(""))
     systemProperty("photos.testServerTls", providers.gradleProperty("photos.testServerTls").getOrElse(""))
+    // The push proxy stand-in of scripts/test-server.sh, for PushServerIntegrationTest.
+    systemProperty("photos.testPushSink", providers.gradleProperty("photos.testPushSink").getOrElse(""))
 }

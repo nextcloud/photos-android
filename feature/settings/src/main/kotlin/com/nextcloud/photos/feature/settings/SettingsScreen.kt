@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Timer
@@ -71,6 +72,7 @@ fun SettingsScreen(
     onLoadOriginals: (LoadOriginals) -> Unit = {},
     onOpenStorage: () -> Unit = {},
     onOpenBackup: (() -> Unit)? = null,
+    onOpenNotifications: () -> Unit = {},
     appLock: AppLockActions = AppLockActions(),
 ) {
     var themeDialog by rememberSaveable { mutableStateOf(false) }
@@ -156,6 +158,14 @@ fun SettingsScreen(
                     modifier = Modifier.clickable(onClick = open),
                 )
             }
+        }
+        item {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_notifications)) },
+                supportingContent = { Text(stringResource(R.string.settings_notifications_summary)) },
+                leadingContent = { Icon(Icons.Outlined.Notifications, contentDescription = null) },
+                modifier = Modifier.clickable(onClick = onOpenNotifications),
+            )
         }
         sectionHeader(R.string.settings_section_appearance)
         item {

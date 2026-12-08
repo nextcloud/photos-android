@@ -15,6 +15,7 @@
 # default 127.0.0.1; 10.0.2.2 for the Android emulator, which reaches the host there).
 # Users: admin / admin and bob / bob-Photos-2026 (group "family"), to share with.
 # Then run: ./gradlew :core:network:testDebugUnitTest -Pphotos.testServer=http://127.0.0.1:<port>
+# (push tests also -Pphotos.testPushSink=http://127.0.0.1:8099)
 set -eu
 
 ACTION=${1:-start}
@@ -22,12 +23,14 @@ PORT=${2:-8089}
 IMAGE=${NEXTCLOUD_IMAGE:-nextcloud:33-apache}
 NAME=photos-android-test-server
 PROXY=photos-android-test-proxy
+PUSH=photos-android-test-push
+PUSH_PORT=${PUSH_PORT:-8099}
 NETWORK=photos-android-test
 TLS_PORT=${TLS_PORT:-8443}
 TLS_HOST=${TLS_HOST:-127.0.0.1}
 
 if [ "$ACTION" = "stop" ]; then
-    docker rm -f "$NAME" "$PROXY" >/dev/null 2>&1 || true
+    docker rm -f "$NAME" "$PROXY" "$PUSH" >/dev/null 2>&1 || true
     docker network rm "$NETWORK" >/dev/null 2>&1 || true
     exit 0
 fi
@@ -86,6 +89,17 @@ docker exec -u www-data "$NAME" php cron.php >/dev/null 2>&1 || true
 if [ "${RECOGNIZE:-0}" = "1" ]; then
     "$(dirname "$0")/recognize-faces.sh" "$NAME"
 fi
+# A stand-in for the push proxy (SPEC §7.21, PushServerIntegrationTest): the server may push to it at
+# http://push.internal:9999/ (a local address, so local remote servers are allowed); the tests read what it got
+# on port $PUSH_PORT.
+occ config:system:set allow_local_remote_servers --value true --type boolean >/dev/null
+if ! docker ps --format '{{.Names}}' | grep -qx "$PUSH"; then
+    docker rm -f "$PUSH" >/dev/null 2>&1 || true
+    docker create --name "$PUSH" --network "$NETWORK" --network-alias push.internal -p "127.0.0.1:$PUSH_PORT:9999" \
+        --entrypoint php "$IMAGE" -S 0.0.0.0:9999 /push-sink.php >/dev/null
+    docker cp "$(dirname "$0")/push-sink.php" "$PUSH:/push-sink.php" >/dev/null
+    docker start "$PUSH" >/dev/null
+fi
 
 if ! docker ps --format '{{.Names}}' | grep -qx "$PROXY"; then
     docker rm -f "$PROXY" >/dev/null 2>&1 || true
@@ -105,4 +119,4 @@ until curl -fsk "https://127.0.0.1:$TLS_PORT/status.php" >/dev/null 2>&1; do
     sleep 1
 done
 
-echo "Ready: $URL and https://127.0.0.1:$TLS_PORT (self-signed) (admin / admin). Stop with: scripts/test-server.sh stop"
+echo "Ready: $URL and https://127.0.0.1:$TLS_PORT (self-signed) (admin / admin), push sink http://127.0.0.1:$PUSH_PORT. Stop with: scripts/test-server.sh stop"

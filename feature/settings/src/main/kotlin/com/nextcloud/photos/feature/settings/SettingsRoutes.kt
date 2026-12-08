@@ -36,6 +36,7 @@ fun SettingsRoute(
     onOpenTimelineFolders: () -> Unit = {},
     onOpenStorage: () -> Unit = {},
     onOpenBackup: (() -> Unit)? = null,
+    onOpenNotifications: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -72,6 +73,7 @@ fun SettingsRoute(
         onLoadOriginals = viewModel::setLoadOriginals,
         onOpenStorage = onOpenStorage,
         onOpenBackup = onOpenBackup,
+        onOpenNotifications = onOpenNotifications,
         appLock = AppLockActions(
             deviceSecure = deviceSecure,
             onEnable = turnOnAppLock,
