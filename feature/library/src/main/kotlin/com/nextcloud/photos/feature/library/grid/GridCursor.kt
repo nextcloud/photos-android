@@ -43,6 +43,11 @@ object GridCursor {
         return (target ?: current).fileId
     }
 
+    /** The photo of the grid that shows [fileId]: itself, or the leader of the stack it is in (TL-6); null if none. */
+    fun photoOf(items: List<GridItem>, fileId: Long): Long? = items.firstNotNullOfOrNull { item ->
+        (item as? GridItem.Photo)?.entry?.takeIf { it.fileId == fileId || fileId in it.stackMembers }?.fileId
+    }
+
     /** The photos from [a] to [b] (either order, both included) in the grid's order; empty when one is missing. */
     fun range(items: List<GridItem>, a: Long, b: Long): Set<Long> {
         val ids = items.filterIsInstance<GridItem.Photo>().map { it.entry.fileId }

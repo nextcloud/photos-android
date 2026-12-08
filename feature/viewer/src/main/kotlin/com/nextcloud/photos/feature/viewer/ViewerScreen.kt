@@ -87,6 +87,7 @@ import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.designsystem.StateAction
 import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.model.ArchivePaths
+import com.nextcloud.photos.core.model.FolderLocation
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.OfflineQuality
@@ -120,6 +121,7 @@ fun ViewerRoute(
     map: String? = null,
     locationMap: LocationMap? = null,
     person: Long? = null,
+    onShowInFolder: ((location: FolderLocation, fileId: Long) -> Unit)? = null,
     viewModel: ViewerViewModel = hiltViewModel<ViewerViewModel, ViewerViewModel.Factory> {
         it.create(ViewerStart(fileId, albumId, folder, archive, memory, tag, map, person))
     },
@@ -146,6 +148,7 @@ fun ViewerRoute(
             onShareViaNextcloud,
             onShareLink,
             onEditTags,
+            onShowInFolder,
         )
     }
 }
@@ -165,6 +168,7 @@ private fun ViewerContent(
     onShareViaNextcloud: ((Long) -> Unit)? = null,
     onShareLink: ((List<Long>) -> Unit)? = null,
     onEditTags: ((List<Long>) -> Unit)? = null,
+    onShowInFolder: ((FolderLocation, Long) -> Unit)? = null,
 ) {
     val ids = state.fileIds
     val pager = rememberPagerState(initialPage = startPage) { ids.size }
@@ -249,6 +253,13 @@ private fun ViewerContent(
                         // "Tags…" on all copies of a stack (TL-6).
                         onEditTags = onEditTags?.let { edit ->
                             { item: MediaItem -> edit(viewModel.filesOf(currentId ?: item.fileId)) }
+                        },
+                        // "Show in folder" (FS-3): the photo's folder, not the one the viewer pages through.
+                        onShowInFolder = onShowInFolder?.let { show ->
+                            { item: MediaItem ->
+                                FolderLocation.of(item)?.takeIf { it.path != viewModel.folder }
+                                    ?.let { location -> { show(location, item.fileId) } }
+                            }
                         },
                         onOffline = { item, keep ->
                             if (keep) {
@@ -458,6 +469,11 @@ internal class ViewerFileActions(
     val onShareLink: ((MediaItem) -> Unit)? = null,
     /** "Tags…" (SPEC §7.10, TG-2); null where the server has no system tags. */
     val onEditTags: ((MediaItem) -> Unit)? = null,
+    /**
+     * "Show in folder" (FS-3): what opens the photo's folder, or null where it has none to show; null where the
+     * server has no folders (Photos app).
+     */
+    val onShowInFolder: ((MediaItem) -> (() -> Unit)?)? = null,
 )
 
 /** Close, favourite, info and delete over the photo (VW-3). */
@@ -554,6 +570,16 @@ private fun ViewerTopBarActions(
                             files.onExport(item)
                         },
                     )
+                    // The folder the photo is in, with the photo marked (FS-3).
+                    files.onShowInFolder?.invoke(item)?.let { show ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.viewer_show_in_folder)) },
+                            onClick = {
+                                menu = false
+                                show()
+                            },
+                        )
+                    }
                     // Only the user's own files can be in albums (AL-4).
                     if (onAddToAlbum != null && item.mountType.isNullOrEmpty() && own) {
                         DropdownMenuItem(

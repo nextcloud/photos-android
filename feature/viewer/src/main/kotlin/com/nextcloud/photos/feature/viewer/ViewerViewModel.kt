@@ -123,6 +123,9 @@ class ViewerViewModel @AssistedInject constructor(
     val initialFileId: Long get() = start.fileId
     private val albumId = start.albumId
 
+    /** The folder the viewer pages through (FS-1, FS-2); "Show in folder" (FS-3) is not offered for it. */
+    val folder: String? get() = start.folder
+
     /** The viewer pages through an album: its photos can become the album's cover (AL-7). */
     val inAlbum: Boolean get() = albumId != null
 

@@ -60,6 +60,20 @@ class GridCursorTest {
     fun aPhotoNoLongerInTheGridHasNoMove() = assertNull(move(42, GridMove.DOWN))
 
     @Test
+    fun showInFolderFindsThePhotoOrTheStackItIsIn() {
+        assertEquals(5L, GridCursor.photoOf(items, 5))
+        assertNull(GridCursor.photoOf(items, 42))
+        val stacked = items.map { item ->
+            if (item is GridItem.Photo && item.entry.fileId == 6L) {
+                GridItem.Photo(item.entry.copy(stackMembers = listOf(60L, 61L)), item.section)
+            } else {
+                item
+            }
+        }
+        assertEquals(6L, GridCursor.photoOf(stacked, 61))
+    }
+
+    @Test
     fun rangesAreInGridOrderEitherWay() {
         assertEquals(setOf(4L, 5L, 6L), GridCursor.range(items, 6, 4))
         assertEquals(setOf(2L), GridCursor.range(items, 2, 2))

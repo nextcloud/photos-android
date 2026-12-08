@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.model.FolderView
 import com.nextcloud.photos.core.model.TimelineFilter
 import org.junit.Rule
 import org.junit.Test
@@ -89,5 +90,33 @@ class CollectionsPaneTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
         compose.onNodeWithText("Choose a collection").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun showInFolderOpensTheFolderAndBackGoesUp() {
+        compose.setContent {
+            PhotosTheme {
+                CollectionsPane(
+                    list = { _, _ -> Text("List") },
+                    detail = { open, _, _ ->
+                        val folder = open as OpenCollection.Folder
+                        Text("Folder ${folder.path} ${folder.highlight}")
+                    },
+                    request = OpenCollection.Folder(FolderView.FOLDERS, "/Photos/2025", highlight = 42),
+                )
+            }
+        }
+        compose.onNodeWithText("Folder /Photos/2025 42").assertExists()
+        val back = {
+            compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+            compose.waitForIdle()
+        }
+        back()
+        compose.onNodeWithText("Folder /Photos null").assertExists()
+        back()
+        compose.onNodeWithText("Folder / null").assertExists()
+        back()
+        compose.onNodeWithText("List").assertExists()
     }
 }
