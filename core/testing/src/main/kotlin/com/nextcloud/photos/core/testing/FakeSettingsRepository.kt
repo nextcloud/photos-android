@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
 /** Settings in memory. */
+@Suppress("TooManyFunctions") // one setter per setting
 class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRepository {
     override val settings = MutableStateFlow(initial)
 

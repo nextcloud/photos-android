@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
+@Suppress("TooManyFunctions") // one setter per setting (SPEC §7.25)
 interface SettingsRepository {
     val settings: Flow<AppSettings>
 
@@ -67,6 +68,7 @@ interface SettingsRepository {
 private val Context.settingsStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 @Singleton
+@Suppress("TooManyFunctions") // one setter per setting
 class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext private val context: Context) :
     SettingsRepository {
 
