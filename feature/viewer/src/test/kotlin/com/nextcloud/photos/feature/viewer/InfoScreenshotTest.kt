@@ -16,6 +16,7 @@ import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.PhotoExif
+import com.nextcloud.photos.core.model.Tag
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -67,6 +68,31 @@ class InfoScreenshotTest {
         compose.onNodeWithText("2012", substring = true).assertExists()
         compose.onNodeWithText("(UTC+02:00)", substring = true).assertExists()
         compose.onRoot().captureRoboImage()
+    }
+
+    private val tags = listOf(Tag(1, "Beach"), Tag(2, "Dog", userAssignable = false), Tag(3, "Lyon 2012"))
+
+    private fun captureTags(tags: InfoTags, darkTheme: Boolean = false) {
+        compose.setContent {
+            PhotosTheme(darkTheme = darkTheme) { Surface { InfoContent(item, ExifState.Failed, tags = tags) } }
+        }
+        compose.onRoot().captureRoboImage()
+    }
+
+    // Tall enough for the tags under the file's rows.
+    @Test
+    @Config(qualifiers = "w411dp-h1100dp-xxhdpi")
+    fun withTags() = captureTags(InfoTags(tags, onEdit = {}))
+
+    @Test
+    @Config(qualifiers = "w411dp-h1100dp-night-xxhdpi")
+    fun withTagsDark() = captureTags(InfoTags(tags, onEdit = {}), darkTheme = true)
+
+    @Test
+    @Config(qualifiers = "w411dp-h1100dp-xxhdpi")
+    fun withoutTagsEditable() {
+        captureTags(InfoTags(emptyList(), onEdit = {}))
+        compose.onNodeWithText("Add tags").assertExists()
     }
 
     @Test

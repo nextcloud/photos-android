@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
@@ -111,6 +112,7 @@ import java.util.Locale
  *
  * @param actions the account avatar and other top bar actions, provided by the app
  */
+@Suppress("CyclomaticComplexMethod") // each source (album, folder, tag, archive) adds its own actions
 @Composable
 fun LibraryRoute(
     images: TileImageLoader,
@@ -133,6 +135,8 @@ fun LibraryRoute(
     archive: Boolean = false,
     memory: String? = null,
     timelineHeader: @Composable () -> Unit = {},
+    tag: Long? = null,
+    onEditTags: ((fileIds: List<Long>) -> Unit)? = null,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -149,6 +153,8 @@ fun LibraryRoute(
     LaunchedEffect(archive) { if (archive) viewModel.setArchive() }
     // A memory (ME-4): its photos with the same grid; title, header and menu come with [folderSlots].
     LaunchedEffect(memory) { memory?.let(viewModel::setMemory) }
+    // A tag (TG-3): its photos from any folder with the same grid and selection.
+    LaunchedEffect(tag) { tag?.let(viewModel::setTag) }
     // Tiles on screen get their video duration and motion photo badge (SPEC §6.4).
     val tiles = remember(images, viewModel) { images.alsoOnBind(viewModel.tileProbes::shown) }
     LibraryScreen(
@@ -219,6 +225,13 @@ fun LibraryRoute(
                 }
             },
             onRemoveFromAlbum = if (album != null) viewModel::removeSelectionFromAlbum else null,
+            onEditTags = onEditTags?.let { edit ->
+                {
+                    edit(viewModel.selectedFileIds())
+                    viewModel.setSelection(emptySet())
+                }
+            },
+            onRemoveFromTag = if (tag != null) viewModel::removeSelectionFromTag else null,
             onUseAsCover = if (album != null && onUseAsCover != null) {
                 { fileId ->
                     onUseAsCover(album, fileId)
@@ -323,6 +336,10 @@ data class SelectionActions(
     val onShareLink: (() -> Unit)? = null,
     /** In an album: takes the selection out of it (AL-5). */
     val onRemoveFromAlbum: (() -> Unit)? = null,
+    /** "Tags…" for the selection (SPEC §7.10, TG-2); null where the server has no system tags. */
+    val onEditTags: (() -> Unit)? = null,
+    /** In a tag's grid: takes the tag from the selection (TG-2). */
+    val onRemoveFromTag: (() -> Unit)? = null,
     /** In an album: "Use as album cover" for one photo (AL-7). */
     val onUseAsCover: ((fileId: Long) -> Unit)? = null,
     /** "Make available offline" and "Remove from offline" (SPEC §7.19). */
@@ -480,6 +497,12 @@ private fun LibraryBody(
                 ),
                 action = add?.let { StateAction(stringResource(R.string.library_add_photos), it) },
             )
+        } else if (state.tagId != null) {
+            StateMessage(
+                icon = Icons.AutoMirrored.Outlined.Label,
+                title = stringResource(R.string.library_tag_empty_title),
+                message = stringResource(R.string.library_tag_empty_message),
+            )
         } else if (state.archive) {
             StateMessage(
                 icon = Icons.Outlined.Archive,
@@ -516,6 +539,9 @@ private fun LibraryTopBar(
                     FolderLine(state)
                 } else if (state.memoryId != null) {
                     Text(folderTitle.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else if (state.tagId != null) {
+                    Text(state.tag?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    TagLine(state)
                 } else {
                     val title = if (state.archive) R.string.library_archive_title else fixedFilter?.label()
                     Text(stringResource(title ?: R.string.library_title))
@@ -532,7 +558,8 @@ private fun LibraryTopBar(
         },
         actions = {
             // Only the Library itself has filters: not a collection, an album, a folder, the archive or a memory.
-            val source = album != null || state.folderSource != null || state.archive || state.memoryId != null
+            val source = album != null || state.folderSource != null || state.archive || state.memoryId != null ||
+                state.tagId != null
             if (fixedFilter == null && !source) FilterMenu(state.filter, onFilter)
             actions()
         },
@@ -631,6 +658,7 @@ private fun overflowEntries(
         add(R.string.library_share_via_nextcloud to { shareViaNextcloud(single) })
     }
     if (useAsCover != null && single != null) add(R.string.library_use_as_cover to { useAsCover(single) })
+    addAll(tagEntries(state, actions, selectedPhotos))
     if (selectedPhotos.any { !it.entry.offlinePinned }) add(R.string.library_make_offline to actions.onMakeOffline)
     if (selectedPhotos.any { it.entry.offlinePinned }) add(R.string.library_remove_offline to actions.onRemoveOffline)
     add(R.string.library_export to actions.onExport)

@@ -12,12 +12,12 @@ import com.nextcloud.android.lib.resources.photos.folders.PhotoFolderContent
 import com.nextcloud.android.lib.resources.photos.folders.PhotoFolderListing
 import com.nextcloud.android.lib.resources.photos.folders.PhotoFolderNode
 import com.nextcloud.android.lib.resources.photos.folders.ReadPhotoFolderRemoteOperation
-import com.nextcloud.android.lib.resources.photos.model.PhotoEntry
 import com.nextcloud.photos.core.network.CertificateTrust
 import com.nextcloud.photos.core.network.ClientCredentials
 import com.nextcloud.photos.core.network.NextcloudClientFactory
 import com.nextcloud.photos.core.network.dataOrThrow
 import com.nextcloud.photos.core.network.index.RemotePhoto
+import com.nextcloud.photos.core.network.index.toRemotePhoto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -129,33 +129,4 @@ internal object FolderContentMerge {
         permissions = permissions,
         previews = previews(),
     )
-
-    private fun PhotoEntry.toRemotePhoto() = RemotePhoto(
-        fileId = fileId,
-        path = remotePath,
-        name = name,
-        mimeType = mimeType ?: DEFAULT_MIME,
-        size = size ?: 0,
-        etag = etag.orEmpty(),
-        modifiedTime = lastModified ?: originalDateTime ?: 0,
-        uploadTime = uploadTime,
-        originalDateTime = originalDateTime,
-        width = width,
-        height = height,
-        latitude = latitude,
-        longitude = longitude,
-        place = place,
-        placeCountry = placeCountry,
-        favorite = favorite == true,
-        permissions = permissions,
-        mountType = mountType?.takeIf { it.isNotEmpty() },
-        ownerId = ownerId,
-        hasPreview = hasPreview != false,
-        hidden = hidden == true,
-        blurHash = blurhash,
-        livePhotoPeer = livePhotoPeerFileId,
-        caption = caption,
-    )
-
-    private const val DEFAULT_MIME = "application/octet-stream"
 }

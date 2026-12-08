@@ -27,6 +27,7 @@ import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.outbox.PendingArchive
 import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.settings.SettingsRepository
+import com.nextcloud.photos.core.data.tags.TagRepository
 import com.nextcloud.photos.core.domain.backup.DeviceTimeline
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.domain.timeline.Grouping
@@ -42,6 +43,7 @@ import com.nextcloud.photos.core.model.FolderPaths
 import com.nextcloud.photos.core.model.FolderView
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.Memory
+import com.nextcloud.photos.core.model.Tag
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.feature.library.grid.groupingFor
@@ -96,6 +98,9 @@ data class LibraryUiState(
     val folder: Folder? = null,
     /** The archived photos instead of the timeline (SPEC §7.13). */
     val archive: Boolean = false,
+    /** The tag whose photos the grid shows (TG-3), by id; [tag] once it is known. */
+    val tagId: Long? = null,
+    val tag: Tag? = null,
     /** The last archive or unarchive, while its Undo snackbar shows. */
     val archived: ArchivedNotice? = null,
     /** The id of the memory shown, when this is a memory's photos (SPEC §7.12 ME-4). */
@@ -210,6 +215,7 @@ class LibraryViewModel @Inject constructor(
     private val backup: BackupCommands,
     private val archives: ArchiveRepository,
     private val memories: MemoriesRepository,
+    private val tags: TagRepository,
 ) : ViewModel() {
 
     private val online = network.online
@@ -218,6 +224,7 @@ class LibraryViewModel @Inject constructor(
     private val deleted = MutableStateFlow<DeletedNotice?>(null)
     private val archived = MutableStateFlow<ArchivedNotice?>(null)
     private val archive = MutableStateFlow(savedState[KEY_ARCHIVE] ?: false)
+    private val tagId = MutableStateFlow<Long?>(savedState[KEY_TAG])
 
     private val filter = MutableStateFlow(savedState[KEY_FILTER] ?: TimelineFilter.ALL)
     private val albumId = MutableStateFlow<Long?>(savedState[KEY_ALBUM])
@@ -236,6 +243,9 @@ class LibraryViewModel @Inject constructor(
     private val albumStatus = albumContent.status
     private val folderContent = ContentLoader<FolderSource>(viewModelScope, account) { account, source ->
         folders.refresh(account, source.view, source.path)
+    }
+    private val tagContent = ContentLoader<Long>(viewModelScope, account) { account, id ->
+        tags.refreshContent(account, id)
     }
 
     private val stackSimilar = settings.settings.map { it.stackSimilar }.distinctUntilChanged()
@@ -266,6 +276,7 @@ class LibraryViewModel @Inject constructor(
         .combine(folderSource) { query, folder -> query.copy(folder = folder?.path) }
         .combine(archive) { query, archive -> query.copy(archive = archive) }
         .combine(memoryId) { query, memory -> query.copy(memory = memory) }
+        .combine(tagId) { query, tag -> query.copy(tag = tag) }
         // Most column changes keep the grouping (days or months): the timeline stays as it is.
         .distinctUntilChanged()
         .flatMapLatest { query ->
@@ -279,6 +290,8 @@ class LibraryViewModel @Inject constructor(
                     query.album != null -> library.albumTimeline(account.id, query.album, query.photoOrder)
 
                     query.folder != null -> library.folderTimeline(account.id, query.folder)
+
+                    query.tag != null -> library.tagTimeline(account.id, query.tag)
 
                     query.archive -> library.archive(account.id)
 
@@ -305,12 +318,21 @@ class LibraryViewModel @Inject constructor(
         }
         .flowOn(Dispatchers.Default)
 
-    private val syncStatus = combine(account, albumId, folderSource) { account, album, folder ->
-        Triple(account, album, folder)
+    private val syncStatus = combine(account, albumId, folderSource, tagId) { account, album, folder, tag ->
+        ContentSource(account, album, folder, tag)
     }
-        .flatMapLatest { (account, album, folder) ->
+        .flatMapLatest { source ->
+            val account = source.account
+            val album = source.album
+            val folder = source.folder
+            val tag = source.tag
             when {
                 account == null -> flowOf(SyncStatus())
+
+                tag != null -> combine(tagContent.status, tags.contentFetched(account.id, tag)) { status, fetched ->
+                    // A tag opened before counts as loaded, also offline.
+                    status.copy(lastSuccess = status.lastSuccess ?: if (fetched) 0L else null)
+                }
 
                 folder != null -> combine(
                     folderContent.status,
@@ -350,6 +372,11 @@ class LibraryViewModel @Inject constructor(
             } else {
                 folders.folder(account.id, source.view, source.path)
             }
+        }
+
+    private val tag = combine(account, tagId) { account, id -> account to id }
+        .flatMapLatest { (account, id) ->
+            if (account == null || id == null) flowOf(null) else tags.tag(account.id, id)
         }
 
     /** Whether this picks for an album, and how many shared photos it leaves out (AL-4). */
@@ -396,6 +423,8 @@ class LibraryViewModel @Inject constructor(
         state.copy(archive = archive, archived = archived)
     }.combine(memoryId.combine(memory, ::Pair)) { state, (id, memory) ->
         state.copy(memoryId = id, memory = memory)
+    }.combine(combine(tagId, tag, ::Pair)) { state, (tagId, tag) ->
+        state.copy(tagId = tagId, tag = tag)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState())
 
     /** Tiles on screen whose header is read: video duration badge, motion photos (SPEC §6.4). */
@@ -434,6 +463,14 @@ class LibraryViewModel @Inject constructor(
         savedState[KEY_FOLDER_PATH] = source.path
         folderSource.value = source
         folderContent.refresh(source)
+    }
+
+    /** Shows the photos of the tag [id] instead of the timeline (TG-3) and reads them from the server. */
+    fun setTag(id: Long) {
+        if (tagId.value == id) return
+        savedState[KEY_TAG] = id
+        tagId.value = id
+        tagContent.refresh(id)
     }
 
     /** Shows the archived photos instead of the timeline (SPEC §7.13). */
@@ -548,6 +585,15 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
+    /** Takes the open tag from the selected photos (TG-2), through the outbox; others' photos keep it. */
+    fun removeSelectionFromTag() {
+        val account = state.value.account ?: return
+        val tag = state.value.tag ?: return
+        val ids = selectedPhotos().filter { it.entry.isInOwnFiles }.flatMap { it.entry.allFileIds }
+        setSelection(emptySet())
+        if (ids.isNotEmpty()) viewModelScope.launch { tags.setTag(account.id, ids, tag, assign = false) }
+    }
+
     /**
      * Archives the selection (in the archive: unarchives it), with Undo (SPEC §7.13); stacks with all their copies
      * (TL-6), never others' photos (SH-3).
@@ -588,6 +634,7 @@ class LibraryViewModel @Inject constructor(
     fun refresh() {
         albumId.value?.let { return albumContent.refresh(it) }
         folderSource.value?.let { return folderContent.refresh(it) }
+        tagId.value?.let { return tagContent.refresh(it) }
         val current = state.value.account ?: return
         viewModelScope.launch { sync.sync(current, SyncReason.PULL_TO_REFRESH) }
     }
@@ -605,6 +652,14 @@ class LibraryViewModel @Inject constructor(
         val folder: String? = null,
         val archive: Boolean = false,
         val memory: String? = null,
+        val tag: Long? = null,
+    )
+
+    private data class ContentSource(
+        val account: Account?,
+        val album: Long?,
+        val folder: FolderSource?,
+        val tag: Long?,
     )
 
     private companion object {
@@ -616,6 +671,7 @@ class LibraryViewModel @Inject constructor(
         const val KEY_FOLDER_PATH = "folderPath"
         const val KEY_ARCHIVE = "archive"
         const val KEY_MEMORY = "memory"
+        const val KEY_TAG = "tag"
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }

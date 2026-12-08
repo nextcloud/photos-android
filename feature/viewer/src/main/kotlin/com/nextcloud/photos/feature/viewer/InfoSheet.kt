@@ -7,8 +7,11 @@
 package com.nextcloud.photos.feature.viewer
 
 import android.text.format.Formatter
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -17,12 +20,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -31,9 +36,16 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -45,6 +57,8 @@ import com.nextcloud.photos.core.domain.timeline.CaptureTime
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.PhotoExif
+import com.nextcloud.photos.core.model.Tag
+import com.nextcloud.photos.core.model.Tags
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -54,16 +68,22 @@ import java.util.Locale
 
 /**
  * Info pane (SPEC §7.4) as a bottom sheet: date with the photo's time zone, camera details (camera, lens, focal length,
- * aperture, shutter, ISO, flash), name, folder, dimensions, size, type, place, location, caption. The map, people,
- * tags and comments come with their milestones.
+ * aperture, shutter, ISO, flash), name, folder, dimensions, size, type, place, location, caption and tags (TG-2). The
+ * map, people and comments come with their milestones.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InfoSheet(item: MediaItem, exif: ExifState, onDismiss: () -> Unit) {
+fun InfoSheet(item: MediaItem, exif: ExifState, onDismiss: () -> Unit, tags: InfoTags? = null) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        InfoContent(item, exif)
+        InfoContent(item, exif, tags = tags)
     }
 }
+
+/**
+ * The photo's system tags in the info pane (SPEC §7.4, §7.10), where the server has tags; [onEdit] opens the tag picker
+ * when the user may change the photo's tags.
+ */
+class InfoTags(val tags: List<Tag>, val onEdit: (() -> Unit)? = null)
 
 /**
  * The viewer with the info pane beside the photo on expanded windows (SPEC §6.1, §7.4): [content] takes the rest of
@@ -79,10 +99,16 @@ fun ViewerInfoLayout(pane: (@Composable () -> Unit)?, modifier: Modifier = Modif
 
 /** The info pane as a side panel, with its own close button (the photo stays usable beside it). */
 @Composable
-fun InfoPane(item: MediaItem, exif: ExifState, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun InfoPane(
+    item: MediaItem,
+    exif: ExifState,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    tags: InfoTags? = null,
+) {
     Surface(modifier.width(INFO_PANE_WIDTH).fillMaxHeight(), tonalElevation = 1.dp) {
         Box(Modifier.windowInsetsPadding(WindowInsets.systemBars.only(PANE_INSETS))) {
-            InfoContent(item, exif, Modifier.fillMaxSize())
+            InfoContent(item, exif, Modifier.fillMaxSize(), tags)
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)) {
                 Icon(Icons.Default.Close, contentDescription = stringResource(R.string.viewer_close_info))
             }
@@ -92,7 +118,7 @@ fun InfoPane(item: MediaItem, exif: ExifState, onClose: () -> Unit, modifier: Mo
 
 /** The pane's rows; the camera rows appear once the server answered. */
 @Composable
-fun InfoContent(item: MediaItem, exif: ExifState, modifier: Modifier = Modifier) {
+fun InfoContent(item: MediaItem, exif: ExifState, modifier: Modifier = Modifier, tags: InfoTags? = null) {
     val context = LocalContext.current
     val details = (exif as? ExifState.Loaded)?.exif ?: PhotoExif()
     Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -107,7 +133,45 @@ fun InfoContent(item: MediaItem, exif: ExifState, modifier: Modifier = Modifier)
         InfoRow(R.string.info_taken, captureDate(item.captureTime, details))
         CameraRows(details)
         FileRows(item, context)
+        tags?.let { TagRows(it) }
     }
+}
+
+/** The photo's tags as labels, and "Edit tags" (or "Add tags" while it has none) where they can change. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun TagRows(tags: InfoTags) {
+    val edit = tags.onEdit
+    if (tags.tags.isEmpty() && edit == null) return
+    ListItem(
+        overlineContent = { Text(stringResource(R.string.info_tags)) },
+        headlineContent = {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(top = 4.dp),
+            ) {
+                tags.tags.forEach { tag ->
+                    SuggestionChip(
+                        onClick = { edit?.invoke() },
+                        enabled = edit != null,
+                        label = { Text(tag.name) },
+                        icon = {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.Label,
+                                contentDescription = null,
+                                modifier = Modifier.size(SuggestionChipDefaults.IconSize),
+                            )
+                        },
+                    )
+                }
+                if (edit != null) {
+                    val label = if (tags.tags.isEmpty()) R.string.info_add_tags else R.string.info_edit_tags
+                    TextButton(onClick = edit) { Text(stringResource(label)) }
+                }
+            }
+        },
+    )
 }
 
 /**
@@ -164,3 +228,16 @@ private fun InfoRow(label: Int, value: String) {
 private const val MEGA = 1_000_000.0
 private val INFO_PANE_WIDTH = 360.dp
 private val PANE_INSETS = WindowInsetsSides.Top + WindowInsetsSides.End + WindowInsetsSides.Bottom
+
+/**
+ * The info pane's tags (SPEC §7.10) where the server has them ([onEditTags] is null without): as known on the device,
+ * read again from the server when the pane opens; editable on the user's own files they may change.
+ */
+@Composable
+internal fun infoTags(item: MediaItem?, viewModel: ViewerViewModel, onEditTags: ((List<Long>) -> Unit)?): InfoTags? {
+    if (item == null || onEditTags == null) return null
+    LaunchedEffect(item.fileId) { viewModel.refreshTags(item) }
+    val tags by remember(item.fileId) { viewModel.tags(item.fileId) }.collectAsState(initial = emptyList())
+    val edit = if (Tags.canTag(item)) ({ onEditTags(listOf(item.fileId)) }) else null
+    return InfoTags(tags, edit)
+}

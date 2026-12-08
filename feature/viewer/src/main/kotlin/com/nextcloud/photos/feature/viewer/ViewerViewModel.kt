@@ -24,6 +24,7 @@ import com.nextcloud.photos.core.model.ArchivePaths
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MotionVideo
 import com.nextcloud.photos.core.model.PhotoExif
+import com.nextcloud.photos.core.model.Tag
 import com.nextcloud.photos.core.model.TimelineFilter
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -63,7 +64,7 @@ data class ViewerUiState(
 
 /**
  * The photo the viewer opens with, and the album (AL-2), the folder (FS-1, FS-2, its path), the archive ([archive],
- * SPEC §7.13) or the memory (ME-4, its id) it pages through; none: the timeline.
+ * SPEC §7.13), the memory (ME-4, its id) or the tag (TG-3) it pages through; none: the timeline.
  */
 data class ViewerStart(
     val fileId: Long,
@@ -71,6 +72,7 @@ data class ViewerStart(
     val folder: String? = null,
     val archive: Boolean = false,
     val memory: String? = null,
+    val tag: Long? = null,
 )
 
 /** A file kept offline (SPEC §7.19): its copy on the device, and whether the user made it available offline. */
@@ -135,6 +137,9 @@ class ViewerViewModel @AssistedInject constructor(
                 // A folder's photos, newest first as its grid (FS-1, FS-2).
                 start.folder != null -> library.folderTimeline(account.id, start.folder)
 
+                // A tag's photos, newest first as its grid (TG-3).
+                start.tag != null -> library.tagTimeline(account.id, start.tag)
+
                 // The archive's photos (SPEC §7.13), in the order its grid shows them.
                 start.archive -> library.archive(account.id)
 
@@ -190,6 +195,20 @@ class ViewerViewModel @AssistedInject constructor(
             )
         }
     }
+
+    /** The photo's tags for the info pane (SPEC §7.10), as known on the device. */
+    fun tags(fileId: Long): Flow<List<Tag>> =
+        account.flatMapLatest { if (it == null) flowOf(emptyList()) else media.tags.tagsOf(it.id, fileId) }
+
+    /** Reads the photo's tags from the server (the info pane opened); offline the known ones stay. */
+    suspend fun refreshTags(item: MediaItem) {
+        val account = account.first() ?: return
+        val result = runCatching { media.tags.refreshTagsOf(account, item.fileId) }
+        result.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
+    }
+
+    /** All copies of the stack [leaderId] heads, or just it; "Tags…" acts on all of them (TL-6). */
+    fun filesOf(leaderId: Long): List<Long> = stackOf(leaderId)
 
     suspend fun httpClient(): OkHttpClient? = account.first()?.let { http.client(it) }
 

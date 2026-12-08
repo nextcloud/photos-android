@@ -11,6 +11,7 @@ import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
 import com.nextcloud.photos.core.data.accounts.AccountHealth
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.offline.OfflineScheduler
+import com.nextcloud.photos.core.data.tags.TagSync
 import com.nextcloud.photos.core.database.library.LibraryDatabase
 import com.nextcloud.photos.core.database.library.SyncStateEntity
 import com.nextcloud.photos.core.logging.PhotosLog
@@ -60,7 +61,8 @@ data class SyncStatus(
  * - the archive folder `/.archive` (SPEC §7.13) is synced like a timeline folder after them, its items are the
  *   archived ones; below the other folders (a timeline folder "/") it is left out;
  * - the capture time zones of new photos are read afterwards ([CaptureOffsets], TL-2);
- * - then the offline files are brought in step: new versions downloaded, removed files deleted (SPEC §7.19).
+ * - then the offline files are brought in step: new versions downloaded, removed files deleted (SPEC §7.19);
+ * - and who has which tag is copied for search, at most every 30 minutes (SPEC §7.10, [TagSync]).
  */
 @Singleton
 class LibrarySync @Inject constructor(
@@ -74,6 +76,8 @@ class LibrarySync @Inject constructor(
     private val captureOffsets: CaptureOffsets? = null,
     /** Keeps the offline files in step with the index after a sync (SPEC §7.19); null in tests. */
     private val offline: OfflineScheduler? = null,
+    /** Copies who has which tag for search after a sync (SPEC §7.10, SR-3); null in tests. */
+    private val tags: TagSync? = null,
 ) {
     private val statuses = MutableStateFlow<Map<AccountId, SyncStatus>>(emptyMap())
     private val locks = ConcurrentHashMap<AccountId, Mutex>()
@@ -91,6 +95,7 @@ class LibrarySync @Inject constructor(
         syncIndex(account, reason).also { result ->
             if (result.isSuccess) {
                 captureOffsets?.start(account)
+                tags?.start(account)
                 offline?.librarySynced(account.id)
             }
         }

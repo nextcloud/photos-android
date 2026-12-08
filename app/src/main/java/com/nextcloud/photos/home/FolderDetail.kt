@@ -67,6 +67,7 @@ fun FolderDetail(
     onShareViaNextcloud: ((fileId: Long) -> Unit)?,
     onShareFolder: ((fileId: Long, name: String) -> Unit)?,
     uploads: UploadViewModel?,
+    onEditTags: ((List<Long>) -> Unit)? = null,
     viewModel: FoldersViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(open) { viewModel.setFolder(open.view, open.path) }
@@ -144,6 +145,7 @@ fun FolderDetail(
             onShareViaNextcloud = onShareViaNextcloud,
             folder = FolderSource(open.view, open.path),
             folderSlots = slots,
+            onEditTags = onEditTags,
         )
     }
     if (uploads == null) {

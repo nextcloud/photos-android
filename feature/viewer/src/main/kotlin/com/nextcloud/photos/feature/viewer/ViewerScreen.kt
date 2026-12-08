@@ -112,10 +112,12 @@ fun ViewerRoute(
     onShareViaNextcloud: ((fileId: Long) -> Unit)? = null,
     onShareLink: ((fileIds: List<Long>) -> Unit)? = null,
     archive: Boolean = false,
+    tag: Long? = null,
+    onEditTags: ((fileIds: List<Long>) -> Unit)? = null,
     transition: ViewerTransition = rememberViewerTransition(),
     memory: String? = null,
     viewModel: ViewerViewModel = hiltViewModel<ViewerViewModel, ViewerViewModel.Factory> {
-        it.create(ViewerStart(fileId, albumId, folder, archive, memory))
+        it.create(ViewerStart(fileId, albumId, folder, archive, memory, tag))
     },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -137,9 +139,12 @@ fun ViewerRoute(
         onAddToAlbum,
         onShareViaNextcloud,
         onShareLink,
+        onEditTags,
     )
 }
 
+// The viewer's actions come from the app (albums, sharing, tags).
+@Suppress("LongParameterList", "CyclomaticComplexMethod")
 @Composable
 private fun ViewerContent(
     state: ViewerUiState,
@@ -152,6 +157,7 @@ private fun ViewerContent(
     onAddToAlbum: ((List<Long>) -> Unit)? = null,
     onShareViaNextcloud: ((Long) -> Unit)? = null,
     onShareLink: ((List<Long>) -> Unit)? = null,
+    onEditTags: ((List<Long>) -> Unit)? = null,
 ) {
     val ids = state.fileIds
     val pager = rememberPagerState(initialPage = startPage) { ids.size }
@@ -173,7 +179,7 @@ private fun ViewerContent(
     // Swipe down to close (VW-1): the page follows the finger and fades the background.
     var dragY by remember { mutableFloatStateOf(0f) }
     var anyZoomed by remember { mutableStateOf(false) }
-    ViewerWithInfo(current.takeIf { state.infoVisible }, viewModel, modifier) {
+    ViewerWithInfo(current.takeIf { state.infoVisible }, viewModel, modifier, onEditTags) {
         Box(
             Modifier
                 .fillMaxSize()
@@ -233,6 +239,10 @@ private fun ViewerContent(
                         },
                         // An album with this photo and a public link (SH-4); a link leaves the server like Share.
                         onShareLink = shareLinkAction(onShareLink, media.canShare),
+                        // "Tags…" on all copies of a stack (TL-6).
+                        onEditTags = onEditTags?.let { edit ->
+                            { item: MediaItem -> edit(viewModel.filesOf(currentId ?: item.fileId)) }
+                        },
                         onOffline = { item, keep ->
                             if (keep) {
                                 media.makeOffline(
@@ -258,21 +268,23 @@ private fun ViewerWithInfo(
     infoItem: MediaItem?,
     viewModel: ViewerViewModel,
     modifier: Modifier = Modifier,
+    onEditTags: ((List<Long>) -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val exif = infoItem?.let { item ->
         produceState<ExifState>(ExifState.Loading, item.fileId, item.etag) { value = viewModel.exif(item) }.value
     }
+    val tags = infoTags(infoItem, viewModel, onEditTags)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wide = maxWidth >= EXPANDED_WIDTH
         val pane: (@Composable () -> Unit)? = if (wide && infoItem != null && exif != null) {
-            { InfoPane(infoItem, exif, onClose = { viewModel.showInfo(false) }) }
+            { InfoPane(infoItem, exif, onClose = { viewModel.showInfo(false) }, tags = tags) }
         } else {
             null
         }
         ViewerInfoLayout(pane = pane, content = content)
         if (!wide && infoItem != null && exif != null) {
-            InfoSheet(infoItem, exif, onDismiss = { viewModel.showInfo(false) })
+            InfoSheet(infoItem, exif, onDismiss = { viewModel.showInfo(false) }, tags = tags)
         }
     }
 }
@@ -437,6 +449,8 @@ internal class ViewerFileActions(
     val onOffline: (MediaItem, Boolean) -> Unit,
     /** "Share as link" (SH-4); null where no album link can be made. */
     val onShareLink: ((MediaItem) -> Unit)? = null,
+    /** "Tags…" (SPEC §7.10, TG-2); null where the server has no system tags. */
+    val onEditTags: ((MediaItem) -> Unit)? = null,
 )
 
 /** Close, favourite, info and delete over the photo (VW-3). */
@@ -540,6 +554,16 @@ private fun ViewerTopBarActions(
                             onClick = {
                                 menu = false
                                 onAddToAlbum(listOf(item.fileId))
+                            },
+                        )
+                    }
+                    // Tags go on the user's own files; the picker tells when this one can't change (SPEC §7.10).
+                    files.onEditTags?.takeIf { own }?.let { edit ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.viewer_tags)) },
+                            onClick = {
+                                menu = false
+                                edit(item)
                             },
                         )
                     }

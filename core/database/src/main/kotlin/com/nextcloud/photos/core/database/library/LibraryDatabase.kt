@@ -30,8 +30,11 @@ import androidx.room.TypeConverters
         BackupFolderEntity::class,
         FolderEntity::class,
         FolderItemEntity::class,
+        TagEntity::class,
+        TagMemberEntity::class,
+        TagItemEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
     // 2: media_probe (video durations, motion photos); 3: media_capture (capture time zones, TL-2);
     // 4: album, album_item, outbox.album_id (AL-1, AL-2); 5: offline_pin, offline_file (available offline, §7.19);
@@ -39,7 +42,8 @@ import androidx.room.TypeConverters
     // 7: backup_ledger, backup_volume, backup_folder (backup ledger, §7.18.3);
     // 8: album owner and collaborators (SH-1, SH-3);
     // 9: backup_ledger chunk_upload_id, chunk_size, uploaded_bytes (backup runs resume chunked uploads, §7.18.5);
-    // 10: folder, folder_item (Folders and "Shared with you", FS-1, FS-2)
+    // 10: folder, folder_item (Folders and "Shared with you", FS-1, FS-2);
+    // 11: tag, media_tag, tag_item (tags, TG-1…TG-3)
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -50,6 +54,7 @@ import androidx.room.TypeConverters
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9),
         AutoMigration(from = 9, to = 10),
+        AutoMigration(from = 10, to = 11),
     ],
 )
 @TypeConverters(LibraryConverters::class)
@@ -72,6 +77,8 @@ abstract class LibraryDatabase : RoomDatabase() {
     abstract fun backupLedgerDao(): BackupLedgerDao
 
     abstract fun folderDao(): FolderDao
+
+    abstract fun tagDao(): TagDao
 
     companion object {
         const val FILE_NAME = "library.db"

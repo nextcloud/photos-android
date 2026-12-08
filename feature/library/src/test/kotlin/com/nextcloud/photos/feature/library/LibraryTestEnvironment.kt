@@ -27,6 +27,7 @@ import com.nextcloud.photos.core.data.library.LibrarySync
 import com.nextcloud.photos.core.data.media.MediaProbes
 import com.nextcloud.photos.core.data.memories.MemoriesRepository
 import com.nextcloud.photos.core.data.outbox.Outbox
+import com.nextcloud.photos.core.data.tags.TagRepository
 import com.nextcloud.photos.core.data.trash.TrashRepository
 import com.nextcloud.photos.core.domain.media.ByteSource
 import com.nextcloud.photos.core.model.Account
@@ -42,6 +43,7 @@ import com.nextcloud.photos.core.testing.FakeNetworkMonitor
 import com.nextcloud.photos.core.testing.FakePhotoIndexService
 import com.nextcloud.photos.core.testing.FakeSettingsRepository
 import com.nextcloud.photos.core.testing.FakeSharedFileService
+import com.nextcloud.photos.core.testing.FakeTagService
 import com.nextcloud.photos.core.testing.FakeTrashService
 import io.mockk.mockk
 import kotlinx.coroutines.flow.Flow
@@ -71,9 +73,11 @@ class LibraryTestEnvironment {
     val repository = LibraryRepository(databases)
     val sync = LibrarySync(databases, features, credentials, server, health, Clock.systemUTC())
     val albumService = FakeAlbumService()
+    val tagService = FakeTagService()
     val files = FakeFileOperations()
-    val outbox = Outbox(databases, credentials, files, albumService, { }, Clock.systemUTC())
+    val outbox = Outbox(databases, credentials, files, albumService, { }, Clock.systemUTC(), tagService)
     val archives = ArchiveRepository(outbox, features)
+    val tags = TagRepository(databases, credentials, tagService, outbox, Clock.systemUTC())
     val trash = FakeTrashService()
     val trashRepository = TrashRepository(credentials, trash, features, sync)
     val sharedFiles = FakeSharedFileService()
