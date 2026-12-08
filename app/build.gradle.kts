@@ -100,6 +100,7 @@ dependencies {
     implementation(projects.feature.backup)
     implementation(projects.feature.sharing)
     implementation(projects.feature.discover)
+    implementation(projects.widgets)
     implementation(projects.core.backup)
     implementation(libs.androidx.work.runtime)
     implementation(libs.androidx.hilt.work)

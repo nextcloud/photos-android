@@ -33,13 +33,24 @@ import com.nextcloud.photos.R
 @Composable
 fun MainTabs(modifier: Modifier = Modifier, content: @Composable (MainTab) -> Unit) {
     var selected by rememberSaveable { mutableStateOf(MainTab.LIBRARY) }
+    MainTabs(selected = selected, onSelect = { selected = it }, modifier = modifier, content = content)
+}
+
+/** The same with the selected tab held by the caller, so that a link can choose one (SPEC §4.6). */
+@Composable
+fun MainTabs(
+    selected: MainTab,
+    onSelect: (MainTab) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable (MainTab) -> Unit,
+) {
     NavigationSuiteScaffold(
         modifier = modifier,
         navigationSuiteItems = {
             MainTab.entries.forEach { tab ->
                 item(
                     selected = tab == selected,
-                    onClick = { selected = tab },
+                    onClick = { onSelect(tab) },
                     icon = { Icon(if (tab == selected) tab.selectedIcon else tab.icon, contentDescription = null) },
                     label = { Text(stringResource(tab.label)) },
                 )
