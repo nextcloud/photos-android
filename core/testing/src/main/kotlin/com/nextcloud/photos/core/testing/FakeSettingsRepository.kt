@@ -46,4 +46,8 @@ class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRep
 
     override suspend fun setAlbumPhotosSortOrder(order: AlbumPhotosSortOrder) =
         settings.update { it.copy(albumPhotosSortOrder = order) }
+
+    override suspend fun setShowMemories(enabled: Boolean) = settings.update { it.copy(showMemories = enabled) }
+
+    override suspend fun setSlideshowMusic(name: String?) = settings.update { it.copy(slideshowMusic = name) }
 }

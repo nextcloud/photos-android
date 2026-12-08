@@ -84,6 +84,7 @@ class LibraryViewModelTest {
                     env.deviceSource,
                     env.backup,
                     env.archives,
+                    env.memories,
                 )
             }
         },

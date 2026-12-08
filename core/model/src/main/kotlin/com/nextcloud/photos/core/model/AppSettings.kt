@@ -26,6 +26,13 @@ data class AppSettings(
     val albumsSortOrder: AlbumSortOrder = AlbumSortOrder.DEFAULT,
     /** The order of an album's photos (AL-2), as [albumsSortOrder] (`albumPhotosSortOrder`). */
     val albumPhotosSortOrder: AlbumPhotosSortOrder = AlbumPhotosSortOrder.DEFAULT,
+    /** The memories at the top of the Library (TL-3, as iOS "Show memories"); on by default. */
+    val showMemories: Boolean = true,
+    /**
+     * The name of the audio file chosen as music for memory slideshows (ME-4), or null for none (the default). The
+     * file itself stays on the device, outside Android backup.
+     */
+    val slideshowMusic: String? = null,
 ) {
     companion object {
         /** Decimal, as Android shows sizes ("2 GB"). */

@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Folder
@@ -101,18 +102,20 @@ fun CollectionsScreen(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 if (!online) item(span = fullWidth) { OfflineBanner(Modifier.fullWidthRow()) }
-                items(rows, key = { it.filter.name }, span = { fullWidth(this) }) { row ->
-                    val open = OpenCollection.Filter(row.filter)
-                    ListItem(
-                        headlineContent = { Text(stringResource(row.label)) },
-                        leadingContent = { Icon(row.icon, contentDescription = null) },
-                        colors = if (open == selected) {
-                            ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                        } else {
-                            ListItemDefaults.colors()
-                        },
-                        modifier = Modifier.fullWidthRow().clickable { onOpen(open) },
+                items(rows.take(1), key = { it.filter.name }, span = { fullWidth(this) }) { row ->
+                    FilterRow(row, selected, onOpen)
+                }
+                // Memories (SPEC §7.12), right after Favourites as on iOS.
+                item(key = "memories", span = fullWidth) {
+                    CollectionRow(
+                        label = R.string.collections_memories,
+                        icon = Icons.Outlined.AutoAwesome,
+                        selected = selected == OpenCollection.Memories || selected is OpenCollection.Memory,
+                        onClick = { onOpen(OpenCollection.Memories) },
                     )
+                }
+                items(rows.drop(1), key = { it.filter.name }, span = { fullWidth(this) }) { row ->
+                    FilterRow(row, selected, onOpen)
                 }
                 val cardActions = albumActions.copy(onOpen = { onOpen(OpenCollection.Album(it.id)) })
                 val selectedId = (selected as? OpenCollection.Album)?.id
@@ -191,6 +194,22 @@ fun CollectionsScreen(
 }
 
 private data class Row(val filter: TimelineFilter, val label: Int, val icon: ImageVector)
+
+/** Favourites, Photos or Videos, tinted while it is open next to the list. */
+@Composable
+private fun FilterRow(row: Row, selected: OpenCollection?, onOpen: (OpenCollection) -> Unit) {
+    val open = OpenCollection.Filter(row.filter)
+    ListItem(
+        headlineContent = { Text(stringResource(row.label)) },
+        leadingContent = { Icon(row.icon, contentDescription = null) },
+        colors = if (open == selected) {
+            ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+        } else {
+            ListItemDefaults.colors()
+        },
+        modifier = Modifier.fullWidthRow().clickable { onOpen(open) },
+    )
+}
 
 /** A collection as a full-width row, tinted while it is open next to the list. */
 @Composable

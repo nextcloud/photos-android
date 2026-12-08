@@ -48,6 +48,7 @@ fun SettingsRoute(
         onColorsSelected = viewModel::setColors,
         onExportDiagnostics = { viewModel.exportDiagnostics(context.appVersion()) },
         onStackSimilar = viewModel::setStackSimilar,
+        onShowMemories = viewModel::setShowMemories,
         onOpenTimelineFolders = onOpenTimelineFolders,
         onLoadOriginals = viewModel::setLoadOriginals,
         onOpenStorage = onOpenStorage,

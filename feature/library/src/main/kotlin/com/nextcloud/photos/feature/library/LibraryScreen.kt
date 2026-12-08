@@ -131,6 +131,8 @@ fun LibraryRoute(
     folder: FolderSource? = null,
     folderSlots: FolderSlots = FolderSlots(),
     archive: Boolean = false,
+    memory: String? = null,
+    timelineHeader: @Composable () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -145,6 +147,8 @@ fun LibraryRoute(
     LaunchedEffect(folder) { folder?.let { viewModel.setFolder(it.view, it.path) } }
     // The archive (SPEC §7.13): the archived photos with the same grid and selection.
     LaunchedEffect(archive) { if (archive) viewModel.setArchive() }
+    // A memory (ME-4): its photos with the same grid; title, header and menu come with [folderSlots].
+    LaunchedEffect(memory) { memory?.let(viewModel::setMemory) }
     // Tiles on screen get their video duration and motion photo badge (SPEC §6.4).
     val tiles = remember(images, viewModel) { images.alsoOnBind(viewModel.tileProbes::shown) }
     LibraryScreen(
@@ -158,7 +162,7 @@ fun LibraryRoute(
         onZoom = viewModel::setZoom,
         actions = when {
             album != null -> albumActions
-            folder != null -> folderSlots.actions
+            folder != null || memory != null -> folderSlots.actions
             else -> actions
         },
         modifier = modifier,
@@ -167,6 +171,7 @@ fun LibraryRoute(
         onLogIn = onLogIn,
         albumHeader = albumHeader,
         folderSlots = folderSlots,
+        timelineHeader = timelineHeader,
         selection = SelectionActions(
             onChange = viewModel::setSelection,
             onClear = { viewModel.setSelection(emptySet()) },
@@ -351,6 +356,7 @@ fun LibraryScreen(
     albumHeader: @Composable (Album) -> Unit = {},
     onAddPhotos: (() -> Unit)? = null,
     folderSlots: FolderSlots = FolderSlots(),
+    timelineHeader: @Composable () -> Unit = {},
 ) {
     UndoSnackbars(state, selection, snackbar)
     BackHandler(enabled = state.selection.isNotEmpty()) { selection.onClear() }
@@ -404,7 +410,7 @@ fun LibraryScreen(
                         ),
                     )
                 }
-                WithHeader(state, folderSlots, albumHeader, body)
+                WithHeader(state, folderSlots, albumHeader, timelineHeader, body)
             }
         }
     }
@@ -428,7 +434,8 @@ private class StateActions(
 )
 
 /**
- * What the app adds to a folder's grid (FS-1, FS-2; the folders themselves live in another feature): the top bar's
+ * What the app adds to a folder's grid (FS-1, FS-2; the folders themselves live in another feature) or a memory's
+ * (ME-4, the memories too): the top bar's
  * [title] and [actions], the [header] above the photos (breadcrumb and subfolders, it scrolls away with them), the
  * [breadcrumb] alone, and what shows instead of photos when the folder has none ([empty]).
  */
@@ -461,7 +468,7 @@ private fun LibraryBody(
         is LibraryContent.Failed ->
             FailureMessage(content.failure, onRetry = actions.onRefresh, onLogIn = actions.onLogIn)
 
-        LibraryContent.Empty -> if (state.folderSource != null) {
+        LibraryContent.Empty -> if (state.folderSource != null || state.memoryId != null) {
             actions.folderEmpty()
         } else if (state.album != null) {
             val add = actions.onAddPhotos
@@ -507,6 +514,8 @@ private fun LibraryTopBar(
                 } else if (state.folderSource != null) {
                     Text(folderTitle.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     FolderLine(state)
+                } else if (state.memoryId != null) {
+                    Text(folderTitle.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 } else {
                     val title = if (state.archive) R.string.library_archive_title else fixedFilter?.label()
                     Text(stringResource(title ?: R.string.library_title))
@@ -522,8 +531,9 @@ private fun LibraryTopBar(
             }
         },
         actions = {
-            val fixedSource = fixedFilter != null || album != null || state.folderSource != null || state.archive
-            if (!fixedSource) FilterMenu(state.filter, onFilter)
+            // Only the Library itself has filters: not a collection, an album, a folder, the archive or a memory.
+            val source = album != null || state.folderSource != null || state.archive || state.memoryId != null
+            if (fixedFilter == null && !source) FilterMenu(state.filter, onFilter)
             actions()
         },
     )

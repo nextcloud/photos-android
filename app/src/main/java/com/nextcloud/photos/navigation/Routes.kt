@@ -78,7 +78,20 @@ data class ViewerRoute(
     val albumId: Long? = null,
     val folder: String? = null,
     val archive: Boolean = false,
+    val memory: String? = null,
 ) : Route
+
+/** All memories, from "All memories" in the Library's strip (SPEC §7.12). */
+@Serializable
+data object AllMemoriesRoute : Route
+
+/** A memory, from a card of the Library's strip (ME-4). */
+@Serializable
+data class MemoryRoute(val id: String) : Route
+
+/** A memory's slideshow (ME-4), over the screen it was started from. */
+@Serializable
+data class SlideshowRoute(val memoryId: String) : Route
 
 /**
  * "Share via Nextcloud" (SH-7): the android-common share screen for one file or folder (FS-1, its [name]), over the

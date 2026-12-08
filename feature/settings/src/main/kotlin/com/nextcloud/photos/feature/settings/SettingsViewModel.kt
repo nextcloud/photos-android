@@ -77,6 +77,11 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setColors(colors) }
     }
 
+    /** "Show memories" at the top of the Library (TL-3). */
+    fun setShowMemories(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setShowMemories(enabled) }
+    }
+
     fun setStackSimilar(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setStackSimilar(enabled) }
     }

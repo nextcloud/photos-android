@@ -38,6 +38,7 @@ import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.feature.albums.AlbumCovers
 import com.nextcloud.photos.feature.discover.folders.FolderImages
+import com.nextcloud.photos.feature.discover.memories.MemoryCovers
 import com.nextcloud.photos.feature.library.grid.LazyGridTiles
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import com.nextcloud.photos.feature.viewer.ViewerImage
@@ -139,6 +140,29 @@ fun rememberLazyGridTiles(account: Account, imageLoader: ImageLoader): LazyGridT
                 request = tileRequest(account, entry, sizePx),
                 contentDescription = null,
                 blurHash = entry.blurHash,
+                imageLoader = imageLoader,
+                modifier = modifier,
+            )
+        }
+    }
+
+/** Memory cards and the memory's header (SPEC §7.12): the cover cropped to the card, BlurHash first. */
+@Composable
+fun rememberMemoryCovers(account: Account, imageLoader: ImageLoader): MemoryCovers =
+    remember(account.id, account.serverUrl, imageLoader) {
+        MemoryCovers { memory, _, modifier ->
+            NextcloudPreviewImage(
+                request = NextcloudPreviewRequest(
+                    accountKey = account.id.value,
+                    serverUrl = account.serverUrl,
+                    fileId = memory.cover,
+                    etag = memory.coverEtag,
+                    size = PreviewSize.LARGE,
+                    mimeFallback = true,
+                ),
+                contentDescription = null,
+                blurHash = memory.coverBlurHash,
+                contentScale = ContentScale.Crop,
                 imageLoader = imageLoader,
                 modifier = modifier,
             )

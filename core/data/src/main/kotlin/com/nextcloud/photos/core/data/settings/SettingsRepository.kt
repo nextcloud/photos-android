@@ -50,6 +50,10 @@ interface SettingsRepository {
     suspend fun setAlbumsSortOrder(order: AlbumSortOrder)
 
     suspend fun setAlbumPhotosSortOrder(order: AlbumPhotosSortOrder)
+
+    suspend fun setShowMemories(enabled: Boolean)
+
+    suspend fun setSlideshowMusic(name: String?)
 }
 
 /** "settings" preferences: the one file Android backup may keep (data_extraction_rules.xml). */
@@ -71,6 +75,8 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
             previewCacheLimit = preferences[PREVIEW_CACHE_LIMIT] ?: AppSettings.DEFAULT_PREVIEW_CACHE_LIMIT,
             albumsSortOrder = preferences[ALBUMS_SORT_ORDER].toEnum(AlbumSortOrder.DEFAULT),
             albumPhotosSortOrder = preferences[ALBUM_PHOTOS_SORT_ORDER].toEnum(AlbumPhotosSortOrder.DEFAULT),
+            showMemories = preferences[SHOW_MEMORIES] ?: true,
+            slideshowMusic = preferences[SLIDESHOW_MUSIC],
         )
     }
 
@@ -114,6 +120,14 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
         context.settingsStore.edit { it[ALBUM_PHOTOS_SORT_ORDER] = order.name }
     }
 
+    override suspend fun setShowMemories(enabled: Boolean) {
+        context.settingsStore.edit { it[SHOW_MEMORIES] = enabled }
+    }
+
+    override suspend fun setSlideshowMusic(name: String?) {
+        context.settingsStore.edit { if (name == null) it.remove(SLIDESHOW_MUSIC) else it[SLIDESHOW_MUSIC] = name }
+    }
+
     private inline fun <reified T : Enum<T>> String?.toEnum(default: T): T =
         enumValues<T>().firstOrNull { it.name == this } ?: default
 
@@ -128,5 +142,7 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
         val PREVIEW_CACHE_LIMIT = longPreferencesKey("preview_cache_limit")
         val ALBUMS_SORT_ORDER = stringPreferencesKey("albums_sort_order")
         val ALBUM_PHOTOS_SORT_ORDER = stringPreferencesKey("album_photos_sort_order")
+        val SHOW_MEMORIES = booleanPreferencesKey("show_memories")
+        val SLIDESHOW_MUSIC = stringPreferencesKey("slideshow_music")
     }
 }

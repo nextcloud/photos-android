@@ -13,6 +13,7 @@ import com.nextcloud.photos.core.data.albums.AlbumPhotos
 import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.media.AccountHttp
+import com.nextcloud.photos.core.data.memories.MemoriesRepository
 import com.nextcloud.photos.core.data.offline.OfflineCopy
 import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.outbox.PendingArchive
@@ -61,14 +62,15 @@ data class ViewerUiState(
 )
 
 /**
- * The photo the viewer opens with, and the album (AL-2) or the folder (FS-1, FS-2, its path) it pages through, or the
- * archive ([archive], SPEC §7.13); none: the timeline.
+ * The photo the viewer opens with, and the album (AL-2), the folder (FS-1, FS-2, its path), the archive ([archive],
+ * SPEC §7.13) or the memory (ME-4, its id) it pages through; none: the timeline.
  */
 data class ViewerStart(
     val fileId: Long,
     val albumId: Long? = null,
     val folder: String? = null,
     val archive: Boolean = false,
+    val memory: String? = null,
 )
 
 /** A file kept offline (SPEC §7.19): its copy on the device, and whether the user made it available offline. */
@@ -88,7 +90,8 @@ sealed interface ExifState {
 }
 
 /** The full-screen viewer (SPEC §7.2) over the timeline. */
-@Suppress("TooManyFunctions") // one per viewer action; the screen has a single ViewModel (MVVM)
+// One function per viewer action, and what they need; the screen has a single ViewModel (MVVM).
+@Suppress("TooManyFunctions", "LongParameterList")
 @HiltViewModel(assistedFactory = ViewerViewModel.Factory::class)
 class ViewerViewModel @AssistedInject constructor(
     @Assisted private val start: ViewerStart,
@@ -100,6 +103,7 @@ class ViewerViewModel @AssistedInject constructor(
     settings: SettingsRepository,
     network: NetworkMonitor,
     private val albumPhotos: AlbumPhotos,
+    private val memories: MemoriesRepository,
 ) : ViewModel() {
     private val archives get() = media.archives
 
@@ -133,6 +137,9 @@ class ViewerViewModel @AssistedInject constructor(
 
                 // The archive's photos (SPEC §7.13), in the order its grid shows them.
                 start.archive -> library.archive(account.id)
+
+                // A memory's photos, oldest first as its grid (ME-4).
+                start.memory != null -> memories.timeline(account.id, start.memory)
 
                 else -> library.timeline(account.id, TimelineFilter.ALL, stack)
             }

@@ -41,6 +41,7 @@
     <string name="collections_utilities">Utilities</string>
     <!-- Collections: the user's folders with photos and videos (FS-1) -->
     <string name="collections_folders">Folders</string>
+    <string name="collections_memories">Memories</string>
     <string name="collections_choose">Choose a collection</string>
     <string name="collections_archive">Archive</string>
     <string name="collections_recently_deleted">Recently deleted</string>

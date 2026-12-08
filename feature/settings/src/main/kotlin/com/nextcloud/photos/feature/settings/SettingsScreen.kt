@@ -13,6 +13,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.DarkMode
@@ -60,6 +61,7 @@ fun SettingsScreen(
     onExportDiagnostics: () -> Unit,
     modifier: Modifier = Modifier,
     onStackSimilar: (Boolean) -> Unit = {},
+    onShowMemories: (Boolean) -> Unit = {},
     onOpenTimelineFolders: () -> Unit = {},
     onLoadOriginals: (LoadOriginals) -> Unit = {},
     onOpenStorage: () -> Unit = {},
@@ -93,6 +95,19 @@ fun SettingsScreen(
                 supportingContent = { Text(state.features?.photos?.sourceFolders.orEmpty().joinToString(", ")) },
                 leadingContent = { Icon(Icons.Outlined.Folder, contentDescription = null) },
                 modifier = Modifier.clickable(onClick = onOpenTimelineFolders),
+            )
+        }
+        item {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_show_memories)) },
+                supportingContent = { Text(stringResource(R.string.settings_show_memories_summary)) },
+                leadingContent = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
+                trailingContent = { Switch(checked = state.settings.showMemories, onCheckedChange = null) },
+                modifier = Modifier.toggleable(
+                    value = state.settings.showMemories,
+                    role = Role.Switch,
+                    onValueChange = onShowMemories,
+                ),
             )
         }
         item {
