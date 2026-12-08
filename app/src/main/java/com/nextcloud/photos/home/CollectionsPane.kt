@@ -13,6 +13,7 @@ import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -136,6 +137,7 @@ private fun MutableList<NavKey>.openWithin(key: NavKey) {
  * @param list the collections and albums, with the one open next to them selected
  * @param detail a collection's, album's or folder's photos; its back arrow closes it, and it can open another one
  *   on top (a subfolder, FS-1)
+ * @param request a collection a link opens (SPEC §4.6); [onRequestHandled] is called once it is open
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -144,11 +146,20 @@ fun CollectionsPane(
     detail: @Composable (open: OpenCollection, onBack: () -> Unit, onOpen: (OpenCollection) -> Unit) -> Unit,
     modifier: Modifier = Modifier,
     initial: OpenCollection? = null,
+    request: OpenCollection? = null,
+    onRequestHandled: () -> Unit = {},
 ) {
     val backStack = if (initial == null) {
         rememberNavBackStack(CollectionsListKey)
     } else {
         rememberNavBackStack(CollectionsListKey, initial.key())
+    }
+    // A link opens a collection (SPEC §4.6): next to the list, instead of what was open.
+    LaunchedEffect(request) {
+        if (request != null) {
+            backStack.openDetail(request.key()) { it is CollectionsListKey }
+            onRequestHandled()
+        }
     }
     val strategy = rememberListDetailSceneStrategy<NavKey>(
         // Back closes the detail next to the list, as on a phone.
