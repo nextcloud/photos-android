@@ -57,6 +57,16 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
     }
 
     /**
+     * The archived photos and videos (SPEC §7.13), newest first like the timeline; not stacked, so each can be
+     * unarchived on its own.
+     */
+    fun archive(account: AccountId, zone: ZoneId = ZoneId.systemDefault()): Flow<List<TimelineEntry>> =
+        databases.get(account).mediaDao()
+            .observeTimeline(kind = null, favoritesOnly = false, archived = true)
+            .distinctUntilChanged()
+            .map { rows -> CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone) }
+
+    /**
      * An album's photos (AL-2) in [order] (oldest or newest first), with the timeline's sections. Albums are not
      * stacked (as on iOS): an album shows every copy it has.
      */

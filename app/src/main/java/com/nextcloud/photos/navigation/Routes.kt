@@ -73,7 +73,12 @@ data class BackupFolderRoute(val folderKey: String) : Route
 data object UploadsRoute : Route
 
 @Serializable
-data class ViewerRoute(val fileId: Long, val albumId: Long? = null, val folder: String? = null) : Route
+data class ViewerRoute(
+    val fileId: Long,
+    val albumId: Long? = null,
+    val folder: String? = null,
+    val archive: Boolean = false,
+) : Route
 
 /**
  * "Share via Nextcloud" (SH-7): the android-common share screen for one file or folder (FS-1, its [name]), over the

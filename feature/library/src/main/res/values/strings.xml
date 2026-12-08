@@ -69,6 +69,19 @@
         <item quantity="other">%d items moved to Recently deleted</item>
     </plurals>
     <string name="library_undo">Undo</string>
+    <string name="library_archive">Archive</string>
+    <string name="library_unarchive">Unarchive</string>
+    <plurals name="library_archived">
+        <item quantity="one">%d item archived</item>
+        <item quantity="other">%d items archived</item>
+    </plurals>
+    <plurals name="library_unarchived">
+        <item quantity="one">%d item moved back to the library</item>
+        <item quantity="other">%d items moved back to the library</item>
+    </plurals>
+    <string name="library_archive_title">Archive</string>
+    <string name="library_archive_empty_title">No archived photos</string>
+    <string name="library_archive_empty_message">Archived photos and videos are hidden from your library. Select photos and choose Archive to move them here.</string>
     <string name="library_cancel">Cancel</string>
     <plurals name="library_delete_stacks_title">
         <item quantity="one">Delete %d item?</item>
@@ -139,4 +152,46 @@
         <item quantity="one">%d photo shared with you is not shown: only your own files can be in your albums.</item>
         <item quantity="other">%d photos shared with you are not shown: only your own files can be in your albums.</item>
     </plurals>
+    <!-- Recently deleted (SPEC §7.14) -->
+    <string name="trash_title">Recently deleted</string>
+    <string name="trash_locked">Recently deleted is locked</string>
+    <string name="trash_unlock_reason">Show recently deleted photos</string>
+    <string name="trash_intro">Photos and videos you delete stay in the trash bin of your Nextcloud until it is emptied. Restore them or delete them for good.</string>
+    <string name="trash_empty_title">No recently deleted photos</string>
+    <string name="trash_empty_message">Photos and videos you delete can be restored here until your Nextcloud empties its trash bin.</string>
+    <string name="trash_empty_action">Empty</string>
+    <string name="trash_restore">Restore</string>
+    <string name="trash_delete">Delete permanently</string>
+    <string name="trash_delete_one_title">Delete “%1$s” permanently?</string>
+    <plurals name="trash_delete_title">
+        <item quantity="one">Delete %d item permanently?</item>
+        <item quantity="other">Delete %d items permanently?</item>
+    </plurals>
+    <string name="trash_delete_message">It is removed from the trash bin of your Nextcloud and cannot be restored.</string>
+    <string name="trash_empty_confirm_title">Delete all items permanently?</string>
+    <string name="trash_empty_confirm_message">This empties the trash bin of your Nextcloud, also the files that are not photos or videos. Nothing in it can be restored afterwards.</string>
+    <string name="trash_empty_confirm">Empty trash bin</string>
+    <plurals name="trash_restored">
+        <item quantity="one">%d item restored</item>
+        <item quantity="other">%d items restored</item>
+    </plurals>
+    <plurals name="trash_deleted">
+        <item quantity="one">%d item deleted permanently</item>
+        <item quantity="other">%d items deleted permanently</item>
+    </plurals>
+    <string name="trash_emptied">Trash bin emptied</string>
+    <plurals name="trash_failed">
+        <item quantity="one">%d item could not be changed. Try again.</item>
+        <item quantity="other">%d items could not be changed. Try again.</item>
+    </plurals>
+    <string name="trash_day_today">Deleted today</string>
+    <string name="trash_day_yesterday">Deleted yesterday</string>
+    <string name="trash_day_unknown">Deleted earlier</string>
+    <string name="trash_deleted_on">Deleted %1$s</string>
+    <string name="trash_was_in">Was in %1$s</string>
+    <string name="trash_top_folder">Was in your top folder</string>
+    <string name="trash_tile_photo">Photo</string>
+    <string name="trash_tile_video">Video</string>
+    <string name="archive_unlock_reason">Show archived photos</string>
+    <string name="archive_locked">Archive is locked</string>
 </resources>

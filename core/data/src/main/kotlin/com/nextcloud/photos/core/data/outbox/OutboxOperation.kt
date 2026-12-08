@@ -36,6 +36,14 @@ sealed interface OutboxOperation {
         val folderItems: List<FolderItemEntity> = emptyList(),
     ) : OutboxOperation
 
+    /**
+     * Archive or unarchive (SPEC §7.13): move the file from [source] to [target] (below or out of `/.archive`). [row]
+     * is the index row as it was, so a refused move and Undo can put it back.
+     */
+    @Serializable
+    @SerialName("move")
+    data class Move(val source: String, val target: String, val row: MediaEntity) : OutboxOperation
+
     /** An operation on the album with the local id [albumId] (AL-1…AL-5); they run in queue order per album. */
     sealed interface AlbumOperation : OutboxOperation {
         val albumId: Long

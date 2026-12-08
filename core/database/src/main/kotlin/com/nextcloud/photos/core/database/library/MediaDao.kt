@@ -50,12 +50,19 @@ data class ReconcileRow(
     val place: String?,
 )
 
+/**
+ * The archive folder (SPEC §7.13, `ArchivePaths.ROOT` in core/model): items synced from it are archived. Repeated here
+ * because the queries need a constant.
+ */
+const val ARCHIVE_ROOT = "/.archive"
+
 @Suppress("TooManyFunctions") // the queries of the media index
 @Dao
 interface MediaDao {
     /**
      * The timeline, newest first by the server's capture time (TL-1); the repository corrects it with the EXIF read
-     * later (TL-2). Hidden Live Photo videos are never listed.
+     * later (TL-2). Hidden Live Photo videos are never listed. Archived items (found below `/.archive`, SPEC §7.13)
+     * are only listed with [archived], and then only they.
      * @param kind "IMAGE", "VIDEO" or null for both
      */
     @Query(
@@ -71,10 +78,11 @@ interface MediaDao {
         WHERE m.is_live_photo_video = 0
           AND (:kind IS NULL OR m.kind = :kind)
           AND (:favoritesOnly = 0 OR m.favorite = 1)
+          AND (m.source_root = '$ARCHIVE_ROOT') = :archived
         ORDER BY m.capture_time DESC, m.file_id DESC
         """,
     )
-    fun observeTimeline(kind: String?, favoritesOnly: Boolean): Flow<List<TimelineRow>>
+    fun observeTimeline(kind: String?, favoritesOnly: Boolean, archived: Boolean = false): Flow<List<TimelineRow>>
 
     /**
      * What can be added to the album [albumId] (AL-4): the timeline's own files (the server refuses shared ones,
@@ -91,6 +99,7 @@ interface MediaDao {
         FROM media m LEFT JOIN media_probe p ON p.file_id = m.file_id AND p.etag = m.etag
             LEFT JOIN media_capture c ON c.file_id = m.file_id AND c.etag = m.etag
         WHERE m.is_live_photo_video = 0
+          AND m.source_root != '$ARCHIVE_ROOT'
           AND (m.mount_type IS NULL OR m.mount_type = '')
           AND NOT EXISTS(SELECT 1 FROM album_item i WHERE i.album_id = :albumId AND i.file_id = m.file_id)
         ORDER BY m.capture_time DESC, m.file_id DESC
@@ -99,7 +108,12 @@ interface MediaDao {
     fun observeAlbumCandidates(albumId: Long): Flow<List<TimelineRow>>
 
     /** How many of the timeline's files are shared with the user (they can't be added to albums, AL-4). */
-    @Query("SELECT COUNT(*) FROM media WHERE is_live_photo_video = 0 AND mount_type IS NOT NULL AND mount_type != ''")
+    @Query(
+        """
+        SELECT COUNT(*) FROM media
+        WHERE is_live_photo_video = 0 AND mount_type IS NOT NULL AND mount_type != '' AND source_root != '$ARCHIVE_ROOT'
+        """,
+    )
     fun observeSharedCount(): Flow<Int>
 
     @Query("SELECT * FROM media WHERE file_id = :fileId")
@@ -117,11 +131,16 @@ interface MediaDao {
     @Query("SELECT file_id FROM media WHERE favorite = 1 AND source_root = :root")
     suspend fun favoriteIds(root: String): List<Long>
 
-    @Query("SELECT COUNT(*) FROM media WHERE is_live_photo_video = 0")
+    /** The library's size; archived items are not counted. */
+    @Query("SELECT COUNT(*) FROM media WHERE is_live_photo_video = 0 AND source_root != '$ARCHIVE_ROOT'")
     fun observeCount(): Flow<Int>
 
     @Upsert
     suspend fun upsert(items: List<MediaEntity>)
+
+    /** A file moved into or out of the archive (SPEC §7.13): its new path and the folder it is synced with now. */
+    @Query("UPDATE media SET path = :path, source_root = :root WHERE file_id = :fileId")
+    suspend fun move(fileId: Long, path: String, root: String)
 
     @Query("UPDATE media SET favorite = :favorite WHERE file_id IN (:fileIds)")
     suspend fun setFavorite(fileIds: List<Long>, favorite: Boolean)
@@ -136,11 +155,12 @@ interface MediaDao {
     @Query("UPDATE media SET sync_generation = :generation WHERE file_id IN (:fileIds)")
     suspend fun markSeen(fileIds: List<Long>, generation: Long)
 
-    /** Full-text search over name, path, place, country and caption (prefix match). */
+    /** Full-text search over name, path, place, country and caption (prefix match); archived items are left out. */
     @Query(
         """
         SELECT media.* FROM media JOIN media_fts ON media.rowid = media_fts.rowid
         WHERE media_fts MATCH :query AND media.is_live_photo_video = 0
+          AND media.source_root != '$ARCHIVE_ROOT'
         ORDER BY media.capture_time DESC
         LIMIT :limit
         """,

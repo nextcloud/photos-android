@@ -16,12 +16,14 @@ import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.albums.AlbumSortOrders
 import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
 import com.nextcloud.photos.core.data.folders.FolderRepository
+import com.nextcloud.photos.core.data.library.ArchiveRepository
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.library.LibrarySync
 import com.nextcloud.photos.core.data.library.SyncReason
 import com.nextcloud.photos.core.data.library.SyncStatus
 import com.nextcloud.photos.core.data.media.MediaProbes
 import com.nextcloud.photos.core.data.outbox.Outbox
+import com.nextcloud.photos.core.data.outbox.PendingArchive
 import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.domain.backup.DeviceTimeline
@@ -90,6 +92,10 @@ data class LibraryUiState(
     val folderSource: FolderSource? = null,
     /** That folder as last read; null until it was. */
     val folder: Folder? = null,
+    /** The archived photos instead of the timeline (SPEC §7.13). */
+    val archive: Boolean = false,
+    /** The last archive or unarchive, while its Undo snackbar shows. */
+    val archived: ArchivedNotice? = null,
 ) {
     val photoCount: Int get() = items.count { it is GridItem.Photo }
 
@@ -172,6 +178,12 @@ sealed interface LibraryBanner {
 /** "N items deleted" or "N items removed from the album" with Undo (SPEC §7.3, AL-5). */
 data class DeletedNotice(val count: Int, val pending: PendingDelete, val fromAlbum: Boolean = false)
 
+/** "N items archived" or "N items unarchived" with Undo (SPEC §7.13). */
+data class ArchivedNotice(val pending: PendingArchive) {
+    val count: Int get() = pending.count
+    val unarchived: Boolean get() = !pending.archived
+}
+
 /** The Library tab: timeline with filters (TL-1), sections (TL-2) and pull to refresh with sync status (TL-5). */
 // The Library, the collections, albums and the album picker share this screen.
 @Suppress("LongParameterList", "TooManyFunctions")
@@ -190,12 +202,15 @@ class LibraryViewModel @Inject constructor(
     orders: AlbumSortOrders,
     private val device: NotBackedUpSource,
     private val backup: BackupCommands,
+    private val archives: ArchiveRepository,
 ) : ViewModel() {
 
     private val online = network.online
 
     private val selection = MutableStateFlow<Set<Long>>(emptySet())
     private val deleted = MutableStateFlow<DeletedNotice?>(null)
+    private val archived = MutableStateFlow<ArchivedNotice?>(null)
+    private val archive = MutableStateFlow(savedState[KEY_ARCHIVE] ?: false)
 
     private val filter = MutableStateFlow(savedState[KEY_FILTER] ?: TimelineFilter.ALL)
     private val albumId = MutableStateFlow<Long?>(savedState[KEY_ALBUM])
@@ -241,6 +256,7 @@ class LibraryViewModel @Inject constructor(
     }.combine(photoOrder) { query, order -> query.copy(photoOrder = order) }
         .combine(pickerAlbum) { query, picker -> query.copy(pickFor = picker) }
         .combine(folderSource) { query, folder -> query.copy(folder = folder?.path) }
+        .combine(archive) { query, archive -> query.copy(archive = archive) }
         // Most column changes keep the grouping (days or months): the timeline stays as it is.
         .distinctUntilChanged()
         .flatMapLatest { query ->
@@ -254,6 +270,8 @@ class LibraryViewModel @Inject constructor(
                     query.album != null -> library.albumTimeline(account.id, query.album, query.photoOrder)
 
                     query.folder != null -> library.folderTimeline(account.id, query.folder)
+
+                    query.archive -> library.archive(account.id)
 
                     // The device's photos that are not backed up yet stand among the server's (SPEC §7.18.7).
                     else -> combine(
@@ -357,6 +375,8 @@ class LibraryViewModel @Inject constructor(
         state.copy(folderSource = source)
     }.combine(folder) { state, folder ->
         state.copy(folder = folder)
+    }.combine(combine(archive, archived, ::Pair)) { state, (archive, archived) ->
+        state.copy(archive = archive, archived = archived)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState())
 
     /** Tiles on screen whose header is read: video duration badge, motion photos (SPEC §6.4). */
@@ -395,6 +415,13 @@ class LibraryViewModel @Inject constructor(
         savedState[KEY_FOLDER_PATH] = source.path
         folderSource.value = source
         folderContent.refresh(source)
+    }
+
+    /** Shows the archived photos instead of the timeline (SPEC §7.13). */
+    fun setArchive() {
+        if (archive.value) return
+        savedState[KEY_ARCHIVE] = true
+        archive.value = true
     }
 
     /** Shows the library's photos that can be added to the album [id] (AL-4), for picking. */
@@ -495,6 +522,33 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Archives the selection (in the archive: unarchives it), with Undo (SPEC §7.13); stacks with all their copies
+     * (TL-6), never others' photos (SH-3).
+     */
+    fun archiveSelection() {
+        val current = state.value
+        val account = current.account ?: return
+        val ids = selectedPhotos().filter { it.entry.isInOwnFiles }.flatMap { it.entry.allFileIds }
+        setSelection(emptySet())
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            val pending = archives.archive(account, ids, archive = !current.archive)
+            if (pending.count > 0) archived.value = ArchivedNotice(pending)
+        }
+    }
+
+    fun undoArchive() {
+        val notice = archived.value ?: return
+        val account = state.value.account ?: return
+        archived.value = null
+        viewModelScope.launch { archives.undo(account, notice.pending) }
+    }
+
+    fun dismissArchived() {
+        archived.value = null
+    }
+
     fun undoDelete() {
         val notice = deleted.value ?: return
         deleted.value = null
@@ -523,6 +577,7 @@ class LibraryViewModel @Inject constructor(
         val photoOrder: AlbumPhotosSortOrder = AlbumPhotosSortOrder.DEFAULT,
         val pickFor: Long? = null,
         val folder: String? = null,
+        val archive: Boolean = false,
     )
 
     private companion object {
@@ -532,6 +587,7 @@ class LibraryViewModel @Inject constructor(
         const val KEY_PICKER = "picker"
         const val KEY_FOLDER_VIEW = "folderView"
         const val KEY_FOLDER_PATH = "folderPath"
+        const val KEY_ARCHIVE = "archive"
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }

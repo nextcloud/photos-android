@@ -7,6 +7,7 @@
 package com.nextcloud.photos.feature.viewer
 
 import com.nextcloud.photos.core.data.exif.ExifRepository
+import com.nextcloud.photos.core.data.library.ArchiveRepository
 import com.nextcloud.photos.core.data.media.MediaProbes
 import com.nextcloud.photos.core.data.media.Originals
 import com.nextcloud.photos.core.data.offline.OfflineStore
@@ -21,4 +22,6 @@ class ViewerMedia @Inject constructor(
     val probes: MediaProbes,
     val originals: Originals,
     val offline: OfflineStore,
+    /** Archive and unarchive (SPEC §7.13). */
+    val archives: ArchiveRepository,
 )
