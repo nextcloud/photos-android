@@ -41,6 +41,8 @@
     <string name="widget_config_account">Account</string>
     <string name="widget_config_photos">Photos</string>
     <string name="widget_config_albums">Albums</string>
+    <!-- Widget configuration: the people (Recognize) whose photos the widget can show -->
+    <string name="widget_config_people">People</string>
     <string name="widget_config_interval">Change photo</string>
     <string name="widget_config_shuffle">Shuffle</string>
     <string name="widget_interval_15_minutes">Every 15 minutes</string>

@@ -113,7 +113,7 @@ import java.util.Locale
  *
  * @param actions the account avatar and other top bar actions, provided by the app
  */
-@Suppress("CyclomaticComplexMethod") // each source (album, folder, tag, archive, map) adds its own actions
+@Suppress("CyclomaticComplexMethod", "LongMethod") // each source (album, folder, tag, map, person) adds actions
 @Composable
 fun LibraryRoute(
     images: TileImageLoader,
@@ -139,6 +139,8 @@ fun LibraryRoute(
     timelineHeader: @Composable () -> Unit = {},
     tag: Long? = null,
     onEditTags: ((fileIds: List<Long>) -> Unit)? = null,
+    person: Long? = null,
+    personSelection: PersonSelection? = null,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -159,6 +161,8 @@ fun LibraryRoute(
     LaunchedEffect(tag) { tag?.let(viewModel::setTag) }
     // A place's or a map area's photos (MP-1, MP-2); title and empty state come with [folderSlots].
     LaunchedEffect(mapSelection) { mapSelection?.let(viewModel::setMapSelection) }
+    // A person (PE-3): their photos from any folder; title, menu and empty state come with [folderSlots].
+    LaunchedEffect(person) { person?.let(viewModel::setPerson) }
     // Tiles on screen get their video duration and motion photo badge (SPEC §6.4).
     val tiles = remember(images, viewModel) { images.alsoOnBind(viewModel.tileProbes::shown) }
     LibraryScreen(
@@ -172,7 +176,7 @@ fun LibraryRoute(
         onZoom = viewModel::setZoom,
         actions = when {
             album != null -> albumActions
-            folder != null || memory != null || mapSelection != null -> folderSlots.actions
+            folder != null || memory != null || mapSelection != null || person != null -> folderSlots.actions
             else -> actions
         },
         modifier = modifier,
@@ -236,6 +240,18 @@ fun LibraryRoute(
                 }
             },
             onRemoveFromTag = if (tag != null) viewModel::removeSelectionFromTag else null,
+            onNotThisPerson = personSelection?.let { actions ->
+                {
+                    actions.onNotThisPerson(viewModel.selectedFileIds())
+                    viewModel.setSelection(emptySet())
+                }
+            },
+            onMoveToPerson = personSelection?.let { actions ->
+                {
+                    actions.onMoveToPerson(viewModel.selectedFileIds())
+                    viewModel.setSelection(emptySet())
+                }
+            },
             onUseAsCover = if (album != null && onUseAsCover != null) {
                 { fileId ->
                     onUseAsCover(album, fileId)
@@ -308,6 +324,12 @@ data class PickerActions(
     val onLogIn: () -> Unit = {},
 )
 
+/** A person's grid (PE-3): what the app does for "Not this person" and "Move to another person…". */
+class PersonSelection(
+    val onNotThisPerson: (fileIds: List<Long>) -> Unit,
+    val onMoveToPerson: (fileIds: List<Long>) -> Unit,
+)
+
 /** Callbacks of selection mode (SPEC §7.3). */
 data class SelectionActions(
     val onChange: (Set<Long>) -> Unit = {},
@@ -344,6 +366,10 @@ data class SelectionActions(
     val onEditTags: (() -> Unit)? = null,
     /** In a tag's grid: takes the tag from the selection (TG-2). */
     val onRemoveFromTag: (() -> Unit)? = null,
+    /** In a person's grid: "Not this person" for the selection (PE-3). */
+    val onNotThisPerson: (() -> Unit)? = null,
+    /** In a person's grid: "Move to another person…" for the selection (PE-3). */
+    val onMoveToPerson: (() -> Unit)? = null,
     /** In an album: "Use as album cover" for one photo (AL-7). */
     val onUseAsCover: ((fileId: Long) -> Unit)? = null,
     /** "Make available offline" and "Remove from offline" (SPEC §7.19). */
@@ -521,6 +547,7 @@ private fun LibraryBody(
     }
 }
 
+@Suppress("CyclomaticComplexMethod") // one title per source (album, folder, memory, tag, person…)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LibraryTopBar(
@@ -545,6 +572,9 @@ private fun LibraryTopBar(
                     Text(folderTitle.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 } else if (state.tagId != null) {
                     Text(state.tag?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    TagLine(state)
+                } else if (state.personId != null) {
+                    Text(folderTitle.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     TagLine(state)
                 } else {
                     val title = if (state.archive) R.string.library_archive_title else fixedFilter?.label()
@@ -662,6 +692,7 @@ private fun overflowEntries(
     }
     if (useAsCover != null && single != null) add(R.string.library_use_as_cover to { useAsCover(single) })
     addAll(tagEntries(state, actions, selectedPhotos))
+    addAll(personEntries(actions))
     if (selectedPhotos.any { !it.entry.offlinePinned }) add(R.string.library_make_offline to actions.onMakeOffline)
     if (selectedPhotos.any { it.entry.offlinePinned }) add(R.string.library_remove_offline to actions.onRemoveOffline)
     add(R.string.library_export to actions.onExport)

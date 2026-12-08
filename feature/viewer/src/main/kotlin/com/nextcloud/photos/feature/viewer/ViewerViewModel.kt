@@ -76,6 +76,8 @@ data class ViewerStart(
     val memory: String? = null,
     val tag: Long? = null,
     val map: String? = null,
+    /** A person's photos (PE-3), by Recognize's cluster id. */
+    val person: Long? = null,
 )
 
 /** A file kept offline (SPEC §7.19): its copy on the device, and whether the user made it available offline. */
@@ -142,6 +144,9 @@ class ViewerViewModel @AssistedInject constructor(
 
                 // A tag's photos, newest first as its grid (TG-3).
                 start.tag != null -> library.tagTimeline(account.id, start.tag)
+
+                // A person's photos, newest first as their grid (PE-3).
+                start.person != null -> library.personTimeline(account.id, start.person)
 
                 // The archive's photos (SPEC §7.13), in the order its grid shows them.
                 start.archive -> library.archive(account.id)

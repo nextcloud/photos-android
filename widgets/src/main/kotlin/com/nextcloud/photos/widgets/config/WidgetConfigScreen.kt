@@ -169,6 +169,16 @@ private fun LazyListScope.sources(kind: WidgetKind, state: WidgetConfigUiState, 
             )
         }
     }
+    if (SourceChoice.PERSON in kind.sources && state.people.isNotEmpty()) {
+        header(R.string.widget_config_people)
+        items(state.people, key = { "person-${it.id}" }) { person ->
+            Choice(
+                label = person.name,
+                selected = (state.config.source as? WidgetSource.Person)?.id == person.id,
+                onClick = { actions.onSource(WidgetSource.Person(person.id, person.name)) },
+            )
+        }
+    }
 }
 
 private fun LazyListScope.timing(state: WidgetConfigUiState, actions: WidgetConfigActions) {

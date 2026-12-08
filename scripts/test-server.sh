@@ -10,7 +10,8 @@
 # Also starts an HTTPS proxy with a self-signed certificate (Caddy) on port 8443, for the certificate trust tests.
 #
 # Environment: NEXTCLOUD_IMAGE (default nextcloud:33-apache; a Nextcloud 36 image runs the pending Sharing API tests of
-# SH-7), TLS_HOST (address the HTTPS proxy's certificate is for,
+# SH-7), RECOGNIZE=1 (installs Recognize and gives admin's sample photos faces, scripts/recognize-faces.sh, for the
+# people tests; needs the app store), TLS_HOST (address the HTTPS proxy's certificate is for,
 # default 127.0.0.1; 10.0.2.2 for the Android emulator, which reaches the host there).
 # Users: admin / admin and bob / bob-Photos-2026 (group "family"), to share with.
 # Then run: ./gradlew :core:network:testDebugUnitTest -Pphotos.testServer=http://127.0.0.1:<port>
@@ -81,6 +82,10 @@ for photo in lisbon porto; do
     curl -fsS -o /dev/null -u admin:admin -T "$FIXTURES/$photo.jpg" "$URL/remote.php/dav/files/admin/Photos/Places/$photo.jpg"
 done
 docker exec -u www-data "$NAME" php cron.php >/dev/null 2>&1 || true
+# People (PE-1…PE-5): Recognize with faces written into its tables (its recognition is not run).
+if [ "${RECOGNIZE:-0}" = "1" ]; then
+    "$(dirname "$0")/recognize-faces.sh" "$NAME"
+fi
 
 if ! docker ps --format '{{.Names}}' | grep -qx "$PROXY"; then
     docker rm -f "$PROXY" >/dev/null 2>&1 || true

@@ -101,6 +101,12 @@ internal fun TagLine(state: LibraryUiState) {
     )
 }
 
+/** In a person's grid (PE-3): "Not this person" and "Move to another person…". */
+internal fun personEntries(actions: SelectionActions): List<Pair<Int, () -> Unit>> = buildList {
+    actions.onNotThisPerson?.let { add(R.string.library_not_this_person to it) }
+    actions.onMoveToPerson?.let { add(R.string.library_move_to_person to it) }
+}
+
 /**
  * "Tags…" and, in a tag's grid, "Remove tag", on the user's own files (SPEC §7.10); the sheet tells what can't
  * change.

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderShared
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -61,11 +62,12 @@ import com.nextcloud.photos.feature.albums.sharedAlbumsSection
  * The Collections tab (SPEC §6.1): the collections that come from the library itself, then the albums (AL-1); "Shared"
  * with the folders shared with the user (FS-2) and the albums shared with them (SH-3) as cards; and the utilities with
  * the Folders view (FS-1), Tags (TG-1, [tags]), the archive and Recently deleted. Folders need the Photos app on the
- * server ([folders]), Tags its system tags.
+ * server ([folders]), Tags its system tags, People (PE-2, [people]) the Recognize app.
  * People, places, shared and utilities are added with their milestones (a missing feature is hidden, not disabled).
  *
  * @param selected the collection open next to the list (list-detail), highlighted
  */
+@Suppress("CyclomaticComplexMethod") // each optional collection (people, tags, folders…) is one branch
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CollectionsScreen(
@@ -81,6 +83,7 @@ fun CollectionsScreen(
     folders: Boolean = false,
     trashbin: Boolean = false,
     tags: Boolean = false,
+    people: Boolean = false,
 ) {
     val rows = listOf(
         Row(TimelineFilter.FAVORITES, R.string.collection_favorites, Icons.Outlined.FavoriteBorder),
@@ -117,6 +120,17 @@ fun CollectionsScreen(
                         selected = selected == OpenCollection.Memories || selected is OpenCollection.Memory,
                         onClick = { onOpen(OpenCollection.Memories) },
                     )
+                }
+                // People (PE-2) where the server has Recognize, after Memories as on iOS.
+                if (people) {
+                    item(key = "people", span = fullWidth) {
+                        CollectionRow(
+                            label = R.string.collections_people,
+                            icon = Icons.Outlined.People,
+                            selected = selected == OpenCollection.People || selected is OpenCollection.Person,
+                            onClick = { onOpen(OpenCollection.People) },
+                        )
+                    }
                 }
                 // Places (SPEC §7.8): the map works on every server (GPS of the index), the list needs the Photos app.
                 item(key = "places", span = fullWidth) {

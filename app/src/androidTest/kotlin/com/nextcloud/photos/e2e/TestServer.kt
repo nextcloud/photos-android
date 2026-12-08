@@ -298,6 +298,55 @@ object TestServer {
             }
     }
 
+    /**
+     * Skips the test unless the server has Recognize with the faces of scripts/recognize-faces.sh (a person "Anna"),
+     * and returns the Recognize API key the Photos page gives.
+     */
+    fun assumeRecognizeFaces(): String {
+        val page = Request.Builder()
+            .url("$url/index.php/apps/photos/")
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .build()
+        val key = client.newCall(page).execute().use { response ->
+            Regex("""id="initial-state-photos-recognizeApiKey" value="([^"]*)"""").find(response.body.string())
+                ?.groupValues?.get(1)
+                ?.let { String(android.util.Base64.decode(it, android.util.Base64.DEFAULT)).trim('"') }
+        }
+        assumeTrue("The server has no Recognize", key != null)
+        assumeTrue("No faces from scripts/recognize-faces.sh", ANNA in people(key!!))
+        return key
+    }
+
+    /** The names of the people Recognize lists. */
+    fun people(key: String): Set<String> {
+        val request = Request.Builder()
+            .url("$url/remote.php/dav/recognize/$USER/faces/")
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .header("X-Recognize-Api-Key", key)
+            .header("Depth", "1")
+            .method("PROPFIND", RESOURCE_TYPE.toRequestBody("application/xml".toMediaType()))
+            .build()
+        val xml = client.newCall(request).execute().use { it.body.string() }
+        return Regex("<d:href>/remote.php/dav/recognize/$USER/faces/([^<]+)/</d:href>").findAll(xml)
+            .map { Uri.decode(it.groupValues[1]) }
+            .toSet()
+    }
+
+    /** Renames a person of Recognize (to put a name back after a test). */
+    fun renamePerson(key: String, name: String, newName: String) {
+        val base = "$url/remote.php/dav/recognize/$USER/faces/"
+        val request = Request.Builder()
+            .url(base + Uri.encode(name))
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .header("X-Recognize-Api-Key", key)
+            .header("Destination", base + Uri.encode(newName))
+            .method("MOVE", null)
+            .build()
+        client.newCall(request).execute().close()
+    }
+
+    const val ANNA = "Anna"
+
     private fun propfind(target: String, body: String, depth: String): String {
         val request = Request.Builder()
             .url(target)
@@ -314,6 +363,8 @@ object TestServer {
     private const val FILE_ID =
         """<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">""" +
             "<d:prop><oc:fileid/></d:prop></d:propfind>"
+    private const val RESOURCE_TYPE =
+        """<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>"""
     private const val TAG_NAMES =
         """<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">""" +
             "<d:prop><oc:id/><oc:display-name/></d:prop></d:propfind>"

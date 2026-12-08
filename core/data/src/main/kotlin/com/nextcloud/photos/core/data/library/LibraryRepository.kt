@@ -9,6 +9,7 @@ package com.nextcloud.photos.core.data.library
 import androidx.sqlite.db.SimpleSQLiteQuery
 import com.nextcloud.photos.core.data.albums.toMediaItem
 import com.nextcloud.photos.core.data.folders.toMediaItem
+import com.nextcloud.photos.core.data.people.toMediaItem
 import com.nextcloud.photos.core.data.tags.toMediaItem
 import com.nextcloud.photos.core.database.library.ARCHIVE_ROOT
 import com.nextcloud.photos.core.database.library.TimelineRow
@@ -133,6 +134,15 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
         .distinctUntilChanged()
         .map { rows -> CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone) }
 
+    /** The photos of the person [personId] (PE-3) as last read, newest first; one tile per photo. */
+    fun personTimeline(
+        account: AccountId,
+        personId: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Flow<List<TimelineEntry>> = databases.get(account).personDao().observeTimeline(personId)
+        .distinctUntilChanged()
+        .map { rows -> CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone) }
+
     /**
      * The photos that can be added to the album (AL-4, the picker inside an album): the timeline's own files that are
      * not in it yet, in timeline order. Not stacked, so every copy can be picked.
@@ -157,7 +167,7 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
     suspend fun mayOpen(account: AccountId, fileId: Long): Boolean = databases.get(account).mediaDao().get(fileId)
         ?.let { !it.isLivePhotoVideo && it.sourceRoot != ARCHIVE_ROOT } == true
 
-    /** A file of the index, or one only known from an album, a folder or a tag (outside the timeline folders). */
+    /** A file of the index, or one only known from an album, a folder, a tag or a person (outside the timeline). */
     fun item(account: AccountId, fileId: Long): Flow<MediaItem?> {
         val db = databases.get(account)
         return combine(
@@ -165,12 +175,14 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
             db.albumItemDao().observeAnyItem(fileId),
             db.folderDao().observeAnyItem(fileId),
             db.tagDao().observeAnyItem(fileId),
-        ) { media, album, folder, tag ->
-            media?.toMediaItem() ?: folder?.toMediaItem() ?: tag?.toMediaItem() ?: album?.toMediaItem()
+            db.personDao().observeAnyItem(fileId),
+        ) { media, album, folder, tag, person ->
+            media?.toMediaItem() ?: folder?.toMediaItem() ?: tag?.toMediaItem() ?: person?.toMediaItem()
+                ?: album?.toMediaItem()
         }
     }
 
-    /** Files of the index, and files only known from folders (FS-1, FS-2), tags (TG-3) or albums. */
+    /** Files of the index, and files only known from folders (FS-1, FS-2), tags (TG-3), people (PE-3) or albums. */
     suspend fun items(account: AccountId, fileIds: List<Long>): List<MediaItem> {
         val db = databases.get(account)
         val media = db.mediaDao().getAll(fileIds).map { it.toMediaItem() }
@@ -191,8 +203,16 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
                 it.toMediaItem()
             }
         }
-        val stillMissing = notInFolders - inTags.map { it.fileId }.toSet()
-        val others = inFolders + inTags + if (stillMissing.isEmpty()) {
+        val notInTags = notInFolders - inTags.map { it.fileId }.toSet()
+        val ofPeople = if (notInTags.isEmpty()) {
+            emptyList()
+        } else {
+            db.personDao().anyItems(notInTags).map {
+                it.toMediaItem()
+            }
+        }
+        val stillMissing = notInTags - ofPeople.map { it.fileId }.toSet()
+        val others = inFolders + inTags + ofPeople + if (stillMissing.isEmpty()) {
             emptyList()
         } else {
             db.albumItemDao().anyItems(stillMissing).map {

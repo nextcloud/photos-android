@@ -21,6 +21,7 @@ import com.nextcloud.photos.core.database.library.LibraryDatabase
 import com.nextcloud.photos.core.database.library.MediaCaptureEntity
 import com.nextcloud.photos.core.database.library.OfflineFileEntity
 import com.nextcloud.photos.core.database.library.OfflinePinEntity
+import com.nextcloud.photos.core.database.library.PersonEntity
 import com.nextcloud.photos.core.database.library.PlaceEntity
 import com.nextcloud.photos.core.database.library.TagEntity
 import com.nextcloud.photos.core.database.library.TagMemberEntity
@@ -373,6 +374,39 @@ class LibraryMigrationTest {
             places.replace(listOf(PlaceEntity("Lisbon", 3, 1, null)))
             assertEquals("e1", places.observeAll().first().single().coverEtag)
             assertEquals(1, places.observeMapPoints().first().size)
+        } finally {
+            database.close()
+        }
+    }
+
+    /** 12 → 13 adds the people of Recognize (PE-1…PE-5): the index stays. */
+    @Test
+    fun version12To13KeepsTheIndexAndAddsPeople() = runTest {
+        helper.createDatabase(NAME, 12).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO media (file_id, path, name, mime_type, kind, size, etag, modified_time, upload_time,
+                    capture_time, width, height, latitude, longitude, place, place_country, favorite, permissions,
+                    mount_type, owner_id, has_preview, blur_hash, live_photo_peer, is_live_photo_video, caption,
+                    source_root, sync_generation)
+                VALUES (1, '/Photos/a.jpg', 'a.jpg', 'image/jpeg', 'IMAGE', 10, 'e1', 100, NULL, 100, 400, 300,
+                    NULL, NULL, NULL, NULL, 1, NULL, NULL, NULL, 1, NULL, NULL, 0, NULL, '/Photos', 1)
+                """.trimIndent(),
+            )
+        }
+        helper.runMigrationsAndValidate(NAME, 13, true).close()
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val database = Room.databaseBuilder(context, LibraryDatabase::class.java, NAME).build()
+        try {
+            assertEquals("a.jpg", database.mediaDao().get(1)?.name)
+            val people = database.personDao()
+            people.upsert(listOf(PersonEntity(7, "Anna", 1, 1, 0.1, 0.2, 0.3, 0.4)))
+            assertEquals(false, people.get(7)?.hidden)
+            // The cover is a photo of the timeline: its version and size come from the index.
+            val row = people.observeAll().first().single()
+            assertEquals("e1", row.coverEtag)
+            assertEquals(400, row.coverPhotoWidth)
         } finally {
             database.close()
         }

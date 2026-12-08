@@ -45,6 +45,7 @@ class RepositoryWidgetLibrary @Inject constructor(
         WidgetSource.Library -> timeline(library.timeline(account.id, TimelineFilter.PHOTOS).first())
         WidgetSource.Memories -> items(account, WidgetPhotos.memoryPhotos(memories.memories(account.id).first()))
         is WidgetSource.Album -> timeline(library.albumTimeline(account.id, source.id).first())
+        is WidgetSource.Person -> timeline(library.personTimeline(account.id, source.id).first())
     }
 
     override suspend fun onThisDay(account: Account): List<Pair<WidgetCandidate, Memory>> {

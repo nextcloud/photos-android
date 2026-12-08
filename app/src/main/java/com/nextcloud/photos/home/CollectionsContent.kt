@@ -27,6 +27,7 @@ import com.nextcloud.photos.feature.albums.AlbumsViewModel
 import com.nextcloud.photos.feature.discover.folders.FolderImages
 import com.nextcloud.photos.feature.discover.memories.MemoriesRoute
 import com.nextcloud.photos.feature.discover.memories.MemoryCovers
+import com.nextcloud.photos.feature.discover.people.PersonCovers
 import com.nextcloud.photos.feature.discover.places.MapActions
 import com.nextcloud.photos.feature.discover.places.PhotoMapSurface
 import com.nextcloud.photos.feature.discover.places.PlaceCovers
@@ -58,6 +59,7 @@ fun CollectionsList(
     folders: Boolean = false,
     trashbin: Boolean = false,
     tags: Boolean = false,
+    people: Boolean = false,
     viewModel: AlbumsViewModel = hiltViewModel(),
 ) {
     val albums by viewModel.state.collectAsStateWithLifecycle()
@@ -71,6 +73,7 @@ fun CollectionsList(
         covers = covers,
         trashbin = trashbin,
         tags = tags,
+        people = people,
         albumActions = AlbumCardActions(
             onNew = { dialog = AlbumDialog.Create },
             onEdit = { dialog = AlbumDialog.Edit(it) },
@@ -128,8 +131,21 @@ fun CollectionDetail(
     onEditTags: ((List<Long>) -> Unit)? = null,
     onOpenTagged: (fileId: Long, tagId: Long) -> Unit = { _, _ -> },
     places: PlacesSlots? = null,
+    personCovers: PersonCovers = PersonCovers.None,
+    onOpenPersonPhoto: (fileId: Long, personId: Long) -> Unit = { _, _ -> },
 ) {
     when (open) {
+        OpenCollection.People, is OpenCollection.Person -> PersonCollection(
+            open = open,
+            images = images,
+            covers = personCovers,
+            onOpen = onOpen,
+            onOpenPhoto = onOpenPersonPhoto,
+            onBack = onBack,
+            onLogIn = onLogIn,
+            actions = TagGridActions(onAddToAlbum, onShareViaNextcloud, onShareLink, onEditTags),
+        )
+
         OpenCollection.Tags, is OpenCollection.Tag -> TagCollection(
             open = open,
             images = images,

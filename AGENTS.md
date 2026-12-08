@@ -61,6 +61,10 @@ photos.localAndroidCommon=../android-common
 `./gradlew :core:network:testDebugUnitTest -Pphotos.testServer=http://127.0.0.1:8089 -Pphotos.testServerTls=https://127.0.0.1:8443`
 runs `ServerIntegrationTest` and `CertificateTrustIntegrationTest` (skipped without the properties).
 
+**People (Recognize) tests:** `RECOGNIZE=1 scripts/test-server.sh` also installs the Recognize app and writes faces of two
+people into its tables (`scripts/recognize-faces.sh`, run it again to start over); `PeopleServerIntegrationTest` in
+core/network and the emulator's `PeopleTest` skip themselves on servers without Recognize, so CI's server skips them.
+
 **Nextcloud 36 tests (pending):** "Share via Nextcloud" (SH-7) needs the Sharing app's API, which Nextcloud 36 brings
 (capability `sharing.api_versions` with "v1"). Its tests (`SharingApiServerIntegrationTest` in feature/sharing,
 `ShareViaNextcloudTest` on the emulator) skip themselves on servers without it, so they do nothing against the default

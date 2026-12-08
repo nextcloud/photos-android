@@ -10,7 +10,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.albums.AlbumRepository
+import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.library.LibraryRepository
+import com.nextcloud.photos.core.data.people.PeopleRepository
 import com.nextcloud.photos.core.domain.links.DeepLink
 import com.nextcloud.photos.core.domain.links.DeepLinks
 import com.nextcloud.photos.core.domain.links.IncomingLink
@@ -48,6 +50,12 @@ sealed interface LinkTarget {
 
     /** A place's photos in Collections (MP-2), by the place's name. */
     data class Place(val name: String) : LinkTarget
+
+    /** A person's photos in Collections (PE-3), by Recognize's cluster id. */
+    data class Person(val id: Long) : LinkTarget
+
+    /** The People view (PE-2): a person's link whose person is not known here. */
+    data object People : LinkTarget
 }
 
 /** A question before a link opens (as iOS): another account's link, or one of an account that is not here. */
@@ -60,13 +68,15 @@ sealed interface LinkPrompt {
 /**
  * Opens `nc-photos://` links (SPEC §4.6) from widgets, notifications and other apps: a link of the account shown opens
  * at once, one of another logged-in account after the user agreed to switch, and one of an account that is not
- * logged in here is explained. People are not in the app yet; their links open the app.
+ * logged in here is explained. A person opens by the name the server has for them (as iOS).
  */
 @HiltViewModel
 class DeepLinkViewModel @Inject constructor(
     private val accounts: AccountRepository,
     private val library: LibraryRepository,
     private val albums: AlbumRepository,
+    private val people: PeopleRepository,
+    private val features: ServerFeaturesRepository,
 ) : ViewModel() {
     private val _target = MutableStateFlow<LinkTarget?>(null)
 
@@ -113,6 +123,7 @@ class DeepLinkViewModel @Inject constructor(
         _target.value = null
     }
 
+    @Suppress("CyclomaticComplexMethod") // one branch per kind of link
     private suspend fun target(account: Account, link: DeepLink): LinkTarget = when (link) {
         is DeepLink.Photo ->
             if (library.mayOpen(account.id, link.fileId)) LinkTarget.Photo(link.fileId) else LinkTarget.Home
@@ -129,7 +140,12 @@ class DeepLinkViewModel @Inject constructor(
         // A place is its name (as iOS); its grid comes from the index, also for a name the server no longer lists.
         is DeepLink.Place -> LinkTarget.Place(link.id)
 
-        DeepLink.Library, is DeepLink.Person -> LinkTarget.Home
+        is DeepLink.Person -> when {
+            features.observeCurrent(account)?.recognize != true -> LinkTarget.Home
+            else -> people.named(account.id, link.id)?.let { LinkTarget.Person(it.id) } ?: LinkTarget.People
+        }
+
+        DeepLink.Library -> LinkTarget.Home
     }
 
     private suspend fun albumId(account: AccountId, link: DeepLink.Album): Long? =
