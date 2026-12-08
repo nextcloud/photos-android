@@ -16,6 +16,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
 import com.nextcloud.photos.core.model.AlbumSortOrder
+import com.nextcloud.photos.core.model.AppLockTimeout
 import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.ColorMode
 import com.nextcloud.photos.core.model.LibraryZoomLevel
@@ -54,6 +55,12 @@ interface SettingsRepository {
     suspend fun setShowMemories(enabled: Boolean)
 
     suspend fun setSlideshowMusic(name: String?)
+
+    suspend fun setAppLock(enabled: Boolean)
+
+    suspend fun setAppLockTimeout(timeout: AppLockTimeout)
+
+    suspend fun setAppLockHideInRecents(enabled: Boolean)
 }
 
 /** "settings" preferences: the one file Android backup may keep (data_extraction_rules.xml). */
@@ -77,6 +84,9 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
             albumPhotosSortOrder = preferences[ALBUM_PHOTOS_SORT_ORDER].toEnum(AlbumPhotosSortOrder.DEFAULT),
             showMemories = preferences[SHOW_MEMORIES] ?: true,
             slideshowMusic = preferences[SLIDESHOW_MUSIC],
+            appLock = preferences[APP_LOCK] ?: false,
+            appLockTimeout = preferences[APP_LOCK_TIMEOUT].toEnum(AppLockTimeout.IMMEDIATELY),
+            appLockHideInRecents = preferences[APP_LOCK_HIDE_IN_RECENTS] ?: true,
         )
     }
 
@@ -128,6 +138,18 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
         context.settingsStore.edit { if (name == null) it.remove(SLIDESHOW_MUSIC) else it[SLIDESHOW_MUSIC] = name }
     }
 
+    override suspend fun setAppLock(enabled: Boolean) {
+        context.settingsStore.edit { it[APP_LOCK] = enabled }
+    }
+
+    override suspend fun setAppLockTimeout(timeout: AppLockTimeout) {
+        context.settingsStore.edit { it[APP_LOCK_TIMEOUT] = timeout.name }
+    }
+
+    override suspend fun setAppLockHideInRecents(enabled: Boolean) {
+        context.settingsStore.edit { it[APP_LOCK_HIDE_IN_RECENTS] = enabled }
+    }
+
     private inline fun <reified T : Enum<T>> String?.toEnum(default: T): T =
         enumValues<T>().firstOrNull { it.name == this } ?: default
 
@@ -144,5 +166,8 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
         val ALBUM_PHOTOS_SORT_ORDER = stringPreferencesKey("album_photos_sort_order")
         val SHOW_MEMORIES = booleanPreferencesKey("show_memories")
         val SLIDESHOW_MUSIC = stringPreferencesKey("slideshow_music")
+        val APP_LOCK = booleanPreferencesKey("app_lock")
+        val APP_LOCK_TIMEOUT = stringPreferencesKey("app_lock_timeout")
+        val APP_LOCK_HIDE_IN_RECENTS = booleanPreferencesKey("app_lock_hide_in_recents")
     }
 }

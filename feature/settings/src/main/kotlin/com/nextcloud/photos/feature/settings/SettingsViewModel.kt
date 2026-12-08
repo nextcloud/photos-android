@@ -9,12 +9,14 @@ package com.nextcloud.photos.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
+import com.nextcloud.photos.core.data.applock.AppLock
 import com.nextcloud.photos.core.data.diagnostics.DiagnosticsExporter
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.AppLockTimeout
 import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.ColorMode
 import com.nextcloud.photos.core.model.LoadOriginals
@@ -51,6 +53,8 @@ class SettingsViewModel @Inject constructor(
     private val accounts: AccountRepository,
     private val features: ServerFeaturesRepository,
     private val diagnostics: DiagnosticsExporter,
+    /** App lock (SPEC §7.25): its prompt tells it while it runs. */
+    val appLock: AppLock,
 ) : ViewModel() {
 
     private val local = MutableStateFlow(SettingsUiState())
@@ -88,6 +92,19 @@ class SettingsViewModel @Inject constructor(
 
     fun setLoadOriginals(mode: LoadOriginals) {
         viewModelScope.launch { settingsRepository.setLoadOriginals(mode) }
+    }
+
+    /** App lock on (after the user authenticated) or off. */
+    fun setAppLock(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setAppLock(enabled) }
+    }
+
+    fun setAppLockTimeout(timeout: AppLockTimeout) {
+        viewModelScope.launch { settingsRepository.setAppLockTimeout(timeout) }
+    }
+
+    fun setAppLockHideInRecents(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setAppLockHideInRecents(enabled) }
     }
 
     fun switchTo(id: AccountId) {

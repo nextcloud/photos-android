@@ -8,6 +8,7 @@ plugins {
     alias(libs.plugins.photos.android.library)
     alias(libs.plugins.photos.android.compose)
     alias(libs.plugins.photos.hilt)
+    alias(libs.plugins.photos.screenshots)
 }
 
 dependencies {
@@ -19,6 +20,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.biometric.compose)
+    testImplementation(projects.core.testing)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.ext.junit)
 }

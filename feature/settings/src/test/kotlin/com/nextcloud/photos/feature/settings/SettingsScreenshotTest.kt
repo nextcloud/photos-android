@@ -18,6 +18,8 @@ import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.AccountKind
+import com.nextcloud.photos.core.model.AppLockTimeout
+import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.OfflineQuality
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.network.NetworkFailure
@@ -66,6 +68,31 @@ class SettingsScreenshotTest {
             onExportDiagnostics = {},
         )
     }
+
+    /** App lock on (SPEC §7.25): when it locks and "Hide in recent apps"; tall, so the Privacy section shows. */
+    @Test
+    @Config(qualifiers = "w411dp-h1500dp-xxhdpi")
+    fun appLock() = capture { AppLockSettings() }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1500dp-night-xxhdpi")
+    fun appLockDark() = capture(darkTheme = true) { AppLockSettings() }
+
+    @Composable
+    private fun AppLockSettings() = SettingsScreen(
+        state = SettingsUiState(
+            settings = AppSettings(appLock = true, appLockTimeout = AppLockTimeout.FIVE_MINUTES),
+            accounts = listOf(own),
+            current = own,
+        ),
+        onBack = {},
+        onOpenAccounts = {},
+        onOpenServerInfo = {},
+        onOpenAbout = {},
+        onThemeSelected = {},
+        onColorsSelected = {},
+        onExportDiagnostics = {},
+    )
 
     @Test
     fun accounts() = capture {

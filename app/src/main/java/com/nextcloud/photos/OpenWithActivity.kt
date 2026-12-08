@@ -20,6 +20,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.nextcloud.photos.core.data.applock.AppLock
 import com.nextcloud.photos.feature.upload.UploadEvents
 import com.nextcloud.photos.feature.upload.UploadSheet
 import com.nextcloud.photos.feature.upload.UploadViewModel
@@ -27,6 +28,7 @@ import com.nextcloud.photos.feature.upload.sheetActions
 import com.nextcloud.photos.feature.viewer.LocalFile
 import com.nextcloud.photos.feature.viewer.LocalFileScreen
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 /**
  * "Open with" from other apps (SPEC §7.24): `ACTION_VIEW` of an image or video opens it in a viewer for the local file,
@@ -34,6 +36,9 @@ import dagger.hilt.android.AndroidEntryPoint
  */
 @AndroidEntryPoint
 class OpenWithActivity : ComponentActivity() {
+
+    @Inject
+    lateinit var appLock: AppLock
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,7 +50,7 @@ class OpenWithActivity : ComponentActivity() {
             return
         }
         setContent {
-            ActivityTheme(window) {
+            ActivityTheme(window, appLock) {
                 val uploads: UploadViewModel = hiltViewModel()
                 val state by uploads.state.collectAsStateWithLifecycle()
                 UploadEvents(uploads)

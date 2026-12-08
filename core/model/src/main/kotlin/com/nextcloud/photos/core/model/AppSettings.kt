@@ -33,6 +33,12 @@ data class AppSettings(
      * file itself stays on the device, outside Android backup.
      */
     val slideshowMusic: String? = null,
+    /** App lock (SPEC §7.25): the device's biometrics or screen lock before the app shows anything; off by default. */
+    val appLock: Boolean = false,
+    /** How long the app may be in the background before app lock asks again. */
+    val appLockTimeout: AppLockTimeout = AppLockTimeout.IMMEDIATELY,
+    /** While app lock is on, the recent apps show no picture of the app (FLAG_SECURE, which also stops screenshots). */
+    val appLockHideInRecents: Boolean = true,
 ) {
     companion object {
         /** Decimal, as Android shows sizes ("2 GB"). */

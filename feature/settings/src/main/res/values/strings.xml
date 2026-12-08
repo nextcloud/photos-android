@@ -28,6 +28,21 @@
     <string name="timeline_folders_use">Use this folder</string>
     <string name="timeline_folders_no_subfolders">No folders here</string>
     <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_privacy">Privacy</string>
+    <!-- App lock (SPEC §7.25) -->
+    <string name="settings_app_lock">App lock</string>
+    <string name="settings_app_lock_summary">Ask for your fingerprint, face or screen lock to open the app</string>
+    <string name="settings_app_lock_prompt">Turn on app lock</string>
+    <string name="settings_app_lock_timeout">Lock</string>
+    <string name="settings_app_lock_immediately">Immediately</string>
+    <string name="settings_app_lock_one_minute">After 1 minute in the background</string>
+    <string name="settings_app_lock_five_minutes">After 5 minutes in the background</string>
+    <string name="settings_app_lock_fifteen_minutes">After 15 minutes in the background</string>
+    <string name="settings_app_lock_hide_in_recents">Hide in recent apps</string>
+    <string name="settings_app_lock_hide_in_recents_summary">Recent apps show no picture of the app. This also prevents screenshots.</string>
+    <string name="settings_app_lock_no_screen_lock_title">Set a screen lock first</string>
+    <string name="settings_app_lock_no_screen_lock">App lock uses the screen lock of this device (PIN, pattern, password or fingerprint). This device has none yet.</string>
+    <string name="settings_app_lock_open_security">Open settings</string>
     <string name="settings_section_advanced">Advanced</string>
     <string name="settings_section_about">About</string>
     <plurals name="settings_accounts_summary">

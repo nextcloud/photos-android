@@ -9,6 +9,7 @@ package com.nextcloud.photos.core.testing
 import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
 import com.nextcloud.photos.core.model.AlbumSortOrder
+import com.nextcloud.photos.core.model.AppLockTimeout
 import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.ColorMode
 import com.nextcloud.photos.core.model.LibraryZoomLevel
@@ -50,4 +51,13 @@ class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRep
     override suspend fun setShowMemories(enabled: Boolean) = settings.update { it.copy(showMemories = enabled) }
 
     override suspend fun setSlideshowMusic(name: String?) = settings.update { it.copy(slideshowMusic = name) }
+
+    override suspend fun setAppLock(enabled: Boolean) = settings.update { it.copy(appLock = enabled) }
+
+    override suspend fun setAppLockTimeout(timeout: AppLockTimeout) = settings.update {
+        it.copy(appLockTimeout = timeout)
+    }
+
+    override suspend fun setAppLockHideInRecents(enabled: Boolean) =
+        settings.update { it.copy(appLockHideInRecents = enabled) }
 }

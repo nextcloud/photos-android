@@ -13,8 +13,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.content.IntentCompat
+import com.nextcloud.photos.core.data.applock.AppLock
 import com.nextcloud.photos.feature.upload.ShareUploadScreen
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 /**
  * "Nextcloud Photos" in the share sheet of other apps (SPEC §7.17, §7.24): images and videos are uploaded to the
@@ -23,13 +25,16 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class ShareActivity : ComponentActivity() {
 
+    @Inject
+    lateinit var appLock: AppLock
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val uris = sharedUris(intent)
         val mimeTypes = uris.map { contentResolver.getType(it) ?: intent.type }
         setContent {
-            ActivityTheme(window) {
+            ActivityTheme(window, appLock) {
                 ShareUploadScreen(
                     uris = uris.map(Uri::toString),
                     mimeTypes = mimeTypes,
