@@ -42,6 +42,14 @@
     <!-- Collections: the user's folders with photos and videos (FS-1) -->
     <string name="collections_folders">Folders</string>
     <string name="collections_memories">Memories</string>
+    <!-- Collections: the map of the photos and the places they were taken (SPEC §7.8) -->
+    <string name="collections_places">Places</string>
+    <!-- The grid of the photos of a marker of the map or of its visible part -->
+    <string name="places_area_title">Photos in this area</string>
+    <string name="places_area_empty_title">No photos here</string>
+    <string name="places_area_empty_message">Photos with a location in this place appear here.</string>
+    <!-- Info pane: the map of the photo's location; a tap opens the map there -->
+    <string name="info_location_map">Show on map</string>
     <string name="collections_choose">Choose a collection</string>
     <!-- Collections › Utilities: the system tags on the photos -->
     <string name="collections_tags">Tags</string>

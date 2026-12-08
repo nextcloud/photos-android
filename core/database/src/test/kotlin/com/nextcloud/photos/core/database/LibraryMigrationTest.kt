@@ -21,6 +21,7 @@ import com.nextcloud.photos.core.database.library.LibraryDatabase
 import com.nextcloud.photos.core.database.library.MediaCaptureEntity
 import com.nextcloud.photos.core.database.library.OfflineFileEntity
 import com.nextcloud.photos.core.database.library.OfflinePinEntity
+import com.nextcloud.photos.core.database.library.PlaceEntity
 import com.nextcloud.photos.core.database.library.TagEntity
 import com.nextcloud.photos.core.database.library.TagMemberEntity
 import kotlinx.coroutines.flow.first
@@ -341,6 +342,37 @@ class LibraryMigrationTest {
             // A tagged photo of the timeline is in the tag's grid, with the index's state.
             assertEquals(true, tags.observeTimeline(5).first().single().favorite)
             assertEquals("e1", tags.observeInUse().first().single().coverEtag)
+        } finally {
+            database.close()
+        }
+    }
+
+    /** 11 → 12 adds the server's places (MP-2): the index stays, and its place names make places too. */
+    @Test
+    fun version11To12KeepsTheIndexAndAddsPlaces() = runTest {
+        helper.createDatabase(NAME, 11).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO media (file_id, path, name, mime_type, kind, size, etag, modified_time, upload_time,
+                    capture_time, width, height, latitude, longitude, place, place_country, favorite, permissions,
+                    mount_type, owner_id, has_preview, blur_hash, live_photo_peer, is_live_photo_video, caption,
+                    source_root, sync_generation)
+                VALUES (1, '/Photos/a.jpg', 'a.jpg', 'image/jpeg', 'IMAGE', 10, 'e1', 100, NULL, 100, NULL, NULL,
+                    38.72, -9.14, 'Lisbon', NULL, 0, NULL, NULL, NULL, 1, NULL, NULL, 0, NULL, '/Photos', 1)
+                """.trimIndent(),
+            )
+        }
+        helper.runMigrationsAndValidate(NAME, 12, true).close()
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val database = Room.databaseBuilder(context, LibraryDatabase::class.java, NAME).build()
+        try {
+            assertEquals("a.jpg", database.mediaDao().get(1)?.name)
+            val places = database.placeDao()
+            assertEquals(listOf("Lisbon"), places.observeIndexPlaces().first().map { it.name })
+            places.replace(listOf(PlaceEntity("Lisbon", 3, 1, null)))
+            assertEquals("e1", places.observeAll().first().single().coverEtag)
+            assertEquals(1, places.observeMapPoints().first().size)
         } finally {
             database.close()
         }

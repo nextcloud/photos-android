@@ -20,6 +20,8 @@ import com.nextcloud.photos.core.network.folders.FolderService
 import com.nextcloud.photos.core.network.folders.LibraryFolderService
 import com.nextcloud.photos.core.network.index.LibraryPhotoIndexService
 import com.nextcloud.photos.core.network.index.PhotoIndexService
+import com.nextcloud.photos.core.network.places.LibraryPlaceService
+import com.nextcloud.photos.core.network.places.PlaceService
 import com.nextcloud.photos.core.network.tags.LibraryTagService
 import com.nextcloud.photos.core.network.tags.TagService
 import com.nextcloud.photos.core.network.upload.LibraryUploadService
@@ -55,6 +57,9 @@ abstract class NetworkModule {
 
     @Binds
     abstract fun tagService(impl: LibraryTagService): TagService
+
+    @Binds
+    abstract fun placeService(impl: LibraryPlaceService): PlaceService
 
     @Binds
     abstract fun backupLookupService(impl: LibraryBackupLookupService): BackupLookupService

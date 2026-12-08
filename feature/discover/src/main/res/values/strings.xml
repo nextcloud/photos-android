@@ -101,4 +101,34 @@
         <item quantity="one">%d item keeps its tags: you can\'t change it.</item>
         <item quantity="other">%d items keep their tags: you can\'t change them.</item>
     </plurals>
+    <!-- Collections › Places (SPEC §7.8): the places of the user's photos and the map -->
+    <string name="places_title">Places</string>
+    <string name="places_map_title">Map</string>
+    <string name="places_back">Back</string>
+    <!-- Places: switch between the map and the grid of places -->
+    <string name="places_mode_map">Map</string>
+    <string name="places_mode_grid">Grid</string>
+    <string name="places_show_grid">Show places</string>
+    <string name="places_empty_title">No places yet</string>
+    <string name="places_empty_message">Places appear when the server has found where photos with a location were taken.</string>
+    <!-- Places grouped by country: the places whose country is not known -->
+    <string name="places_other_country">Other</string>
+    <plurals name="places_photo_count">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
+    <!-- Map: a marker of one or more photos, read by TalkBack -->
+    <plurals name="places_marker_photos">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
+    <!-- Map: limits the markers to the photos taken within a range of months -->
+    <string name="places_time_range">Time range</string>
+    <string name="places_all_time">All time</string>
+    <!-- Map: opens the photos of the visible part of the map as a grid -->
+    <string name="places_photos_in_area">Photos in this area</string>
+    <string name="places_map_empty_title">No photos with a location</string>
+    <string name="places_map_empty_message">Photos taken with the location turned on appear on the map.</string>
+    <!-- The grid of the photos of a marker or of the visible part of the map -->
+    <string name="places_area_title">Photos in this area</string>
 </resources>

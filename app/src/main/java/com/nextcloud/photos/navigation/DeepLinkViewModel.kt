@@ -45,6 +45,9 @@ sealed interface LinkTarget {
 
     /** The Search tab. */
     data object Search : LinkTarget
+
+    /** A place's photos in Collections (MP-2), by the place's name. */
+    data class Place(val name: String) : LinkTarget
 }
 
 /** A question before a link opens (as iOS): another account's link, or one of an account that is not here. */
@@ -57,7 +60,7 @@ sealed interface LinkPrompt {
 /**
  * Opens `nc-photos://` links (SPEC §4.6) from widgets, notifications and other apps: a link of the account shown opens
  * at once, one of another logged-in account after the user agreed to switch, and one of an account that is not
- * logged in here is explained. People and places are not in the app yet; their links open the app.
+ * logged in here is explained. People are not in the app yet; their links open the app.
  */
 @HiltViewModel
 class DeepLinkViewModel @Inject constructor(
@@ -123,7 +126,10 @@ class DeepLinkViewModel @Inject constructor(
 
         is DeepLink.Search -> LinkTarget.Search
 
-        DeepLink.Library, is DeepLink.Person, is DeepLink.Place -> LinkTarget.Home
+        // A place is its name (as iOS); its grid comes from the index, also for a name the server no longer lists.
+        is DeepLink.Place -> LinkTarget.Place(link.id)
+
+        DeepLink.Library, is DeepLink.Person -> LinkTarget.Home
     }
 
     private suspend fun albumId(account: AccountId, link: DeepLink.Album): Long? =

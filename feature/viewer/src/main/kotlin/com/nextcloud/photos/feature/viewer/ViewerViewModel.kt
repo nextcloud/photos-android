@@ -21,6 +21,7 @@ import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.ArchivePaths
+import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MotionVideo
 import com.nextcloud.photos.core.model.PhotoExif
@@ -64,7 +65,8 @@ data class ViewerUiState(
 
 /**
  * The photo the viewer opens with, and the album (AL-2), the folder (FS-1, FS-2, its path), the archive ([archive],
- * SPEC §7.13), the memory (ME-4, its id) or the tag (TG-3) it pages through; none: the timeline.
+ * SPEC §7.13), the memory (ME-4, its id), the tag (TG-3) or the place or area of the map (MP-1, MP-2,
+ * [MapSelection.encode]) it pages through; none: the timeline.
  */
 data class ViewerStart(
     val fileId: Long,
@@ -73,6 +75,7 @@ data class ViewerStart(
     val archive: Boolean = false,
     val memory: String? = null,
     val tag: Long? = null,
+    val map: String? = null,
 )
 
 /** A file kept offline (SPEC §7.19): its copy on the device, and whether the user made it available offline. */
@@ -145,6 +148,13 @@ class ViewerViewModel @AssistedInject constructor(
 
                 // A memory's photos, oldest first as its grid (ME-4).
                 start.memory != null -> memories.timeline(account.id, start.memory)
+
+                // A place's or a map area's photos, as their grid (MP-1, MP-2).
+                start.map != null -> when (val map = MapSelection.decode(start.map)) {
+                    is MapSelection.OfPlace -> library.placeTimeline(account.id, map.name)
+                    is MapSelection.OfArea -> library.areaTimeline(account.id, map.area)
+                    null -> flowOf(emptyList())
+                }
 
                 else -> library.timeline(account.id, TimelineFilter.ALL, stack)
             }

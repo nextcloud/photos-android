@@ -18,6 +18,7 @@ import com.nextcloud.photos.core.domain.timeline.Capture
 import com.nextcloud.photos.core.domain.timeline.CaptureTime
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
+import com.nextcloud.photos.core.model.MapArea
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineEntry
@@ -91,6 +92,32 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
         folder: String,
         zone: ZoneId = ZoneId.systemDefault(),
     ): Flow<List<TimelineEntry>> = databases.get(account).folderDao().observeTimeline(folder)
+        .distinctUntilChanged()
+        .map { rows -> CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone) }
+
+    /** The photos of a place (MP-2), in the timeline's order; from the index, so also offline. */
+    fun placeTimeline(
+        account: AccountId,
+        place: String,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Flow<List<TimelineEntry>> = databases.get(account).placeDao().observePlaceTimeline(place)
+        .distinctUntilChanged()
+        .map { rows -> CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone) }
+
+    /** The geotagged photos of an area of the map within its time range (MP-1), in the timeline's order. */
+    fun areaTimeline(
+        account: AccountId,
+        area: MapArea,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Flow<List<TimelineEntry>> = databases.get(account).placeDao()
+        .observeAreaTimeline(
+            west = area.west,
+            south = area.south,
+            east = area.east,
+            north = area.north,
+            from = area.from ?: Long.MIN_VALUE,
+            to = area.to ?: Long.MAX_VALUE,
+        )
         .distinctUntilChanged()
         .map { rows -> CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone) }
 

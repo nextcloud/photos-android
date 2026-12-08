@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -46,8 +47,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -214,8 +217,18 @@ private fun FileRows(item: MediaItem, context: android.content.Context) {
     item.place?.let { place ->
         InfoRow(R.string.info_place, listOfNotNull(place, item.placeCountry).joinToString(", "))
     }
-    if (item.latitude != null && item.longitude != null) {
-        InfoRow(R.string.info_location, String.format(Locale.ROOT, "%.5f, %.5f", item.latitude, item.longitude))
+    val latitude = item.latitude
+    val longitude = item.longitude
+    if (latitude != null && longitude != null) {
+        InfoRow(R.string.info_location, String.format(Locale.ROOT, "%.5f, %.5f", latitude, longitude))
+        // The photo's place on a map; a tap opens the map there (MP-2).
+        LocalLocationMap.current?.Map(
+            latitude,
+            longitude,
+            Modifier.padding(
+                horizontal = 16.dp,
+            ).fillMaxWidth().height(LOCATION_MAP_HEIGHT).clip(MaterialTheme.shapes.medium),
+        )
     }
     item.caption?.let { InfoRow(R.string.info_caption, it) }
 }
@@ -226,6 +239,19 @@ private fun InfoRow(label: Int, value: String) {
 }
 
 private const val MEGA = 1_000_000.0
+private val LOCATION_MAP_HEIGHT = 160.dp
+
+/**
+ * The info pane's map of a photo's location (SPEC §7.4, MP-2): a map that does not move, with a pin; a tap opens the
+ * map there. The app provides it (MapLibre does not run in the viewer's tests).
+ */
+fun interface LocationMap {
+    @Composable
+    fun Map(latitude: Double, longitude: Double, modifier: Modifier)
+}
+
+/** The [LocationMap] of the viewer's info pane; none: the location as text only. */
+val LocalLocationMap = staticCompositionLocalOf<LocationMap?> { null }
 private val INFO_PANE_WIDTH = 360.dp
 private val PANE_INSETS = WindowInsetsSides.Top + WindowInsetsSides.End + WindowInsetsSides.Bottom
 

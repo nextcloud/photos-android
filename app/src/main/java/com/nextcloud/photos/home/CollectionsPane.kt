@@ -26,6 +26,7 @@ import com.nextcloud.photos.R
 import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.model.FolderPaths
 import com.nextcloud.photos.core.model.FolderView
+import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.navigation.openDetail
 import kotlinx.serialization.Serializable
@@ -61,6 +62,13 @@ data object TagsKey : NavKey
 @Serializable
 data class TagKey(val id: Long) : NavKey
 
+@Serializable
+data object PlacesKey : NavKey
+
+/** A place's or a map area's photos (`MapSelection.encode`). */
+@Serializable
+data class MapPhotosKey(val selection: String) : NavKey
+
 /** What the Collections list opens next to it or instead of it. */
 sealed interface OpenCollection {
     /** Favourites, Photos or Videos. */
@@ -89,6 +97,12 @@ sealed interface OpenCollection {
 
     /** A tag's photos (TG-3), by the server's tag id. */
     data class Tag(val id: Long) : OpenCollection
+
+    /** Places: the map and the places (SPEC §7.8). */
+    data object Places : OpenCollection
+
+    /** A place's photos or those of an area of the map (MP-1, MP-2), opened from Places. */
+    data class MapPhotos(val selection: MapSelection) : OpenCollection
 }
 
 private fun OpenCollection.key(): NavKey = when (this) {
@@ -101,6 +115,8 @@ private fun OpenCollection.key(): NavKey = when (this) {
     is OpenCollection.Memory -> MemoryKey(id)
     OpenCollection.Tags -> TagsKey
     is OpenCollection.Tag -> TagKey(id)
+    OpenCollection.Places -> PlacesKey
+    is OpenCollection.MapPhotos -> MapPhotosKey(selection.encode())
 }
 
 private fun NavKey.opened(): OpenCollection? = when (this) {
@@ -113,6 +129,8 @@ private fun NavKey.opened(): OpenCollection? = when (this) {
     is MemoryKey -> OpenCollection.Memory(id)
     TagsKey -> OpenCollection.Tags
     is TagKey -> OpenCollection.Tag(id)
+    PlacesKey -> OpenCollection.Places
+    is MapPhotosKey -> MapSelection.decode(selection)?.let(OpenCollection::MapPhotos)
     else -> null
 }
 
@@ -209,6 +227,12 @@ fun CollectionsPane(
             }
             entry<TagKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
                 detail(OpenCollection.Tag(key.id), { back() }, within)
+            }
+            entry<PlacesKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                detail(OpenCollection.Places, { back() }, within)
+            }
+            entry<MapPhotosKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                MapSelection.decode(key.selection)?.let { detail(OpenCollection.MapPhotos(it), { back() }, within) }
             }
         },
     )

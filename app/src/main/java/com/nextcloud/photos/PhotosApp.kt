@@ -54,6 +54,7 @@ import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.domain.backup.BackupSummary
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.DeviceMediaIds
+import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.ui.CloseInBackground
 import com.nextcloud.photos.core.ui.HiddenInRecents
@@ -67,6 +68,9 @@ import com.nextcloud.photos.feature.albums.AlbumsViewModel
 import com.nextcloud.photos.feature.albums.QuickShareSheet
 import com.nextcloud.photos.feature.albums.albumSharingAvailable
 import com.nextcloud.photos.feature.discover.memories.MemoriesStripRoute
+import com.nextcloud.photos.feature.discover.places.MapActions
+import com.nextcloud.photos.feature.discover.places.MapLibrePhotoMap
+import com.nextcloud.photos.feature.discover.places.PhotoMapRoute
 import com.nextcloud.photos.feature.discover.tags.TagPickerSheet
 import com.nextcloud.photos.feature.library.AlbumPickerRoute
 import com.nextcloud.photos.feature.library.LibraryRoute
@@ -87,14 +91,18 @@ import com.nextcloud.photos.home.CollectionsPane
 import com.nextcloud.photos.home.HomeScreen
 import com.nextcloud.photos.home.MainTab
 import com.nextcloud.photos.home.MainTabs
+import com.nextcloud.photos.home.MapPhotosDetail
 import com.nextcloud.photos.home.MemoryDetail
 import com.nextcloud.photos.home.MemoryDetailActions
 import com.nextcloud.photos.home.OpenCollection
+import com.nextcloud.photos.home.PlacesSlots
 import com.nextcloud.photos.images.deviceThumbnail
+import com.nextcloud.photos.images.locationMap
 import com.nextcloud.photos.images.rememberAlbumCovers
 import com.nextcloud.photos.images.rememberFolderImages
 import com.nextcloud.photos.images.rememberLazyGridTiles
 import com.nextcloud.photos.images.rememberMemoryCovers
+import com.nextcloud.photos.images.rememberPlaceCovers
 import com.nextcloud.photos.images.rememberTileImageLoader
 import com.nextcloud.photos.images.rememberTrashPreviews
 import com.nextcloud.photos.images.rememberViewerImage
@@ -115,6 +123,8 @@ import com.nextcloud.photos.navigation.LicensesRoute
 import com.nextcloud.photos.navigation.LinkPrompt
 import com.nextcloud.photos.navigation.LinkTarget
 import com.nextcloud.photos.navigation.LoginRoute
+import com.nextcloud.photos.navigation.MapPhotosRoute
+import com.nextcloud.photos.navigation.MapRoute
 import com.nextcloud.photos.navigation.MemoryRoute
 import com.nextcloud.photos.navigation.NotBackedUpListRoute
 import com.nextcloud.photos.navigation.Route
@@ -211,6 +221,7 @@ private fun shareFolder(features: ServerFeatures?, open: (Route) -> Unit): ((Lon
         null
     }
 
+@Suppress("CyclomaticComplexMethod") // the app's navigation graph: one entry per screen
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
 private fun SignedInApp(
@@ -237,6 +248,7 @@ private fun SignedInApp(
     val folderImages = rememberFolderImages(state.current, imageLoader)
     val trashPreviews = rememberTrashPreviews(state.current, imageLoader)
     val memoryCovers = rememberMemoryCovers(state.current, imageLoader)
+    val placeCovers = rememberPlaceCovers(state.current, imageLoader)
     // "Add to album" for a selection or the viewer's photo (AL-4); the sheet shows over everything.
     var addToAlbum by remember { mutableStateOf<List<Long>?>(null) }
     val onAddToAlbum: ((List<Long>) -> Unit)? = if (state.features?.photosDav == true) ({ addToAlbum = it }) else null
@@ -288,6 +300,14 @@ private fun SignedInApp(
     val openPhoto: (Long, Long?, String?) -> Unit = { fileId, album, folder ->
         backStack.add(photoRoute(fileId, album, folder))
     }
+    // Places (SPEC §7.8): the map, place covers, and the viewer paging through a place's or a map area's photos.
+    val places = remember(placeCovers, backStack) {
+        PlacesSlots(MapLibrePhotoMap, placeCovers) { fileId, selection ->
+            backStack.add(ViewerRoute(fileId, map = selection.encode()))
+        }
+    }
+    // The info pane's map (SPEC §7.4); a tap opens the map there (MP-2).
+    val locationMap = remember(backStack) { locationMap { lat, lon -> backStack.add(MapRoute(lat, lon)) } }
     // The viewer is drawn over the screen it was opened from (SPEC §6.2); settings are list-detail (§6.1).
     val overlayShown = remember {
         derivedStateOf { isOverlay(backStack.lastOrNull()) }
@@ -401,6 +421,7 @@ private fun SignedInApp(
                                                         onOpenTagged = { id, tag ->
                                                             backStack.add(ViewerRoute(id, tag = tag))
                                                         },
+                                                        places = places,
                                                     )
                                                 },
                                             )
@@ -444,6 +465,8 @@ private fun SignedInApp(
                                     memory = route.memory,
                                     tag = route.tag,
                                     onEditTags = onEditTags,
+                                    map = route.map,
+                                    locationMap = locationMap,
                                 )
                                 // An archived photo is not shown again after the app was in the background (§7.13).
                                 if (route.archive) {
@@ -451,6 +474,36 @@ private fun SignedInApp(
                                     CloseInBackground { backStack.remove(route) }
                                 }
                             }
+                        }
+                    }
+                    // The map at a photo's location, from the info pane (MP-2); its markers open on top.
+                    entry<MapRoute> { route ->
+                        PhotoMapRoute(
+                            surface = MapLibrePhotoMap,
+                            covers = placeCovers,
+                            actions = MapActions(
+                                onOpenPhoto = { fileId, area ->
+                                    places.onOpenPhoto(fileId, MapSelection.OfArea(area))
+                                },
+                                onOpenArea = { backStack.add(MapPhotosRoute(MapSelection.OfArea(it).encode())) },
+                            ),
+                            onBack = { backStack.removeLastOrNull() },
+                            latitude = route.latitude,
+                            longitude = route.longitude,
+                        )
+                    }
+                    entry<MapPhotosRoute> { route ->
+                        MapSelection.decode(route.selection)?.let { selection ->
+                            MapPhotosDetail(
+                                selection = selection,
+                                images = tileImages,
+                                onOpenPhoto = { places.onOpenPhoto(it, selection) },
+                                onBack = { backStack.removeLastOrNull() },
+                                onLogIn = { backStack.add(LoginRoute()) },
+                                onAddToAlbum = onAddToAlbum,
+                                onShareViaNextcloud = onShareViaNextcloud,
+                                onShareLink = onShareLink,
+                            )
                         }
                     }
                     entry<AllMemoriesRoute> {
@@ -668,6 +721,11 @@ internal fun MutableList<NavKey>.openLink(
         LinkTarget.OnThisDay -> add(AllMemoriesRoute)
 
         LinkTarget.Search -> onTab(MainTab.SEARCH)
+
+        is LinkTarget.Place -> {
+            onTab(MainTab.COLLECTIONS)
+            onCollection(OpenCollection.MapPhotos(MapSelection.OfPlace(target.name)))
+        }
     }
 }
 
