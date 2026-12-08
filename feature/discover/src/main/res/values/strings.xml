@@ -129,6 +129,10 @@
     <string name="places_photos_in_area">Photos in this area</string>
     <string name="places_map_empty_title">No photos with a location</string>
     <string name="places_map_empty_message">Photos taken with the location turned on appear on the map.</string>
+    <!-- Map: the map itself could not be loaded (no connection, map server not reachable) -->
+    <string name="places_map_failed_title">Map not available</string>
+    <string name="places_map_failed_message">The map could not be loaded. Check your connection and try again.</string>
+    <string name="places_map_retry">Try again</string>
     <!-- The grid of the photos of a marker or of the visible part of the map -->
     <string name="places_area_title">Photos in this area</string>
 </resources>

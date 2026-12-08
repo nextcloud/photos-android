@@ -39,10 +39,15 @@ class AlbumSharingTest {
     @get:Rule
     val compose = createEmptyComposeRule()
 
-    private val album = "E2E shared ${System.currentTimeMillis()}"
+    private val album = "$PREFIX${System.currentTimeMillis()}"
 
     @Before
-    fun setUp() = TestServer.createAlbum(album)
+    fun setUp() {
+        // Albums left by earlier runs that did not get to clean up would push the card further down.
+        TestServer.albumNames().filter { it.startsWith(PREFIX) }.forEach(TestServer::deleteAlbum)
+        TestServer.createAlbum(album)
+        eventually { TestServer.albumItemCount(album) == 0 }
+    }
 
     @After
     fun tearDown() = TestServer.deleteAlbum(album)
@@ -63,7 +68,9 @@ class AlbumSharingTest {
         signedIn().use {
             compose.waitUntilAtLeastOneExists(hasText("Collections"), TIMEOUT)
             compose.onNode(hasText("Collections")).performClick()
-            compose.waitUntilAtLeastOneExists(hasText(album), TIMEOUT)
+            // The card is below the collections rows on the small emulator: scroll to it (it shows once the list
+            // was refreshed from the server).
+            compose.scrollToItem(hasText(album))
             compose.onNode(hasText(album)).performClick()
             compose.waitUntilAtLeastOneExists(hasContentDescription("Share album"), TIMEOUT)
             compose.onNode(hasContentDescription("Share album")).performClick()
@@ -98,5 +105,6 @@ class AlbumSharingTest {
     private companion object {
         const val TIMEOUT = 60_000L
         const val SHARE_LIST = "albumShareList"
+        const val PREFIX = "E2E shared "
     }
 }
