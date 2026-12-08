@@ -60,6 +60,12 @@ data class MemoryKey(val id: String) : NavKey
 data object TagsKey : NavKey
 
 @Serializable
+data object PeopleKey : NavKey
+
+@Serializable
+data class PersonKey(val id: Long) : NavKey
+
+@Serializable
 data class TagKey(val id: Long) : NavKey
 
 @Serializable
@@ -103,6 +109,12 @@ sealed interface OpenCollection {
 
     /** A place's photos or those of an area of the map (MP-1, MP-2), opened from Places. */
     data class MapPhotos(val selection: MapSelection) : OpenCollection
+
+    /** The people Recognize found (PE-2). */
+    data object People : OpenCollection
+
+    /** A person's photos (PE-3), by Recognize's cluster id. */
+    data class Person(val id: Long) : OpenCollection
 }
 
 private fun OpenCollection.key(): NavKey = when (this) {
@@ -117,8 +129,11 @@ private fun OpenCollection.key(): NavKey = when (this) {
     is OpenCollection.Tag -> TagKey(id)
     OpenCollection.Places -> PlacesKey
     is OpenCollection.MapPhotos -> MapPhotosKey(selection.encode())
+    OpenCollection.People -> PeopleKey
+    is OpenCollection.Person -> PersonKey(id)
 }
 
+@Suppress("CyclomaticComplexMethod") // one branch per kind of collection
 private fun NavKey.opened(): OpenCollection? = when (this) {
     is CollectionKey -> OpenCollection.Filter(filter)
     is AlbumKey -> OpenCollection.Album(id)
@@ -131,6 +146,8 @@ private fun NavKey.opened(): OpenCollection? = when (this) {
     is TagKey -> OpenCollection.Tag(id)
     PlacesKey -> OpenCollection.Places
     is MapPhotosKey -> MapSelection.decode(selection)?.let(OpenCollection::MapPhotos)
+    PeopleKey -> OpenCollection.People
+    is PersonKey -> OpenCollection.Person(id)
     else -> null
 }
 
@@ -233,6 +250,12 @@ fun CollectionsPane(
             }
             entry<MapPhotosKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
                 MapSelection.decode(key.selection)?.let { detail(OpenCollection.MapPhotos(it), { back() }, within) }
+            }
+            entry<PeopleKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                detail(OpenCollection.People, { back() }, within)
+            }
+            entry<PersonKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                detail(OpenCollection.Person(key.id), { back() }, within)
             }
         },
     )

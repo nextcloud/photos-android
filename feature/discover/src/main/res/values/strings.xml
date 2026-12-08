@@ -135,4 +135,71 @@
     <string name="places_map_retry">Try again</string>
     <!-- The grid of the photos of a marker or of the visible part of the map -->
     <string name="places_area_title">Photos in this area</string>
+    <!-- The People view (PE-2): the people the Recognize app found in the user's photos -->
+    <string name="people_title">People</string>
+    <string name="people_back">Back</string>
+    <string name="people_empty_title">No people yet</string>
+    <string name="people_empty_message">People the Recognize app finds in your photos appear here. It can take a while after new photos are added.</string>
+    <string name="people_unavailable_title">People are not available</string>
+    <!-- The server needs a Recognize API key and gives none that works (PE-1) -->
+    <string name="people_no_access">Your server doesn\'t allow apps to access people yet. An administrator can enable it for apps.</string>
+    <!-- On a person's card while Recognize has no name for them; also the action that names them -->
+    <string name="people_add_name">Add name</string>
+    <!-- Title of a person's photos while Recognize has no name for them -->
+    <string name="people_unnamed">Unnamed person</string>
+    <!-- TalkBack: a person's card, for example "Anna, 12 photos" -->
+    <string name="people_person_description">%1$s, %2$s</string>
+    <plurals name="people_photos">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
+    <string name="people_rename">Rename…</string>
+    <string name="people_rename_title">Rename person</string>
+    <string name="people_name">Name</string>
+    <string name="people_save">Save</string>
+    <string name="people_cancel">Cancel</string>
+    <!-- Hides a person from the People view on this device only (Recognize cannot hide people) -->
+    <string name="people_hide_person">Hide person</string>
+    <string name="people_show_person">Show person</string>
+    <plurals name="people_hidden_note">
+        <item quantity="one">%d person is hidden on this device. Nextcloud can\'t hide people on all your devices yet.</item>
+        <item quantity="other">%d people are hidden on this device. Nextcloud can\'t hide people on all your devices yet.</item>
+    </plurals>
+    <string name="people_show_hidden">Show hidden people</string>
+    <string name="people_hide_hidden">Don\'t show hidden people</string>
+    <!-- TalkBack: the menu of a person's photos -->
+    <string name="people_person_menu">Person</string>
+    <string name="people_merge">Merge with…</string>
+    <!-- Title of the sheet that merges a person into another one, for example "Merge Anna with…" -->
+    <string name="people_merge_title">Merge %1$s with…</string>
+    <string name="people_remove_menu">Remove person…</string>
+    <string name="people_remove_title">Remove this person?</string>
+    <string name="people_remove_message">The person and the assignment of their photos are removed. The photos stay in your library.</string>
+    <string name="people_remove">Remove person</string>
+    <!-- Selection menu in a person's photos: the selected photos do not show this person -->
+    <string name="people_not_this_person">Not this person</string>
+    <string name="people_move">Move to another person…</string>
+    <plurals name="people_move_title">
+        <item quantity="one">Move %d photo to…</item>
+        <item quantity="other">Move %d photos to…</item>
+    </plurals>
+    <!-- In the sheet that moves photos to another person: the name of a person to create -->
+    <string name="people_new_person">New person</string>
+    <string name="people_create">Create</string>
+    <plurals name="people_removed">
+        <item quantity="one">%d photo taken from this person</item>
+        <item quantity="other">%d photos taken from this person</item>
+    </plurals>
+    <plurals name="people_moved">
+        <item quantity="one">%d photo moved</item>
+        <item quantity="other">%d photos moved</item>
+    </plurals>
+    <string name="people_name_empty">Enter a name.</string>
+    <string name="people_name_digits">A name can\'t be only digits.</string>
+    <string name="people_name_slash">A name can\'t contain “/”.</string>
+    <string name="people_name_taken">Another person has this name. Use Merge with… to make them one.</string>
+    <string name="people_offline">Changes to people need a connection to your server.</string>
+    <string name="people_failed">The server could not make this change. Try again later.</string>
+    <string name="people_empty_person_title">No photos of this person</string>
+    <string name="people_empty_person_message">Photos the Recognize app finds of this person appear here.</string>
 </resources>

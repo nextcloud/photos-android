@@ -87,6 +87,7 @@ class LibraryViewModelTest {
                     env.archives,
                     env.memories,
                     env.tags,
+                    env.people,
                 )
             }
         },
@@ -412,5 +413,24 @@ class LibraryViewModelTest {
         }
         env.outbox.run(account)
         assertEquals(setOf(8L), env.tagService.members[4L])
+    }
+
+    /** A person (PE-3) shows their photos from any folder, read from Recognize, and they stay offline. */
+    @Test
+    fun aPersonShowsTheirPhotos() = runTest {
+        val anna = env.peopleService.put(
+            "Anna",
+            remotePhoto(7, path = "/Other/a.jpg"),
+            remotePhoto(8, path = "/Other/b.jpg"),
+        )
+        env.people.refreshList(account)
+        val viewModel = viewModel()
+        viewModel.setPerson(anna)
+        viewModel.state.test {
+            val state = awaitUntil { it.photoCount == 2 && !it.sync.running }
+            assertEquals(anna, state.personId)
+            cancelAndIgnoreRemainingEvents()
+        }
+        assertEquals("faces Anna", env.peopleService.requests.last())
     }
 }

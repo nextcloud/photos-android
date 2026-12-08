@@ -21,22 +21,32 @@ enum class WidgetKind(
     /** A photo frame: the photo fills the widget and changes during the day. */
     PHOTO_FRAME(
         photos = true,
-        sources = setOf(SourceChoice.FAVORITES, SourceChoice.MEMORIES, SourceChoice.ALBUM, SourceChoice.LIBRARY),
+        sources = setOf(
+            SourceChoice.FAVORITES,
+            SourceChoice.MEMORIES,
+            SourceChoice.ALBUM,
+            SourceChoice.PERSON,
+            SourceChoice.LIBRARY,
+        ),
         timing = true,
     ),
 
     /** On this day: a photo from today's date in past years, "3 years ago". */
     ON_THIS_DAY(photos = true, sources = emptySet(), timing = false),
 
-    /** The favourites or an album, with its name. */
-    ALBUM(photos = true, sources = setOf(SourceChoice.FAVORITES, SourceChoice.ALBUM), timing = false),
+    /** The favourites, an album or a person, with its name. */
+    ALBUM(
+        photos = true,
+        sources = setOf(SourceChoice.FAVORITES, SourceChoice.ALBUM, SourceChoice.PERSON),
+        timing = false,
+    ),
 
     /** The backup's status (SPEC §7.18.5); exists only while the backup engine runs, as the Quick Settings tiles. */
     BACKUP(photos = false, sources = emptySet(), timing = false),
 }
 
 /** The kinds of [WidgetSource] a widget's configuration offers. */
-enum class SourceChoice { FAVORITES, MEMORIES, ALBUM, LIBRARY }
+enum class SourceChoice { FAVORITES, MEMORIES, ALBUM, PERSON, LIBRARY }
 
 /** What a widget shows, before it is laid out for its size. */
 sealed interface WidgetContent {

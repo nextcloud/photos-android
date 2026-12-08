@@ -102,6 +102,7 @@ import com.nextcloud.photos.images.rememberAlbumCovers
 import com.nextcloud.photos.images.rememberFolderImages
 import com.nextcloud.photos.images.rememberLazyGridTiles
 import com.nextcloud.photos.images.rememberMemoryCovers
+import com.nextcloud.photos.images.rememberPersonCovers
 import com.nextcloud.photos.images.rememberPlaceCovers
 import com.nextcloud.photos.images.rememberTileImageLoader
 import com.nextcloud.photos.images.rememberTrashPreviews
@@ -249,6 +250,7 @@ private fun SignedInApp(
     val trashPreviews = rememberTrashPreviews(state.current, imageLoader)
     val memoryCovers = rememberMemoryCovers(state.current, imageLoader)
     val placeCovers = rememberPlaceCovers(state.current, imageLoader)
+    val personCovers = rememberPersonCovers(state.current, imageLoader)
     // "Add to album" for a selection or the viewer's photo (AL-4); the sheet shows over everything.
     var addToAlbum by remember { mutableStateOf<List<Long>?>(null) }
     val onAddToAlbum: ((List<Long>) -> Unit)? = if (state.features?.photosDav == true) ({ addToAlbum = it }) else null
@@ -392,6 +394,8 @@ private fun SignedInApp(
                                                         folders = state.features?.photosDav == true,
                                                         trashbin = state.features?.trashbin == true,
                                                         tags = state.features?.systemTags == true,
+                                                        // People (PE-2) where the server has Recognize.
+                                                        people = state.features?.recognize == true,
                                                     )
                                                 },
                                                 detail = { open, onBack, onOpen ->
@@ -422,6 +426,10 @@ private fun SignedInApp(
                                                             backStack.add(ViewerRoute(id, tag = tag))
                                                         },
                                                         places = places,
+                                                        personCovers = personCovers,
+                                                        onOpenPersonPhoto = { id, person ->
+                                                            backStack.add(ViewerRoute(id, person = person))
+                                                        },
                                                     )
                                                 },
                                             )
@@ -467,6 +475,7 @@ private fun SignedInApp(
                                     onEditTags = onEditTags,
                                     map = route.map,
                                     locationMap = locationMap,
+                                    person = route.person,
                                 )
                                 // An archived photo is not shown again after the app was in the background (§7.13).
                                 if (route.archive) {
@@ -725,6 +734,16 @@ internal fun MutableList<NavKey>.openLink(
         is LinkTarget.Place -> {
             onTab(MainTab.COLLECTIONS)
             onCollection(OpenCollection.MapPhotos(MapSelection.OfPlace(target.name)))
+        }
+
+        is LinkTarget.Person -> {
+            onTab(MainTab.COLLECTIONS)
+            onCollection(OpenCollection.Person(target.id))
+        }
+
+        LinkTarget.People -> {
+            onTab(MainTab.COLLECTIONS)
+            onCollection(OpenCollection.People)
         }
     }
 }

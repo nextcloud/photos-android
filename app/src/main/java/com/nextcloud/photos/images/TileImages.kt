@@ -47,6 +47,7 @@ import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.feature.albums.AlbumCovers
 import com.nextcloud.photos.feature.discover.folders.FolderImages
 import com.nextcloud.photos.feature.discover.memories.MemoryCovers
+import com.nextcloud.photos.feature.discover.people.PersonCovers
 import com.nextcloud.photos.feature.discover.places.PlaceCovers
 import com.nextcloud.photos.feature.library.grid.LazyGridTiles
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
@@ -220,6 +221,33 @@ fun locationMap(onOpen: (latitude: Double, longitude: Double) -> Unit) = Locatio
         )
     }
 }
+
+/**
+ * People's face covers (PE-2): the whole photo at 1024 px (drawn to the bounds [FaceCover] gives, so that the face
+ * fills the circle), or a square preview while the photo's size is not known.
+ */
+@Composable
+fun rememberPersonCovers(account: Account, imageLoader: ImageLoader): PersonCovers =
+    remember(account.id, account.serverUrl, imageLoader) {
+        PersonCovers { cover, whole, modifier ->
+            val crop = if (whole) PreviewCrop.NONE else PreviewCrop.SQUARE
+            NextcloudPreviewImage(
+                request = NextcloudPreviewRequest(
+                    accountKey = account.id.value,
+                    serverUrl = account.serverUrl,
+                    fileId = cover.fileId,
+                    etag = cover.etag,
+                    size = if (whole) PreviewSize.LARGE else PreviewSize.forPixels(COVER_PIXELS, crop),
+                    crop = crop,
+                    mimeFallback = true,
+                ),
+                contentDescription = null,
+                contentScale = if (whole) ContentScale.FillBounds else ContentScale.Crop,
+                imageLoader = imageLoader,
+                modifier = modifier,
+            )
+        }
+    }
 
 private const val COVER_PIXELS = 512
 private const val MOSAIC_PIXELS = 256

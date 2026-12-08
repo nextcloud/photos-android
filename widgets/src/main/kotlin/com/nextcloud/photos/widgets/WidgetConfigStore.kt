@@ -64,7 +64,7 @@ class DataStoreWidgetConfigStore @Inject constructor(@param:ApplicationContext p
             preferences.asMap().forEach { (key, value) ->
                 val config = (value as? String)?.let(::decode) ?: return@forEach
                 if (config.account == account) {
-                    val source = if (config.source is WidgetSource.Album) WidgetSource.Favorites else config.source
+                    val source = if (config.source.ofAccount) WidgetSource.Favorites else config.source
                     preferences[stringPreferencesKey(key.name)] =
                         json.encodeToString(WidgetConfig.serializer(), config.copy(account = null, source = source))
                 }

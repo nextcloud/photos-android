@@ -26,6 +26,7 @@ import com.nextcloud.photos.core.data.memories.MemoriesRepository
 import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.outbox.PendingArchive
 import com.nextcloud.photos.core.data.outbox.PendingDelete
+import com.nextcloud.photos.core.data.people.PeopleRepository
 import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.data.tags.TagRepository
 import com.nextcloud.photos.core.domain.backup.DeviceTimeline
@@ -102,6 +103,8 @@ data class LibraryUiState(
     /** The tag whose photos the grid shows (TG-3), by id; [tag] once it is known. */
     val tagId: Long? = null,
     val tag: Tag? = null,
+    /** The person whose photos the grid shows (PE-3), by Recognize's cluster id. */
+    val personId: Long? = null,
     /** The last archive or unarchive, while its Undo snackbar shows. */
     val archived: ArchivedNotice? = null,
     /** The id of the memory shown, when this is a memory's photos (SPEC §7.12 ME-4). */
@@ -111,8 +114,9 @@ data class LibraryUiState(
     /** The place or area of the map shown, when this is its photos (MP-1, MP-2). */
     val mapSelection: MapSelection? = null,
 ) {
-    /** A folder's, a memory's or the map's photos: the app gives the title, actions and empty state. */
-    val slotted: Boolean get() = folderSource != null || memoryId != null || mapSelection != null
+    /** A folder's, a memory's, the map's or a person's photos: the app gives the title, actions and empty state. */
+    val slotted: Boolean
+        get() = folderSource != null || memoryId != null || mapSelection != null || personId != null
 
     val photoCount: Int get() = items.count { it is GridItem.Photo }
 
@@ -222,6 +226,7 @@ class LibraryViewModel @Inject constructor(
     private val archives: ArchiveRepository,
     private val memories: MemoriesRepository,
     private val tags: TagRepository,
+    private val people: PeopleRepository,
 ) : ViewModel() {
 
     private val online = network.online
@@ -231,6 +236,7 @@ class LibraryViewModel @Inject constructor(
     private val archived = MutableStateFlow<ArchivedNotice?>(null)
     private val archive = MutableStateFlow(savedState[KEY_ARCHIVE] ?: false)
     private val tagId = MutableStateFlow<Long?>(savedState[KEY_TAG])
+    private val personId = MutableStateFlow<Long?>(savedState[KEY_PERSON])
 
     private val filter = MutableStateFlow(savedState[KEY_FILTER] ?: TimelineFilter.ALL)
     private val albumId = MutableStateFlow<Long?>(savedState[KEY_ALBUM])
@@ -253,6 +259,9 @@ class LibraryViewModel @Inject constructor(
     }
     private val tagContent = ContentLoader<Long>(viewModelScope, account) { account, id ->
         tags.refreshContent(account, id)
+    }
+    private val personContent = ContentLoader<Long>(viewModelScope, account) { account, id ->
+        people.refreshContent(account, id)
     }
 
     private val stackSimilar = settings.settings.map { it.stackSimilar }.distinctUntilChanged()
@@ -285,6 +294,7 @@ class LibraryViewModel @Inject constructor(
         .combine(memoryId) { query, memory -> query.copy(memory = memory) }
         .combine(tagId) { query, tag -> query.copy(tag = tag) }
         .combine(mapSelection) { query, map -> query.copy(map = map) }
+        .combine(personId) { query, person -> query.copy(person = person) }
         // Most column changes keep the grouping (days or months): the timeline stays as it is.
         .distinctUntilChanged()
         .flatMapLatest { query ->
@@ -300,6 +310,8 @@ class LibraryViewModel @Inject constructor(
                     query.folder != null -> library.folderTimeline(account.id, query.folder)
 
                     query.tag != null -> library.tagTimeline(account.id, query.tag)
+
+                    query.person != null -> library.personTimeline(account.id, query.person)
 
                     query.archive -> library.archive(account.id)
 
@@ -331,16 +343,31 @@ class LibraryViewModel @Inject constructor(
         }
         .flowOn(Dispatchers.Default)
 
-    private val syncStatus = combine(account, albumId, folderSource, tagId) { account, album, folder, tag ->
-        ContentSource(account, album, folder, tag)
+    private val syncStatus = combine(account, albumId, folderSource, tagId, personId) {
+            account,
+            album,
+            folder,
+            tag,
+            person,
+        ->
+        ContentSource(account, album, folder, tag, person)
     }
         .flatMapLatest { source ->
             val account = source.account
             val album = source.album
             val folder = source.folder
             val tag = source.tag
+            val person = source.person
             when {
                 account == null -> flowOf(SyncStatus())
+
+                person != null -> combine(personContent.status, people.contentFetched(account.id, person)) {
+                        status,
+                        fetched,
+                    ->
+                    // A person opened before counts as loaded, also offline.
+                    status.copy(lastSuccess = status.lastSuccess ?: if (fetched) 0L else null)
+                }
 
                 tag != null -> combine(tagContent.status, tags.contentFetched(account.id, tag)) { status, fetched ->
                     // A tag opened before counts as loaded, also offline.
@@ -440,6 +467,8 @@ class LibraryViewModel @Inject constructor(
         state.copy(tagId = tagId, tag = tag)
     }.combine(mapSelection) { state, map ->
         state.copy(mapSelection = map)
+    }.combine(personId) { state, person ->
+        state.copy(personId = person)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState())
 
     /** Tiles on screen whose header is read: video duration badge, motion photos (SPEC §6.4). */
@@ -486,6 +515,14 @@ class LibraryViewModel @Inject constructor(
         savedState[KEY_TAG] = id
         tagId.value = id
         tagContent.refresh(id)
+    }
+
+    /** Shows the photos of the person [id] instead of the timeline (PE-3) and reads them from the server. */
+    fun setPerson(id: Long) {
+        if (personId.value == id) return
+        savedState[KEY_PERSON] = id
+        personId.value = id
+        personContent.refresh(id)
     }
 
     /** Shows the archived photos instead of the timeline (SPEC §7.13). */
@@ -654,11 +691,23 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun refresh() {
-        albumId.value?.let { return albumContent.refresh(it) }
-        folderSource.value?.let { return folderContent.refresh(it) }
-        tagId.value?.let { return tagContent.refresh(it) }
-        val current = state.value.account ?: return
-        viewModelScope.launch { sync.sync(current, SyncReason.PULL_TO_REFRESH) }
+        val album = albumId.value
+        val folder = folderSource.value
+        val tag = tagId.value
+        val person = personId.value
+        when {
+            album != null -> albumContent.refresh(album)
+
+            folder != null -> folderContent.refresh(folder)
+
+            tag != null -> tagContent.refresh(tag)
+
+            person != null -> personContent.refresh(person)
+
+            else -> state.value.account?.let { current ->
+                viewModelScope.launch { sync.sync(current, SyncReason.PULL_TO_REFRESH) }
+            }
+        }
     }
 
     private class Timeline(val account: AccountId, val items: List<GridItem>, val summary: LibrarySummary)
@@ -676,6 +725,7 @@ class LibraryViewModel @Inject constructor(
         val memory: String? = null,
         val tag: Long? = null,
         val map: MapSelection? = null,
+        val person: Long? = null,
     )
 
     private data class ContentSource(
@@ -683,6 +733,7 @@ class LibraryViewModel @Inject constructor(
         val album: Long?,
         val folder: FolderSource?,
         val tag: Long?,
+        val person: Long?,
     )
 
     private companion object {
@@ -696,6 +747,7 @@ class LibraryViewModel @Inject constructor(
         const val KEY_MEMORY = "memory"
         const val KEY_TAG = "tag"
         const val KEY_MAP = "map"
+        const val KEY_PERSON = "person"
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }

@@ -60,8 +60,8 @@ class Outbox @Inject constructor(
     fun pendingCount(account: AccountId): Flow<Int> = databases.get(account).outboxDao().observePendingCount()
 
     /**
-     * Favourite or not, for files of the index and files only known from folders (FS-1), tags (TG-3) or albums (AL-2);
-     * not for others' photos in shared albums, which only their owner can favourite (SH-3).
+     * Favourite or not, for files of the index and files only known from folders (FS-1), tags (TG-3), people (PE-3) or
+     * albums (AL-2); not for others' photos in shared albums, which only their owner can favourite (SH-3).
      */
     suspend fun setFavorite(account: AccountId, fileIds: List<Long>, favorite: Boolean) {
         val db = databases.get(account)
@@ -74,15 +74,19 @@ class Outbox @Inject constructor(
             val inFolders = known + folderOnly.map { it.first }
             val tagOnly = db.tagDao().anyItems(fileIds.filterNot { it in inFolders })
                 .map { Triple(it.fileId, it.etag, it.path) }
-            val elsewhere = inFolders + tagOnly.map { it.first }
+            val tagged = inFolders + tagOnly.map { it.first }
+            val personOnly = db.personDao().anyItems(fileIds.filterNot { it in tagged })
+                .map { Triple(it.fileId, it.etag, it.path) }
+            val elsewhere = tagged + personOnly.map { it.first }
             val albumOnly = db.albumItemDao().anyItems(fileIds.filterNot { it in elsewhere })
                 .filter { MediaPaths.isInOwnFiles(it.path) }
                 .map { Triple(it.fileId, it.etag, it.path) }
-            val all = rows + folderOnly + tagOnly + albumOnly
+            val all = rows + folderOnly + tagOnly + personOnly + albumOnly
             db.mediaDao().setFavorite(known.toList(), favorite)
             db.albumItemDao().setFavorite(all.map { it.first }, favorite)
             db.folderDao().setFavorite(all.map { it.first }, favorite)
             db.tagDao().setFavorite(all.map { it.first }, favorite)
+            db.personDao().setFavorite(all.map { it.first }, favorite)
             all.forEach { (fileId, etag, path) ->
                 db.outboxDao().upsert(outboxEntity(OutboxOperation.Favorite(path, favorite), fileId, etag, now))
             }
@@ -104,22 +108,26 @@ class Outbox @Inject constructor(
                 .groupBy { it.fileId }
             val folderItems = db.folderDao().itemsOfFiles(fileIds).groupBy { it.fileId }
             val tagItems = db.tagDao().itemsOfFiles(fileIds).groupBy { it.fileId }
-            val deletable = fileIds.distinct()
-                .filter { it in rows || it in albumItems || it in folderItems || it in tagItems }
+            val personItems = db.personDao().itemsOfFiles(fileIds).groupBy { it.fileId }
+            val deletable = fileIds.distinct().filter {
+                it in rows || it in albumItems || it in folderItems || it in tagItems || it in personItems
+            }
             db.mediaDao().delete(rows.keys.toList())
             db.albumItemDao().deleteItemsOfFiles(deletable)
             db.folderDao().deleteItemsOfFiles(deletable)
             db.tagDao().deleteItemsOfFiles(deletable)
+            db.personDao().deleteItemsOfFiles(deletable)
             deletable.mapNotNull { fileId ->
                 val row = rows[fileId]
                 val places = albumItems[fileId].orEmpty()
                 val folders = folderItems[fileId].orEmpty()
                 val tagged = tagItems[fileId].orEmpty()
+                val faces = personItems[fileId].orEmpty()
                 val path = row?.path ?: folders.firstOrNull()?.path ?: tagged.firstOrNull()?.path
-                    ?: places.firstOrNull()?.path ?: return@mapNotNull null
+                    ?: faces.firstOrNull()?.path ?: places.firstOrNull()?.path ?: return@mapNotNull null
                 val etag = row?.etag ?: folders.firstOrNull()?.etag ?: tagged.firstOrNull()?.etag
-                    ?: places.first().etag
-                val operation = OutboxOperation.Delete(path, etag, row, places, folders, tagged)
+                    ?: faces.firstOrNull()?.etag ?: places.first().etag
+                val operation = OutboxOperation.Delete(path, etag, row, places, folders, tagged, faces)
                 db.outboxDao().upsert(outboxEntity(operation, fileId, etag, now, now + UNDO_WINDOW_MS))
             }
         }
@@ -323,6 +331,7 @@ class Outbox @Inject constructor(
                 db.albumItemDao().upsertItems(operation.albumItems.filter { db.albumDao().get(it.albumId) != null })
                 db.folderDao().upsertItems(operation.folderItems)
                 db.tagDao().upsertItems(operation.tagItems)
+                db.personDao().upsertItems(operation.personItems.filter { db.personDao().get(it.personId) != null })
             }
 
             is OutboxOperation.RemoveFromAlbum -> albumOperations.revert(db, operation)

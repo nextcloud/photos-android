@@ -34,8 +34,10 @@ import androidx.room.TypeConverters
         TagMemberEntity::class,
         TagItemEntity::class,
         PlaceEntity::class,
+        PersonEntity::class,
+        PersonItemEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
     // 2: media_probe (video durations, motion photos); 3: media_capture (capture time zones, TL-2);
     // 4: album, album_item, outbox.album_id (AL-1, AL-2); 5: offline_pin, offline_file (available offline, §7.19);
@@ -45,7 +47,8 @@ import androidx.room.TypeConverters
     // 9: backup_ledger chunk_upload_id, chunk_size, uploaded_bytes (backup runs resume chunked uploads, §7.18.5);
     // 10: folder, folder_item (Folders and "Shared with you", FS-1, FS-2);
     // 11: tag, media_tag, tag_item (tags, TG-1…TG-3);
-    // 12: place (the server's places, MP-2)
+    // 12: place (the server's places, MP-2);
+    // 13: person, person_item (people from Recognize, PE-1…PE-5)
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -58,6 +61,7 @@ import androidx.room.TypeConverters
         AutoMigration(from = 9, to = 10),
         AutoMigration(from = 10, to = 11),
         AutoMigration(from = 11, to = 12),
+        AutoMigration(from = 12, to = 13),
     ],
 )
 @TypeConverters(LibraryConverters::class)
@@ -83,6 +87,8 @@ abstract class LibraryDatabase : RoomDatabase() {
 
     abstract fun tagDao(): TagDao
     abstract fun placeDao(): PlaceDao
+
+    abstract fun personDao(): PersonDao
 
     companion object {
         const val FILE_NAME = "library.db"

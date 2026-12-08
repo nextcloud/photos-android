@@ -97,6 +97,10 @@ class WidgetContentLoader @Inject constructor(
         // Photos of an album open the album, where all of them are (a shared album's are not in the library).
         val link = when (source) {
             is WidgetSource.Album -> DeepLink.Album(source.name, source.shared)
+
+            // A person's photos open the person (PE-3), where all of them are.
+            is WidgetSource.Person -> DeepLink.Person(source.name)
+
             else -> DeepLink.Photo(photo.fileId)
         }
         return Chosen(photo.fileId, photo.etag, title, subtitle, DeepLinks.url(link, account))
@@ -129,6 +133,7 @@ class WidgetContentLoader @Inject constructor(
             WidgetSource.Memories -> context.getString(R.string.widget_source_memories)
             WidgetSource.Library -> context.getString(R.string.widget_source_library)
             is WidgetSource.Album -> source.name
+            is WidgetSource.Person -> source.name
         }
     }
 

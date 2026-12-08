@@ -42,6 +42,19 @@ sealed interface WidgetSource {
     data class Album(val id: Long, val name: String, val shared: Boolean = false) : WidgetSource {
         override val key: String get() = "album:$id"
     }
+
+    /**
+     * A person of the Recognize app (PE-3) by Recognize's cluster id; [name] names them while they are not loaded and
+     * makes their link (SPEC §4.6).
+     */
+    @Serializable
+    @SerialName("person")
+    data class Person(val id: Long, val name: String) : WidgetSource {
+        override val key: String get() = "person:$id"
+    }
+
+    /** Whether the source belongs to one account (an album, a person): the widget then keeps that account. */
+    val ofAccount: Boolean get() = this is Album || this is Person
 }
 
 /** How often a photo frame changes its photo (as iOS: every 15 minutes, hour, 3 hours, day). */

@@ -130,6 +130,15 @@ class WidgetContentLoaderTest {
     }
 
     @Test
+    fun aPersonsWidgetShowsTheirPhotosAndOpensThePerson() = runTest {
+        library.people[4L] = listOf(photo(6))
+        val config = WidgetConfig(account = alice.id.value, source = WidgetSource.Person(4, "Anna Example"))
+        val content = loader().photo(WidgetKind.ALBUM, config, MAX_EDGE) as WidgetContent.Photo
+        assertEquals("Anna Example", content.title)
+        assertEquals("nc-photos://user1@cloud.example.com/person/Anna%20Example", content.link)
+    }
+
+    @Test
     fun aRemovedAccountFallsBackToTheOneShown() = runTest {
         library.favorites = listOf(photo(1))
         loader().photo(WidgetKind.PHOTO_FRAME, WidgetConfig(account = "gone"), MAX_EDGE)
@@ -156,6 +165,7 @@ class WidgetContentLoaderTest {
     private class FakeWidgetLibrary : WidgetLibrary {
         var favorites = emptyList<WidgetCandidate>()
         val albums = mutableMapOf<Long, List<WidgetCandidate>>()
+        val people = mutableMapOf<Long, List<WidgetCandidate>>()
         var onThisDay = emptyList<Pair<WidgetCandidate, Memory>>()
         val places = mutableMapOf<Long, String>()
         var reads = 0
@@ -166,6 +176,7 @@ class WidgetContentLoaderTest {
             lastAccount = account
             return when (source) {
                 is WidgetSource.Album -> albums[source.id].orEmpty()
+                is WidgetSource.Person -> people[source.id].orEmpty()
                 else -> favorites
             }
         }

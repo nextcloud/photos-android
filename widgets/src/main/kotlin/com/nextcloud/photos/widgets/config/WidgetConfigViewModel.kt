@@ -12,9 +12,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.albums.AlbumRepository
+import com.nextcloud.photos.core.data.people.PeopleRepository
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.Album
+import com.nextcloud.photos.core.model.Person
 import com.nextcloud.photos.core.model.WidgetConfig
 import com.nextcloud.photos.core.model.WidgetInterval
 import com.nextcloud.photos.core.model.WidgetSource
@@ -45,6 +47,8 @@ data class WidgetConfigUiState(
     val account: Account? = null,
     /** Own and shared albums of [account], for an album as source. */
     val albums: List<Album> = emptyList(),
+    /** Named people of [account] (PE-3) that are not hidden, for a person as source. */
+    val people: List<Person> = emptyList(),
     val loaded: Boolean = false,
 )
 
@@ -58,6 +62,7 @@ class WidgetConfigViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val accounts: AccountRepository,
     private val albums: AlbumRepository,
+    private val people: PeopleRepository,
     private val configs: WidgetConfigStore,
     private val scheduler: WidgetScheduler,
 ) : ViewModel() {
@@ -76,13 +81,15 @@ class WidgetConfigViewModel @Inject constructor(
         .flatMapLatest { (config, all, current) ->
             val account = config?.account?.let { id -> all.find { it.id.value == id } } ?: current
             val albumList = if (account == null) flowOf(emptyList()) else albums.albums(account.id)
-            albumList.map { list ->
+            val peopleList = if (account == null) flowOf(emptyList()) else people.people(account.id)
+            combine(albumList, peopleList) { list, persons ->
                 WidgetConfigUiState(
                     kind = kind,
                     config = config ?: WidgetConfig(),
                     accounts = all,
                     account = account,
                     albums = list.sortedBy { it.name.lowercase() },
+                    people = persons.filter { !it.unnamed && !it.hidden }.sortedBy { it.name.lowercase() },
                     loaded = config != null,
                 )
             }
@@ -95,8 +102,8 @@ class WidgetConfigViewModel @Inject constructor(
 
     fun selectAccount(account: AccountId) = config.update { current ->
         val base = current ?: WidgetConfig()
-        // An album belongs to one account.
-        val source = if (base.source is WidgetSource.Album) WidgetSource.Favorites else base.source
+        // An album or a person belongs to one account.
+        val source = if (base.source.ofAccount) WidgetSource.Favorites else base.source
         base.copy(account = account.value, source = source)
     }
 
@@ -112,7 +119,7 @@ class WidgetConfigViewModel @Inject constructor(
             val chosen = config.value ?: WidgetConfig()
             // An album's widget names its account, so that it keeps the album when the app shows another one.
             val account = chosen.account
-                ?: state.value.account?.id?.value?.takeIf { chosen.source is WidgetSource.Album }
+                ?: state.value.account?.id?.value?.takeIf { chosen.source.ofAccount }
             configs.set(widgetId, chosen.copy(account = account))
             scheduler.reschedule()
             scheduler.update(widgetId)

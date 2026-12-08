@@ -82,6 +82,8 @@ data class ViewerRoute(
     val tag: Long? = null,
     /** A place's or a map area's photos it pages through (MP-1, MP-2, `MapSelection.encode`). */
     val map: String? = null,
+    /** A person's photos it pages through (PE-3), by Recognize's cluster id. */
+    val person: Long? = null,
 ) : Route
 
 /** All memories, from "All memories" in the Library's strip (SPEC §7.12). */

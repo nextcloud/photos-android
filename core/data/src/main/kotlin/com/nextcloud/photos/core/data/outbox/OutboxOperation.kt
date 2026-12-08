@@ -10,6 +10,7 @@ import com.nextcloud.photos.core.database.library.AlbumItemEntity
 import com.nextcloud.photos.core.database.library.FolderItemEntity
 import com.nextcloud.photos.core.database.library.MediaEntity
 import com.nextcloud.photos.core.database.library.OutboxEntity
+import com.nextcloud.photos.core.database.library.PersonItemEntity
 import com.nextcloud.photos.core.database.library.TagItemEntity
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -25,7 +26,8 @@ sealed interface OutboxOperation {
     /**
      * Move to the server's trash bin (SPEC §2 Deleting). [row] is the removed index row and [albumItems] its places in
      * albums (the server takes a deleted file out of every album), [folderItems] its rows in the Folders views
-     * (FS-1, FS-2) and [tagItems] in the tags' grids (TG-3), so Undo and a failed delete can put them back.
+     * (FS-1, FS-2), [tagItems] in the tags' grids (TG-3) and [personItems] in the people's (PE-3), so Undo and a failed
+     * delete can put them back.
      */
     @Serializable
     @SerialName("delete")
@@ -36,6 +38,7 @@ sealed interface OutboxOperation {
         val albumItems: List<AlbumItemEntity> = emptyList(),
         val folderItems: List<FolderItemEntity> = emptyList(),
         val tagItems: List<TagItemEntity> = emptyList(),
+        val personItems: List<PersonItemEntity> = emptyList(),
     ) : OutboxOperation
 
     /**

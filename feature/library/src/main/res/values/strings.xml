@@ -86,6 +86,10 @@
     <string name="library_tags">Tags…</string>
     <!-- Selection menu in a tag's photos: takes that tag from the selected photos -->
     <string name="library_remove_tag">Remove tag</string>
+    <!-- Selection menu in a person's photos (Recognize): the selected photos do not show this person -->
+    <string name="library_not_this_person">Not this person</string>
+    <!-- Selection menu in a person's photos: gives the selected photos' faces to another person -->
+    <string name="library_move_to_person">Move to another person…</string>
     <string name="library_tag_empty_title">No photos with this tag</string>
     <string name="library_tag_empty_message">Photos and videos with this tag show here. Choose Tags… on a photo to give it this tag.</string>
     <string name="library_cancel">Cancel</string>
