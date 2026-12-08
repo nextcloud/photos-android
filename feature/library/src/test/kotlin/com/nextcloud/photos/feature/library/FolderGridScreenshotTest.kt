@@ -76,7 +76,7 @@ class FolderGridScreenshotTest {
         folder = folder,
     )
 
-    private fun capture(state: LibraryUiState, darkTheme: Boolean = false) {
+    private fun capture(state: LibraryUiState, darkTheme: Boolean = false, highlight: Long? = null) {
         compose.setContent {
             PhotosTheme(darkTheme = darkTheme) {
                 LibraryScreen(
@@ -102,6 +102,7 @@ class FolderGridScreenshotTest {
                             ) { Text("Subfolders") }
                         },
                         empty = { Text("No photos in this folder") },
+                        highlight = highlight,
                     ),
                 )
             }
@@ -115,6 +116,14 @@ class FolderGridScreenshotTest {
     @Test
     @Config(qualifiers = "+night")
     fun sharedFolderGridDark() = capture(loaded, darkTheme = true)
+
+    /** "Show in folder" (FS-3): the photo the viewer showed is scrolled to and marked. */
+    @Test
+    fun folderShownForAPhoto() = capture(loaded, highlight = 293)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun folderShownForAPhotoDark() = capture(loaded, darkTheme = true, highlight = 293)
 
     @Test
     fun folderWithoutPhotos() = capture(loaded.copy(items = emptyList()))

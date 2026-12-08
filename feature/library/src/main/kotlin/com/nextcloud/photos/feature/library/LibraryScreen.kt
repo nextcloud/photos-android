@@ -447,6 +447,7 @@ fun LibraryScreen(
                         onZoom = onZoom,
                         selection = selection,
                         requestDelete = requestDelete,
+                        highlight = folderSlots.highlight,
                         actions = StateActions(
                             onRefresh = onRefresh,
                             onLogIn = onLogIn,
@@ -484,7 +485,8 @@ private class StateActions(
  * What the app adds to a folder's grid (FS-1, FS-2; the folders themselves live in another feature) or a memory's
  * (ME-4, the memories too): the top bar's
  * [title] and [actions], the [header] above the photos (breadcrumb and subfolders, it scrolls away with them), the
- * [breadcrumb] alone, and what shows instead of photos when the folder has none ([empty]).
+ * [breadcrumb] alone, and what shows instead of photos when the folder has none ([empty]). [highlight] is the photo
+ * "Show in folder" (FS-3) came for: the grid scrolls to it and marks it with the cursor once it is there.
  */
 class FolderSlots(
     val title: String? = null,
@@ -492,6 +494,7 @@ class FolderSlots(
     val header: @Composable () -> Unit = {},
     val breadcrumb: @Composable () -> Unit = {},
     val empty: @Composable () -> Unit = {},
+    val highlight: Long? = null,
 )
 
 @Composable
@@ -504,6 +507,7 @@ private fun LibraryBody(
     selection: SelectionActions,
     requestDelete: () -> Unit,
     actions: StateActions,
+    highlight: Long? = null,
 ) {
     when (val content = state.content) {
         LibraryContent.Blank -> Unit
@@ -543,7 +547,8 @@ private fun LibraryBody(
             EmptyState(state.filter, actions)
         }
 
-        LibraryContent.Photos -> LibraryPhotos(state, images, onColumns, onOpenPhoto, onZoom, selection, requestDelete)
+        LibraryContent.Photos ->
+            LibraryPhotos(state, images, onColumns, onOpenPhoto, onZoom, selection, requestDelete, highlight)
     }
 }
 

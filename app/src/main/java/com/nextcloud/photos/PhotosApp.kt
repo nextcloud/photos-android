@@ -54,6 +54,7 @@ import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.domain.backup.BackupSummary
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.DeviceMediaIds
+import com.nextcloud.photos.core.model.FolderLocation
 import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.ui.CloseInBackground
@@ -308,6 +309,17 @@ private fun SignedInApp(
             backStack.add(ViewerRoute(fileId, map = selection.encode()))
         }
     }
+    // "Show in folder" (FS-3): the viewer closes and Collections opens the photo's folder with the photo marked; the
+    // folders need the Photos app (FS-1).
+    val onShowInFolder: ((FolderLocation, Long) -> Unit)? = if (state.features?.photosDav == true) {
+        { location, fileId ->
+            backStack.backToHome()
+            selectedTab = MainTab.COLLECTIONS
+            collectionRequest = OpenCollection.Folder(location.view, location.path, highlight = fileId)
+        }
+    } else {
+        null
+    }
     // The info pane's map (SPEC §7.4); a tap opens the map there (MP-2).
     val locationMap = remember(backStack) { locationMap { lat, lon -> backStack.add(MapRoute(lat, lon)) } }
     // The viewer is drawn over the screen it was opened from (SPEC §6.2); settings are list-detail (§6.1).
@@ -476,6 +488,7 @@ private fun SignedInApp(
                                     map = route.map,
                                     locationMap = locationMap,
                                     person = route.person,
+                                    onShowInFolder = onShowInFolder,
                                 )
                                 // An archived photo is not shown again after the app was in the background (§7.13).
                                 if (route.archive) {
@@ -706,6 +719,13 @@ private fun DeepLinks(link: LinkEntry, open: (LinkTarget) -> Unit) {
 
         null -> Unit
     }
+}
+
+/** Closes everything over the main screen (its tabs), for example the viewer (FS-3, "Show in folder"). */
+internal fun MutableList<NavKey>.backToHome() {
+    val home = indexOfLast { it is HomeRoute }
+    if (home < 0) return
+    while (lastIndex > home) removeAt(lastIndex)
 }
 
 /** Goes where a link leads (SPEC §4.6): from the Library's root, so Back returns to the app's start. */

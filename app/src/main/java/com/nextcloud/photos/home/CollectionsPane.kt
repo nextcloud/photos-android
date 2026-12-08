@@ -41,8 +41,9 @@ data class CollectionKey(val filter: TimelineFilter) : NavKey
 @Serializable
 data class AlbumKey(val id: Long) : NavKey
 
+/** A folder; [highlight] is the photo "Show in folder" (FS-3) opened it for. */
 @Serializable
-data class FolderKey(val view: FolderView, val path: String) : NavKey
+data class FolderKey(val view: FolderView, val path: String, val highlight: Long? = null) : NavKey
 
 @Serializable
 data object ArchiveKey : NavKey
@@ -83,8 +84,12 @@ sealed interface OpenCollection {
     /** An album (AL-2), by its local id. */
     data class Album(val id: Long) : OpenCollection
 
-    /** A folder of the Folders or "Shared with you" view (FS-1, FS-2); "/" for the view itself. */
-    data class Folder(val view: FolderView, val path: String = FolderPaths.ROOT) : OpenCollection
+    /**
+     * A folder of the Folders or "Shared with you" view (FS-1, FS-2); "/" for the view itself. [highlight] is the photo
+     * "Show in folder" (FS-3) opened it for: it is scrolled to and marked.
+     */
+    data class Folder(val view: FolderView, val path: String = FolderPaths.ROOT, val highlight: Long? = null) :
+        OpenCollection
 
     /** The archive (SPEC §7.13). */
     data object Archive : OpenCollection
@@ -120,7 +125,7 @@ sealed interface OpenCollection {
 private fun OpenCollection.key(): NavKey = when (this) {
     is OpenCollection.Filter -> CollectionKey(filter)
     is OpenCollection.Album -> AlbumKey(id)
-    is OpenCollection.Folder -> FolderKey(view, FolderPaths.normalize(path))
+    is OpenCollection.Folder -> FolderKey(view, FolderPaths.normalize(path), highlight)
     OpenCollection.Archive -> ArchiveKey
     OpenCollection.RecentlyDeleted -> RecentlyDeletedKey
     OpenCollection.Memories -> MemoriesKey
@@ -137,7 +142,7 @@ private fun OpenCollection.key(): NavKey = when (this) {
 private fun NavKey.opened(): OpenCollection? = when (this) {
     is CollectionKey -> OpenCollection.Filter(filter)
     is AlbumKey -> OpenCollection.Album(id)
-    is FolderKey -> OpenCollection.Folder(view, path)
+    is FolderKey -> OpenCollection.Folder(view, path, highlight)
     ArchiveKey -> OpenCollection.Archive
     RecentlyDeletedKey -> OpenCollection.RecentlyDeleted
     MemoriesKey -> OpenCollection.Memories
@@ -149,6 +154,16 @@ private fun NavKey.opened(): OpenCollection? = when (this) {
     PeopleKey -> OpenCollection.People
     is PersonKey -> OpenCollection.Person(id)
     else -> null
+}
+
+/**
+ * What a request opens next to the list: one detail, or for a folder (FS-3, "Show in folder") the folders from the
+ * view's root down to it, as the breadcrumb shows them, so that Back goes up as if the user had walked there.
+ */
+internal fun OpenCollection.requestKeys(): List<NavKey> {
+    if (this !is OpenCollection.Folder) return listOf(key())
+    val trail = FolderPaths.trail(path)
+    return trail.dropLast(1).map { FolderKey(view, it) } + key()
 }
 
 /**
@@ -172,7 +187,8 @@ private fun MutableList<NavKey>.openWithin(key: NavKey) {
  * @param list the collections and albums, with the one open next to them selected
  * @param detail a collection's, album's or folder's photos; its back arrow closes it, and it can open another one
  *   on top (a subfolder, FS-1)
- * @param request a collection a link opens (SPEC §4.6); [onRequestHandled] is called once it is open
+ * @param request a collection a link or "Show in folder" (FS-3) opens (SPEC §4.6); [onRequestHandled] is called once
+ *   it is open
  */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
@@ -192,7 +208,9 @@ fun CollectionsPane(
     // A link opens a collection (SPEC §4.6): next to the list, instead of what was open.
     LaunchedEffect(request) {
         if (request != null) {
-            backStack.openDetail(request.key()) { it is CollectionsListKey }
+            val keys = request.requestKeys()
+            backStack.openDetail(keys.first()) { it is CollectionsListKey }
+            backStack.addAll(keys.drop(1))
             onRequestHandled()
         }
     }
@@ -225,7 +243,7 @@ fun CollectionsPane(
                 detail(OpenCollection.Album(key.id), { back() }, within)
             }
             entry<FolderKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
-                detail(OpenCollection.Folder(key.view, key.path), { back() }, within)
+                detail(OpenCollection.Folder(key.view, key.path, key.highlight), { back() }, within)
             }
             entry<ArchiveKey>(metadata = ListDetailSceneStrategy.detailPane()) {
                 detail(OpenCollection.Archive, { back() }, within)

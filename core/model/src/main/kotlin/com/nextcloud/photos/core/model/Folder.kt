@@ -45,11 +45,30 @@ data class Folder(
     /** Whoever may share it can open "Share via Nextcloud" (`R`, reshare; own folders always). */
     val canShare: Boolean get() = !isRoot && (!isSharedWithUser || permissions?.contains(PERMISSION_SHARE) != false)
 
-    private companion object {
+    internal companion object {
         const val MOUNT_SHARED = "shared"
         const val MOUNT_GROUP = "group"
-        const val PERMISSION_CREATE = 'C'
-        const val PERMISSION_SHARE = 'R'
+        private const val PERMISSION_CREATE = 'C'
+        private const val PERMISSION_SHARE = 'R'
+    }
+}
+
+/**
+ * Where "Show in folder" (FS-3) opens for a photo: the folder holding it, in the view that lists it — "Shared with
+ * you" for files of a received share or a group folder, else Folders.
+ */
+data class FolderLocation(val view: FolderView, val path: String) {
+    companion object {
+        /**
+         * The folder of [item]; null where it has none to show: others' photos in a shared album (not in the user's
+         * files, SH-3) and archived photos (their folder is the hidden archive, SPEC §7.13).
+         */
+        fun of(item: MediaItem): FolderLocation? {
+            if (!item.isInOwnFiles || ArchivePaths.isArchived(item.path)) return null
+            val parent = FolderPaths.parent(item.path) ?: return null
+            val shared = item.mountType == Folder.MOUNT_SHARED || item.mountType == Folder.MOUNT_GROUP
+            return FolderLocation(if (shared) FolderView.SHARED else FolderView.FOLDERS, parent)
+        }
     }
 }
 

@@ -52,7 +52,8 @@ import com.nextcloud.photos.feature.upload.rememberUploadToFolder
  * its own photos in the library's grid (selection, viewer, share, offline, add to album come with it), or the
  * subfolders as large cards when it has no photos. With [uploads], files can be uploaded into it from the top bar or
  * dropped onto it or onto a subfolder (SPEC §7.17, §7.24); [onShareFolder] opens "Share via Nextcloud" for it (SH-7).
- * An own folder outside the timeline folders can be shown in the Library (FS-3, TL-7).
+ * An own folder outside the timeline folders can be shown in the Library (FS-3, TL-7). Opened by "Show in folder"
+ * (FS-3), the photo it was opened for is scrolled to and marked ([OpenCollection.Folder.highlight]).
  */
 @Composable
 fun FolderDetail(
@@ -134,6 +135,7 @@ fun FolderDetail(
         },
         breadcrumb = breadcrumb,
         empty = { FolderGrid(state, folderImages, openFolder, dropTarget = drops) },
+        highlight = open.highlight,
     )
     val grid = @Composable {
         LibraryRoute(

@@ -15,6 +15,7 @@
     <string name="viewer_share_via_nextcloud">Share via Nextcloud</string>
     <string name="viewer_save">Save to device</string>
     <string name="viewer_export">Export to folder…</string>
+    <string name="viewer_show_in_folder">Show in folder</string>
     <string name="viewer_open_with">Open with…</string>
     <!-- SH-4: an album with this photo and a public link -->
     <string name="viewer_share_link">Share as link</string>

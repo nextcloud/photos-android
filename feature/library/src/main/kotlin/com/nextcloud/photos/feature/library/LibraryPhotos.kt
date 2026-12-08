@@ -18,6 +18,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,7 @@ import com.nextcloud.photos.core.ui.KeyShortcuts
 import com.nextcloud.photos.feature.library.grid.GridCursor
 import com.nextcloud.photos.feature.library.grid.GridMove
 import com.nextcloud.photos.feature.library.grid.GridPointer
+import com.nextcloud.photos.feature.library.grid.GridScrollRequest
 import com.nextcloud.photos.feature.library.grid.GridZoom
 import com.nextcloud.photos.feature.library.grid.LazyTimelineGrid
 import com.nextcloud.photos.feature.library.grid.LocalLazyGridTiles
@@ -57,7 +59,8 @@ private data class PhotoMenuRequest(val photo: GridItem.Photo, val x: Float, val
 
 /**
  * The photos at their zoom level, with keyboard, mouse and drag and drop (SPEC §6.4, §6.6): the keyboard cursor and
- * shortcuts, the context menu on a right click, and photos dragged out to other apps.
+ * shortcuts, the context menu on a right click, and photos dragged out to other apps. [highlight] (FS-3, "Show in
+ * folder") is scrolled to and gets the cursor once it is in the grid, once.
  */
 @Composable
 internal fun LibraryPhotos(
@@ -68,6 +71,7 @@ internal fun LibraryPhotos(
     onZoom: (LibraryZoomLevel) -> Unit,
     selection: SelectionActions,
     requestDelete: () -> Unit,
+    highlight: Long? = null,
 ) {
     val resources = LocalResources.current
     val context = LocalContext.current
@@ -75,6 +79,16 @@ internal fun LibraryPhotos(
     val navigator = remember { ZoomNavigator() }
     var cursor by rememberSaveable { mutableStateOf<Long?>(null) }
     var menu by remember { mutableStateOf<PhotoMenuRequest?>(null) }
+    // "Show in folder" (FS-3): the photo (or its stack) once the folder's photos are there, then never again.
+    var highlighted by rememberSaveable { mutableStateOf(false) }
+    val reveal = highlight?.takeIf { !highlighted }?.let { GridCursor.photoOf(state.items, it) }
+    LaunchedEffect(reveal) {
+        if (reveal != null) {
+            cursor = reveal
+            highlighted = true
+        }
+    }
+    val revealRequest = remember(reveal) { reveal?.let { GridScrollRequest(it) } }
     val dragLabel = stringResource(R.string.library_drag_label)
     val commands = LibraryCommands(
         state = state,
@@ -121,7 +135,13 @@ internal fun LibraryPhotos(
                 modifier = Modifier.fillMaxSize(),
                 selection = state.selection,
                 onSelectionChange = selection.onChange,
-                zoom = zoom,
+                zoom = if (revealRequest != null &&
+                    zoom.scrollTo == null
+                ) {
+                    zoom.copy(scrollTo = revealRequest)
+                } else {
+                    zoom
+                },
                 pointer = if (state.picking) {
                     // Picking for an album (AL-4): no context menu, nothing dragged out.
                     GridPointer(cursor = cursor, onCursorChange = { cursor = it })
