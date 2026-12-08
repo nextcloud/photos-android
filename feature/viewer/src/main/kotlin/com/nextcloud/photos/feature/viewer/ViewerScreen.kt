@@ -54,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -116,8 +117,10 @@ fun ViewerRoute(
     onEditTags: ((fileIds: List<Long>) -> Unit)? = null,
     transition: ViewerTransition = rememberViewerTransition(),
     memory: String? = null,
+    map: String? = null,
+    locationMap: LocationMap? = null,
     viewModel: ViewerViewModel = hiltViewModel<ViewerViewModel, ViewerViewModel.Factory> {
-        it.create(ViewerStart(fileId, albumId, folder, archive, memory, tag))
+        it.create(ViewerStart(fileId, albumId, folder, archive, memory, tag, map))
     },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -128,19 +131,22 @@ fun ViewerRoute(
         LaunchedEffect(Unit) { onClose() }
         return
     }
-    ViewerContent(
-        state,
-        startPage,
-        image,
-        onClose,
-        viewModel,
-        transition,
-        modifier,
-        onAddToAlbum,
-        onShareViaNextcloud,
-        onShareLink,
-        onEditTags,
-    )
+    // The info pane's map (SPEC §7.4, MP-2), from the app.
+    CompositionLocalProvider(LocalLocationMap provides locationMap) {
+        ViewerContent(
+            state,
+            startPage,
+            image,
+            onClose,
+            viewModel,
+            transition,
+            modifier,
+            onAddToAlbum,
+            onShareViaNextcloud,
+            onShareLink,
+            onEditTags,
+        )
+    }
 }
 
 // The viewer's actions come from the app (albums, sharing, tags).

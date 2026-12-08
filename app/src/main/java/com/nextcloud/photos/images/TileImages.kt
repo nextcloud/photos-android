@@ -7,8 +7,10 @@
 package com.nextcloud.photos.images
 
 import android.widget.ImageView
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +19,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -30,6 +36,8 @@ import com.nextcloud.android.common.ui.image.model.NextcloudPreviewRequest
 import com.nextcloud.android.common.ui.image.model.PreviewCrop
 import com.nextcloud.android.common.ui.image.model.PreviewSize
 import com.nextcloud.android.common.ui.image.view.loadNextcloudPreview
+import com.nextcloud.android.common.ui.map.NextcloudStaticMap
+import com.nextcloud.photos.R
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AlbumCover
 import com.nextcloud.photos.core.model.DeviceMediaIds
@@ -39,8 +47,10 @@ import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.feature.albums.AlbumCovers
 import com.nextcloud.photos.feature.discover.folders.FolderImages
 import com.nextcloud.photos.feature.discover.memories.MemoryCovers
+import com.nextcloud.photos.feature.discover.places.PlaceCovers
 import com.nextcloud.photos.feature.library.grid.LazyGridTiles
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
+import com.nextcloud.photos.feature.viewer.LocationMap
 import com.nextcloud.photos.feature.viewer.ViewerImage
 import java.io.File
 
@@ -168,6 +178,48 @@ fun rememberMemoryCovers(account: Account, imageLoader: ImageLoader): MemoryCove
             )
         }
     }
+
+/** Place cards and map markers (SPEC §7.8): square previews sized for a card, BlurHash while loading. */
+@Composable
+fun rememberPlaceCovers(account: Account, imageLoader: ImageLoader): PlaceCovers =
+    remember(account.id, account.serverUrl, imageLoader) {
+        PlaceCovers { fileId, etag, blurHash, modifier ->
+            NextcloudPreviewImage(
+                request = NextcloudPreviewRequest(
+                    accountKey = account.id.value,
+                    serverUrl = account.serverUrl,
+                    fileId = fileId,
+                    etag = etag,
+                    size = PreviewSize.forPixels(MOSAIC_PIXELS, PreviewCrop.SQUARE),
+                    crop = PreviewCrop.SQUARE,
+                    mimeFallback = true,
+                ),
+                contentDescription = null,
+                blurHash = blurHash,
+                contentScale = ContentScale.Crop,
+                imageLoader = imageLoader,
+                modifier = modifier,
+            )
+        }
+    }
+
+/**
+ * The info pane's map (SPEC §7.4): android-common's map that does not move, with a pin at the photo's location; a tap
+ * calls [onOpen] (the map there, MP-2).
+ */
+fun locationMap(onOpen: (latitude: Double, longitude: Double) -> Unit) = LocationMap { latitude, longitude, modifier ->
+    val label = stringResource(R.string.info_location_map)
+    Box(modifier) {
+        NextcloudStaticMap(latitude, longitude, Modifier.fillMaxSize())
+        // Over the map, which takes no input: the whole map is the button.
+        Box(
+            Modifier.matchParentSize().clickable(onClickLabel = label, role = Role.Button) {
+                onOpen(latitude, longitude)
+            }
+                .semantics { contentDescription = label },
+        )
+    }
+}
 
 private const val COVER_PIXELS = 512
 private const val MOSAIC_PIXELS = 256

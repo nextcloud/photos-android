@@ -87,6 +87,7 @@ import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.DeviceBackup
 import com.nextcloud.photos.core.model.LibraryZoomLevel
+import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkFailure
@@ -112,7 +113,7 @@ import java.util.Locale
  *
  * @param actions the account avatar and other top bar actions, provided by the app
  */
-@Suppress("CyclomaticComplexMethod") // each source (album, folder, tag, archive) adds its own actions
+@Suppress("CyclomaticComplexMethod") // each source (album, folder, tag, archive, map) adds its own actions
 @Composable
 fun LibraryRoute(
     images: TileImageLoader,
@@ -134,6 +135,7 @@ fun LibraryRoute(
     folderSlots: FolderSlots = FolderSlots(),
     archive: Boolean = false,
     memory: String? = null,
+    mapSelection: MapSelection? = null,
     timelineHeader: @Composable () -> Unit = {},
     tag: Long? = null,
     onEditTags: ((fileIds: List<Long>) -> Unit)? = null,
@@ -155,6 +157,8 @@ fun LibraryRoute(
     LaunchedEffect(memory) { memory?.let(viewModel::setMemory) }
     // A tag (TG-3): its photos from any folder with the same grid and selection.
     LaunchedEffect(tag) { tag?.let(viewModel::setTag) }
+    // A place's or a map area's photos (MP-1, MP-2); title and empty state come with [folderSlots].
+    LaunchedEffect(mapSelection) { mapSelection?.let(viewModel::setMapSelection) }
     // Tiles on screen get their video duration and motion photo badge (SPEC §6.4).
     val tiles = remember(images, viewModel) { images.alsoOnBind(viewModel.tileProbes::shown) }
     LibraryScreen(
@@ -168,7 +172,7 @@ fun LibraryRoute(
         onZoom = viewModel::setZoom,
         actions = when {
             album != null -> albumActions
-            folder != null || memory != null -> folderSlots.actions
+            folder != null || memory != null || mapSelection != null -> folderSlots.actions
             else -> actions
         },
         modifier = modifier,
@@ -485,7 +489,7 @@ private fun LibraryBody(
         is LibraryContent.Failed ->
             FailureMessage(content.failure, onRetry = actions.onRefresh, onLogIn = actions.onLogIn)
 
-        LibraryContent.Empty -> if (state.folderSource != null || state.memoryId != null) {
+        LibraryContent.Empty -> if (state.slotted) {
             actions.folderEmpty()
         } else if (state.album != null) {
             val add = actions.onAddPhotos
@@ -537,7 +541,7 @@ private fun LibraryTopBar(
                 } else if (state.folderSource != null) {
                     Text(folderTitle.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     FolderLine(state)
-                } else if (state.memoryId != null) {
+                } else if (state.memoryId != null || state.mapSelection != null) {
                     Text(folderTitle.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 } else if (state.tagId != null) {
                     Text(state.tag?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -558,8 +562,7 @@ private fun LibraryTopBar(
         },
         actions = {
             // Only the Library itself has filters: not a collection, an album, a folder, the archive or a memory.
-            val source = album != null || state.folderSource != null || state.archive || state.memoryId != null ||
-                state.tagId != null
+            val source = album != null || state.slotted || state.archive || state.tagId != null
             if (fixedFilter == null && !source) FilterMenu(state.filter, onFilter)
             actions()
         },

@@ -80,6 +80,8 @@ data class ViewerRoute(
     val archive: Boolean = false,
     val memory: String? = null,
     val tag: Long? = null,
+    /** A place's or a map area's photos it pages through (MP-1, MP-2, `MapSelection.encode`). */
+    val map: String? = null,
 ) : Route
 
 /** All memories, from "All memories" in the Library's strip (SPEC §7.12). */
@@ -104,3 +106,11 @@ data class ShareViaNextcloudRoute(val fileId: Long, val name: String? = null) : 
 /** "Add photos" inside an album (AL-4): the library's own photos that are not in [albumId] yet, to pick. */
 @Serializable
 data class AddPhotosRoute(val albumId: Long) : Route
+
+/** The map of Places (MP-1), at a photo's location when opened from the info pane (MP-2). */
+@Serializable
+data class MapRoute(val latitude: Double? = null, val longitude: Double? = null) : Route
+
+/** The photos of a place or of an area of the map (MP-1, MP-2), opened from [MapRoute]; `MapSelection.encode`. */
+@Serializable
+data class MapPhotosRoute(val selection: String) : Route

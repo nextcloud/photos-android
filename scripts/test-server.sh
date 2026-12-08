@@ -73,6 +73,14 @@ if ! occ user:info bob >/dev/null 2>&1; then
 fi
 occ group:add family >/dev/null 2>&1 || true
 occ group:adduser family bob >/dev/null 2>&1 || true
+# Geotagged photos in Lisbon and Porto for Places and the map (SPEC §7.8): the server names their places in a
+# background job, so run the jobs once.
+FIXTURES="$(dirname "$0")/fixtures/places"
+curl -fsS -o /dev/null -u admin:admin -X MKCOL "$URL/remote.php/dav/files/admin/Photos/Places" 2>/dev/null || true
+for photo in lisbon porto; do
+    curl -fsS -o /dev/null -u admin:admin -T "$FIXTURES/$photo.jpg" "$URL/remote.php/dav/files/admin/Photos/Places/$photo.jpg"
+done
+docker exec -u www-data "$NAME" php cron.php >/dev/null 2>&1 || true
 
 if ! docker ps --format '{{.Names}}' | grep -qx "$PROXY"; then
     docker rm -f "$PROXY" >/dev/null 2>&1 || true

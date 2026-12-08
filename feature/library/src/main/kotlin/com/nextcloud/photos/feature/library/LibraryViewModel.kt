@@ -42,6 +42,7 @@ import com.nextcloud.photos.core.model.Folder
 import com.nextcloud.photos.core.model.FolderPaths
 import com.nextcloud.photos.core.model.FolderView
 import com.nextcloud.photos.core.model.LibraryZoomLevel
+import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.Tag
 import com.nextcloud.photos.core.model.TimelineFilter
@@ -107,7 +108,12 @@ data class LibraryUiState(
     val memoryId: String? = null,
     /** That memory; null while loading and once it is gone (another day, its photos deleted). */
     val memory: Memory? = null,
+    /** The place or area of the map shown, when this is its photos (MP-1, MP-2). */
+    val mapSelection: MapSelection? = null,
 ) {
+    /** A folder's, a memory's or the map's photos: the app gives the title, actions and empty state. */
+    val slotted: Boolean get() = folderSource != null || memoryId != null || mapSelection != null
+
     val photoCount: Int get() = items.count { it is GridItem.Photo }
 
     /** What fills the screen (SPEC §6.3): the photos, or a loading, empty, offline or error state. */
@@ -235,6 +241,7 @@ class LibraryViewModel @Inject constructor(
         },
     )
     private val memoryId = MutableStateFlow<String?>(savedState[KEY_MEMORY])
+    private val mapSelection = MutableStateFlow(savedState.get<String>(KEY_MAP)?.let(MapSelection::decode))
     private val columns = MutableStateFlow(savedState[KEY_COLUMNS] ?: LibraryUiState.DEFAULT_COLUMNS)
     private val account = accounts.currentAccount
     private val albumContent = ContentLoader<Long>(viewModelScope, account) { account, id ->
@@ -277,6 +284,7 @@ class LibraryViewModel @Inject constructor(
         .combine(archive) { query, archive -> query.copy(archive = archive) }
         .combine(memoryId) { query, memory -> query.copy(memory = memory) }
         .combine(tagId) { query, tag -> query.copy(tag = tag) }
+        .combine(mapSelection) { query, map -> query.copy(map = map) }
         // Most column changes keep the grouping (days or months): the timeline stays as it is.
         .distinctUntilChanged()
         .flatMapLatest { query ->
@@ -297,6 +305,11 @@ class LibraryViewModel @Inject constructor(
 
                     // A memory's photos, oldest first (ME-4).
                     query.memory != null -> memories.timeline(account.id, query.memory)
+
+                    // A place's photos or those of an area of the map (MP-1, MP-2), from the index.
+                    query.map is MapSelection.OfPlace -> library.placeTimeline(account.id, query.map.name)
+
+                    query.map is MapSelection.OfArea -> library.areaTimeline(account.id, query.map.area)
 
                     // The device's photos that are not backed up yet stand among the server's (SPEC §7.18.7).
                     else -> combine(
@@ -425,6 +438,8 @@ class LibraryViewModel @Inject constructor(
         state.copy(memoryId = id, memory = memory)
     }.combine(combine(tagId, tag, ::Pair)) { state, (tagId, tag) ->
         state.copy(tagId = tagId, tag = tag)
+    }.combine(mapSelection) { state, map ->
+        state.copy(mapSelection = map)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState())
 
     /** Tiles on screen whose header is read: video duration badge, motion photos (SPEC §6.4). */
@@ -478,6 +493,13 @@ class LibraryViewModel @Inject constructor(
         if (archive.value) return
         savedState[KEY_ARCHIVE] = true
         archive.value = true
+    }
+
+    /** Shows the photos of a place or of an area of the map instead of the timeline (MP-1, MP-2). */
+    fun setMapSelection(selection: MapSelection) {
+        if (mapSelection.value == selection) return
+        savedState[KEY_MAP] = selection.encode()
+        mapSelection.value = selection
     }
 
     /** Shows the photos of the memory [id] instead of the timeline (ME-4). */
@@ -653,6 +675,7 @@ class LibraryViewModel @Inject constructor(
         val archive: Boolean = false,
         val memory: String? = null,
         val tag: Long? = null,
+        val map: MapSelection? = null,
     )
 
     private data class ContentSource(
@@ -672,6 +695,7 @@ class LibraryViewModel @Inject constructor(
         const val KEY_ARCHIVE = "archive"
         const val KEY_MEMORY = "memory"
         const val KEY_TAG = "tag"
+        const val KEY_MAP = "map"
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }

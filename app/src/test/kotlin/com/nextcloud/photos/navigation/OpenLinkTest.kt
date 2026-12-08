@@ -7,6 +7,7 @@
 package com.nextcloud.photos.navigation
 
 import androidx.navigation3.runtime.NavKey
+import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.home.MainTab
 import com.nextcloud.photos.home.OpenCollection
 import com.nextcloud.photos.openLink
@@ -37,6 +38,13 @@ class OpenLinkTest {
         assertEquals(listOf(HomeRoute), open(LinkTarget.Album(7)))
         assertEquals(MainTab.COLLECTIONS, tab)
         assertEquals(OpenCollection.Album(7), collection)
+    }
+
+    @Test
+    fun aPlaceOpensItsPhotosInCollections() {
+        assertEquals(listOf(HomeRoute), open(LinkTarget.Place("Lisbon")))
+        assertEquals(MainTab.COLLECTIONS, tab)
+        assertEquals(OpenCollection.MapPhotos(MapSelection.OfPlace("Lisbon")), collection)
     }
 
     @Test

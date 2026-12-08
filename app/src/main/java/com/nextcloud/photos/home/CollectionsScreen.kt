@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderShared
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -115,6 +116,15 @@ fun CollectionsScreen(
                         icon = Icons.Outlined.AutoAwesome,
                         selected = selected == OpenCollection.Memories || selected is OpenCollection.Memory,
                         onClick = { onOpen(OpenCollection.Memories) },
+                    )
+                }
+                // Places (SPEC §7.8): the map works on every server (GPS of the index), the list needs the Photos app.
+                item(key = "places", span = fullWidth) {
+                    CollectionRow(
+                        label = R.string.collections_places,
+                        icon = Icons.Outlined.Place,
+                        selected = selected == OpenCollection.Places || selected is OpenCollection.MapPhotos,
+                        onClick = { onOpen(OpenCollection.Places) },
                     )
                 }
                 items(rows.drop(1), key = { it.filter.name }, span = { fullWidth(this) }) { row ->

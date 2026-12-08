@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.feature.albums.AlbumAddPhotosButton
 import com.nextcloud.photos.feature.albums.AlbumCardActions
@@ -26,6 +27,10 @@ import com.nextcloud.photos.feature.albums.AlbumsViewModel
 import com.nextcloud.photos.feature.discover.folders.FolderImages
 import com.nextcloud.photos.feature.discover.memories.MemoriesRoute
 import com.nextcloud.photos.feature.discover.memories.MemoryCovers
+import com.nextcloud.photos.feature.discover.places.MapActions
+import com.nextcloud.photos.feature.discover.places.PhotoMapSurface
+import com.nextcloud.photos.feature.discover.places.PlaceCovers
+import com.nextcloud.photos.feature.discover.places.PlacesHomeRoute
 import com.nextcloud.photos.feature.discover.tags.TagsRoute
 import com.nextcloud.photos.feature.library.ArchiveRoute
 import com.nextcloud.photos.feature.library.LibraryRoute
@@ -122,6 +127,7 @@ fun CollectionDetail(
     memoryActions: MemoryDetailActions? = null,
     onEditTags: ((List<Long>) -> Unit)? = null,
     onOpenTagged: (fileId: Long, tagId: Long) -> Unit = { _, _ -> },
+    places: PlacesSlots? = null,
 ) {
     when (open) {
         OpenCollection.Tags, is OpenCollection.Tag -> TagCollection(
@@ -133,6 +139,31 @@ fun CollectionDetail(
             onBack = onBack,
             onLogIn = onLogIn,
             actions = TagGridActions(onAddToAlbum, onShareViaNextcloud, onShareLink, onEditTags),
+        )
+
+        // Places (SPEC §7.8): the map and the places; a place, a marker or "Photos in this area" opens on top.
+        OpenCollection.Places -> if (places != null) {
+            PlacesHomeRoute(
+                surface = places.surface,
+                covers = places.covers,
+                mapActions = MapActions(
+                    onOpenPhoto = { fileId, area -> places.onOpenPhoto(fileId, MapSelection.OfArea(area)) },
+                    onOpenArea = { onOpen(OpenCollection.MapPhotos(MapSelection.OfArea(it))) },
+                ),
+                onOpenPlace = { onOpen(OpenCollection.MapPhotos(MapSelection.OfPlace(it.name))) },
+                onBack = onBack,
+            )
+        }
+
+        is OpenCollection.MapPhotos -> MapPhotosDetail(
+            selection = open.selection,
+            images = images,
+            onOpenPhoto = { places?.onOpenPhoto?.invoke(it, open.selection) },
+            onBack = onBack,
+            onLogIn = onLogIn,
+            onAddToAlbum = onAddToAlbum,
+            onShareViaNextcloud = onShareViaNextcloud,
+            onShareLink = onShareLink,
         )
 
         OpenCollection.Archive -> ArchiveRoute(
@@ -230,6 +261,13 @@ fun CollectionDetail(
         }
     }
 }
+
+/** What Places needs from the app (SPEC §7.8): the map, the covers, and the viewer for a place's or area's photo. */
+class PlacesSlots(
+    val surface: PhotoMapSurface,
+    val covers: PlaceCovers,
+    val onOpenPhoto: (fileId: Long, selection: MapSelection) -> Unit,
+)
 
 /**
  * Adding photos to an album (AL-4): files from the device or dropped from other apps are uploaded by [uploads] (into

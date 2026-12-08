@@ -1,0 +1,86 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.core.data.places
+
+import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
+import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
+import com.nextcloud.photos.core.data.library.LibraryDatabases
+import com.nextcloud.photos.core.database.library.PlaceEntity
+import com.nextcloud.photos.core.database.library.PlaceRow
+import com.nextcloud.photos.core.domain.map.MapPoint
+import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.Place
+import com.nextcloud.photos.core.network.places.PlaceService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** Where the places of the list come from (SPEC §7.8). */
+enum class PlaceSource {
+    /** The server's places list (`/remote.php/dav/photos/<user>/places/`), as read last. */
+    SERVER,
+
+    /** The library index's place names: the server has no places list, or it was not read yet. */
+    INDEX,
+}
+
+data class PlaceList(val places: List<Place>, val source: PlaceSource)
+
+/**
+ * The places and the map's photos (SPEC §7.8 MP-1, MP-2). The list is the server's places list where the server has
+ * one (iOS PL-2: as the server shows it), kept in the library database so that it shows offline; until it was read
+ * once, and on servers without places, it is made from the place names of the library index. The map always uses the
+ * index's GPS (the whole library, iOS MP-1).
+ */
+@Singleton
+class PlaceRepository @Inject constructor(
+    private val databases: LibraryDatabases,
+    private val credentials: AccountCredentialsProvider,
+    private val service: PlaceService,
+    private val features: ServerFeaturesRepository,
+) {
+    fun places(account: AccountId): Flow<PlaceList> {
+        val dao = databases.get(account).placeDao()
+        return combine(dao.observeAll(), dao.observeIndexPlaces(), features.observe(account)) { server, index, f ->
+            if (f?.places == true && server.isNotEmpty()) {
+                PlaceList(server.map { it.toPlace() }, PlaceSource.SERVER)
+            } else {
+                PlaceList(index.map { it.toPlace() }, PlaceSource.INDEX)
+            }
+        }.distinctUntilChanged()
+    }
+
+    /** Reads the server's places list; nothing on servers without places. Failures are network exceptions. */
+    suspend fun refresh(account: Account) {
+        if (features.observeCurrent(account)?.places != true) return
+        val places = service.places(credentials.credentials(account))
+        databases.get(account.id).placeDao().replace(
+            places.map { PlaceEntity(it.name, it.itemCount, it.cover, it.countryCode) },
+        )
+    }
+
+    /** Every geotagged photo of the library for the map (MP-1). */
+    fun mapPoints(account: AccountId): Flow<List<MapPoint>> = databases.get(account).placeDao().observeMapPoints()
+        .distinctUntilChanged()
+        .map { rows -> rows.map { MapPoint(it.fileId, it.latitude, it.longitude, it.captureTime, it.etag) } }
+        .flowOn(Dispatchers.Default)
+
+    private fun PlaceRow.toPlace() = Place(
+        name = name,
+        itemCount = itemCount,
+        cover = cover,
+        countryCode = countryCode?.takeIf(String::isNotBlank),
+        coverEtag = coverEtag.orEmpty(),
+        coverBlurHash = coverBlurHash,
+    )
+}

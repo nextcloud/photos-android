@@ -13,6 +13,8 @@ dependencies {
     implementation(projects.core.ui)
     implementation(projects.core.network)
     implementation(projects.core.logging)
+    implementation(libs.nextcloud.android.common.ui)
+    implementation(libs.maplibre.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     testImplementation(libs.mockk)
