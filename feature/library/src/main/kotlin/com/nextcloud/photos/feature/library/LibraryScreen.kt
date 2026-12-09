@@ -141,6 +141,7 @@ fun LibraryRoute(
     onEditTags: ((fileIds: List<Long>) -> Unit)? = null,
     person: Long? = null,
     personSelection: PersonSelection? = null,
+    smartAlbum: String? = null,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -163,6 +164,8 @@ fun LibraryRoute(
     LaunchedEffect(mapSelection) { mapSelection?.let(viewModel::setMapSelection) }
     // A person (PE-3): their photos from any folder; title, menu and empty state come with [folderSlots].
     LaunchedEffect(person) { person?.let(viewModel::setPerson) }
+    // A smart album (SR-5): the photos its rule finds; title, menu and empty state come with [folderSlots].
+    LaunchedEffect(smartAlbum) { smartAlbum?.let(viewModel::setSmartAlbum) }
     // Tiles on screen get their video duration and motion photo badge (SPEC §6.4).
     val tiles = remember(images, viewModel) { images.alsoOnBind(viewModel.tileProbes::shown) }
     LibraryScreen(
@@ -176,7 +179,10 @@ fun LibraryRoute(
         onZoom = viewModel::setZoom,
         actions = when {
             album != null -> albumActions
-            folder != null || memory != null || mapSelection != null || person != null -> folderSlots.actions
+
+            folder != null || memory != null || mapSelection != null || person != null || smartAlbum != null ->
+                folderSlots.actions
+
             else -> actions
         },
         modifier = modifier,
@@ -573,7 +579,7 @@ private fun LibraryTopBar(
                 } else if (state.folderSource != null) {
                     Text(folderTitle.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     FolderLine(state)
-                } else if (state.memoryId != null || state.mapSelection != null) {
+                } else if (state.memoryId != null || state.mapSelection != null || state.smartAlbumId != null) {
                     Text(folderTitle.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 } else if (state.tagId != null) {
                     Text(state.tag?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)

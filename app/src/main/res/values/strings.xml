@@ -44,6 +44,7 @@
     <string name="collections_memories">Memories</string>
     <!-- Collections: the map of the photos and the places they were taken (SPEC §7.8) -->
     <string name="collections_places">Places</string>
+    <string name="collections_smart_albums">Smart albums</string>
     <!-- The grid of the photos of a marker of the map or of its visible part -->
     <string name="places_area_title">Photos in this area</string>
     <string name="places_area_empty_title">No photos here</string>

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.FolderShared
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.SavedSearch
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -139,6 +140,15 @@ fun CollectionsScreen(
                         icon = Icons.Outlined.Place,
                         selected = selected == OpenCollection.Places || selected is OpenCollection.MapPhotos,
                         onClick = { onOpen(OpenCollection.Places) },
+                    )
+                }
+                // Smart albums (SR-5): saved searches, shared with the user's other devices.
+                item(key = "smart-albums", span = fullWidth) {
+                    CollectionRow(
+                        label = R.string.collections_smart_albums,
+                        icon = Icons.Outlined.SavedSearch,
+                        selected = selected == OpenCollection.SmartAlbums || selected is OpenCollection.SmartAlbum,
+                        onClick = { onOpen(OpenCollection.SmartAlbums) },
                     )
                 }
                 items(rows.drop(1), key = { it.filter.name }, span = { fullWidth(this) }) { row ->

@@ -49,11 +49,12 @@ interface SearchDao {
     @Query("SELECT id, name FROM album WHERE deleted = 0 ORDER BY name COLLATE NOCASE")
     fun observeAlbums(): Flow<List<SearchNameRow>>
 
-    /** A search built from chips at run time, see `LibraryRepository.searchTimeline`. */
+    /** A search built from chips or a smart album's rule at run time, see `LibraryRepository.searchTimeline`. */
     @RawQuery(
         observedEntities = [
             MediaEntity::class, MediaProbeEntity::class, MediaCaptureEntity::class, TagMemberEntity::class,
-            TagEntity::class, PersonItemEntity::class, AlbumItemEntity::class, OfflineFileEntity::class,
+            TagEntity::class, PersonEntity::class, PersonItemEntity::class, AlbumEntity::class, AlbumItemEntity::class,
+            OfflineFileEntity::class,
             OfflinePinEntity::class,
         ],
     )

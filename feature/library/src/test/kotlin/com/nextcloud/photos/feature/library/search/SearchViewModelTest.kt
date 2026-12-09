@@ -18,10 +18,13 @@ import app.cash.turbine.test
 import com.nextcloud.photos.core.data.library.SyncReason
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.SearchFilter
+import com.nextcloud.photos.core.model.SmartCondition
+import com.nextcloud.photos.core.model.SmartRule
 import com.nextcloud.photos.core.testing.remotePhoto
 import com.nextcloud.photos.feature.library.LibraryTestEnvironment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -70,6 +73,7 @@ class SearchViewModelTest {
                     env.network,
                     env.people,
                     env.albums,
+                    env.smartAlbums,
                     SavedStateHandle(),
                     ApplicationProvider.getApplicationContext(),
                 )
@@ -116,6 +120,23 @@ class SearchViewModelTest {
             val wide = awaitUntil { it.searched && it.filters == listOf(SearchFilter.Photos) }
             assertEquals(2, wide.count)
             assertEquals(listOf(SearchFilter.Photos), SearchFilter.decode(viewModel.encoded()))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun chipsAreSavedAsASmartAlbum() = runTest {
+        val viewModel = viewModel()
+        viewModel.state.test {
+            viewModel.add(SearchFilter.Text("porto"))
+            awaitUntil { it.searched }
+            viewModel.saveSmartAlbum("  Porto  ")
+            assertEquals("Porto", awaitUntil { it.savedAs != null }.savedAs)
+            val album = env.smartAlbums.albums(account.id).first().single()
+            assertEquals("Porto", album.name)
+            assertEquals(SmartRule.All(listOf(SmartRule.Condition(SmartCondition.Text("porto")))), album.rule)
+            viewModel.dismissSaved()
+            assertEquals(null, awaitUntil { it.savedAs == null }.savedAs)
             cancelAndIgnoreRemainingEvents()
         }
     }

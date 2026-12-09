@@ -26,6 +26,15 @@ internal object SearchSql {
         "OR media.file_id IN (SELECT mt.file_id FROM media_tag mt JOIN tag t ON t.id = mt.tag_id " +
         "WHERE t.user_visible = 1 AND (t.name LIKE ? OR t.name LIKE ?)))"
 
+    /** The timeline's columns of `media` (as `TimelineRow`), for the WHERE that follows. */
+    const val TIMELINE_SELECT = "SELECT media.file_id, media.capture_time, media.kind, media.mime_type, media.etag, " +
+        "media.width, media.height, media.favorite, media.live_photo_peer, media.blur_hash, media.path, " +
+        "media.has_preview, p.duration_ms, p.motion_length, c.local_time, c.capture_offset, " +
+        "EXISTS(SELECT 1 FROM offline_file o WHERE o.file_id = media.file_id) AS available_offline, " +
+        "EXISTS(SELECT 1 FROM offline_pin op WHERE op.kind = 'FILE' AND op.target_id = media.file_id) " +
+        "AS offline_pinned FROM media LEFT JOIN media_probe p ON p.file_id = media.file_id AND p.etag = media.etag " +
+        "LEFT JOIN media_capture c ON c.file_id = media.file_id AND c.etag = media.etag"
+
     /** The words of [text] as FTS prefixes; punctuation is dropped, so typed quotes or stars cannot break the query. */
     fun words(text: String): List<String> =
         text.split(wordSeparator).map { it.filter(Char::isLetterOrDigit) }.filter { it.isNotEmpty() }
@@ -54,14 +63,7 @@ internal object SearchSql {
         }
         val where = conditions.joinToString("") { " AND $it" }
         val sql = """
-            SELECT media.file_id, media.capture_time, media.kind, media.mime_type, media.etag, media.width,
-                media.height, media.favorite, media.live_photo_peer, media.blur_hash, media.path, media.has_preview,
-                p.duration_ms, p.motion_length, c.local_time, c.capture_offset,
-                EXISTS(SELECT 1 FROM offline_file o WHERE o.file_id = media.file_id) AS available_offline,
-                EXISTS(SELECT 1 FROM offline_pin op WHERE op.kind = 'FILE' AND op.target_id = media.file_id)
-                    AS offline_pinned
-            FROM media LEFT JOIN media_probe p ON p.file_id = media.file_id AND p.etag = media.etag
-                LEFT JOIN media_capture c ON c.file_id = media.file_id AND c.etag = media.etag
+            $TIMELINE_SELECT
             WHERE media.is_live_photo_video = 0 AND media.source_root != '$ARCHIVE_ROOT'$where
             ORDER BY media.capture_time DESC, media.file_id DESC
         """.trimIndent()

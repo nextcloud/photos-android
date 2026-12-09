@@ -18,4 +18,7 @@ data class SearchActions(
     val onClear: () -> Unit = {},
     /** The period before (-1) or after (+1) a date chip, null when there is none. */
     val shifted: (SearchFilter.DateRange, Int) -> SearchFilter.DateRange? = { _, _ -> null },
+    /** Saves the chips as a smart album with this name (SR-5); null where it cannot be saved. */
+    val onSave: ((String) -> Unit)? = null,
+    val onDismissSaved: () -> Unit = {},
 )

@@ -8,6 +8,7 @@ package com.nextcloud.photos.feature.library.search
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Event
@@ -37,6 +39,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -46,9 +49,13 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,7 +69,9 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -98,6 +107,8 @@ fun SearchRoute(
             onRemove = viewModel::remove,
             onClear = viewModel::clear,
             shifted = viewModel::shifted,
+            onSave = viewModel::saveSmartAlbum,
+            onDismissSaved = viewModel::dismissSaved,
         )
     }
     SearchScreen(state, images, actions, onOpenPhoto = { onOpenPhoto(it, viewModel.encoded()) }, modifier)
@@ -111,7 +122,28 @@ fun SearchScreen(
     onOpenPhoto: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxSize().statusBarsPadding()) {
+    val snackbar = remember { SnackbarHostState() }
+    val savedMessage = state.savedAs?.let { stringResource(R.string.search_saved_smart_album, it) }
+    LaunchedEffect(savedMessage) {
+        if (savedMessage != null) {
+            snackbar.showSnackbar(savedMessage)
+            actions.onDismissSaved()
+        }
+    }
+    Box(modifier.fillMaxSize()) {
+        SearchContent(state, images, actions, onOpenPhoto)
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+@Composable
+private fun SearchContent(
+    state: SearchUiState,
+    images: TileImageLoader,
+    actions: SearchActions,
+    onOpenPhoto: (Long) -> Unit,
+) {
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
         OutlinedTextField(
             value = state.query,
             onValueChange = actions.onQuery,
@@ -222,10 +254,52 @@ private fun ChipBar(state: SearchUiState, actions: SearchActions) {
                 pluralStringResource(R.plurals.search_result_count, state.count, state.count.toString()),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 8.dp, end = 16.dp),
+                modifier = Modifier.padding(start = 8.dp, end = if (actions.onSave == null) 16.dp else 0.dp),
             )
         }
+        val save = actions.onSave
+        if (save != null) {
+            var naming by remember { mutableStateOf(false) }
+            IconButton(onClick = { naming = true }, modifier = Modifier.padding(end = 4.dp)) {
+                Icon(Icons.Outlined.BookmarkAdd, contentDescription = stringResource(R.string.search_save_smart_album))
+            }
+            if (naming) {
+                val suggested = state.filters.map { chipLabel(it) }.joinToString(" · ")
+                SaveSmartAlbumDialog(suggested, onSave = { name ->
+                    naming = false
+                    save(name)
+                }, onDismiss = { naming = false })
+            }
+        }
     }
+}
+
+/** Names the smart album the chips are saved as (SR-5); the chips' labels are the suggested name. */
+@Composable
+private fun SaveSmartAlbumDialog(suggested: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var name by remember { mutableStateOf(TextFieldValue(suggested, TextRange(0, suggested.length))) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.search_save_smart_album)) },
+        text = {
+            Column {
+                Text(stringResource(R.string.search_save_smart_album_message))
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.search_smart_album_name)) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(name.text) }, enabled = name.text.isNotBlank()) {
+                Text(stringResource(R.string.search_save))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.search_cancel)) } },
+    )
 }
 
 @Composable

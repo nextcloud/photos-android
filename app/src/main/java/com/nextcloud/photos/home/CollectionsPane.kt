@@ -72,6 +72,12 @@ data class TagKey(val id: Long) : NavKey
 @Serializable
 data object PlacesKey : NavKey
 
+@Serializable
+data object SmartAlbumsKey : NavKey
+
+@Serializable
+data class SmartAlbumKey(val id: String) : NavKey
+
 /** A place's or a map area's photos (`MapSelection.encode`). */
 @Serializable
 data class MapPhotosKey(val selection: String) : NavKey
@@ -120,8 +126,15 @@ sealed interface OpenCollection {
 
     /** A person's photos (PE-3), by Recognize's cluster id. */
     data class Person(val id: Long) : OpenCollection
+
+    /** The saved searches (SR-5). */
+    data object SmartAlbums : OpenCollection
+
+    /** A smart album's photos (SR-5), by its id. */
+    data class SmartAlbum(val id: String) : OpenCollection
 }
 
+@Suppress("CyclomaticComplexMethod") // one branch per kind of collection
 private fun OpenCollection.key(): NavKey = when (this) {
     is OpenCollection.Filter -> CollectionKey(filter)
     is OpenCollection.Album -> AlbumKey(id)
@@ -136,6 +149,8 @@ private fun OpenCollection.key(): NavKey = when (this) {
     is OpenCollection.MapPhotos -> MapPhotosKey(selection.encode())
     OpenCollection.People -> PeopleKey
     is OpenCollection.Person -> PersonKey(id)
+    OpenCollection.SmartAlbums -> SmartAlbumsKey
+    is OpenCollection.SmartAlbum -> SmartAlbumKey(id)
 }
 
 @Suppress("CyclomaticComplexMethod") // one branch per kind of collection
@@ -153,6 +168,8 @@ private fun NavKey.opened(): OpenCollection? = when (this) {
     is MapPhotosKey -> MapSelection.decode(selection)?.let(OpenCollection::MapPhotos)
     PeopleKey -> OpenCollection.People
     is PersonKey -> OpenCollection.Person(id)
+    SmartAlbumsKey -> OpenCollection.SmartAlbums
+    is SmartAlbumKey -> OpenCollection.SmartAlbum(id)
     else -> null
 }
 
@@ -274,6 +291,12 @@ fun CollectionsPane(
             }
             entry<PersonKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
                 detail(OpenCollection.Person(key.id), { back() }, within)
+            }
+            entry<SmartAlbumsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                detail(OpenCollection.SmartAlbums, { back() }, within)
+            }
+            entry<SmartAlbumKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                detail(OpenCollection.SmartAlbum(key.id), { back() }, within)
             }
         },
     )

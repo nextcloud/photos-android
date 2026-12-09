@@ -21,6 +21,7 @@ import com.nextcloud.photos.core.data.offline.OfflineCopy
 import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.outbox.PendingArchive
 import com.nextcloud.photos.core.data.outbox.PendingDelete
+import com.nextcloud.photos.core.data.search.SmartAlbumStore
 import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.ArchivePaths
@@ -41,8 +42,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -84,6 +87,8 @@ data class ViewerStart(
     val person: Long? = null,
     /** The results of a search (SR-2), its chips as [SearchFilter.encode] gives them. */
     val search: String? = null,
+    /** A smart album's photos (SR-5), by its id. */
+    val smartAlbum: String? = null,
 )
 
 /** A file kept offline (SPEC §7.19): its copy on the device, and whether the user made it available offline. */
@@ -118,6 +123,7 @@ class ViewerViewModel @AssistedInject constructor(
     private val albumPhotos: AlbumPhotos,
     private val memories: MemoriesRepository,
     private val cast: TvCast,
+    private val smartAlbums: SmartAlbumStore,
 ) : ViewModel() {
     private val archives get() = media.archives
 
@@ -166,6 +172,12 @@ class ViewerViewModel @AssistedInject constructor(
 
                 // A search's results, as their grid (SR-2).
                 start.search != null -> library.searchTimeline(account.id, SearchFilter.decode(start.search).orEmpty())
+
+                // A smart album's photos, as its grid (SR-5).
+                start.smartAlbum != null -> flow {
+                    val album = smartAlbums.album(account.id, start.smartAlbum)
+                    if (album == null) emit(emptyList()) else emitAll(library.smartAlbumTimeline(account.id, album))
+                }
 
                 // A place's or a map area's photos, as their grid (MP-1, MP-2).
                 start.map != null -> when (val map = MapSelection.decode(start.map)) {

@@ -453,6 +453,9 @@ private fun SignedInApp(
                                                         onOpenPersonPhoto = { id, person ->
                                                             backStack.add(ViewerRoute(id, person = person))
                                                         },
+                                                        onOpenSmartAlbumPhoto = { id, smart ->
+                                                            backStack.add(ViewerRoute(id, smartAlbum = smart))
+                                                        },
                                                     )
                                                 },
                                             )
@@ -504,6 +507,7 @@ private fun SignedInApp(
                                     person = route.person,
                                     onShowInFolder = onShowInFolder,
                                     search = route.search,
+                                    smartAlbum = route.smartAlbum,
                                 )
                                 // An archived photo is not shown again after the app was in the background (§7.13).
                                 if (route.archive) {
