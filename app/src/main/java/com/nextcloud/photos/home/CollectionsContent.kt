@@ -24,6 +24,7 @@ import com.nextcloud.photos.feature.albums.AlbumDropTarget
 import com.nextcloud.photos.feature.albums.AlbumHeader
 import com.nextcloud.photos.feature.albums.AlbumMenu
 import com.nextcloud.photos.feature.albums.AlbumsViewModel
+import com.nextcloud.photos.feature.discover.cleanup.CleanUpRoute
 import com.nextcloud.photos.feature.discover.folders.FolderImages
 import com.nextcloud.photos.feature.discover.memories.MemoriesRoute
 import com.nextcloud.photos.feature.discover.memories.MemoryCovers
@@ -207,6 +208,14 @@ fun CollectionDetail(
             onLogIn = onLogIn,
             onAddToAlbum = onAddToAlbum,
             onShareViaNextcloud = onShareViaNextcloud,
+        )
+
+        // Clean up (SPEC §7.15); a section opens on top of it.
+        OpenCollection.CleanUp, is OpenCollection.CleanUpPart -> CleanUpRoute(
+            section = (open as? OpenCollection.CleanUpPart)?.section,
+            previews = folderImages,
+            onOpenSection = { onOpen(OpenCollection.CleanUpPart(it)) },
+            onBack = onBack,
         )
 
         OpenCollection.RecentlyDeleted -> RecentlyDeletedRoute(

@@ -204,4 +204,88 @@
     <string name="people_failed">The server could not make this change. Try again later.</string>
     <string name="people_empty_person_title">No photos of this person</string>
     <string name="people_empty_person_message">Photos the Recognize app finds of this person appear here.</string>
+
+    <!-- Clean up (SPEC §7.15): duplicates, large videos, screenshots and screen recordings on the server -->
+    <string name="cleanup_title">Clean up</string>
+    <string name="cleanup_back">Back</string>
+    <string name="cleanup_looking">Looking through your library…</string>
+    <string name="cleanup_looking_short">Looking…</string>
+    <string name="cleanup_nothing">Nothing to clean up</string>
+    <!-- %1$s: a size, for example "3.2 GB" -->
+    <string name="cleanup_total">Up to %1$s can be freed</string>
+    <string name="cleanup_footer">Nothing is deleted until you confirm. Deleted files move to Recently deleted on your Nextcloud, so they are gone from all your devices; the space is freed when the trash bin is emptied.</string>
+    <string name="cleanup_duplicates">Duplicates</string>
+    <string name="cleanup_large_videos">Large videos</string>
+    <string name="cleanup_screenshots">Screenshots and screen recordings</string>
+    <string name="cleanup_duplicates_none">No identical copies</string>
+    <string name="cleanup_large_videos_none">No videos over 100 MB</string>
+    <string name="cleanup_screenshots_none">No screenshots or screen recordings</string>
+    <!-- %1$d: number of sets, %2$s: a size -->
+    <plurals name="cleanup_duplicates_summary">
+        <item quantity="one">%1$d set of identical copies · %2$s can be freed</item>
+        <item quantity="other">%1$d sets of identical copies · %2$s can be freed</item>
+    </plurals>
+    <plurals name="cleanup_large_videos_summary">
+        <item quantity="one">%1$d video over 100 MB · %2$s</item>
+        <item quantity="other">%1$d videos over 100 MB · %2$s</item>
+    </plurals>
+    <plurals name="cleanup_screenshots_summary">
+        <item quantity="one">%1$d item · %2$s</item>
+        <item quantity="other">%1$d items · %2$s</item>
+    </plurals>
+    <plurals name="cleanup_category_summary">
+        <item quantity="one">%1$d item · %2$s</item>
+        <item quantity="other">%1$d items · %2$s</item>
+    </plurals>
+    <string name="cleanup_category_screenshots">Screenshots</string>
+    <string name="cleanup_category_recordings">Screen recordings</string>
+    <string name="cleanup_duplicates_intro">These files are identical copies stored in different folders of your Nextcloud. Choose the copy to keep in each set; the others can be deleted from the server.</string>
+    <string name="cleanup_duplicates_empty_title">No duplicates</string>
+    <string name="cleanup_duplicates_empty_message">Identical copies of a photo or video in your Nextcloud appear here.</string>
+    <!-- %1$d: number of copies, %2$s: a size -->
+    <plurals name="cleanup_set_title">
+        <item quantity="one">%1$d identical copy · %2$s can be freed</item>
+        <item quantity="other">%1$d identical copies · %2$s can be freed</item>
+    </plurals>
+    <string name="cleanup_keep">Keep</string>
+    <string name="cleanup_delete">Delete</string>
+    <string name="cleanup_cancel">Cancel</string>
+    <string name="cleanup_undo">Undo</string>
+    <string name="cleanup_keep_chosen">You chose which copy to keep.</string>
+    <string name="cleanup_keep_favorite">The favorite is kept.</string>
+    <string name="cleanup_keep_own">Your own file is kept; the other copies are shared with you.</string>
+    <string name="cleanup_keep_oldest">The copy that has been on the server the longest is kept.</string>
+    <string name="cleanup_keep_first">The copies don\'t differ; the first one by folder is kept.</string>
+    <string name="cleanup_keep_hint">Tap another copy to keep that one instead.</string>
+    <string name="cleanup_no_permission">You don\'t have permission to delete the other copies.</string>
+    <plurals name="cleanup_delete_copies">
+        <item quantity="one">Delete %d copy…</item>
+        <item quantity="other">Delete %d copies…</item>
+    </plurals>
+    <plurals name="cleanup_delete_n">
+        <item quantity="one">Delete %d item…</item>
+        <item quantity="other">Delete %d items…</item>
+    </plurals>
+    <plurals name="cleanup_selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="cleanup_select_all">Select all</string>
+    <string name="cleanup_select_none">Select none</string>
+    <string name="cleanup_clear_selection">Clear selection</string>
+    <string name="cleanup_nothing_here">Nothing to clean up</string>
+    <string name="cleanup_large_videos_empty">Videos over 100 MB in your Nextcloud appear here, largest first.</string>
+    <string name="cleanup_screenshots_empty">Screenshots and screen recordings in your Nextcloud appear here, largest first.</string>
+    <plurals name="cleanup_delete_title">
+        <item quantity="one">Delete %d item?</item>
+        <item quantity="other">Delete %d items?</item>
+    </plurals>
+    <!-- %1$s: a size -->
+    <string name="cleanup_delete_message">They move to Recently deleted on your Nextcloud and are removed from all your devices. %1$s is freed when the trash bin is emptied.</string>
+    <!-- %1$s: album names, separated by commas -->
+    <string name="cleanup_delete_albums">The deleted copies are also in albums the kept copy is not in: %1$s. They leave these albums.</string>
+    <plurals name="cleanup_deleted">
+        <item quantity="one">%d item moved to Recently deleted</item>
+        <item quantity="other">%d items moved to Recently deleted</item>
+    </plurals>
 </resources>
