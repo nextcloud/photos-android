@@ -23,6 +23,12 @@ import com.nextcloud.photos.core.domain.editing.ToneCurve
 import com.nextcloud.photos.core.model.MediaItem
 import java.time.Instant
 
+/** What the editor asks before it changes the photo's file (as iOS's confirmation dialogs). */
+enum class FileQuestion { OVERWRITE, APPLY_TO_FILE, RESTORE }
+
+/** What the editor waits for. */
+enum class EditorWork { SAVING, RESTORING }
+
 /** The editor's tools, in the order of iOS's tool bar (as far as this app has them). */
 enum class EditorTool { ADJUST, CROP, PRESETS, FILTERS, CURVES, COLOR }
 
@@ -50,11 +56,24 @@ data class EditorUiState(
     val curveChannel: CurveChannel = CurveChannel.RGB,
     val colorBand: ColorBand = ColorBand.RED,
     val userPresets: List<EditPreset> = emptyList(),
+    /** "Apply Edits to the File" is on: Done writes the edit into the file (as iOS, off by default). */
+    val applyToFile: Boolean = false,
+    /** Why the file cannot be replaced by the edited picture (null: it can; then Overwrite Original is offered). */
+    val overwriteProblem: SaveProblem? = SaveProblem.READ_ONLY,
+    /** The file has an original kept as a named version: Restore Original is offered. */
+    val keptOriginal: Boolean = false,
+    /** Rendering and uploading, or restoring: the editor waits. */
+    val working: EditorWork? = null,
+    /** Saving the edited picture as a file failed: shown until dismissed. */
+    val problem: SaveProblem? = null,
     /** The editor is done (saved, reverted or the photo is gone): the screen closes. */
     val closed: Boolean = false,
 ) {
     /** Something differs from the stored edit: Save does something, and Cancel asks first. */
     val changed: Boolean get() = edits.normalized != (saved?.edits ?: PhotoEdits()).normalized || look != null
+
+    /** Done writes the edit into the file instead of a recipe. */
+    val writesFile: Boolean get() = applyToFile && overwriteProblem == null && !edits.isIdentity
 
     /** The presets to offer: the built-in ones this app renders (not those of masks yet), then the user's. */
     val presets: List<EditPreset>

@@ -12,6 +12,7 @@ dependencies {
     api(projects.core.domain)
     implementation(projects.core.logging)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.exifinterface)
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
