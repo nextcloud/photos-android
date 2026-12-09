@@ -9,10 +9,17 @@ package com.nextcloud.photos.feature.editor
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import com.nextcloud.photos.core.domain.editing.Adjustment
+import com.nextcloud.photos.core.domain.editing.BandAdjustment
+import com.nextcloud.photos.core.domain.editing.BuiltInPreset
+import com.nextcloud.photos.core.domain.editing.ColorBand
 import com.nextcloud.photos.core.domain.editing.CropAspect
 import com.nextcloud.photos.core.domain.editing.CropRect
+import com.nextcloud.photos.core.domain.editing.CurveChannel
+import com.nextcloud.photos.core.domain.editing.EditPreset
 import com.nextcloud.photos.core.domain.editing.EditRecipe
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
+import com.nextcloud.photos.core.domain.editing.PhotoFilter
+import com.nextcloud.photos.core.domain.editing.ToneCurve
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -101,5 +108,54 @@ class EditorUiStateTest {
         assertEquals(CropRect.Handle.TOP, hit(crop, Offset(500f, 45f), size, slop))
         assertEquals(CropRect.Handle.RIGHT, hit(crop, Offset(905f, 250f), size, slop))
         assertEquals(CropRect.Handle.MOVE, hit(crop, Offset(500f, 250f), size, slop))
+    }
+
+    @Test
+    fun filtersCurvesAndColours() {
+        val state = EditorUiState(loaded = true)
+            .withFilter(PhotoFilter.NOIR)
+            .withCurveChannel(CurveChannel.BLUE)
+            .withCurve(ToneCurve.of(0.0 to 0.1, 1.0 to 1.0))
+            .withColorBand(ColorBand.GREEN)
+            .withBand(BandAdjustment(hue = 2.0))
+        assertEquals(PhotoFilter.NOIR, state.edits.filter)
+        assertFalse(state.edits.curves.blue.isIdentity)
+        assertTrue(state.edits.curves.rgb.isIdentity)
+        assertEquals(1.0, state.edits.colorMixer[ColorBand.GREEN].hue, 0.0)
+        assertTrue(state.changed)
+        val reset = state.resetCurve().resetColors().withFilter(PhotoFilter.NONE)
+        assertFalse(reset.changed)
+        val json = Json.parseToJsonElement(state.recipe(now).encode()).jsonObject
+        assertEquals(JsonPrimitive("noir"), json["filter"])
+        assertEquals(JsonPrimitive(2), json["version"])
+    }
+
+    /** A preset replaces the look and keeps the crop and turns (as iOS `apply(look:)`); its masks come with it. */
+    @Test
+    fun aPresetReplacesTheLook() {
+        val user = EditPreset(
+            id = "A1",
+            name = "Sky",
+            recipe = EditRecipe.decodeOrNull(
+                """{ "format": "nextcloud-photos-edit", "version": 2, "adjustments": { "warmth": 0.3 },
+                    "masks": [ { "target": "sky", "adjustments": { "exposure": -0.4 } } ] }""",
+            )!!,
+            updatedAt = now,
+        )
+        val start = EditorUiState(loaded = true).rotated(clockwise = true).withAdjustment(Adjustment.EXPOSURE)
+            .withValue(1.0)
+        val state = start.withPreset(user)
+        assertEquals(1, state.edits.rotation)
+        assertEquals(0.0, state.edits[Adjustment.EXPOSURE], 0.0)
+        assertEquals(0.3, state.edits[Adjustment.WARMTH], 0.0)
+        assertTrue(state.changed)
+        val json = Json.parseToJsonElement(state.recipe(now).encode()).jsonObject
+        assertTrue("masks" in json)
+        // Built-in presets that need masks are not offered yet; the user's follow the built-in ones.
+        val offered = state.copy(userPresets = listOf(user)).presets
+        assertEquals(BuiltInPreset.entries.count { !it.needsMasks } + 1, offered.size)
+        assertEquals("A1", offered.last().id)
+        assertTrue(state.canSavePreset)
+        assertFalse(EditorUiState().rotated(clockwise = true).canSavePreset)
     }
 }

@@ -7,7 +7,10 @@
 package com.nextcloud.photos.feature.editor
 
 import android.graphics.Bitmap
+import android.graphics.Rect
+import android.graphics.RenderEffect
 import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -37,14 +41,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.scale
-import com.nextcloud.photos.core.domain.editing.ColorAdjust
+import com.nextcloud.photos.core.domain.editing.Adjustment
+import com.nextcloud.photos.core.domain.editing.ColorLook
 import com.nextcloud.photos.core.domain.editing.CropRect
 import com.nextcloud.photos.core.domain.editing.EditGeometry
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
+import com.nextcloud.photos.core.domain.editing.SpatialEffects
 import com.nextcloud.photos.core.editing.AgslColor
 import com.nextcloud.photos.core.editing.AgslColor.update
+import com.nextcloud.photos.core.editing.AgslSpatial
+import com.nextcloud.photos.core.editing.AgslSpatial.setDenoise
+import com.nextcloud.photos.core.editing.AgslSpatial.setDetail
 import com.nextcloud.photos.core.editing.RecipeRenderer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -57,9 +69,10 @@ private val TOUCH_SLOP = 28.dp
 private val HANDLE_LENGTH = 18.dp
 
 /**
- * The picture being edited, rendered live (SPEC §7.16): the geometry on the CPU (a canvas transform), the colours
- * with the AGSL shader as a render effect of the layer on Android 13+ (no bitmap per slider step), on the CPU on a
- * smaller copy before. With [cropping] the picture is shown without its crop, under a frame that is dragged.
+ * The picture being edited, rendered live (SPEC §7.16): the geometry on the CPU (a canvas transform), the look
+ * (noise reduction, colours, sharpness, vignette) with the AGSL shaders as render effects of the layer on Android 13+
+ * (no bitmap per slider step), on the CPU on a smaller copy before. With [cropping] the picture is shown without its
+ * crop, under a frame that is dragged.
  */
 @Composable
 internal fun EditPreview(
@@ -74,10 +87,19 @@ internal fun EditPreview(
     }
     // The crop tool shows the whole picture; elsewhere the crop is cut from it.
     val cropArea = EditGeometry.cropArea(edits, geometry.width.toDouble(), geometry.height.toDouble())
-    val shown = remember(geometry, cropArea, cropping) {
-        if (cropping || cropArea == null) geometry else crop(geometry, cropArea)
-    }
-    val adjust = ColorAdjust.of(edits)
+    val cut = if (cropping || cropArea == null) null else pixelArea(geometry, cropArea)
+    val shown =
+        remember(geometry, cut) {
+            cut?.let { Bitmap.createBitmap(geometry, it.left, it.top, it.width(), it.height()) }
+                ?: geometry
+        }
+    // The vignette stays centred on the photo, also when it is turned and cropped (it comes before the geometry).
+    val plan = EditGeometry.plan(source.width, source.height, edits.withoutAdjustments(), crop = false)
+    val vignetteAt = SpatialEffects.Vignette(
+        centerX = plan.transform.mapX(source.width / 2.0, source.height / 2.0) - (cut?.left ?: 0),
+        centerY = plan.transform.mapY(source.width / 2.0, source.height / 2.0) - (cut?.top ?: 0),
+        radius = hypot(source.width.toDouble(), source.height.toDouble()) / 2,
+    )
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val density = LocalDensity.current
         val scale = min(
@@ -87,7 +109,7 @@ internal fun EditPreview(
         val width = with(density) { (shown.width * scale).toDp() }
         val height = with(density) { (shown.height * scale).toDp() }
         Box(Modifier.size(width, height)) {
-            ColoredPicture(shown, adjust, Modifier.size(width, height))
+            LookedPicture(shown, edits, vignetteAt, scale, Modifier.size(width, height))
             if (cropping) {
                 CropFrame(
                     crop = cropArea ?: CropRect.FULL,
@@ -103,26 +125,17 @@ internal fun EditPreview(
     }
 }
 
+/** [picture] with the look of [edits], shown [scale] times its pixels. */
 @Composable
-private fun ColoredPicture(picture: Bitmap, adjust: ColorAdjust, modifier: Modifier) {
+private fun LookedPicture(
+    picture: Bitmap,
+    edits: PhotoEdits,
+    vignetteAt: SpatialEffects.Vignette,
+    scale: Float,
+    modifier: Modifier,
+) {
     if (Build.VERSION.SDK_INT >= AgslColor.MIN_API) {
-        // One shader for the editor: a slider step only sets its uniforms.
-        val shader = remember { AgslColor.shader(ColorAdjust()) }
-        val effect = remember(adjust) {
-            if (adjust.isIdentity) {
-                null
-            } else {
-                shader.update(adjust)
-                AgslColor.renderEffect(shader).asComposeRenderEffect()
-            }
-        }
-        val image = remember(picture) { picture.asImageBitmap() }
-        Image(
-            image,
-            contentDescription = null,
-            contentScale = ContentScale.FillBounds,
-            modifier = modifier.graphicsLayer { renderEffect = effect },
-        )
+        ShaderPicture(picture, edits, vignetteAt, scale, modifier)
     } else {
         val proxy = remember(picture) {
             val longEdge = max(picture.width, picture.height)
@@ -133,9 +146,78 @@ private fun ColoredPicture(picture: Bitmap, adjust: ColorAdjust, modifier: Modif
                 picture.scale((picture.width * factor).roundToInt(), (picture.height * factor).roundToInt())
             }
         }
-        val colored = remember(proxy, adjust) { RecipeRenderer.renderColor(proxy, adjust).asImageBitmap() }
-        Image(colored, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = modifier)
+        val factor = proxy.width.toDouble() / picture.width
+        val look = edits.withoutGeometry()
+        val looked by produceState(proxy.asImageBitmap(), proxy, look, vignetteAt) {
+            value = withContext(Dispatchers.Default) {
+                val proxyVignette = SpatialEffects.Vignette(
+                    vignetteAt.centerX * factor,
+                    vignetteAt.centerY * factor,
+                    vignetteAt.radius * factor,
+                )
+                RecipeRenderer.renderLook(proxy, look, useShader = false, vignetteAt = proxyVignette).asImageBitmap()
+            }
+        }
+        Image(looked, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = modifier)
     }
+}
+
+/** The look as a chain of render effects on the layer (Android 13+): a slider step sets uniforms only. */
+@RequiresApi(AgslColor.MIN_API)
+@Composable
+private fun ShaderPicture(
+    picture: Bitmap,
+    edits: PhotoEdits,
+    vignetteAt: SpatialEffects.Vignette,
+    scale: Float,
+    modifier: Modifier,
+) {
+    val colorShader = remember { AgslColor.shader(ColorLook()) }
+    val denoiseShader = remember { AgslSpatial.denoise(1f, 1f, 0.0, null) }
+    val detailShader = remember { AgslSpatial.detail(1f, 1f, 0.0, 0.0, SpatialEffects.Vignette(0.0, 0.0, 1.0)) }
+    val radius = SpatialEffects.colorRadius(edits[Adjustment.COLOR_NOISE_REDUCTION], picture.width, picture.height)
+    // The blurred colours of the colour noise reduction, made off the main thread when its strength changes.
+    val field by produceState<SpatialEffects.BlurField?>(null, picture, radius) {
+        value = withContext(Dispatchers.Default) {
+            val pixels = IntArray(picture.width * picture.height)
+            picture.getPixels(pixels, 0, picture.width, 0, 0, picture.width, picture.height)
+            SpatialEffects.blurField(pixels, picture.width, picture.height, radius)
+        }
+    }
+    val look = ColorLook.of(edits)
+    val luminance = edits[Adjustment.NOISE_REDUCTION]
+    val sharpness = edits[Adjustment.SHARPNESS]
+    val vignette = edits[Adjustment.VIGNETTE]
+    val layerWidth = picture.width * scale
+    val layerHeight = picture.height * scale
+    val effect = remember(look, luminance, field, sharpness, vignette, vignetteAt, scale) {
+        val effects = mutableListOf<RenderEffect>()
+        if (luminance > 0 || field != null) {
+            denoiseShader.setDenoise(layerWidth, layerHeight, luminance, field, scale = 1 / scale)
+            effects += RenderEffect.createRuntimeShaderEffect(denoiseShader, AgslColor.INPUT)
+        }
+        if (!look.isIdentity) {
+            colorShader.update(look)
+            effects += AgslColor.renderEffect(colorShader)
+        }
+        if (sharpness > 0 || vignette > 0) {
+            val at = SpatialEffects.Vignette(
+                vignetteAt.centerX * scale,
+                vignetteAt.centerY * scale,
+                vignetteAt.radius * scale,
+            )
+            detailShader.setDetail(layerWidth, layerHeight, sharpness, vignette, at)
+            effects += RenderEffect.createRuntimeShaderEffect(detailShader, AgslColor.INPUT)
+        }
+        effects.reduceOrNull { inner, outer -> RenderEffect.createChainEffect(outer, inner) }?.asComposeRenderEffect()
+    }
+    val image = remember(picture) { picture.asImageBitmap() }
+    Image(
+        image,
+        contentDescription = null,
+        contentScale = ContentScale.FillBounds,
+        modifier = modifier.graphicsLayer { renderEffect = effect },
+    )
 }
 
 /** The crop tool's frame: dimmed outside, thirds inside, corner handles; corners, edges and the middle drag. */
@@ -246,11 +328,11 @@ internal fun hit(crop: CropRect, position: Offset, size: Size, slop: Float): Cro
     }
 }
 
-/** The part [area] of [picture], on whole pixels. */
-private fun crop(picture: Bitmap, area: CropRect): Bitmap {
+/** The part [area] of [picture] in whole pixels. */
+private fun pixelArea(picture: Bitmap, area: CropRect): Rect {
     val left = (area.x * picture.width).roundToInt().coerceIn(0, picture.width - 1)
     val top = (area.y * picture.height).roundToInt().coerceIn(0, picture.height - 1)
     val right = (area.maxX * picture.width).roundToInt().coerceIn(left + 1, picture.width)
     val bottom = (area.maxY * picture.height).roundToInt().coerceIn(top + 1, picture.height)
-    return Bitmap.createBitmap(picture, left, top, right - left, bottom - top)
+    return Rect(left, top, right, bottom)
 }

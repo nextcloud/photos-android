@@ -10,18 +10,28 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nextcloud.photos.core.domain.editing.Adjustment
+import com.nextcloud.photos.core.domain.editing.BandAdjustment
+import com.nextcloud.photos.core.domain.editing.BuiltInPreset
 import com.nextcloud.photos.core.domain.editing.ColorAdjust
+import com.nextcloud.photos.core.domain.editing.ColorBand
+import com.nextcloud.photos.core.domain.editing.ColorLook
+import com.nextcloud.photos.core.domain.editing.ColorMixer
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
+import com.nextcloud.photos.core.domain.editing.PhotoFilter
+import com.nextcloud.photos.core.domain.editing.SpatialEffects
+import com.nextcloud.photos.core.domain.editing.ToneCurve
+import com.nextcloud.photos.core.domain.editing.ToneCurves
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.math.cbrt
 import kotlin.math.sqrt
+import kotlin.random.Random
 
 /**
- * Golden tests of the colour rendering (SPEC §7.16: "rendering must match … within a tolerance, ΔE < 2"): the AGSL
- * shader (run by Robolectric's native Skia, as on a device) and the CPU renderer against the reference arithmetic of
- * [ColorAdjust.apply], pixel by pixel on a small test card of hues, saturations and greys.
+ * Golden tests of the rendering (SPEC §7.16: "rendering must match … within a tolerance, ΔE < 2"): the AGSL shaders
+ * (run by Robolectric's native Skia, as on a device) and the CPU renderer against the reference arithmetic of
+ * [ColorLook.apply] and [SpatialEffects], pixel by pixel on a small test card of hues, saturations and greys.
  */
 @RunWith(AndroidJUnit4::class)
 class RenderingGoldenTest {
@@ -41,22 +51,90 @@ class RenderingGoldenTest {
             .with(Adjustment.SATURATION, 1.4)
             .with(Adjustment.VIBRANCE, -0.5)
             .with(Adjustment.TINT, -0.6),
-    )
+    ) + lookCases
+
+    /** Curves, each colour range, each filter and the built-in presets. */
+    private val lookCases: List<PhotoEdits>
+        get() = listOf(
+            PhotoEdits(curves = ToneCurves(rgb = ToneCurve.of(0.0 to 0.0, 0.25 to 0.15, 0.75 to 0.85, 1.0 to 1.0))),
+            PhotoEdits(
+                curves = ToneCurves(
+                    rgb = ToneCurve.of(0.0 to 0.1, 0.5 to 0.6, 1.0 to 0.9),
+                    red = ToneCurve.of(0.0 to 0.0, 1.0 to 0.7),
+                    blue = ToneCurve.of(0.0 to 0.2, 0.5 to 0.4, 1.0 to 1.0),
+                ),
+            ),
+        ) + ColorBand.entries.map { band ->
+            PhotoEdits(
+                colorMixer = ColorMixer().with(band, BandAdjustment(hue = 0.8, saturation = -0.6, luminance = 0.7)),
+            )
+        } + PhotoEdits(
+            colorMixer = ColorMixer()
+                .with(ColorBand.BLUE, BandAdjustment(saturation = 1.0, luminance = -1.0))
+                .with(ColorBand.ORANGE, BandAdjustment(hue = -1.0, saturation = 0.5)),
+        ) + PhotoFilter.entries.map { PhotoEdits(filter = it) } +
+            BuiltInPreset.entries.filter { !it.needsMasks }.map { preset ->
+                val edits = preset.recipe.edits
+                edits.copy(adjustments = edits.adjustments.filterKeys { key -> key !in SPATIAL })
+            } +
+            PhotoEdits(
+                filter = PhotoFilter.VIVID_WARM,
+                curves = ToneCurves(rgb = ToneCurve.of(0.0 to 0.05, 1.0 to 1.0)),
+            )
+                .with(Adjustment.EXPOSURE, 0.4)
 
     @Test
     fun shaderMatchesTheReference() {
         for (edits in cases) {
-            val adjust = ColorAdjust.of(edits)
-            assertMatches(edits, adjust, RecipeRenderer.shaderColor(testCard(), adjust))
+            val look = ColorLook.of(edits)
+            assertMatches(edits, look, RecipeRenderer.shaderColor(testCard(), look))
         }
     }
 
     @Test
     fun cpuMatchesTheReference() {
         for (edits in cases) {
-            val adjust = ColorAdjust.of(edits)
-            assertMatches(edits, adjust, RecipeRenderer.cpuColor(testCard(), adjust))
+            val look = ColorLook.of(edits)
+            assertMatches(edits, look, RecipeRenderer.cpuColor(testCard(), look))
         }
+    }
+
+    @Test
+    fun denoiseShaderMatchesTheReference() {
+        val card = noisyCard()
+        val pixels = pixels(card)
+        for ((luminance, color) in listOf(1.0 to 0.0, 0.0 to 1.0, 0.45 to 0.7)) {
+            val field = SpatialEffects.blurField(pixels, card.width, card.height, color * BLUR_PER_STRENGTH)
+            val expected = SpatialEffects.denoise(pixels, card.width, card.height, luminance, field)
+            assertSame("denoise $luminance/$color", expected, RecipeRenderer.shaderDenoise(card, luminance, field))
+        }
+    }
+
+    @Test
+    fun detailShaderMatchesTheReference() {
+        val card = noisyCard()
+        val pixels = pixels(card)
+        for ((sharpness, vignette) in listOf(2.0 to 0.0, 0.0 to 2.0, 0.7 to 1.2)) {
+            val expected = SpatialEffects.detail(pixels, card.width, card.height, sharpness, vignette)
+            assertSame("detail $sharpness/$vignette", expected, RecipeRenderer.shaderDetail(card, sharpness, vignette))
+        }
+    }
+
+    /**
+     * Every step at once, on the GPU and on the CPU, give the same picture: within ΔE 3, as each of the three passes
+     * rounds to 8 bits and sharpening amplifies a difference of one level (each step alone is within ΔE 2 above).
+     */
+    @Test
+    fun theWholeLookIsTheSameOnTheGpuAndTheCpu() {
+        val card = noisyCard()
+        val edits = PhotoEdits(filter = PhotoFilter.VIVID, curves = BuiltInPreset.MATTE.recipe.edits.curves)
+            .with(Adjustment.NOISE_REDUCTION, 0.5)
+            .with(Adjustment.SHARPNESS, 0.5)
+            .with(Adjustment.VIGNETTE, 1.0)
+            .with(Adjustment.EXPOSURE, 0.3)
+        val gpu = RecipeRenderer.renderLook(card, edits, useShader = true)
+        val cpu = RecipeRenderer.renderLook(card, edits, useShader = false)
+        assertSame("whole look", pixels(cpu), gpu, WHOLE_LOOK_DELTA_E)
     }
 
     @Test
@@ -65,14 +143,14 @@ class RenderingGoldenTest {
         assertTrue(RecipeRenderer.render(card, PhotoEdits()) === card)
     }
 
-    private fun assertMatches(edits: PhotoEdits, adjust: ColorAdjust, rendered: Bitmap) {
+    private fun assertMatches(edits: PhotoEdits, look: ColorLook, rendered: Bitmap) {
         val card = testCard()
         var worst = 0.0
         var where = ""
         for (y in 0 until SIZE) {
             for (x in 0 until SIZE) {
                 val input = card.getPixel(x, y)
-                val expected = adjust.apply(
+                val expected = look.apply(
                     Color.red(input) / CHANNEL,
                     Color.green(input) / CHANNEL,
                     Color.blue(input) / CHANNEL,
@@ -90,7 +168,66 @@ class RenderingGoldenTest {
                 }
             }
         }
-        assertTrue("${edits.adjustments}: ΔE $worst at $where", worst < MAX_DELTA_E)
+        assertTrue("$edits: ΔE $worst at $where", worst < MAX_DELTA_E)
+    }
+
+    /** [rendered] has the pixels [expected] within ΔE 2. */
+    private fun assertSame(name: String, expected: IntArray, rendered: Bitmap, tolerance: Double = MAX_DELTA_E) {
+        var worst = 0.0
+        var where = ""
+        for (y in 0 until rendered.height) {
+            for (x in 0 until rendered.width) {
+                val a = expected[y * rendered.width + x]
+                val b = rendered.getPixel(x, y)
+                val difference = deltaE(triple(a), triple(b))
+                if (difference > worst) {
+                    worst = difference
+                    where = "($x, $y) expected ${triple(a)}, rendered ${triple(b)}"
+                }
+            }
+        }
+        assertTrue("$name: ΔE $worst at $where", worst < tolerance)
+    }
+
+    private fun triple(pixel: Int) =
+        Triple(Color.red(pixel) / CHANNEL, Color.green(pixel) / CHANNEL, Color.blue(pixel) / CHANNEL)
+
+    private fun pixels(bitmap: Bitmap) = IntArray(bitmap.width * bitmap.height).also {
+        bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    }
+
+    /**
+     * A card larger than the GPU threshold of [RecipeRenderer] (so the whole look runs on the GPU): colours with grain
+     * and blotches, a sharp edge and smooth gradients.
+     */
+    private fun noisyCard(): Bitmap {
+        val random = Random(SEED)
+        val bitmap = Bitmap.createBitmap(NOISY_SIZE, NOISY_SIZE, Bitmap.Config.ARGB_8888)
+        val pixels = IntArray(NOISY_SIZE * NOISY_SIZE) { index ->
+            val x = index % NOISY_SIZE
+            val y = index / NOISY_SIZE
+            val base = Color.HSVToColor(
+                floatArrayOf(
+                    x * 360f / NOISY_SIZE,
+                    0.6f,
+                    if (y <
+                        NOISY_SIZE / 2
+                    ) {
+                        0.35f
+                    } else {
+                        0.85f
+                    },
+                ),
+            )
+            val grain = random.nextInt(-GRAIN, GRAIN + 1)
+            Color.rgb(
+                (Color.red(base) + grain).coerceIn(0, 255),
+                (Color.green(base) + grain).coerceIn(0, 255),
+                (Color.blue(base) + grain).coerceIn(0, 255),
+            )
+        }
+        bitmap.setPixels(pixels, 0, NOISY_SIZE, 0, 0, NOISY_SIZE, NOISY_SIZE)
+        return bitmap
     }
 
     /** Hues across, from saturated (top) to grey (bottom), and a row of greys from black to white. */
@@ -135,5 +272,16 @@ class RenderingGoldenTest {
         const val SIZE = 16
         const val CHANNEL = 255.0
         const val MAX_DELTA_E = 2.0
+        const val WHOLE_LOOK_DELTA_E = 3.0
+        const val NOISY_SIZE = 272
+        const val GRAIN = 12
+        const val SEED = 11
+        const val BLUR_PER_STRENGTH = 6.0
+        val SPATIAL = setOf(
+            Adjustment.NOISE_REDUCTION,
+            Adjustment.COLOR_NOISE_REDUCTION,
+            Adjustment.SHARPNESS,
+            Adjustment.VIGNETTE,
+        )
     }
 }

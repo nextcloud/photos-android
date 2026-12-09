@@ -13,5 +13,6 @@ dependencies {
     implementation(projects.core.editing)
     implementation(projects.core.logging)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
     testImplementation(libs.kotlinx.coroutines.test)
 }

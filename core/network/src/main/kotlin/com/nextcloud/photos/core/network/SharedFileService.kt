@@ -39,7 +39,7 @@ interface SharedFileService {
      */
     suspend fun write(credentials: ClientCredentials, path: String, data: ByteArray, ifMatch: String?): String?
 
-    /** The ETag of the folder at [path] (`PROPFIND` depth 0), or null when there is none. */
+    /** The ETag of the folder (or file) at [path] (`PROPFIND` depth 0), or null when there is none. */
     suspend fun folderEtag(credentials: ClientCredentials, path: String): String?
 
     /** The folder at [path] with its files (`PROPFIND` depth 1), or null when there is none. */

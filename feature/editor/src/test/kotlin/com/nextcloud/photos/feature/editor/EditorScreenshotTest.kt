@@ -11,26 +11,39 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.domain.editing.Adjustment
+import com.nextcloud.photos.core.domain.editing.BandAdjustment
+import com.nextcloud.photos.core.domain.editing.BuiltInPreset
+import com.nextcloud.photos.core.domain.editing.ColorBand
+import com.nextcloud.photos.core.domain.editing.ColorMixer
 import com.nextcloud.photos.core.domain.editing.CropRect
+import com.nextcloud.photos.core.domain.editing.CurveChannel
+import com.nextcloud.photos.core.domain.editing.EditPreset
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
+import com.nextcloud.photos.core.domain.editing.PhotoFilter
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.Instant
 import java.util.Locale
 
-/** The photo editor (SPEC §7.16): its two tools on a small test picture, rendered as on a device. */
+/** The photo editor (SPEC §7.16): its tools on a small test picture, rendered as on a device. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
@@ -119,7 +132,96 @@ class EditorScreenshotTest {
         compose.onRoot().captureRoboImage()
     }
 
+    @Test
+    fun filters() {
+        var state =
+            EditorUiState(loaded = true, tool = EditorTool.FILTERS, edits = PhotoEdits(filter = PhotoFilter.MONO))
+        show(state, EditorActions(onChange = { state = it(state) }))
+        awaitThumbnails(PhotoFilter.entries.size)
+        compose.onRoot().captureRoboImage()
+        compose.onNodeWithText("Noir").performScrollTo().performClick()
+        assertEquals(PhotoFilter.NOIR, state.edits.filter)
+    }
+
+    @Test
+    fun presets() {
+        var state = EditorUiState(
+            loaded = true,
+            tool = EditorTool.PRESETS,
+            edits = PhotoEdits().with(Adjustment.VIGNETTE, 1.0),
+            userPresets = listOf(
+                EditPreset("A1", "Evening", BuiltInPreset.WARM.recipe, Instant.parse("2026-12-01T10:00:00Z")),
+            ),
+        )
+        show(state, EditorActions(onChange = { state = it(state) }))
+        awaitThumbnails(state.presets.size)
+        compose.onRoot().captureRoboImage()
+        compose.onNodeWithText("Matte").performScrollTo().performClick()
+        assertEquals(0.9, state.edits[Adjustment.SATURATION], 0.0)
+        // The vignette was part of the look the preset replaced.
+        assertEquals(0.0, state.edits[Adjustment.VIGNETTE], 0.0)
+    }
+
+    @Test
+    fun curves() {
+        val state = EditorUiState(
+            loaded = true,
+            tool = EditorTool.CURVES,
+            curveChannel = CurveChannel.RGB,
+            edits = PhotoEdits(curves = BuiltInPreset.VIVID.recipe.edits.curves),
+        )
+        show(state)
+        compose.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun color() {
+        val state = EditorUiState(
+            loaded = true,
+            tool = EditorTool.COLOR,
+            colorBand = ColorBand.BLUE,
+            edits = PhotoEdits(
+                colorMixer = ColorMixer().with(ColorBand.BLUE, BandAdjustment(hue = -0.4, saturation = 0.6)),
+            ),
+        )
+        show(state)
+        compose.onRoot().captureRoboImage()
+    }
+
+    /** Leaving with changes asks first; Keep Editing stays, Discard Changes leaves. */
+    @Test
+    fun cancelAsksToDiscardChanges() {
+        var cancelled = false
+        show(
+            EditorUiState(loaded = true, edits = PhotoEdits().with(Adjustment.EXPOSURE, 0.5)),
+            EditorActions(onCancel = { cancelled = true }),
+        )
+        compose.onNodeWithContentDescription("Cancel").performClick()
+        compose.onNode(isDialog()).captureRoboImage()
+        compose.onNodeWithText("Keep Editing").performClick()
+        assertFalse(cancelled)
+        compose.onNodeWithContentDescription("Cancel").performClick()
+        compose.onNodeWithText("Discard Changes").performClick()
+        assertTrue(cancelled)
+    }
+
+    @Test
+    fun cancelWithoutChangesLeavesAtOnce() {
+        var cancelled = false
+        show(EditorUiState(loaded = true), EditorActions(onCancel = { cancelled = true }))
+        compose.onNodeWithContentDescription("Cancel").performClick()
+        assertTrue(cancelled)
+    }
+
+    /** The small pictures are made off the main thread. */
+    private fun awaitThumbnails(count: Int) {
+        compose.waitUntil(THUMBNAIL_WAIT) {
+            compose.onAllNodesWithTag(THUMBNAIL_TAG, useUnmergedTree = true).fetchSemanticsNodes().size >= count
+        }
+    }
+
     private companion object {
+        const val THUMBNAIL_WAIT = 10_000L
         const val PICTURE_WIDTH = 320
         const val PICTURE_HEIGHT = 240
     }
