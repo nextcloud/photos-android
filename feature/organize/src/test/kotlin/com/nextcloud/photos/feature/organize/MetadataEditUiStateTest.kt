@@ -1,0 +1,100 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.organize
+
+import com.nextcloud.photos.core.model.MetadataEditMode
+import com.nextcloud.photos.feature.organize.MetadataEditFixtures.state
+import com.nextcloud.photos.feature.organize.MetadataEditFixtures.wall
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+
+class MetadataEditUiStateTest {
+    @Test
+    fun nothingChangesUntilTheFormDoes() {
+        assertTrue(state.edits.isEmpty())
+        assertEquals(1, state.skipped)
+    }
+
+    @Test
+    fun aShiftChangesTheUsersOwnPhotosOnly() {
+        val edits = state.copy(date = DateForm(hours = 1, minutes = -30)).edits
+
+        assertEquals(listOf(1L, 2L, 3L), edits.map { it.fileId })
+        assertEquals(wall + HALF_HOUR, edits.first().serverTime)
+    }
+
+    @Test
+    fun settingTheFirstPhotoKeepsTheIntervals() {
+        val target = LocalDateTime.of(2024, 6, 15, 10, 0)
+        val edits = state.copy(date = DateForm(setFirst = true, first = target)).edits
+
+        assertEquals(target.toEpochSecond(ZoneOffset.UTC), edits[0].localTime)
+        assertEquals(edits[0].localTime!! + MINUTES_12, edits[1].localTime)
+    }
+
+    @Test
+    fun theZoneComesWithTheShift() {
+        val edits = state.copy(date = DateForm(zone = "Asia/Tokyo")).edits
+
+        assertTrue(edits.all { it.captureOffset == NINE_HOURS })
+        // The wall-clock time stays.
+        assertEquals(wall, edits[0].localTime)
+    }
+
+    @Test
+    fun placeEditsFollowTheSwitches() {
+        val place = state.copy(mode = MetadataEditMode.PLACE)
+        assertTrue(place.edits.isEmpty())
+
+        val set = place.copy(place = PlaceForm(latitude = 1.0, longitude = 2.0))
+        assertEquals(3, set.edits.size)
+
+        val missing = set.copy(place = set.place.copy(onlyMissing = true))
+        assertEquals(listOf(2L, 3L), missing.edits.map { it.fileId })
+
+        val remove = place.copy(place = PlaceForm(remove = true))
+        assertEquals(listOf(1L), remove.edits.map { it.fileId })
+        assertTrue(remove.edits.single().removeLocation)
+    }
+
+    @Test
+    fun previewShowsBeforeAndAfter() {
+        val photo = state.photos.first()
+        assertNull(state.preview(photo).second)
+
+        val (before, after) = state.copy(date = DateForm(days = 1)).preview(photo)
+        assertEquals(before.instant + DAY, after!!.instant)
+        assertEquals(before.offset, after.offset)
+    }
+
+    @Test
+    fun coordinatesAreReadAndWritten() {
+        assertEquals(LatLng(38.7174, -9.1331), Coordinates.parse("38.7174, -9.1331"))
+        assertEquals(LatLng(38.7174, -9.1331), Coordinates.parse(" 38.7174 -9.1331 "))
+        assertNull(Coordinates.parse("91, 0"))
+        assertNull(Coordinates.parse("Lisbon"))
+        assertEquals("38.71740, -9.13310", Coordinates.format(38.7174, -9.1331))
+    }
+
+    @Test
+    fun zonesHaveCityAndOffset() {
+        val name = TimeZones.name("America/St_Johns", java.time.Instant.parse("2024-01-10T12:00:00Z"))
+        assertEquals("St Johns (UTC-3:30)", name)
+        assertTrue(TimeZones.search("tokyo").contains("Asia/Tokyo"))
+    }
+
+    private companion object {
+        const val HALF_HOUR = 1_800L
+        const val MINUTES_12 = 720L
+        const val DAY = 86_400L
+        const val NINE_HOURS = 32_400
+    }
+}

@@ -283,6 +283,20 @@ object TestServer {
         return names(propfind("$url/remote.php/dav/systemtags-relations/files/$fileId/", TAG_NAMES, depth = "1"))
     }
 
+    /**
+     * The capture time (`nc:metadata-photos-original_date_time`, epoch seconds) and the position
+     * (`nc:metadata-photos-gps`) the server has for /Photos/[name] (SPEC §7.16).
+     */
+    fun photoMetadata(name: String): Pair<Long?, Pair<Double, Double>?> {
+        val xml = propfind("$url/remote.php/dav/files/$USER/Photos/" + Uri.encode(name), PHOTO_METADATA, depth = "0")
+        val time = Regex("<nc:metadata-photos-original_date_time>(\\d+)<").find(xml)?.groupValues?.get(1)?.toLong()
+        val gps = Regex("<nc:metadata-photos-gps>(.*?)</nc:metadata-photos-gps>", RegexOption.DOT_MATCHES_ALL)
+            .find(xml)?.groupValues?.get(1)
+        val latitude = gps?.let { Regex("<(?:\\w+:)?latitude>([-\\d.]+)<").find(it)?.groupValues?.get(1)?.toDouble() }
+        val longitude = gps?.let { Regex("<(?:\\w+:)?longitude>([-\\d.]+)<").find(it)?.groupValues?.get(1)?.toDouble() }
+        return time to if (latitude != null && longitude != null) latitude to longitude else null
+    }
+
     /** Deletes the system tag [name] if it is there. */
     fun deleteTag(name: String) {
         val tags = propfind("$url/remote.php/dav/systemtags/", TAG_NAMES, depth = "1")
@@ -363,6 +377,9 @@ object TestServer {
     private const val FILE_ID =
         """<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">""" +
             "<d:prop><oc:fileid/></d:prop></d:propfind>"
+    private const val PHOTO_METADATA =
+        """<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:nc="http://nextcloud.org/ns">""" +
+            "<d:prop><nc:metadata-photos-original_date_time/><nc:metadata-photos-gps/></d:prop></d:propfind>"
     private const val RESOURCE_TYPE =
         """<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/></d:prop></d:propfind>"""
     private const val TAG_NAMES =

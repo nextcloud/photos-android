@@ -12,6 +12,7 @@ import com.nextcloud.photos.core.database.library.MediaEntity
 import com.nextcloud.photos.core.database.library.OutboxEntity
 import com.nextcloud.photos.core.database.library.PersonItemEntity
 import com.nextcloud.photos.core.database.library.TagItemEntity
+import com.nextcloud.photos.core.model.MetadataEdit
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -63,6 +64,14 @@ sealed interface OutboxOperation {
         val assign: Boolean,
         val item: TagItemEntity? = null,
     ) : OutboxOperation
+
+    /**
+     * Changes the capture time and/or position of the file at [path] as server metadata (SPEC §7.16, Nextcloud 35+,
+     * as iOS `PendingOperation.setMetadata`). [before] is what the index had, for a refused change.
+     */
+    @Serializable
+    @SerialName("metadata")
+    data class SetMetadata(val path: String, val edit: MetadataEdit, val before: MetadataBefore) : OutboxOperation
 
     /** An operation on the album with the local id [albumId] (AL-1…AL-5); they run in queue order per album. */
     sealed interface AlbumOperation : OutboxOperation {

@@ -18,6 +18,7 @@ dependencies {
     api(projects.core.logging)
     api(projects.core.network)
     implementation(libs.androidx.datastore.preferences)
+    implementation(libs.androidx.exifinterface)
     implementation(libs.androidx.core.ktx)
     api(projects.core.domain)
     api(libs.okhttp)

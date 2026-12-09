@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<resources>
+    <!-- Title of the sheet that changes when one or more photos were taken (SPEC §7.16); %d is the number of photos -->
+    <plurals name="organize_title">
+        <item quantity="one">Change %d item</item>
+        <item quantity="other">Change %d items</item>
+    </plurals>
+    <!-- Tab of the sheet: capture date and time -->
+    <string name="organize_tab_date">Date</string>
+    <!-- Tab of the sheet: where the photos were taken -->
+    <string name="organize_tab_place">Place</string>
+    <string name="organize_cancel">Cancel</string>
+    <!-- Writes the change to the photos -->
+    <string name="organize_apply">Apply</string>
+    <string name="organize_done">Done</string>
+    <string name="organize_ok">OK</string>
+    <!-- Section heading: correcting a camera whose clock was wrong -->
+    <string name="organize_camera_clock">Camera clock</string>
+    <!-- Option: move all capture times by an amount -->
+    <string name="organize_shift_by">Shift by</string>
+    <!-- Option: give the first photo a date and time; the others follow -->
+    <string name="organize_set_first">Set first photo to</string>
+    <string name="organize_days">Days</string>
+    <string name="organize_hours">Hours</string>
+    <string name="organize_minutes">Minutes</string>
+    <!-- Accessibility: button that lowers a value; %1$s is "Days", "Hours" or "Minutes" -->
+    <string name="organize_decrease">Fewer %1$s</string>
+    <!-- Accessibility: button that raises a value; %1$s is "Days", "Hours" or "Minutes" -->
+    <string name="organize_increase">More %1$s</string>
+    <string name="organize_clock_footer">The time between the photos stays the same. Use this when the camera\'s clock was wrong.</string>
+    <!-- Button with the date the first photo gets -->
+    <string name="organize_first_date">Date: %1$s</string>
+    <!-- Button with the time the first photo gets -->
+    <string name="organize_first_time">Time: %1$s</string>
+    <!-- Switch: the photos were taken in a different time zone than recorded -->
+    <string name="organize_other_zone">Taken in another time zone</string>
+    <string name="organize_zone">Time zone</string>
+    <string name="organize_zone_footer">Keeps the time the camera showed and says where it was: for photos from a trip that show the time of home.</string>
+    <!-- Field that filters the list of time zones -->
+    <string name="organize_zone_search">Search for a time zone</string>
+    <!-- Section heading: the photos with their old and new values -->
+    <string name="organize_preview">Preview</string>
+    <!-- Below the preview when it lists only the first photos; %d is how many are not listed -->
+    <plurals name="organize_and_more">
+        <item quantity="one">and %d more</item>
+        <item quantity="other">and %d more</item>
+    </plurals>
+    <!-- Switch: take the location away from the photos -->
+    <string name="organize_remove_location">Remove the location</string>
+    <!-- Switch: change only the photos that have no location yet -->
+    <string name="organize_only_missing">Only photos without a location</string>
+    <string name="organize_map_hint">Move the map so the pin marks the place, then tap Use this place. Grey dots are where the photos are now.</string>
+    <!-- Button under the map: the place under the pin becomes the photos' place -->
+    <string name="organize_use_place">Use this place</string>
+    <!-- Field where a position can be typed or pasted, for example "38.7174, -9.1331" -->
+    <string name="organize_coordinates">Latitude, longitude</string>
+    <plurals name="organize_summary_remove">
+        <item quantity="one">Removes the location of %d item.</item>
+        <item quantity="other">Removes the location of %d items.</item>
+    </plurals>
+    <plurals name="organize_summary_choose">
+        <item quantity="one">Choose a place for %d item.</item>
+        <item quantity="other">Choose a place for %d items.</item>
+    </plurals>
+    <plurals name="organize_summary_set">
+        <item quantity="one">Sets the place of %d item.</item>
+        <item quantity="other">Sets the place of %d items.</item>
+    </plurals>
+    <!-- After "Sets the place of 5 items."; %d is how many of them had a place already -->
+    <plurals name="organize_summary_replaced">
+        <item quantity="one">%d of them had another one.</item>
+        <item quantity="other">%d of them had another one.</item>
+    </plurals>
+    <string name="organize_into_files">This server can\'t store dates and places separately: they are written into the photos, and the previous versions stay in the version history.</string>
+    <plurals name="organize_skipped">
+        <item quantity="one">%d item can\'t be changed and will be skipped.</item>
+        <item quantity="other">%d items can\'t be changed and will be skipped.</item>
+    </plurals>
+    <plurals name="organize_changed">
+        <item quantity="one">%d item changed</item>
+        <item quantity="other">%d items changed</item>
+    </plurals>
+    <string name="organize_rewrote">This server can\'t store dates and places separately, so they were written into the files. The previous versions stay in the file\'s version history.</string>
+    <string name="organize_undo">Undo</string>
+    <!-- Section heading: the photos a change skipped, each with the reason -->
+    <string name="organize_not_changed">Not changed</string>
+    <string name="organize_problem_read_only">Shared with you without permission to change it.</string>
+    <string name="organize_problem_format">This server can\'t change the date or place of this kind of file. Nextcloud 35 or later can.</string>
+    <string name="organize_problem_changed">Changed on the server in the meantime. Try again after the next sync.</string>
+    <string name="organize_problem_failed">Could not be changed. Check the connection and try again.</string>
+    <!-- Progress while photos change; %1$d done of %2$d -->
+    <string name="organize_progress">%1$d of %2$d</string>
+    <!-- Accessibility: the pin in the middle of the map -->
+    <string name="organize_pin">Place for the photos</string>
+</resources>

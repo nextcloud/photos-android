@@ -92,6 +92,7 @@ import com.nextcloud.photos.core.model.FolderLocation
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.OfflineQuality
+import com.nextcloud.photos.core.ui.LocalMetadataEditLauncher
 import com.nextcloud.photos.core.ui.OfflineBanner
 import com.nextcloud.photos.core.ui.rememberMediaActions
 import com.nextcloud.photos.feature.viewer.cast.CastButton
@@ -302,16 +303,17 @@ private fun ViewerWithInfo(
         produceState<ExifState>(ExifState.Loading, item.fileId, item.etag) { value = viewModel.exif(item) }.value
     }
     val tags = infoTags(infoItem, viewModel, onEditTags)
+    val edits = infoEdits(infoItem, viewModel, LocalMetadataEditLauncher.current)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wide = maxWidth >= EXPANDED_WIDTH
         val pane: (@Composable () -> Unit)? = if (wide && infoItem != null && exif != null) {
-            { InfoPane(infoItem, exif, onClose = { viewModel.showInfo(false) }, tags = tags) }
+            { InfoPane(infoItem, exif, onClose = { viewModel.showInfo(false) }, tags = tags, edits = edits) }
         } else {
             null
         }
         ViewerInfoLayout(pane = pane, content = content)
         if (!wide && infoItem != null && exif != null) {
-            InfoSheet(infoItem, exif, onDismiss = { viewModel.showInfo(false) }, tags = tags)
+            InfoSheet(infoItem, exif, onDismiss = { viewModel.showInfo(false) }, tags = tags, edits = edits)
         }
     }
 }
@@ -614,6 +616,15 @@ private fun ViewerTopBarActions(
                                 edit(item)
                             },
                         )
+                    }
+                    // Date and place of the user's own files (SPEC §7.16), of all copies of a stack (TL-6).
+                    if (own && item.mountType.isNullOrEmpty()) {
+                        LocalMetadataEditLauncher.current?.let { launcher ->
+                            MetadataMenuItems { mode ->
+                                menu = false
+                                launcher.open(viewModel.filesOf(leaderId ?: item.fileId), mode)
+                            }
+                        }
                     }
                     // Only the user's own files can be archived (SPEC §7.13, as the web app).
                     if (own && item.mountType.isNullOrEmpty()) {

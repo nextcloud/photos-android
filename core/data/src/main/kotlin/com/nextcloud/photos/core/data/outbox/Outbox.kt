@@ -11,13 +11,16 @@ import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
 import com.nextcloud.photos.core.data.library.LibraryDatabases
 import com.nextcloud.photos.core.data.tags.toEntity
 import com.nextcloud.photos.core.database.library.LibraryDatabase
+import com.nextcloud.photos.core.database.library.MediaCaptureEntity
 import com.nextcloud.photos.core.database.library.MediaEntity
 import com.nextcloud.photos.core.database.library.OutboxEntity
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.ArchivePaths
+import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaPaths
+import com.nextcloud.photos.core.model.MetadataEdit
 import com.nextcloud.photos.core.model.Tag
 import com.nextcloud.photos.core.network.AlbumService
 import com.nextcloud.photos.core.network.ClientCredentials
@@ -161,6 +164,31 @@ class Outbox @Inject constructor(
     }
 
     /**
+     * Changes capture times and positions as server metadata (SPEC §7.16, Nextcloud 35+): the index follows at once
+     * and the server when the connection allows. [captures] are the EXIF captures the index read for the photos (for
+     * a refused change). Returns how many were queued.
+     */
+    suspend fun setMetadata(
+        account: AccountId,
+        changes: List<Pair<MediaItem, MetadataEdit>>,
+        captures: Map<Long, MediaCaptureEntity> = emptyMap(),
+    ): Int {
+        val db = databases.get(account)
+        val now = clock.millis()
+        val queued = changes.filterNot { (_, edit) -> edit.isEmpty }
+        db.withTransaction {
+            queued.forEach { (item, edit) ->
+                val capture = captures[item.fileId]?.takeIf { it.etag == item.etag }
+                val operation = OutboxOperation.SetMetadata(item.path, edit, MetadataBefore.of(item, capture))
+                MetadataChanges.apply(db, edit, item.etag)
+                db.outboxDao().upsert(outboxEntity(operation, item.fileId, item.etag, now))
+            }
+        }
+        if (queued.isNotEmpty()) scheduler.schedule(delayMillis = 0)
+        return queued.size
+    }
+
+    /**
      * Archives ([archive] true) or unarchives the files (SPEC §7.13): their rows move into or out of the archive at
      * once, and the server moves them to `/.archive/<path>` or back. Files already where they should be, and files
      * that are not the user's own ([canMove], as the web app) are left alone. An unarchived file that is not below a
@@ -278,6 +306,17 @@ class Outbox @Inject constructor(
 
             is OutboxOperation.AlbumOperation -> albumOperations.send(db, operation, credentials)
 
+            is OutboxOperation.SetMetadata -> operation.edit.let {
+                files.setMetadata(
+                    credentials,
+                    operation.path,
+                    it.serverTime,
+                    it.latitude,
+                    it.longitude,
+                    it.removeLocation,
+                )
+            }
+
             is OutboxOperation.TagChange -> if (operation.assign) {
                 tags.assign(credentials, operation.fileId, operation.tagId)
             } else {
@@ -292,7 +331,9 @@ class Outbox @Inject constructor(
         is OutboxOperation.AlbumOperation -> albumOperations.isDone(operation, error)
 
         // A tag the file has already (409) or lacks (404) is settled in android-library.
-        is OutboxOperation.Favorite, is OutboxOperation.Move, is OutboxOperation.TagChange -> false
+        is OutboxOperation.Favorite, is OutboxOperation.Move, is OutboxOperation.TagChange,
+        is OutboxOperation.SetMetadata,
+        -> false
     }
 
     private fun isTransient(error: Throwable): Boolean {
@@ -320,6 +361,10 @@ class Outbox @Inject constructor(
             is OutboxOperation.AlbumOperation -> albumOperations.revert(db, operation)
 
             is OutboxOperation.TagChange -> TagChanges.revert(db, operation)
+
+            is OutboxOperation.SetMetadata -> fileId?.let {
+                MetadataChanges.revert(db, it, operation.edit, operation.before)
+            }
         }
     }
 

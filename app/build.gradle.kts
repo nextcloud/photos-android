@@ -148,6 +148,7 @@ dependencies {
     implementation(projects.feature.backup)
     implementation(projects.feature.sharing)
     implementation(projects.feature.discover)
+    implementation(projects.feature.organize)
     implementation(projects.widgets)
     implementation(projects.core.backup)
     implementation(projects.core.notifications)

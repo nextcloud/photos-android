@@ -9,9 +9,10 @@ androidCommon = "691376eba5442c1bd3f256274235a27543810dff"
 # android-library PRs #2227 (Login Flow v2), #2228 (photos SEARCH), #2229 (file operations on NextcloudClient),
 # #2230 (albums), #2231 (upload), #2232 (album sharing), #2233 (shared file read/write with ETag), #2234 (backup
 # lookups by time and folder), #2235 (adding to albums shared with the user), #2236 (folders and shared with
-# you), #2237 (trash bin), #2238 (system tags), #2239 (places), #2240 (people from Recognize) and #2241 (web
-# push), combined on the branch integration/photos-android for JitPack until they are merged (issue #12)
-androidLibrary = "69ae9c83bd34b5150e641f7fd2b26c8ddd4130f4"
+# you), #2237 (trash bin), #2238 (system tags), #2239 (places), #2240 (people from Recognize), #2241 (web
+# push) and #2243 (photo metadata edit), combined on the branch integration/photos-android for JitPack until they
+# are merged (issue #12)
+androidLibrary = "f5a30db8fed456b5878f6d50821c624c6dd7020d"
 singleSignOn = "1.3.5"
 
 # Build
@@ -42,6 +43,8 @@ composeBom = "2026.09.00"
 material3 = "1.5.0"
 coreKtx = "1.19.1"
 datastore = "1.3.0"
+# Writing dates and positions into photos on servers without metadata editing (SPEC §7.16)
+exifinterface = "1.4.2"
 hiltAndroidx = "1.4.0"
 lifecycle = "2.11.1"
 media3 = "1.11.1"
@@ -111,6 +114,7 @@ androidx-compose-ui-test-manifest = { module = "androidx.compose.ui:ui-test-mani
 androidx-compose-ui-tooling = { module = "androidx.compose.ui:ui-tooling" }
 androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
+androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 androidx-hilt-lifecycle-viewmodel-compose = { module = "androidx.hilt:hilt-lifecycle-viewmodel-compose", version.ref = "hiltAndroidx" }
 androidx-hilt-work = { module = "androidx.hilt:hilt-work", version.ref = "hiltAndroidx" }
