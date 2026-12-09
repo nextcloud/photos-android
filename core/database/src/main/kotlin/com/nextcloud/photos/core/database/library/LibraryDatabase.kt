@@ -68,6 +68,8 @@ import androidx.room.TypeConverters
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun mediaDao(): MediaDao
 
+    abstract fun searchDao(): SearchDao
+
     abstract fun mediaProbeDao(): MediaProbeDao
 
     abstract fun mediaCaptureDao(): MediaCaptureDao

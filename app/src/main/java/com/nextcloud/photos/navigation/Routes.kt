@@ -88,6 +88,8 @@ data class ViewerRoute(
     val map: String? = null,
     /** A person's photos it pages through (PE-3), by Recognize's cluster id. */
     val person: Long? = null,
+    /** A search's results it pages through (SR-2), its chips as `SearchFilter.encode` gives them. */
+    val search: String? = null,
 ) : Route
 
 /** All memories, from "All memories" in the Library's strip (SPEC §7.12). */

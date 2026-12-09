@@ -14,6 +14,7 @@ import com.nextcloud.photos.core.data.tags.toMediaItem
 import com.nextcloud.photos.core.database.library.ARCHIVE_ROOT
 import com.nextcloud.photos.core.database.library.TimelineRow
 import com.nextcloud.photos.core.domain.albums.AlbumSorting
+import com.nextcloud.photos.core.domain.search.SearchVocabulary
 import com.nextcloud.photos.core.domain.stacks.Stacks
 import com.nextcloud.photos.core.domain.timeline.Capture
 import com.nextcloud.photos.core.domain.timeline.CaptureTime
@@ -22,11 +23,14 @@ import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
 import com.nextcloud.photos.core.model.MapArea
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
+import com.nextcloud.photos.core.model.People
+import com.nextcloud.photos.core.model.SearchFilter
 import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.core.model.TimelineFilter
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import java.time.ZoneId
 import javax.inject.Inject
@@ -229,20 +233,47 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
      * a photo in "Beach/" with the tag "Dog". Newest first.
      */
     suspend fun search(account: AccountId, query: String, limit: Int = SEARCH_LIMIT): List<TimelineEntry> {
-        val words = query.split(Regex("\\s+")).map { it.filter(Char::isLetterOrDigit) }.filter { it.isNotEmpty() }
-        if (words.isEmpty()) return emptyList()
         val args = mutableListOf<Any>()
-        val conditions = words.joinToString(" AND ") { word ->
-            args += "$word*"
-            args += "$word%"
-            args += "% $word%"
-            SEARCH_WORD
-        }
+        val condition = SearchSql.textCondition(query, args) ?: return emptyList()
         args += limit
         val sql = "SELECT media.* FROM media WHERE media.is_live_photo_video = 0 " +
-            "AND media.source_root != '$ARCHIVE_ROOT' AND $conditions ORDER BY media.capture_time DESC LIMIT ?"
+            "AND media.source_root != '$ARCHIVE_ROOT' AND $condition ORDER BY media.capture_time DESC LIMIT ?"
         return databases.get(account).mediaDao().search(SimpleSQLiteQuery(sql, args.toTypedArray()))
             .map { it.toMediaItem().toEntry() }
+    }
+
+    /**
+     * The timeline's files that the chips find (SR-2: AND between kinds, OR within a kind), in the timeline's order;
+     * follows changes of the index. No chips, or only blank words: nothing.
+     */
+    fun searchTimeline(
+        account: AccountId,
+        filters: List<SearchFilter>,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Flow<List<TimelineEntry>> {
+        val query = filters.takeIf { it.isNotEmpty() }?.let { SearchSql.timeline(it, zone) }
+            ?: return flowOf(emptyList())
+        return databases.get(account).searchDao().observeTimeline(query)
+            .distinctUntilChanged()
+            .map { rows -> CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone) }
+    }
+
+    /** The places, named people, tags and albums the search suggests (SR-1). */
+    fun searchVocabulary(account: AccountId): Flow<SearchVocabulary> {
+        val dao = databases.get(account).searchDao()
+        return combine(dao.observePlaces(), dao.observePeople(), dao.observeTags(), dao.observeAlbums()) {
+                places,
+                people,
+                tags,
+                albums,
+            ->
+            SearchVocabulary(
+                places = places.distinct(),
+                people = people.filterNot { People.isUnnamed(it.name) }.map { SearchFilter.Person(it.id, it.name) },
+                tags = tags.map { SearchFilter.Tag(it.id, it.name) },
+                albums = albums.map { SearchFilter.Album(it.id, it.name) },
+            )
+        }
     }
 
     fun count(account: AccountId): Flow<Int> = databases.get(account).mediaDao().observeCount()
@@ -264,11 +295,6 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
 
     private companion object {
         const val SEARCH_LIMIT = 500
-
-        /** One word: the start of a word in the indexed text, or of a word of one of the file's visible tags. */
-        const val SEARCH_WORD = "(media.rowid IN (SELECT rowid FROM media_fts WHERE media_fts MATCH ?) " +
-            "OR media.file_id IN (SELECT mt.file_id FROM media_tag mt JOIN tag t ON t.id = mt.tag_id " +
-            "WHERE t.user_visible = 1 AND (t.name LIKE ? OR t.name LIKE ?)))"
     }
 
     private fun TimelineRow.toEntry(zone: ZoneId) =

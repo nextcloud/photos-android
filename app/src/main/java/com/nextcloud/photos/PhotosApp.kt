@@ -457,9 +457,12 @@ private fun SignedInApp(
                                                 },
                                             )
 
-                                            MainTab.SEARCH -> SearchRoute(images = tileImages, onOpenPhoto = {
-                                                backStack.add(ViewerRoute(it))
-                                            })
+                                            MainTab.SEARCH -> SearchRoute(
+                                                images = tileImages,
+                                                onOpenPhoto = { id, search ->
+                                                    backStack.add(ViewerRoute(id, search = search))
+                                                },
+                                            )
                                         }
                                     }
                                 }
@@ -500,6 +503,7 @@ private fun SignedInApp(
                                     locationMap = locationMap,
                                     person = route.person,
                                     onShowInFolder = onShowInFolder,
+                                    search = route.search,
                                 )
                                 // An archived photo is not shown again after the app was in the background (§7.13).
                                 if (route.archive) {

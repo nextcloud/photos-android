@@ -12,14 +12,17 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.domain.search.SearchDates
+import com.nextcloud.photos.core.model.SearchFilter
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.Month
 
-/** The Search tab's intro, no-results state and offline banner (SPEC §6.3). */
+/** The Search tab's intro, suggestions, chips, no-results state and offline banner (SPEC §6.3, §7.7). */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
@@ -30,7 +33,7 @@ class SearchScreenshotTest {
     private fun capture(state: SearchUiState, darkTheme: Boolean = false) {
         compose.setContent {
             PhotosTheme(darkTheme = darkTheme) {
-                Surface { SearchScreen(state, TileImageLoader.None, onQuery = {}, onOpenPhoto = {}) }
+                Surface { SearchScreen(state, TileImageLoader.None, SearchActions(), onOpenPhoto = {}) }
             }
         }
         compose.onRoot().captureRoboImage()
@@ -39,13 +42,45 @@ class SearchScreenshotTest {
     @Test
     fun intro() = capture(SearchUiState())
 
+    private val madrid = listOf(SearchFilter.Text("madrid"), SearchDates.year(2023), SearchFilter.Videos)
+
     @Test
-    fun noResults() = capture(SearchUiState(query = "madrid", searched = true))
+    fun noResults() = capture(SearchUiState(filters = madrid, searched = true))
 
     @Test
     @Config(qualifiers = "+night")
-    fun noResultsDark() = capture(SearchUiState(query = "madrid", searched = true), darkTheme = true)
+    fun noResultsDark() = capture(SearchUiState(filters = madrid, searched = true), darkTheme = true)
 
     @Test
-    fun noResultsOffline() = capture(SearchUiState(query = "madrid", searched = true, online = false))
+    fun noResultsOffline() = capture(SearchUiState(filters = madrid, searched = true, online = false))
+
+    @Test
+    fun suggestions() = capture(
+        SearchUiState(
+            query = "anna",
+            suggestions = listOf(
+                SearchFilter.Place("Annaberg"),
+                SearchFilter.Person(1, "Anna"),
+                SearchFilter.Person(2, "Johanna"),
+                SearchFilter.Tag(3, "Anniversary"),
+                SearchFilter.Album(4, "Anna's birthday"),
+                SearchFilter.Text("anna"),
+            ),
+        ),
+    )
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun suggestionsDark() = capture(
+        SearchUiState(
+            query = "june",
+            suggestions = listOf(
+                SearchDates.month(2025, Month.JUNE),
+                SearchDates.month(2024, Month.JUNE),
+                SearchFilter.Text("june"),
+            ),
+            filters = listOf(SearchFilter.Favorites),
+        ),
+        darkTheme = true,
+    )
 }

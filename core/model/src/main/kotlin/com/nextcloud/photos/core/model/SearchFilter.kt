@@ -1,0 +1,107 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.core.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import java.time.LocalDate
+
+/**
+ * A search chip (SPEC §7.7, SR-1, SR-2, as iOS `SearchFilter`). Chips of different kinds narrow the search (AND), chips
+ * of the same kind widen it (OR).
+ */
+@Serializable
+sealed interface SearchFilter {
+    /** What makes two chips the same chip (iOS `SearchFilter.id`). */
+    val key: String
+
+    /** Words searched in names, folders, places, captions and tags (SR-3). */
+    @Serializable
+    @SerialName("text")
+    data class Text(val text: String) : SearchFilter {
+        override val key: String get() = "text:${text.lowercase()}"
+    }
+
+    /** A place or country of the index (`media.place`, `media.place_country`). */
+    @Serializable
+    @SerialName("place")
+    data class Place(val name: String) : SearchFilter {
+        override val key: String get() = "place:$name"
+    }
+
+    /** A person of the Recognize app, by its cluster id (PE-1). */
+    @Serializable
+    @SerialName("person")
+    data class Person(val id: Long, val name: String) : SearchFilter {
+        override val key: String get() = "person:$id"
+    }
+
+    /** A system tag (TG-1). */
+    @Serializable
+    @SerialName("tag")
+    data class Tag(val id: Long, val name: String) : SearchFilter {
+        override val key: String get() = "tag:$id"
+    }
+
+    /** An own or shared album (AL-1, SH-3), by its id in the library database. */
+    @Serializable
+    @SerialName("album")
+    data class Album(val id: Long, val title: String) : SearchFilter {
+        override val key: String get() = "album:$id"
+    }
+
+    /** Days from [startDay] up to, not including, [endDay] (epoch days, in the device's calendar). */
+    @Serializable
+    @SerialName("date")
+    data class DateRange(val startDay: Long, val endDay: Long) : SearchFilter {
+        constructor(start: LocalDate, endExclusive: LocalDate) : this(start.toEpochDay(), endExclusive.toEpochDay())
+
+        val start: LocalDate get() = LocalDate.ofEpochDay(startDay)
+        val endExclusive: LocalDate get() = LocalDate.ofEpochDay(endDay)
+        override val key: String get() = "date:$startDay-$endDay"
+    }
+
+    @Serializable
+    @SerialName("favorites")
+    data object Favorites : SearchFilter {
+        override val key: String get() = "favorites"
+    }
+
+    @Serializable
+    @SerialName("videos")
+    data object Videos : SearchFilter {
+        override val key: String get() = "videos"
+    }
+
+    /** Still photos only, no videos (iOS §16.2 `.photos`). */
+    @Serializable
+    @SerialName("photos")
+    data object Photos : SearchFilter {
+        override val key: String get() = "photos"
+    }
+
+    /** Narrows by what the photos are, not by typed words. */
+    val structured: Boolean get() = this !is Text
+
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+
+        /** For navigation keys (the viewer paging through the results) and saved state. */
+        fun encode(filters: List<SearchFilter>): String = json.encodeToString(filters)
+
+        /** The chips of [encode]; null for text that is not a search. */
+        fun decode(text: String): List<SearchFilter>? = try {
+            json.decodeFromString<List<SearchFilter>>(text)
+        } catch (_: SerializationException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
+        }
+    }
+}

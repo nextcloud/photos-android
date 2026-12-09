@@ -52,9 +52,12 @@ class StatesTest {
             compose.onNode(hasText("Search") and isSelectable()).performClick()
             compose.waitUntilAtLeastOneExists(hasText("Search your photos"), TIMEOUT)
             compose.onNode(hasSetTextAction()).performTextInput(NO_MATCH)
-            compose.waitUntilAtLeastOneExists(hasText("No photos found for “$NO_MATCH”"), TIMEOUT)
-            compose.onNode(hasText("Clear")).performClick()
-            compose.waitUntilAtLeastOneExists(hasText("Search by file name", substring = true), TIMEOUT)
+            // The words are suggested as a chip (SR-1); choosing it searches (SR-2).
+            compose.waitUntilAtLeastOneExists(hasText("Search for “$NO_MATCH”"), TIMEOUT)
+            compose.onNode(hasText("Search for “$NO_MATCH”")).performClick()
+            compose.waitUntilAtLeastOneExists(hasText("No photos found"), TIMEOUT)
+            compose.onNode(hasText("Clear all")).performClick()
+            compose.waitUntilAtLeastOneExists(hasText("dates like", substring = true), TIMEOUT)
         }
     }
 

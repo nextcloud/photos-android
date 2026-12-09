@@ -6,30 +6,71 @@
  */
 package com.nextcloud.photos.feature.library.search
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.ArrowDropDown
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PhotoAlbum
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.outlined.Videocam
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.designsystem.StateAction
 import com.nextcloud.photos.core.designsystem.StateMessage
+import com.nextcloud.photos.core.domain.search.SearchDates
+import com.nextcloud.photos.core.domain.search.SearchVocabulary
+import com.nextcloud.photos.core.model.SearchFilter
 import com.nextcloud.photos.core.ui.OfflineBanner
 import com.nextcloud.photos.feature.library.R
 import com.nextcloud.photos.feature.library.describe
@@ -37,56 +78,69 @@ import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import com.nextcloud.photos.feature.library.grid.TimelineGrid
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 
-/** The Search tab (SPEC §6.1). */
+/** The Search tab (SPEC §6.1, §7.7); a photo opens the viewer over the results, with the chips encoded. */
 @Composable
 fun SearchRoute(
     images: TileImageLoader,
-    onOpenPhoto: (Long) -> Unit,
+    onOpenPhoto: (fileId: Long, search: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    SearchScreen(state, images, viewModel::setQuery, onOpenPhoto, modifier)
+    val actions = remember(viewModel) {
+        SearchActions(
+            onQuery = viewModel::setQuery,
+            onCommit = viewModel::commit,
+            onAdd = viewModel::add,
+            onReplace = viewModel::replace,
+            onRemove = viewModel::remove,
+            onClear = viewModel::clear,
+            shifted = viewModel::shifted,
+        )
+    }
+    SearchScreen(state, images, actions, onOpenPhoto = { onOpenPhoto(it, viewModel.encoded()) }, modifier)
 }
 
 @Composable
 fun SearchScreen(
     state: SearchUiState,
     images: TileImageLoader,
-    onQuery: (String) -> Unit,
+    actions: SearchActions,
     onOpenPhoto: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.fillMaxSize().statusBarsPadding()) {
         OutlinedTextField(
             value = state.query,
-            onValueChange = onQuery,
+            onValueChange = actions.onQuery,
             singleLine = true,
             placeholder = { Text(stringResource(R.string.search_hint)) },
             leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
             trailingIcon = {
                 if (state.query.isNotEmpty()) {
-                    IconButton(onClick = { onQuery("") }) {
+                    IconButton(onClick = { actions.onQuery("") }) {
                         Icon(Icons.Default.Close, contentDescription = stringResource(R.string.search_clear))
                     }
                 }
             },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { actions.onCommit() }),
             modifier = Modifier.fillMaxWidth().padding(16.dp),
         )
+        if (state.filters.isNotEmpty()) ChipBar(state, actions)
         if (!state.online) OfflineBanner()
         when {
-            state.query.isBlank() -> StateMessage(
-                icon = Icons.Outlined.Search,
-                title = stringResource(R.string.search_hint),
-                message = stringResource(R.string.search_intro),
-            )
+            state.typing -> Suggestions(state.suggestions, actions.onAdd)
+
+            state.filters.isEmpty() -> StartScreen(actions.onAdd)
 
             state.noResults -> StateMessage(
                 icon = Icons.Outlined.SearchOff,
-                title = stringResource(R.string.search_no_results, state.query.trim()),
-                message = stringResource(R.string.search_no_results_message),
-                action = StateAction(stringResource(R.string.search_clear)) { onQuery("") },
+                title = stringResource(R.string.search_no_results_chips),
+                message = stringResource(R.string.search_no_results_chips_message),
+                action = StateAction(stringResource(R.string.search_clear_filters)) { actions.onClear() },
             )
 
             else -> {
@@ -106,4 +160,236 @@ fun SearchScreen(
     }
 }
 
+/** Before anything is searched: what can be searched for, and the chips that need no words. */
+@Composable
+private fun StartScreen(onAdd: (SearchFilter) -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 16.dp),
+        ) {
+            listOf(SearchFilter.Favorites, SearchFilter.Videos, SearchFilter.Photos).forEach { chip ->
+                SuggestionChip(
+                    onClick = { onAdd(chip) },
+                    label = { Text(chipLabel(chip)) },
+                    icon = { Icon(chip.icon, contentDescription = null) },
+                )
+            }
+        }
+        StateMessage(
+            icon = Icons.Outlined.Search,
+            title = stringResource(R.string.search_hint),
+            message = stringResource(R.string.search_intro),
+        )
+    }
+}
+
+/** The chips for the typed words, each with what kind of thing it is (iOS suggestion rows). */
+@Composable
+private fun Suggestions(suggestions: List<SearchFilter>, onAdd: (SearchFilter) -> Unit) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        items(suggestions, key = { it.key }) { chip ->
+            val label = if (chip is SearchFilter.Text) {
+                stringResource(R.string.search_text_suggestion, chip.text)
+            } else {
+                chipLabel(chip)
+            }
+            ListItem(
+                headlineContent = { Text(label) },
+                leadingContent = { Icon(chip.icon, contentDescription = null) },
+                trailingContent = {
+                    Text(stringResource(chip.kind), style = MaterialTheme.typography.labelMedium)
+                },
+                modifier = Modifier.clickable { onAdd(chip) },
+            )
+        }
+    }
+}
+
+/** The active chips and the number of results; a tap on a chip opens what can be changed about it. */
+@Composable
+private fun ChipBar(state: SearchUiState, actions: SearchActions) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            items(state.filters, key = { it.key }) { chip -> Chip(chip, state.vocabulary, actions) }
+        }
+        if (state.searched) {
+            Text(
+                pluralStringResource(R.plurals.search_result_count, state.count, state.count.toString()),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 8.dp, end = 16.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Chip(chip: SearchFilter, vocabulary: SearchVocabulary, actions: SearchActions) {
+    var open by remember { mutableStateOf(false) }
+    val kind = stringResource(chip.kind)
+    val label = chipLabel(chip)
+    val hint = stringResource(R.string.search_chip_change)
+    InputChip(
+        selected = true,
+        onClick = { open = true },
+        label = { Text(label, maxLines = 1) },
+        leadingIcon = { Icon(chip.icon, contentDescription = null) },
+        trailingIcon = { Icon(Icons.Outlined.ArrowDropDown, contentDescription = null) },
+        modifier = Modifier.semantics { contentDescription = "$kind, $label. $hint" },
+    )
+    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        val choose: (SearchFilter) -> Unit = { replacement ->
+            open = false
+            actions.onReplace(chip, replacement)
+        }
+        ChipChanges(chip, vocabulary, actions, choose)
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.search_chip_remove)) },
+            leadingIcon = { Icon(Icons.Outlined.RemoveCircleOutline, contentDescription = null) },
+            onClick = {
+                open = false
+                actions.onRemove(chip)
+            },
+        )
+    }
+}
+
+/** What a chip can become (iOS `SearchChipBar.changes`): the period before or after, another one of its kind. */
+@Composable
+private fun ChipChanges(
+    chip: SearchFilter,
+    vocabulary: SearchVocabulary,
+    actions: SearchActions,
+    choose: (SearchFilter) -> Unit,
+) {
+    when (chip) {
+        is SearchFilter.DateRange -> {
+            actions.shifted(chip, -1)?.let { earlier ->
+                ChangeItem(dateLabel(earlier), Icons.Outlined.ChevronLeft) { choose(earlier) }
+            }
+            actions.shifted(chip, 1)?.let { later ->
+                ChangeItem(dateLabel(later), Icons.Outlined.ChevronRight) { choose(later) }
+            }
+        }
+
+        SearchFilter.Videos -> ChangeItem(stringResource(R.string.search_chip_photos_instead), Icons.Outlined.Image) {
+            choose(SearchFilter.Photos)
+        }
+
+        SearchFilter.Photos -> ChangeItem(
+            stringResource(R.string.search_chip_videos_instead),
+            Icons.Outlined.Videocam,
+        ) {
+            choose(SearchFilter.Videos)
+        }
+
+        is SearchFilter.Person -> Alternatives(
+            R.string.search_chip_other_person,
+            vocabulary.people.filter {
+                it.id !=
+                    chip.id
+            },
+            choose,
+        )
+
+        is SearchFilter.Place -> Alternatives(
+            R.string.search_chip_other_place,
+            vocabulary.places.filter { it != chip.name }.map { SearchFilter.Place(it) },
+            choose,
+        )
+
+        is SearchFilter.Tag -> Alternatives(
+            R.string.search_chip_other_tag,
+            vocabulary.tags.filter {
+                it.id != chip.id
+            },
+            choose,
+        )
+
+        is SearchFilter.Album -> Alternatives(
+            R.string.search_chip_other_album,
+            vocabulary.albums.filter {
+                it.id !=
+                    chip.id
+            },
+            choose,
+        )
+
+        is SearchFilter.Text, SearchFilter.Favorites -> return
+    }
+    HorizontalDivider()
+}
+
+@Composable
+private fun Alternatives(title: Int, alternatives: List<SearchFilter>, choose: (SearchFilter) -> Unit) {
+    if (alternatives.isEmpty()) return
+    var expanded by remember { mutableStateOf(false) }
+    if (!expanded) {
+        ChangeItem(stringResource(title), Icons.Outlined.ArrowDropDown) { expanded = true }
+    } else {
+        alternatives.take(MAX_ALTERNATIVES).forEach { alternative ->
+            ChangeItem(chipLabel(alternative), alternative.icon) { choose(alternative) }
+        }
+    }
+}
+
+@Composable
+private fun ChangeItem(text: String, icon: ImageVector, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(text) },
+        leadingIcon = { Icon(icon, contentDescription = null) },
+        onClick = onClick,
+    )
+}
+
+@Composable
+private fun locale(): Locale = LocalConfiguration.current.locales[0]
+
+@Composable
+private fun dateLabel(range: SearchFilter.DateRange): String = SearchDates.label(range, locale())
+
+/** How a chip reads. */
+@Composable
+internal fun chipLabel(chip: SearchFilter): String = when (chip) {
+    is SearchFilter.Text -> chip.text
+    is SearchFilter.Place -> chip.name
+    is SearchFilter.Person -> chip.name
+    is SearchFilter.Tag -> chip.name
+    is SearchFilter.Album -> chip.title
+    is SearchFilter.DateRange -> dateLabel(chip)
+    SearchFilter.Favorites -> stringResource(R.string.search_chip_favorites)
+    SearchFilter.Videos -> stringResource(R.string.search_chip_videos)
+    SearchFilter.Photos -> stringResource(R.string.search_chip_photos)
+}
+
+private val SearchFilter.icon: ImageVector
+    get() = when (this) {
+        is SearchFilter.Text -> Icons.Outlined.TextFields
+        is SearchFilter.Place -> Icons.Outlined.Place
+        is SearchFilter.Person -> Icons.Outlined.Person
+        is SearchFilter.Tag -> Icons.AutoMirrored.Outlined.Label
+        is SearchFilter.Album -> Icons.Outlined.PhotoAlbum
+        is SearchFilter.DateRange -> Icons.Outlined.Event
+        SearchFilter.Favorites -> Icons.Outlined.FavoriteBorder
+        SearchFilter.Videos -> Icons.Outlined.Videocam
+        SearchFilter.Photos -> Icons.Outlined.Image
+    }
+
+private val SearchFilter.kind: Int
+    get() = when (this) {
+        is SearchFilter.Text -> R.string.search_kind_text
+        is SearchFilter.Place -> R.string.search_kind_place
+        is SearchFilter.Person -> R.string.search_kind_person
+        is SearchFilter.Tag -> R.string.search_kind_tag
+        is SearchFilter.Album -> R.string.search_kind_album
+        is SearchFilter.DateRange -> R.string.search_kind_date
+        SearchFilter.Favorites, SearchFilter.Videos, SearchFilter.Photos -> R.string.search_kind_type
+    }
+
 private const val SEARCH_COLUMNS = 4
+private const val MAX_ALTERNATIVES = 12
