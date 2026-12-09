@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<!--
+  App Actions for Google Assistant (SPEC §7.23, gplay only; Assistant needs the app from Google Play): "search photos",
+  and "open album / On this day / backup". The launcher shortcuts themselves are dynamic (module shortcuts).
+  The application id is that of the Play build: App Actions do not work for other builds.
+  -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- "Search for <thing> in Nextcloud Photos": the Search tab with the words, as a nc-photos:// link (SPEC §4.6) -->
+    <capability android:name="actions.intent.GET_THING">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.nextcloud.photos.MainActivity"
+            android:targetPackage="com.nextcloud.android.photos">
+            <url-template android:value="nc-photos://search{?q}" />
+            <parameter
+                android:name="thing.name"
+                android:key="q" />
+        </intent>
+    </capability>
+    <!--
+      "Open <feature> in Nextcloud Photos": Search, On this day or Back up now by their names, else an album, else a
+      person of that name, else a search for the words (MainActivity, ShortcutIntents.OPEN_FEATURE).
+      -->
+    <capability android:name="actions.intent.OPEN_APP_FEATURE">
+        <intent
+            android:action="com.nextcloud.photos.action.OPEN_FEATURE"
+            android:targetClass="com.nextcloud.photos.MainActivity"
+            android:targetPackage="com.nextcloud.android.photos">
+            <parameter
+                android:name="feature"
+                android:key="feature" />
+        </intent>
+    </capability>
+</shortcuts>

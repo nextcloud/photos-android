@@ -186,6 +186,20 @@ class SearchViewModel @Inject constructor(
                 requests.consume(chips)
             }
         }
+        // The words of a `search?q=` link (an assistant's "search photos", SPEC §7.23): a new search, read as typed.
+        viewModelScope.launch {
+            requests.texts.filterNotNull().collect { text ->
+                search(chipsFor(text, vocabulary.first()))
+                requests.consumeText(text)
+            }
+        }
+    }
+
+    /** What Return would add for [text] in an empty field: the sentence's chips, else the top suggestion or words. */
+    private fun chipsFor(text: String, vocabulary: SearchVocabulary): List<SearchFilter> {
+        understood(text, vocabulary).takeIf { it.isNotEmpty() }?.let { return it }
+        val suggestions = SearchSuggestions.suggestions(text, vocabulary, LocalDate.now(), locale)
+        return listOf(SearchChips.commit(text, suggestions, emptyList()) ?: SearchFilter.Text(text.trim()))
     }
 
     fun setQuery(value: String) {

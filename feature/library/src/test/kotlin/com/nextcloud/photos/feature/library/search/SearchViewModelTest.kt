@@ -108,6 +108,19 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun theWordsOfALinkAreSearchedAsIfTyped() = runTest {
+        env.searchRequests.requestText("porto")
+        val viewModel = viewModel()
+        viewModel.state.test {
+            val found = awaitUntil { it.searched }
+            assertEquals(1, found.count)
+            assertTrue(found.query.isEmpty())
+            assertEquals(null, env.searchRequests.texts.value)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun chipsNarrowAndRemovingOneWidensAgain() = runTest {
         val viewModel = viewModel()
         viewModel.state.test {

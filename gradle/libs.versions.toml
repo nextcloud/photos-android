@@ -58,6 +58,7 @@ recyclerview = "1.4.0"
 room = "2.8.5"
 work = "2.12.0"
 glance = "1.2.0"
+appsearch = "1.1.0"
 
 # Kotlin and others
 # Still needed on the classpath by android-library's OwnCloudClient (as in the Files app)
@@ -142,6 +143,9 @@ androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "
 androidx-glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 androidx-glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
 androidx-glance-appwidget-testing = { module = "androidx.glance:glance-appwidget-testing", version.ref = "glance" }
+androidx-appsearch = { module = "androidx.appsearch:appsearch", version.ref = "appsearch" }
+androidx-appsearch-platform-storage = { module = "androidx.appsearch:appsearch-platform-storage", version.ref = "appsearch" }
+androidx-appsearch-builtin-types = { module = "androidx.appsearch:appsearch-builtin-types", version.ref = "appsearch" }
 
 # Images
 coil = { module = "io.coil-kt.coil3:coil", version.ref = "coil" }

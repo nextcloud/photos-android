@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<!--
+  Launcher shortcuts and App Actions (SPEC §7.23). The launcher shortcuts are all dynamic (module shortcuts), because
+  a static shortcut names the application id, which differs per build. The gplay build has the assistant's
+  capabilities in its own copy of this file (src/gplay/res/xml/shortcuts.xml).
+  -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android" />

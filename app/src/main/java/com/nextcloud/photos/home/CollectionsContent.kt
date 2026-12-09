@@ -7,6 +7,7 @@
 package com.nextcloud.photos.home
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -265,6 +266,8 @@ fun CollectionDetail(
 
         is OpenCollection.Album -> {
             val albums: AlbumsViewModel = hiltViewModel()
+            // The launcher's recent albums (SPEC §7.23).
+            LaunchedEffect(open.id) { albums.opened(open.id) }
             val fromDevice = adding?.let { rememberAddFromDevice(it.uploads) }
             val album = @Composable {
                 LibraryRoute(

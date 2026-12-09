@@ -35,8 +35,8 @@ import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
 /**
  * The open album's top bar actions: "Share album" (SH-1, SH-2) when the server shares albums, and the menu: edit
  * (AL-3), the order of its photos (AL-2), back to the automatic cover after one was chosen (AL-7), available offline
- * (AL-8), delete; after a delete the album closes ([onDeleted]). An album shared with the user (SH-3) has only the
- * order, available offline and "Leave album".
+ * (AL-8), add to home screen (SPEC §7.23), delete; after a delete the album closes ([onDeleted]). An album shared
+ * with the user (SH-3) has only the order, available offline, add to home screen and "Leave album".
  */
 @Composable
 fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel = hiltViewModel()) {
@@ -86,6 +86,13 @@ fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel =
                 open = false
                 viewModel.setOffline(album.id, keep = !album.availableOffline)
             })
+            // A shortcut on the home screen that opens the album (SPEC §7.23), where the launcher can pin one.
+            if (viewModel.canPinShortcut) {
+                DropdownMenuItem(text = { Text(stringResource(R.string.albums_add_to_home_screen)) }, onClick = {
+                    open = false
+                    viewModel.pinShortcut(album.id)
+                })
+            }
         }
     }
     AlbumDialogHost(dialog, onDismiss = { dialog = null }, onDeleted = { onDeleted() }, viewModel = viewModel)

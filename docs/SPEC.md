@@ -138,6 +138,7 @@ feature/organize           metadata editing: date, time zone and place of one or
 feature/settings           settings, accounts, about, diagnostics
 feature/login              SSO account picker, Login Flow v2 (UI from android-common), QR code
 widgets/                   Glance widgets, Quick Settings tile
+shortcuts/                 launcher shortcuts, App Actions, AppSearch for the system's search (§7.23)
 ```
 
 Rules: `core/model` and `core/domain` have no Android dependencies. Features depend only on `core/*`, never on each other.
