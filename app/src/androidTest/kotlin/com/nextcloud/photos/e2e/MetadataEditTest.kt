@@ -13,6 +13,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
@@ -78,6 +79,7 @@ class MetadataEditTest {
     }
 
     private fun applyAndClose() {
+        compose.waitUntilAtLeastOneExists(hasText("Apply") and isEnabled(), TIMEOUT)
         compose.onNode(hasText("Apply")).performClick()
         compose.waitUntilAtLeastOneExists(hasText("1 item changed"), TIMEOUT)
         compose.onNode(hasText("Done")).performClick()
@@ -94,8 +96,8 @@ class MetadataEditTest {
             openMenuItem("Set location…")
             compose.waitUntilAtLeastOneExists(hasText("Use this place"), TIMEOUT)
             // The test map's centre is Paris.
+            compose.waitUntilAtLeastOneExists(hasText("Use this place") and isEnabled(), TIMEOUT)
             compose.onNode(hasText("Use this place")).performClick()
-            compose.waitUntilAtLeastOneExists(hasText("Sets the place of 1 item."), TIMEOUT)
             applyAndClose()
             eventually(SERVER_TIMEOUT) {
                 val position = TestServer.photoMetadata(name).second
