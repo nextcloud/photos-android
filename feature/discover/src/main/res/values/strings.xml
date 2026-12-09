@@ -288,4 +288,54 @@
         <item quantity="one">%d item moved to Recently deleted</item>
         <item quantity="other">%d items moved to Recently deleted</item>
     </plurals>
+    <!-- Clean up › Similar shots (SPEC §7.15): series of similar photos and the best shot of each, compared on this device -->
+    <string name="cleanup_similar_shots">Similar shots</string>
+    <string name="cleanup_similar_none">No series of similar shots</string>
+    <!-- %1$d: number of series, %2$s: a size -->
+    <plurals name="cleanup_similar_summary">
+        <item quantity="one">%1$d series · %2$s in the shots besides the best</item>
+        <item quantity="other">%1$d series · %2$s in the shots besides the best</item>
+    </plurals>
+    <!-- %1$s: number of photos compared, %2$s: number of photos in all -->
+    <string name="cleanup_similar_progress">Compared %1$s of %2$s photos on this device so far.</string>
+    <string name="cleanup_similar_intro">Photos taken one after the other that look alike. The best shot is suggested: a favorite, else the one that is sharpest and best exposed. The other shots can be deleted from your Nextcloud.</string>
+    <string name="cleanup_similar_privacy">Photos are compared on this device using their small previews. Nothing is uploaded. More are compared while the phone is charging on Wi-Fi.</string>
+    <string name="cleanup_similar_compare_now">Compare now</string>
+    <!-- %1$s: photos compared in this run so far, %2$s: photos to compare in this run -->
+    <string name="cleanup_similar_running">Comparing photos on this device… %1$s of %2$s</string>
+    <string name="cleanup_similar_running_short">Comparing photos on this device…</string>
+    <string name="cleanup_similar_empty_title">No similar shots</string>
+    <string name="cleanup_similar_empty_message">Series of photos taken one after the other that look alike appear here.</string>
+    <!-- %1$s: number of photos compared so far -->
+    <string name="cleanup_similar_empty_incomplete">None found among the %1$s photos compared so far. More are compared while the phone is charging on Wi-Fi.</string>
+    <!-- %1$d: number of shots, %2$s: a size -->
+    <plurals name="cleanup_similar_set_title">
+        <item quantity="one">%1$d similar shot · %2$s can be freed</item>
+        <item quantity="other">%1$d similar shots · %2$s can be freed</item>
+    </plurals>
+    <string name="cleanup_similar_keep_chosen">You chose which shot to keep.</string>
+    <string name="cleanup_similar_keep_favorite">The favorite is kept.</string>
+    <string name="cleanup_similar_keep_unanalysed">The middle shot of the series is kept until the shots are analysed.</string>
+    <!-- %1$s: reasons such as "Sharpest, well exposed" -->
+    <string name="cleanup_similar_keep_best">Best shot: %1$s.</string>
+    <string name="cleanup_similar_preliminary">Not all shots are analysed yet; the suggestion may change.</string>
+    <string name="cleanup_similar_keep_hint">Tap another shot to keep that one instead.</string>
+    <string name="cleanup_similar_no_permission">You don\'t have permission to delete the other shots.</string>
+    <plurals name="cleanup_delete_shots">
+        <item quantity="one">Delete %d other shot…</item>
+        <item quantity="other">Delete %d other shots…</item>
+    </plurals>
+    <string name="cleanup_best_balance">Best balance of sharpness, faces and composition</string>
+    <!-- Separator between reasons, as in "sharpest, well exposed" -->
+    <string name="cleanup_best_separator">", "</string>
+    <!-- Why a shot was chosen; lower case, joined with commas -->
+    <string name="cleanup_best_favorite">your favorite</string>
+    <string name="cleanup_best_picked">flagged Pick</string>
+    <string name="cleanup_best_eyes_open">eyes open</string>
+    <string name="cleanup_best_everyone">everyone in the picture</string>
+    <string name="cleanup_best_smiling">smiling</string>
+    <string name="cleanup_best_sharpest">sharpest</string>
+    <string name="cleanup_best_looking">looking at the camera</string>
+    <string name="cleanup_best_well_exposed">well exposed</string>
+    <string name="cleanup_best_composed">best composed</string>
 </resources>

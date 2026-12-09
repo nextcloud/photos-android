@@ -11,6 +11,10 @@ import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.cleanup.CleanupRepository
 import com.nextcloud.photos.core.data.cleanup.DuplicateSet
+import com.nextcloud.photos.core.data.cleanup.SimilarCounts
+import com.nextcloud.photos.core.data.cleanup.SimilarProgress
+import com.nextcloud.photos.core.data.cleanup.SimilarScheduler
+import com.nextcloud.photos.core.data.cleanup.SimilarShotSet
 import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.domain.cleanup.Cleanup
@@ -34,16 +38,19 @@ import javax.inject.Inject
 /** The sections of Clean up that open a screen to review and delete (SPEC §7.15, as iOS §19.3). */
 enum class CleanUpSection {
     DUPLICATES,
+
+    /** Series of similar shots, with the best shot of each. */
+    SIMILAR_SHOTS,
     LARGE_VIDEOS,
 
     /** Screenshots and screen recordings. */
     SCREENSHOTS,
     ;
 
-    /** The categories of `Cleanup` a section lists; none for the duplicates. */
+    /** The categories of `Cleanup` a section lists; none for the duplicates and similar shots. */
     val categories: List<Cleanup.Category>
         get() = when (this) {
-            DUPLICATES -> emptyList()
+            DUPLICATES, SIMILAR_SHOTS -> emptyList()
             LARGE_VIDEOS -> listOf(Cleanup.Category.LARGE_VIDEOS)
             SCREENSHOTS -> listOf(Cleanup.Category.SCREENSHOTS, Cleanup.Category.SCREEN_RECORDINGS)
         }
@@ -56,6 +63,30 @@ data class DuplicateReview(val set: DuplicateSet, val keptId: Long, val userChos
     /** The copies a delete removes: all but the kept one, as far as the user may delete them. */
     val deletable: List<MediaItem> get() = Duplicates.deletable(set.group, keptId)
     val freeableBytes: Long get() = deletable.sumOf { it.size }
+}
+
+/**
+ * A series of similar shots with the shot that stays: the best shot, or the one the user chose. A shot is the files
+ * that make it up (a HEIC and its JPEG); it is kept or deleted as a whole.
+ */
+data class SimilarReview(val set: SimilarShotSet, val keptShot: Long, val userChose: Boolean) {
+    val shots: List<List<MediaItem>> get() = set.shots
+
+    /** The file a shot is shown by: the best shot's chosen file, else its first. */
+    fun shown(shot: List<MediaItem>): MediaItem = shot.firstOrNull { it.fileId == set.group.best } ?: shot.first()
+
+    fun isKept(shot: List<MediaItem>): Boolean = shot.first().fileId == keptShot
+
+    /** The files a delete removes: those of the other shots, as far as the user may delete them. */
+    val deletable: List<MediaItem>
+        get() = shots.filterNot { isKept(it) }.flatten().filter { Cleanup.canDelete(it) }
+    val freeableBytes: Long get() = deletable.sumOf { it.size }
+}
+
+/** How far this device compared the photos for similar shots, and the comparison running now. */
+data class SimilarStatus(val counts: SimilarCounts? = null, val running: SimilarProgress? = null) {
+    /** Every photo that can be compared was compared. */
+    val complete: Boolean get() = counts?.complete == true
 }
 
 /** A delete waiting for the user's confirmation; [albums] are own albums only a deleted copy is in. */
@@ -71,6 +102,9 @@ data class CleanUpActions(
     val onOpenSection: (CleanUpSection) -> Unit = {},
     val onKeep: (setId: String, fileId: Long) -> Unit = { _, _ -> },
     val onDeleteCopies: (setId: String) -> Unit = {},
+    val onKeepShot: (setId: Long, shotId: Long) -> Unit = { _, _ -> },
+    val onDeleteShots: (setId: Long) -> Unit = {},
+    val onCompareNow: () -> Unit = {},
     val onToggle: (fileId: Long) -> Unit = {},
     val onToggleAll: (CleanUpSection) -> Unit = {},
     val onClearSelection: () -> Unit = {},
@@ -85,15 +119,19 @@ data class CleanUpUiState(
     /** Null while the index is being looked through ("Looking…"). */
     val duplicates: List<DuplicateReview>? = null,
     val candidates: List<Cleanup.Candidates>? = null,
+    /** Null while loading. */
+    val similar: List<SimilarReview>? = null,
+    val similarStatus: SimilarStatus = SimilarStatus(),
     /** Files selected in a section's grid. */
     val selection: Set<Long> = emptySet(),
     val confirm: CleanUpDelete? = null,
     val deleted: CleanUpDeleted? = null,
 ) {
-    val loaded: Boolean get() = duplicates != null && candidates != null
+    val loaded: Boolean get() = duplicates != null && candidates != null && similar != null
 
     fun items(section: CleanUpSection): List<MediaItem> = when (section) {
         CleanUpSection.DUPLICATES -> duplicates.orEmpty().flatMap { it.deletable }
+        CleanUpSection.SIMILAR_SHOTS -> similar.orEmpty().flatMap { it.deletable }
         else -> categories(section).flatMap { it.items }
     }
 
@@ -106,9 +144,14 @@ data class CleanUpUiState(
     /** "Up to X can be freed": over all sections, each file counted once (a large video can also be a copy). */
     val totalBytes: Long get() = CleanupTotals.bytes(CleanUpSection.entries.map { items(it) })
 
-    /** Up to [PREVIEWS] pictures for a section's row: the largest, or the kept copies. */
+    /** Up to [PREVIEWS] pictures for a section's row: the largest, or the kept copies and shots. */
     fun previews(section: CleanUpSection): List<MediaItem> = when (section) {
         CleanUpSection.DUPLICATES -> duplicates.orEmpty().mapNotNull { r -> r.copies.find { it.fileId == r.keptId } }
+
+        CleanUpSection.SIMILAR_SHOTS -> similar.orEmpty().mapNotNull { r ->
+            r.shots.find { r.isKept(it) }?.let(r::shown)
+        }
+
         else -> items(section).sortedByDescending { it.size }
     }.take(PREVIEWS)
 
@@ -129,9 +172,11 @@ class CleanUpViewModel @Inject constructor(
     accounts: AccountRepository,
     private val repository: CleanupRepository,
     private val outbox: Outbox,
+    private val similarScheduler: SimilarScheduler,
 ) : ViewModel() {
     private val account = accounts.currentAccount
     private val chosen = MutableStateFlow<Map<String, Long>>(emptyMap())
+    private val chosenShots = MutableStateFlow<Map<Long, Long>>(emptyMap())
     private val local = MutableStateFlow(Local())
 
     private val duplicates = account.flatMapLatest { account ->
@@ -141,7 +186,34 @@ class CleanUpViewModel @Inject constructor(
         if (account == null) flowOf(emptyList()) else repository.candidates(account.id)
     }
 
-    val state: StateFlow<CleanUpUiState> = combine(duplicates, candidates, chosen, local) { sets, found, picks, local ->
+    private val similar = account.flatMapLatest { account ->
+        if (account == null) {
+            flowOf(emptyList<SimilarReview>() to SimilarStatus())
+        } else {
+            // Opening Clean up asks for a comparison in the background (charging, unmetered), as a sync does.
+            similarScheduler.schedule(account.id)
+            combine(
+                repository.similarShots(account.id),
+                repository.similarCounts(account.id),
+                similarScheduler.running(account.id),
+                chosenShots,
+            ) { sets, counts, running, picks ->
+                sets.map { set ->
+                    val pick = picks[set.id]?.takeIf { id -> set.shots.any { it.first().fileId == id } }
+                    val best = set.shots.firstOrNull { shot -> shot.any { it.fileId == set.group.best } }
+                    SimilarReview(set, pick ?: best?.first()?.fileId ?: set.group.best, userChose = pick != null)
+                } to SimilarStatus(counts, running)
+            }
+        }
+    }
+
+    val state: StateFlow<CleanUpUiState> = combine(
+        duplicates,
+        candidates,
+        similar,
+        chosen,
+        local,
+    ) { sets, found, (series, similarStatus), picks, local ->
         val reviews = sets.map { set ->
             val pick = picks[set.id]?.takeIf { id -> set.group.items.any { it.fileId == id } }
             DuplicateReview(set, pick ?: set.suggested.fileId, userChose = pick != null)
@@ -150,6 +222,8 @@ class CleanUpViewModel @Inject constructor(
         CleanUpUiState(
             duplicates = reviews,
             candidates = found,
+            similar = series,
+            similarStatus = similarStatus,
             selection = local.selection.filterTo(mutableSetOf()) { it in present },
             confirm = local.confirm,
             deleted = local.deleted,
@@ -171,6 +245,22 @@ class CleanUpViewModel @Inject constructor(
             val albums = repository.albumsLosing(current.id, items.map { it.fileId }, review.keptId)
             local.update { it.copy(confirm = CleanUpDelete(items, albums)) }
         }
+    }
+
+    /** Keeps the shot [shotId] (its first file) of a series instead of the best shot. */
+    fun keepShot(setId: Long, shotId: Long) {
+        chosenShots.update { it + (setId to shotId) }
+    }
+
+    /** Asks before deleting the other shots of a series. */
+    fun askDeleteShots(setId: Long) {
+        val items = state.value.similar?.find { it.set.id == setId }?.deletable.orEmpty()
+        if (items.isNotEmpty()) local.update { it.copy(confirm = CleanUpDelete(items)) }
+    }
+
+    /** Compares the photos now, at the user's request, instead of waiting for the charger. */
+    fun compareNow() {
+        viewModelScope.launch { account.first()?.let { similarScheduler.compareNow(it.id) } }
     }
 
     fun toggle(fileId: Long) {

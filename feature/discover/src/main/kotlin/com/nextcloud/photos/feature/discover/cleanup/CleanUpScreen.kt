@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.BurstMode
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.FileCopy
 import androidx.compose.material.icons.outlined.Screenshot
@@ -78,6 +79,9 @@ fun CleanUpRoute(
         onOpenSection = onOpenSection,
         onKeep = viewModel::keep,
         onDeleteCopies = viewModel::askDeleteCopies,
+        onKeepShot = viewModel::keepShot,
+        onDeleteShots = viewModel::askDeleteShots,
+        onCompareNow = viewModel::compareNow,
         onToggle = viewModel::toggle,
         onToggleAll = viewModel::toggleAll,
         onClearSelection = viewModel::clearSelection,
@@ -90,6 +94,7 @@ fun CleanUpRoute(
     when (section) {
         null -> CleanUpScreen(state, previews, actions, onBack, modifier)
         CleanUpSection.DUPLICATES -> DuplicatesScreen(state, previews, actions, onBack, modifier)
+        CleanUpSection.SIMILAR_SHOTS -> SimilarShotsScreen(state, previews, actions, onBack, modifier)
         else -> CandidatesScreen(section, state, previews, actions, onBack, modifier)
     }
 }
@@ -156,25 +161,7 @@ private fun SectionRow(section: CleanUpSection, state: CleanUpUiState, previews:
     val title = stringResource(section.title)
     val bytes = state.bytes(section)
     val size = Formatter.formatShortFileSize(context, bytes)
-    val summary = when {
-        !state.loaded -> stringResource(R.string.cleanup_looking_short)
-
-        section == CleanUpSection.DUPLICATES -> state.duplicates.orEmpty().size.let { sets ->
-            if (sets == 0) {
-                stringResource(R.string.cleanup_duplicates_none)
-            } else {
-                pluralStringResource(R.plurals.cleanup_duplicates_summary, sets, sets, size)
-            }
-        }
-
-        else -> state.items(section).size.let { count ->
-            if (count == 0) {
-                stringResource(section.none)
-            } else {
-                pluralStringResource(section.summary, count, count, size)
-            }
-        }
-    }
+    val summary = summary(section, state, size)
     val colors = MaterialTheme.colorScheme
     Column(
         Modifier
@@ -211,6 +198,36 @@ private fun SectionRow(section: CleanUpSection, state: CleanUpUiState, previews:
                     }
                 }
             }
+        }
+    }
+}
+
+/** What a section's row says it found. */
+@Composable
+private fun summary(section: CleanUpSection, state: CleanUpUiState, size: String): String = when {
+    !state.loaded -> stringResource(R.string.cleanup_looking_short)
+
+    section == CleanUpSection.DUPLICATES -> state.duplicates.orEmpty().size.let { sets ->
+        if (sets == 0) {
+            stringResource(R.string.cleanup_duplicates_none)
+        } else {
+            pluralStringResource(R.plurals.cleanup_duplicates_summary, sets, sets, size)
+        }
+    }
+
+    section == CleanUpSection.SIMILAR_SHOTS -> state.similar.orEmpty().size.let { series ->
+        if (series == 0) {
+            stringResource(R.string.cleanup_similar_none)
+        } else {
+            pluralStringResource(R.plurals.cleanup_similar_summary, series, series, size)
+        }
+    }
+
+    else -> state.items(section).size.let { count ->
+        if (count == 0) {
+            stringResource(section.none)
+        } else {
+            pluralStringResource(section.summary, count, count, size)
         }
     }
 }
@@ -262,6 +279,7 @@ internal fun BackButton(onBack: () -> Unit) {
 internal val CleanUpSection.title: Int
     get() = when (this) {
         CleanUpSection.DUPLICATES -> R.string.cleanup_duplicates
+        CleanUpSection.SIMILAR_SHOTS -> R.string.cleanup_similar_shots
         CleanUpSection.LARGE_VIDEOS -> R.string.cleanup_large_videos
         CleanUpSection.SCREENSHOTS -> R.string.cleanup_screenshots
     }
@@ -281,6 +299,7 @@ private val CleanUpSection.none: Int
 private val CleanUpSection.icon: ImageVector
     get() = when (this) {
         CleanUpSection.DUPLICATES -> Icons.Outlined.FileCopy
+        CleanUpSection.SIMILAR_SHOTS -> Icons.Outlined.BurstMode
         CleanUpSection.LARGE_VIDEOS -> Icons.Outlined.VideoFile
         CleanUpSection.SCREENSHOTS -> Icons.Outlined.Screenshot
     }

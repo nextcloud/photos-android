@@ -12,10 +12,16 @@ import com.nextcloud.photos.core.data.accounts.NewAccount
 import com.nextcloud.photos.core.data.accounts.OwnCredentials
 import com.nextcloud.photos.core.data.cleanup.CleanupRepository
 import com.nextcloud.photos.core.data.cleanup.DuplicateSet
+import com.nextcloud.photos.core.data.cleanup.SimilarCounts
+import com.nextcloud.photos.core.data.cleanup.SimilarProgress
+import com.nextcloud.photos.core.data.cleanup.SimilarScheduler
+import com.nextcloud.photos.core.data.cleanup.SimilarShotSet
 import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.domain.cleanup.Cleanup
 import com.nextcloud.photos.core.domain.cleanup.Duplicates
+import com.nextcloud.photos.core.domain.cleanup.SimilarShots
+import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.testing.FakeAccountRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -23,6 +29,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -55,6 +62,42 @@ class CleanUpViewModelTest {
         ),
     )
     private val found = MutableStateFlow(Cleanup.candidates(listOf(shot, video, copy)))
+    private val burst1 = item(5, "/Photos/IMG_5.jpg", size = 40)
+    private val burst2 = item(6, "/Photos/IMG_6.jpg", size = 50)
+    private val burst2Raw = item(7, "/Photos/IMG_6.dng", size = 70)
+    private val series = MutableStateFlow(
+        listOf(
+            SimilarShotSet(
+                SimilarShots.Group(
+                    ids = listOf(5, 6, 7),
+                    shots = listOf(listOf(5), listOf(6, 7)),
+                    best = 6,
+                    kept = listOf(6, 7),
+                    others = listOf(5),
+                    bytes = 40,
+                ),
+                listOf(burst1, burst2, burst2Raw).associateBy { it.fileId },
+            ),
+        ),
+    )
+    private val counts = MutableStateFlow(SimilarCounts(total = 10, compared = 4))
+    private val scheduler = FakeSimilarScheduler()
+
+    private class FakeSimilarScheduler : SimilarScheduler {
+        val scheduled = mutableListOf<AccountId>()
+        val now = mutableListOf<AccountId>()
+        val progress = MutableStateFlow<SimilarProgress?>(null)
+
+        override fun schedule(account: AccountId) {
+            scheduled += account
+        }
+
+        override fun compareNow(account: AccountId) {
+            now += account
+        }
+
+        override fun running(account: AccountId): Flow<SimilarProgress?> = progress
+    }
 
     @Before
     fun setUp() = runTest {
@@ -63,6 +106,8 @@ class CleanUpViewModelTest {
             accounts.add(NewAccount.Own("https://cloud.example.com", "alice", "Alice", OwnCredentials("alice", "pw")))
         every { repository.duplicates(any()) } returns sets
         every { repository.candidates(any()) } returns found
+        every { repository.similarShots(any()) } returns series
+        every { repository.similarCounts(any()) } returns counts
         coEvery { repository.albumsLosing(any(), any(), any()) } returns listOf("Trip")
         coEvery { outbox.delete(any(), any()) } returns PendingDelete(account.id, listOf(PENDING))
         coEvery { outbox.undo(any<PendingDelete>()) } returns 1
@@ -84,12 +129,13 @@ class CleanUpViewModelTest {
 
     @Test
     fun totalsCountEachFileOnce() = runTest {
-        val viewModel = CleanUpViewModel(accounts, repository, outbox)
+        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler)
         viewModel.state.test {
             val state = awaitUntil { it.loaded }
             // The copy (300) is a duplicate and in no category here; the screenshot and the video once each.
             assertEquals(listOf(1L), state.items(CleanUpSection.DUPLICATES).map { it.fileId })
-            assertEquals(300 + 50 + Cleanup.LARGE_VIDEO_SIZE + 1, state.totalBytes)
+            assertEquals(300 + 50 + Cleanup.LARGE_VIDEO_SIZE + 1 + 40, state.totalBytes)
+            assertEquals(listOf(5L), state.items(CleanUpSection.SIMILAR_SHOTS).map { it.fileId })
             assertEquals(listOf(4L), state.items(CleanUpSection.LARGE_VIDEOS).map { it.fileId })
             assertEquals(listOf(3L), state.items(CleanUpSection.SCREENSHOTS).map { it.fileId })
             cancelAndIgnoreRemainingEvents()
@@ -98,7 +144,7 @@ class CleanUpViewModelTest {
 
     @Test
     fun keepingAnotherCopyDeletesTheSuggestedOneAfterConfirmation() = runTest {
-        val viewModel = CleanUpViewModel(accounts, repository, outbox)
+        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler)
         viewModel.state.test {
             awaitUntil { it.loaded }
             viewModel.keep("k", 1)
@@ -121,7 +167,7 @@ class CleanUpViewModelTest {
 
     @Test
     fun selectAllAndDeleteASection() = runTest {
-        val viewModel = CleanUpViewModel(accounts, repository, outbox)
+        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler)
         viewModel.state.test {
             awaitUntil { it.loaded }
             viewModel.toggleAll(CleanUpSection.SCREENSHOTS)
@@ -144,10 +190,51 @@ class CleanUpViewModelTest {
         }
     }
 
+    /** The best shot is kept; keeping another shot deletes the best one with all its files, after confirmation. */
+    @Test
+    fun keepingAnotherShotDeletesTheBestShotWithItsCopies() = runTest {
+        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler)
+        viewModel.state.test {
+            val state = awaitUntil { it.loaded }
+            val review = state.similar!!.single()
+            assertEquals(6L, review.keptShot)
+            assertFalse(review.userChose)
+            assertEquals(listOf(burst2), state.previews(CleanUpSection.SIMILAR_SHOTS))
+            assertFalse(state.similarStatus.complete)
+            assertEquals(1, scheduler.scheduled.size)
+
+            viewModel.keepShot(5, 5)
+            val chosen = awaitUntil { it.similar?.single()?.userChose == true }
+            assertEquals(listOf(6L, 7L), chosen.items(CleanUpSection.SIMILAR_SHOTS).map { it.fileId })
+            viewModel.askDeleteShots(5)
+            val asking = awaitUntil { it.confirm != null }
+            assertEquals(120L, asking.confirm!!.bytes)
+            viewModel.confirmDelete()
+            awaitUntil { it.deleted != null }
+            coVerify { outbox.delete(any(), listOf(6L, 7L)) }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun compareNowAndItsProgress() = runTest {
+        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler)
+        viewModel.state.test {
+            awaitUntil { it.loaded }
+            viewModel.compareNow()
+            assertEquals(1, scheduler.now.size)
+            scheduler.progress.value = SimilarProgress(3, 6)
+            assertEquals(SimilarProgress(3, 6), awaitUntil { it.similarStatus.running != null }.similarStatus.running)
+            counts.value = SimilarCounts(total = 10, compared = 10)
+            assertTrue(awaitUntil { it.similarStatus.complete }.similarStatus.complete)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     /** A file that is gone from the index (deleted elsewhere) leaves the selection. */
     @Test
     fun selectionFollowsTheIndex() = runTest {
-        val viewModel = CleanUpViewModel(accounts, repository, outbox)
+        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler)
         viewModel.state.test {
             awaitUntil { it.loaded }
             viewModel.toggle(3)

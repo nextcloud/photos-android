@@ -10,9 +10,13 @@ import com.nextcloud.photos.core.data.library.LibraryDatabases
 import com.nextcloud.photos.core.data.library.toMediaItem
 import com.nextcloud.photos.core.domain.cleanup.Cleanup
 import com.nextcloud.photos.core.domain.cleanup.Duplicates
+import com.nextcloud.photos.core.domain.cleanup.SimilarShots
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.MediaItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -21,6 +25,21 @@ import javax.inject.Singleton
 /** A set of identical copies with the copy suggested to keep (SPEC §7.15). */
 data class DuplicateSet(val group: Duplicates.Group, val suggested: Duplicates.Keeper) {
     val id: String get() = group.id
+}
+
+/** Photos that can be compared for similar shots, and those this device compared in their current version. */
+data class SimilarCounts(val total: Int, val compared: Int) {
+    val complete: Boolean get() = compared >= total
+}
+
+/** A series of similar shots with the files of its shots, for review (SPEC §7.15). */
+data class SimilarShotSet(val group: SimilarShots.Group, val items: Map<Long, MediaItem>) {
+    val id: Long get() = group.id
+
+    /** The shots, each as the files that make it up (the shown file first), as far as they are in the index. */
+    val shots: List<List<MediaItem>> get() = group.shots.map { shot ->
+        shot.mapNotNull { items[it] }
+    }.filter { it.isNotEmpty() }
 }
 
 /**
@@ -48,6 +67,31 @@ class CleanupRepository @Inject constructor(private val databases: LibraryDataba
             .flowOn(Dispatchers.Default)
 
     /**
+     * Series of similar shots (SPEC §7.15, as iOS `SimilarityStore.similarShots`) from the hashes this device worked
+     * out ([SimilarIndexer]), newest first, each with its best shot; again whenever the index or the hashes change.
+     */
+    fun similarShots(account: AccountId): Flow<List<SimilarShotSet>> {
+        val db = databases.get(account)
+        return db.similarityDao().observeHashed()
+            .conflate()
+            .map { rows ->
+                val groups = SimilarShots.groups(rows.map { it.toPhoto() })
+                val items = groups.flatMap { it.ids }.chunked(QUERY_CHUNK)
+                    .flatMap { db.mediaDao().getAll(it) }
+                    .associate { it.fileId to it.toMediaItem() }
+                groups.map { group ->
+                    SimilarShotSet(group, group.ids.mapNotNull { id -> items[id]?.let { id to it } }.toMap())
+                }
+            }
+            .flowOn(Dispatchers.Default)
+    }
+
+    /** How far this device compared the photos for similar shots. */
+    fun similarCounts(account: AccountId): Flow<SimilarCounts> = databases.get(account).similarityDao().observeCounts()
+        .map { SimilarCounts(total = it.total, compared = it.compared) }
+        .distinctUntilChanged()
+
+    /**
      * The user's own albums (as far as the device knows their content) that hold one of [deleting] but not [keptId]:
      * after the delete the photo is gone from them (as iOS `DuplicateAlbumNote`). Sorted by name.
      */
@@ -65,5 +109,8 @@ class CleanupRepository @Inject constructor(private val databases: LibraryDataba
 
     private companion object {
         const val FILTERS_ORIGIN = "filters"
+
+        /** File ids per query, below SQLite's limit of variables. */
+        const val QUERY_CHUNK = 500
     }
 }

@@ -23,6 +23,8 @@ import com.nextcloud.photos.core.database.library.OfflineFileEntity
 import com.nextcloud.photos.core.database.library.OfflinePinEntity
 import com.nextcloud.photos.core.database.library.PersonEntity
 import com.nextcloud.photos.core.database.library.PlaceEntity
+import com.nextcloud.photos.core.database.library.SimilarityCounts
+import com.nextcloud.photos.core.database.library.SimilarityEntity
 import com.nextcloud.photos.core.database.library.TagEntity
 import com.nextcloud.photos.core.database.library.TagMemberEntity
 import kotlinx.coroutines.flow.first
@@ -407,6 +409,49 @@ class LibraryMigrationTest {
             val row = people.observeAll().first().single()
             assertEquals("e1", row.coverEtag)
             assertEquals(400, row.coverPhotoWidth)
+        } finally {
+            database.close()
+        }
+    }
+
+    /** 13 → 14 adds media_similarity (similar shots, §7.15): the index stays, nothing is compared yet. */
+    @Test
+    fun version13To14KeepsTheIndexAndAddsSimilarity() = runTest {
+        helper.createDatabase(NAME, 13).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO media (file_id, path, name, mime_type, kind, size, etag, modified_time, upload_time,
+                    capture_time, width, height, latitude, longitude, place, place_country, favorite, permissions,
+                    mount_type, owner_id, has_preview, blur_hash, live_photo_peer, is_live_photo_video, caption,
+                    source_root, sync_generation)
+                VALUES (1, '/Photos/a.jpg', 'a.jpg', 'image/jpeg', 'IMAGE', 10, 'e1', 100, NULL, 100, 400, 300,
+                    NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 1, NULL, NULL, 0, NULL, '/Photos', 1)
+                """.trimIndent(),
+            )
+        }
+        helper.runMigrationsAndValidate(NAME, 14, true).close()
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val database = Room.databaseBuilder(context, LibraryDatabase::class.java, NAME).build()
+        try {
+            val similarity = database.similarityDao()
+            assertEquals(listOf(1L), similarity.unhashed().map { it.fileId })
+            assertEquals(SimilarityCounts(total = 1, compared = 0), similarity.observeCounts().first())
+            // Rows of files no longer in the index are not stored.
+            similarity.store(listOf(SimilarityEntity(1, "e1", 7, 9), SimilarityEntity(2, "e2", 1, 1)))
+            assertEquals(emptyList<Long>(), similarity.unhashed().map { it.fileId })
+            assertEquals(SimilarityCounts(total = 1, compared = 1), similarity.observeCounts().first())
+            similarity.setSignals(1, "e1", "{}")
+            val row = similarity.hashed().single()
+            assertEquals(7L, row.dhash)
+            assertEquals("{}", row.signals)
+            assertEquals(true, row.signalsTried)
+            // A new version of the file is compared again; a removed file takes its row with it.
+            database.mediaDao().get(1)!!.let { database.mediaDao().upsert(listOf(it.copy(etag = "e2"))) }
+            assertEquals(listOf(1L), similarity.unhashed().map { it.fileId })
+            assertEquals(emptyList<Any>(), similarity.hashed())
+            database.mediaDao().delete(listOf(1))
+            assertEquals(SimilarityCounts(total = 0, compared = 0), similarity.observeCounts().first())
         } finally {
             database.close()
         }

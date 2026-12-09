@@ -9,6 +9,7 @@ package com.nextcloud.photos.core.data.library
 import androidx.room.withTransaction
 import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
 import com.nextcloud.photos.core.data.accounts.AccountHealth
+import com.nextcloud.photos.core.data.cleanup.SimilarScheduler
 import com.nextcloud.photos.core.data.editing.EditLibrary
 import com.nextcloud.photos.core.data.editing.EditPresetLibrary
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
@@ -64,10 +65,11 @@ data class SyncStatus(
  *   archived ones; below the other folders (a timeline folder "/") it is left out;
  * - the capture time zones of new photos are read afterwards ([CaptureOffsets], TL-2);
  * - then the offline files are brought in step: new versions downloaded, removed files deleted (SPEC §7.19);
- * - and who has which tag is copied for search, at most every 30 minutes (SPEC §7.10, [TagSync]).
+ * - who has which tag is copied for search, at most every 30 minutes (SPEC §7.10, [TagSync]);
+ * - and new photos are compared for similar shots in the background, while charging (SPEC §7.15, [SimilarScheduler]).
  */
 @Singleton
-@Suppress("LongParameterList") // the index and what follows a sync (offsets, offline, tags, edits)
+@Suppress("LongParameterList") // the index and what follows a sync (offsets, offline, tags, edits, similar shots)
 class LibrarySync @Inject constructor(
     private val databases: LibraryDatabases,
     private val features: ServerFeaturesRepository,
@@ -85,6 +87,8 @@ class LibrarySync @Inject constructor(
     private val edits: EditLibrary? = null,
     /** Syncs the user's edit presets after a sync, at most every 15 minutes (SPEC §7.16); null in tests. */
     private val presets: EditPresetLibrary? = null,
+    /** Compares new photos for similar shots, in the background while charging (SPEC §7.15); null in tests. */
+    private val similar: SimilarScheduler? = null,
 ) {
     private val statuses = MutableStateFlow<Map<AccountId, SyncStatus>>(emptyMap())
     private val locks = ConcurrentHashMap<AccountId, Mutex>()
@@ -106,6 +110,7 @@ class LibrarySync @Inject constructor(
                 edits?.start(account)
                 presets?.start(account)
                 offline?.librarySynced(account.id)
+                similar?.schedule(account.id)
             }
         }
     }
