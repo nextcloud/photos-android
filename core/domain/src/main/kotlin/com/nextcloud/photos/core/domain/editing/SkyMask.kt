@@ -45,7 +45,8 @@ object SkyMask {
      * The sky of packed ARGB [pixels] ([width] × [height], rows from the top): 255 for sky, 0 elsewhere, softened;
      * null when less than 2 % of the picture is sky.
      */
-    @Suppress("CyclomaticComplexMethod", "LongMethod", "ReturnCount", "NestedBlockDepth") // the iOS heuristic step by step
+    // The iOS heuristic step by step.
+    @Suppress("CyclomaticComplexMethod", "LongMethod", "ReturnCount", "NestedBlockDepth")
     fun find(pixels: IntArray, width: Int, height: Int): MaskField? {
         if (width <= 2 || height <= 2 || pixels.size < width * height) return null
         val count = width * height
