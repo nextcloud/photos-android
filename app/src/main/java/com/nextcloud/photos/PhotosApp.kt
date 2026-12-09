@@ -198,6 +198,7 @@ fun PhotosApp(
     deepLink: String? = null,
     onDeepLinkConsumed: () -> Unit = {},
     viewModel: AppViewModel = hiltViewModel(),
+    assistantName: String? = null,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val backupOffer by viewModel.backupOffer.collectAsStateWithLifecycle()
@@ -237,7 +238,7 @@ fun PhotosApp(
                     onSwitchAccount = viewModel::switchTo,
                     onRemoveAccount = viewModel::remove,
                     backup = BackupEntry(backupSummary, openBackup, onOpenBackupConsumed),
-                    link = LinkEntry(deepLink, onDeepLinkConsumed),
+                    link = LinkEntry(deepLink, onDeepLinkConsumed, assistantName),
                     castSupported = viewModel.castSupported.collectAsStateWithLifecycle().value,
                 )
             }
@@ -798,8 +799,11 @@ data class BackupEntry(
     val onOpenConsumed: () -> Unit = {},
 )
 
-/** An nc-photos:// link the app was opened with (SPEC §4.6); [onConsumed] once it was taken. */
-data class LinkEntry(val url: String? = null, val onConsumed: () -> Unit = {})
+/**
+ * An nc-photos:// link the app was opened with (SPEC §4.6), or something the assistant asked to open by its [name]
+ * (SPEC §7.23); [onConsumed] once it was taken.
+ */
+data class LinkEntry(val url: String? = null, val onConsumed: () -> Unit = {}, val name: String? = null)
 
 /**
  * Opens [link] (SPEC §4.6) with [open] once it is resolved: at once in the account shown, after "Switch" for another
@@ -808,9 +812,10 @@ data class LinkEntry(val url: String? = null, val onConsumed: () -> Unit = {})
 @Composable
 private fun DeepLinks(link: LinkEntry, open: (LinkTarget) -> Unit) {
     val links: DeepLinkViewModel = hiltViewModel()
-    LaunchedEffect(link.url) {
-        if (link.url != null) {
-            links.open(link.url)
+    LaunchedEffect(link.url, link.name) {
+        if (link.url != null || link.name != null) {
+            link.url?.let(links::open)
+            link.name?.let(links::openNamed)
             link.onConsumed()
         }
     }

@@ -13,6 +13,7 @@ import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.people.PeopleRepository
+import com.nextcloud.photos.core.data.search.SearchRequests
 import com.nextcloud.photos.core.domain.links.DeepLink
 import com.nextcloud.photos.core.domain.links.DeepLinks
 import com.nextcloud.photos.core.domain.links.IncomingLink
@@ -45,7 +46,7 @@ sealed interface LinkTarget {
     /** All memories, On this day first (ME-1). */
     data object OnThisDay : LinkTarget
 
-    /** The Search tab. */
+    /** The Search tab (with the link's words, through [SearchRequests]). */
     data object Search : LinkTarget
 
     /** A place's photos in Collections (MP-2), by the place's name. */
@@ -77,6 +78,7 @@ class DeepLinkViewModel @Inject constructor(
     private val albums: AlbumRepository,
     private val people: PeopleRepository,
     private val features: ServerFeaturesRepository,
+    private val searches: SearchRequests,
 ) : ViewModel() {
     private val _target = MutableStateFlow<LinkTarget?>(null)
 
@@ -100,6 +102,31 @@ class DeepLinkViewModel @Inject constructor(
                 }
 
                 is IncomingLink.UnknownAccount -> _prompt.value = LinkPrompt.UnknownAccount(incoming.label)
+            }
+        }
+    }
+
+    /**
+     * Something an assistant asked to open by its name (App Actions, SPEC §7.23): an album of the account shown with
+     * that name, else a named person, else a search for the words.
+     */
+    fun openNamed(name: String) {
+        val wanted = name.trim()
+        if (wanted.isEmpty()) return
+        viewModelScope.launch {
+            val current = accounts.currentAccount.first() ?: return@launch
+            val album = albums.albums(current.id).first().firstOrNull { it.name.equals(wanted, ignoreCase = true) }
+            val person = if (album == null && features.observeCurrent(current)?.recognize == true) {
+                people.people(current.id).first().firstOrNull {
+                    !it.hidden && !it.unnamed && it.name.equals(wanted, ignoreCase = true)
+                }
+            } else {
+                null
+            }
+            _target.value = when {
+                album != null -> LinkTarget.Album(album.id)
+                person != null -> LinkTarget.Person(person.id)
+                else -> target(current, DeepLink.Search(wanted))
             }
         }
     }
@@ -135,7 +162,11 @@ class DeepLinkViewModel @Inject constructor(
         // Memories are those of today; another day's link shows today's On this day.
         is DeepLink.OnThisDay -> LinkTarget.OnThisDay
 
-        is DeepLink.Search -> LinkTarget.Search
+        // The words go into the Search tab as if typed there (SPEC §7.23: "search photos" of the assistant).
+        is DeepLink.Search -> {
+            link.query.trim().takeIf(String::isNotEmpty)?.let(searches::requestText)
+            LinkTarget.Search
+        }
 
         // A place is its name (as iOS); its grid comes from the index, also for a name the server no longer lists.
         is DeepLink.Place -> LinkTarget.Place(link.id)

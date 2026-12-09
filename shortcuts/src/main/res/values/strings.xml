@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<resources>
+    <!-- Launcher shortcut (long press on the app icon, SPEC §7.23): opens the Search tab. Short: about 10 characters -->
+    <string name="shortcut_search_short">Search</string>
+    <string name="shortcut_search_long">Search photos</string>
+    <!-- Launcher shortcut: opens today's memories from past years -->
+    <string name="shortcut_on_this_day_short">On this day</string>
+    <string name="shortcut_on_this_day_long">On this day</string>
+    <!-- Launcher shortcut: uploads new photos of the device to the server now -->
+    <string name="shortcut_back_up_short">Back up now</string>
+    <string name="shortcut_back_up_long">Back up photos now</string>
+    <!-- Label of an album's shortcut while app lock is on: the album's name is not shown (SPEC §12) -->
+    <string name="shortcut_album_locked">Album</string>
+    <!-- Shown by the launcher when a pinned album shortcut is tapped after its account was removed from the app -->
+    <string name="shortcut_account_removed">This account was removed from Nextcloud Photos</string>
+    <!-- System search (SPEC §7.23): the kind of a result that is an album -->
+    <string name="search_kind_album">Album</string>
+    <!-- System search: the kind of a result that is a person -->
+    <string name="search_kind_person">Person</string>
+    <!-- System search: the kind of a result that is a place -->
+    <string name="search_kind_place">Place</string>
+    <!-- Names the assistant understands for the Search feature ("Open search in Nextcloud Photos"), comma separated -->
+    <string name="assistant_feature_search">search,search photos,find photos</string>
+    <!-- Names the assistant understands for On this day ("Open on this day in Nextcloud Photos"), comma separated -->
+    <string name="assistant_feature_on_this_day">on this day,memories,my memories</string>
+    <!-- Names the assistant understands for backup ("Open backup in Nextcloud Photos"), comma separated -->
+    <string name="assistant_feature_back_up">backup,back up,back up now,back up photos</string>
+</resources>

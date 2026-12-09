@@ -60,6 +60,14 @@ class PlaceRepository @Inject constructor(
         }.distinctUntilChanged()
     }
 
+    /**
+     * The places of the library index only: places of photos that are in the library and not archived (system search,
+     * SPEC §7.23, as iOS: the server's list also counts archived photos).
+     */
+    fun indexPlaces(account: AccountId): Flow<List<Place>> = databases.get(account).placeDao().observeIndexPlaces()
+        .map { rows -> rows.map { it.toPlace() } }
+        .distinctUntilChanged()
+
     /** Reads the server's places list; nothing on servers without places. Failures are network exceptions. */
     suspend fun refresh(account: Account) {
         if (features.observeCurrent(account)?.places != true) return

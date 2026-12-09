@@ -14,8 +14,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Searches asked for from outside the Search tab (the command palette's years and typed searches): the Search tab
- * takes the newest one when it shows and [consume]s it.
+ * Searches asked for from outside the Search tab (the command palette's years and typed searches; the words of a
+ * `search?q=` link, SPEC §4.6 and §7.23): the Search tab takes the newest one when it shows and [consume]s it.
  */
 @Singleton
 class SearchRequests @Inject constructor() {
@@ -29,5 +29,18 @@ class SearchRequests @Inject constructor() {
 
     fun consume(filters: List<SearchFilter>) {
         pending.compareAndSet(filters, null)
+    }
+
+    private val pendingText = MutableStateFlow<String?>(null)
+
+    /** Words to search for, read by the Search tab as if they were typed and committed. */
+    val texts: StateFlow<String?> = pendingText.asStateFlow()
+
+    fun requestText(text: String) {
+        pendingText.value = text
+    }
+
+    fun consumeText(text: String) {
+        pendingText.compareAndSet(text, null)
     }
 }

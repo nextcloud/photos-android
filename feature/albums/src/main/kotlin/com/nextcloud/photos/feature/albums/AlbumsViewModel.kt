@@ -13,6 +13,7 @@ import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.albums.AlbumSortOrders
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.offline.OfflineStore
+import com.nextcloud.photos.core.data.shortcuts.AlbumShortcuts
 import com.nextcloud.photos.core.domain.albums.AlbumNameError
 import com.nextcloud.photos.core.domain.albums.AlbumSorting
 import com.nextcloud.photos.core.domain.albums.albumNameError
@@ -75,6 +76,7 @@ data class AddedNotice(val album: String, val result: AlbumAddResult)
  * The albums of the current account (SPEC §7.5 AL-1, AL-3, AL-4): the list in Collections, the add-to-album sheet and
  * the album menu. Changes go through the outbox and show at once.
  */
+@Suppress("TooManyFunctions") // the list's, the menu's and the add sheet's actions
 @HiltViewModel
 class AlbumsViewModel @Inject constructor(
     accounts: AccountRepository,
@@ -82,6 +84,7 @@ class AlbumsViewModel @Inject constructor(
     private val repository: AlbumRepository,
     private val offline: OfflineStore,
     private val orders: AlbumSortOrders,
+    private val shortcuts: AlbumShortcuts,
 ) : ViewModel() {
     private val account = accounts.currentAccount
     private val ui = MutableStateFlow(AlbumsUiState())
@@ -194,6 +197,27 @@ class AlbumsViewModel @Inject constructor(
     /** Deletes an own album, or leaves one shared with the user (SH-3). */
     fun delete(albumId: Long) {
         viewModelScope.launch { account.first()?.let { repository.delete(it.id, albumId) } }
+    }
+
+    /** The launcher can pin an album's shortcut ("Add to home screen", SPEC §7.23). */
+    val canPinShortcut: Boolean get() = shortcuts.pinSupported
+
+    /** The album was opened: it becomes the launcher's first recent album (SPEC §7.23). */
+    fun opened(albumId: Long) {
+        viewModelScope.launch {
+            val current = account.first() ?: return@launch
+            val album = repository.albums(current.id).first().find { it.id == albumId } ?: return@launch
+            shortcuts.opened(current, album)
+        }
+    }
+
+    /** "Add to home screen": the launcher asks the user to place the album's shortcut (SPEC §7.23). */
+    fun pinShortcut(albumId: Long) {
+        viewModelScope.launch {
+            val current = account.first() ?: return@launch
+            val album = state.value.album(albumId) ?: return@launch
+            shortcuts.pin(current, album)
+        }
     }
 
     /** "Make available offline" on the album, or "Remove from offline" (AL-8, SPEC §7.19). */

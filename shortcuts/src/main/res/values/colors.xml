@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<resources>
+    <!-- The launcher shortcuts' icons (SPEC §7.23): Nextcloud blue on white -->
+    <color name="shortcut_background">#FFFFFFFF</color>
+    <color name="shortcut_foreground">#FF0082C9</color>
+</resources>

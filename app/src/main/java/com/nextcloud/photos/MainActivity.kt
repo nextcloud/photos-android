@@ -36,7 +36,10 @@ import com.nextcloud.photos.core.data.demo.DemoLibrary
 import com.nextcloud.photos.core.designsystem.ColorSource
 import com.nextcloud.photos.core.designsystem.NEXTCLOUD_BLUE
 import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.domain.links.DeepLink
 import com.nextcloud.photos.core.domain.links.DeepLinks
+import com.nextcloud.photos.core.domain.shortcuts.AssistantFeature
+import com.nextcloud.photos.core.domain.shortcuts.AssistantFeatures
 import com.nextcloud.photos.core.model.ColorMode
 import com.nextcloud.photos.core.model.ThemeMode
 import com.nextcloud.photos.core.network.sso.SsoAccounts
@@ -45,6 +48,8 @@ import com.nextcloud.photos.core.ui.HardwareKeys
 import com.nextcloud.photos.core.ui.LocalHardwareKeys
 import com.nextcloud.photos.demo.DemoLaunch
 import com.nextcloud.photos.demo.LocalComposeGrid
+import com.nextcloud.photos.shortcuts.BackUpNow
+import com.nextcloud.photos.shortcuts.ShortcutIntents
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -61,6 +66,9 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var appLock: AppLock
 
+    @Inject
+    lateinit var backUpNow: BackUpNow
+
     /** Benchmark builds: the Compose grid instead of the RecyclerView (SPEC §13, [DemoLaunch]). */
     private var composeGrid by mutableStateOf(false)
 
@@ -69,6 +77,9 @@ class MainActivity : ComponentActivity() {
 
     /** An nc-photos:// link (SPEC §4.6) from a widget or another app, until the UI has opened it. */
     private var deepLink by mutableStateOf<String?>(null)
+
+    /** What the assistant asked to open by its name (App Actions, SPEC §7.23), until the UI has opened it. */
+    private var assistantName by mutableStateOf<String?>(null)
 
     /** A backup notification or the Quick Settings tiles' long press asks for the backup screen (SPEC §7.18.6). */
     private var openBackup by mutableStateOf(false)
@@ -115,7 +126,11 @@ class MainActivity : ComponentActivity() {
                             openBackup = openBackup,
                             onOpenBackupConsumed = { openBackup = false },
                             deepLink = deepLink,
-                            onDeepLinkConsumed = { deepLink = null },
+                            assistantName = assistantName,
+                            onDeepLinkConsumed = {
+                                deepLink = null
+                                assistantName = null
+                            },
                             viewModel = appViewModel,
                             modifier = modifier,
                         )
@@ -177,12 +192,35 @@ class MainActivity : ComponentActivity() {
         if (intent.action == BackupIntents.OPEN_BACKUP || intent.action == TileService.ACTION_QS_TILE_PREFERENCES) {
             openBackup = true
         }
+        if (intent.action == ShortcutIntents.BACK_UP_NOW) startBackup()
+        if (intent.action == ShortcutIntents.OPEN_FEATURE) {
+            intent.getStringExtra(ShortcutIntents.EXTRA_FEATURE)?.let(::openFeature)
+        }
         val data = intent.data ?: return
         if (intent.action == Intent.ACTION_VIEW && data.scheme == LOGIN_SCHEME && data.host == LOGIN_HOST) {
             loginLink = data.toString()
         }
         if (intent.action == Intent.ACTION_VIEW && data.scheme.equals(DeepLinks.SCHEME, ignoreCase = true)) {
             deepLink = data.toString()
+        }
+    }
+
+    /**
+     * The launcher shortcut's and the assistant's "Back up now" (SPEC §7.23): a run starts at once (backup is not
+     * locked, SPEC §7.25) and the backup screen opens, which says why when backup is off.
+     */
+    private fun startBackup() {
+        openBackup = true
+        lifecycleScope.launch { backUpNow() }
+    }
+
+    /** "Open <feature> in Nextcloud Photos" (App Actions, SPEC §7.23). */
+    private fun openFeature(name: String) {
+        when (AssistantFeatures.match(name, ShortcutIntents.featureNames(this))) {
+            AssistantFeature.SEARCH -> deepLink = DeepLinks.url(DeepLink.Search(""))
+            AssistantFeature.ON_THIS_DAY -> deepLink = DeepLinks.url(DeepLink.OnThisDay())
+            AssistantFeature.BACK_UP -> startBackup()
+            null -> assistantName = name
         }
     }
 

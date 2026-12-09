@@ -150,6 +150,7 @@ dependencies {
     implementation(projects.feature.discover)
     implementation(projects.feature.organize)
     implementation(projects.widgets)
+    implementation(projects.shortcuts)
     implementation(projects.core.backup)
     implementation(projects.core.notifications)
     // Push (SPEC §7.21): Play Services only in gplay; UnifiedPush in the F-Droid, qa and dev builds

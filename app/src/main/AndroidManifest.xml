@@ -59,6 +59,10 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- The assistant's App Actions (SPEC §7.23); the launcher shortcuts are dynamic (module shortcuts) -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
         <!-- Share target: images and videos from other apps are uploaded (SPEC §7.17, §7.24) -->
         <activity
