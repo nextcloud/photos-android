@@ -53,7 +53,7 @@ object SearchDates {
     }
 
     /** The month whose name starts with [word], in [locale] or English ("jun", "juni", "June", "mär"). */
-    private fun month(word: String, locale: Locale): Month? {
+    fun month(word: String, locale: Locale): Month? {
         val folded = SearchText.fold(word).removeSuffix(".")
         return listOf(locale, Locale.ENGLISH).firstNotNullOfOrNull { language ->
             Month.entries.firstOrNull { month ->
@@ -71,6 +71,8 @@ object SearchDates {
         val end = range.endExclusive
         return when {
             start.dayOfYear == 1 && end == start.plusYears(1) -> start.year.toString()
+
+            start.dayOfYear == 1 && end.dayOfYear == 1 && end.year > start.year -> "${start.year} – ${end.year - 1}"
 
             start.dayOfMonth == 1 && end == start.plusMonths(1) ->
                 DateTimeFormatter.ofPattern("MMMM yyyy", locale).format(start)

@@ -158,6 +158,14 @@
     <string name="search_smart_album_name">Name</string>
     <string name="search_save">Save</string>
     <string name="search_cancel">Cancel</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_recent_clear">Clear recent searches</string>
+    <string name="search_recent_remove">Remove from recent searches</string>
+    <string name="search_understood">Search for %1$s</string>
+    <string name="search_chip_change_words">Change words…</string>
+    <string name="search_chip_choose_dates">Choose dates…</string>
+    <string name="search_words">Words</string>
+    <string name="search_done">Done</string>
     <string name="search_saved_smart_album">Saved as smart album “%1$s”</string>
     <string name="smart_albums_title">Smart albums</string>
     <string name="smart_albums_empty_title">No smart albums yet</string>

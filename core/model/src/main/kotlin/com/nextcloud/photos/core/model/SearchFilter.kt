@@ -10,6 +10,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonArray
 import java.time.LocalDate
 
 /**
@@ -102,6 +105,24 @@ sealed interface SearchFilter {
             null
         } catch (_: IllegalArgumentException) {
             null
+        }
+
+        /** Several searches, for the recent searches (iOS `RecentSearches`). */
+        fun encodeSearches(searches: List<List<SearchFilter>>): String = json.encodeToString(searches)
+
+        /**
+         * The searches of [encodeSearches]. A search with a chip this version does not know would mean something else
+         * without it, so it is left out; text that is not a list gives none.
+         */
+        fun decodeSearches(text: String): List<List<SearchFilter>> = try {
+            json.parseToJsonElement(text).jsonArray.mapNotNull { search ->
+                val chips = (search as? JsonArray) ?: return@mapNotNull null
+                runCatching { chips.map { json.decodeFromJsonElement<SearchFilter>(it) } }.getOrNull()
+            }
+        } catch (_: SerializationException) {
+            emptyList()
+        } catch (_: IllegalArgumentException) {
+            emptyList()
         }
     }
 }

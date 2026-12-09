@@ -94,18 +94,19 @@ internal object SmartRuleSql {
         SmartCondition.Favorite -> "media.favorite = 1"
 
         is SmartCondition.DateRange -> {
-            args += (condition.start * MILLIS).toLong()
-            args += (condition.end * MILLIS).toLong()
+            // Both in seconds, as the index keeps capture times.
+            args += condition.start.toLong()
+            args += condition.end.toLong()
             "(media.capture_time >= ? AND media.capture_time < ?)"
         }
 
         is SmartCondition.WithinLastDays -> {
-            args += nowMillis - condition.days * DAY_MS
+            args += (nowMillis - condition.days * DAY_MS) / MILLIS.toLong()
             "media.capture_time >= ?"
         }
 
         is SmartCondition.OlderThanDays -> {
-            args += nowMillis - condition.days * DAY_MS
+            args += (nowMillis - condition.days * DAY_MS) / MILLIS.toLong()
             "media.capture_time < ?"
         }
 

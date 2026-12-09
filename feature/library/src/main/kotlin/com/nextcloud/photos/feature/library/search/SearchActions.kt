@@ -13,6 +13,13 @@ data class SearchActions(
     val onQuery: (String) -> Unit = {},
     val onCommit: () -> Unit = {},
     val onAdd: (SearchFilter) -> Unit = {},
+    /** Adds the chips a typed sentence was read as. */
+    val onAddAll: (List<SearchFilter>) -> Unit = {},
+    /** Searches for these chips (a recent search). */
+    val onSearch: (List<SearchFilter>) -> Unit = {},
+    val onForget: (List<SearchFilter>) -> Unit = {},
+    val onClearRecents: () -> Unit = {},
+    val onChangeWords: (SearchFilter.Text, String) -> Unit = { _, _ -> },
     val onReplace: (SearchFilter, SearchFilter) -> Unit = { _, _ -> },
     val onRemove: (SearchFilter) -> Unit = {},
     val onClear: () -> Unit = {},

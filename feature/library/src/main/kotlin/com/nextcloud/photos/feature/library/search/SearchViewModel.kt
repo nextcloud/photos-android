@@ -15,7 +15,11 @@ import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.people.PeopleRepository
+import com.nextcloud.photos.core.data.search.RecentSearchStore
 import com.nextcloud.photos.core.data.search.SmartAlbumStore
+import com.nextcloud.photos.core.domain.search.DatePhrases
+import com.nextcloud.photos.core.domain.search.NaturalSearch
+import com.nextcloud.photos.core.domain.search.RecentSearches
 import com.nextcloud.photos.core.domain.search.SearchChips
 import com.nextcloud.photos.core.domain.search.SearchDates
 import com.nextcloud.photos.core.domain.search.SearchSuggestions
@@ -55,6 +59,13 @@ data class SearchUiState(
     val filters: List<SearchFilter> = emptyList(),
     /** Chips for the typed words (SR-1): dates, places, people, tags, albums, and the words themselves last. */
     val suggestions: List<SearchFilter> = emptyList(),
+    /**
+     * The typed sentence read as several chips ("videos of Anna in Paris 2023" → Videos · Anna · Paris · 2023, iOS
+     * `NaturalSearch`); empty when the words are a single name, which the suggestions cover.
+     */
+    val understood: List<SearchFilter> = emptyList(),
+    /** The last searches of the account, newest first, shown before anything is typed. */
+    val recents: List<List<SearchFilter>> = emptyList(),
     val results: List<GridItem> = emptyList(),
     /** How many photos and videos [results] has. */
     val count: Int = 0,
@@ -87,6 +98,7 @@ class SearchViewModel @Inject constructor(
     people: PeopleRepository,
     albums: AlbumRepository,
     private val smartAlbums: SmartAlbumStore,
+    private val recentSearches: RecentSearchStore,
     private val savedState: SavedStateHandle,
     @ApplicationContext context: Context,
 ) : ViewModel() {
@@ -113,7 +125,15 @@ class SearchViewModel @Inject constructor(
     }.map { it.copy(keywords = keywords) }
 
     private val suggestions = combine(query.debounce(DEBOUNCE_MS), vocabulary) { text, vocabulary ->
-        text to SearchSuggestions.suggestions(text, vocabulary, LocalDate.now(), locale)
+        Typed(
+            text,
+            SearchSuggestions.suggestions(text, vocabulary, LocalDate.now(), locale),
+            understood(text, vocabulary),
+        )
+    }
+
+    private val recents: Flow<RecentSearches> = account.flatMapLatest { account ->
+        if (account == null) flowOf(RecentSearches()) else recentSearches.recents(account.id)
     }
 
     /** The results with the chips they answer; the previous results stay while the next search runs. */
@@ -143,7 +163,8 @@ class SearchViewModel @Inject constructor(
         SearchUiState(
             query = text,
             filters = filters,
-            suggestions = if (text.isNotBlank() && suggestions.first == text) suggestions.second else emptyList(),
+            suggestions = if (text.isNotBlank() && suggestions.text == text) suggestions.suggestions else emptyList(),
+            understood = if (text.isNotBlank() && suggestions.text == text) suggestions.understood else emptyList(),
             results = results?.items.orEmpty(),
             count = results?.count ?: 0,
             searched = filters.isNotEmpty() && results?.filters == filters,
@@ -151,6 +172,7 @@ class SearchViewModel @Inject constructor(
         )
     }.combine(vocabulary) { state, vocabulary -> state.copy(vocabulary = vocabulary) }
         .combine(savedAs) { state, saved -> state.copy(savedAs = saved) }
+        .combine(recents) { state, recents -> state.copy(recents = recents.entries) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SearchUiState())
 
     fun setQuery(value: String) {
@@ -158,9 +180,17 @@ class SearchViewModel @Inject constructor(
         savedState[KEY_QUERY] = value
     }
 
-    /** Return in the field: the top suggestion, else the typed words, becomes a chip (iOS `SearchCommit`). */
+    /**
+     * Return in the field: a sentence read as several chips adds them all; otherwise the top suggestion, else the typed
+     * words, becomes a chip (iOS `SearchCommit`).
+     */
     fun commit() {
         val typed = query.value
+        val understood = understood(typed, state.value.vocabulary)
+        if (understood.isNotEmpty()) {
+            addAll(understood)
+            return
+        }
         val current = state.value.suggestions.takeIf { state.value.query == typed }
             ?: SearchSuggestions.suggestions(typed, state.value.vocabulary, LocalDate.now(), locale)
         val chip = SearchChips.commit(typed, current, filters.value) ?: return
@@ -172,6 +202,35 @@ class SearchViewModel @Inject constructor(
         setQuery("")
         setFilters(SearchChips.add(filters.value, chip))
         load(chip)
+    }
+
+    /** Adds the chips a typed sentence was read as (a date or media kind replaces the one there). */
+    fun addAll(chips: List<SearchFilter>) {
+        setQuery("")
+        setFilters(chips.fold(filters.value) { active, chip -> SearchChips.add(active, chip) })
+        chips.forEach(::load)
+    }
+
+    /** Searches for these chips again (a recent search). */
+    fun search(chips: List<SearchFilter>) {
+        setQuery("")
+        setFilters(chips)
+        chips.forEach(::load)
+    }
+
+    /** Takes a search out of the recent searches. */
+    fun forget(search: List<SearchFilter>) {
+        viewModelScope.launch { account.first()?.let { recentSearches.remove(it.id, search) } }
+    }
+
+    fun clearRecents() {
+        viewModelScope.launch { account.first()?.let { recentSearches.clear(it.id) } }
+    }
+
+    /** Changes the words of a words chip; without words the chip goes. */
+    fun changeWords(chip: SearchFilter.Text, words: String) {
+        val text = words.trim()
+        if (text.isEmpty()) remove(chip) else replace(chip, SearchFilter.Text(text))
     }
 
     fun replace(old: SearchFilter, new: SearchFilter) {
@@ -215,6 +274,14 @@ class SearchViewModel @Inject constructor(
     private fun setFilters(value: List<SearchFilter>) {
         filters.value = value
         savedState[KEY_FILTERS] = SearchFilter.encode(value)
+        // Every search is remembered (iOS remembers each search that ran).
+        if (value.isNotEmpty()) viewModelScope.launch { account.first()?.let { recentSearches.add(it.id, value) } }
+    }
+
+    private fun understood(text: String, vocabulary: SearchVocabulary): List<SearchFilter> {
+        if (text.isBlank()) return emptyList()
+        val chips = NaturalSearch.interpret(text, vocabulary, DatePhrases.Context(LocalDate.now(), locale))
+        return chips.takeIf(NaturalSearch::saysMore).orEmpty()
     }
 
     private fun load(chip: SearchFilter) {
@@ -224,6 +291,8 @@ class SearchViewModel @Inject constructor(
             else -> Unit
         }
     }
+
+    private data class Typed(val text: String, val suggestions: List<SearchFilter>, val understood: List<SearchFilter>)
 
     private data class Results(val filters: List<SearchFilter>, val items: List<GridItem>, val count: Int)
 

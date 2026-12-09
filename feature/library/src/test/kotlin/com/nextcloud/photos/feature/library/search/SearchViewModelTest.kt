@@ -74,6 +74,7 @@ class SearchViewModelTest {
                     env.people,
                     env.albums,
                     env.smartAlbums,
+                    env.recentSearches,
                     SavedStateHandle(),
                     ApplicationProvider.getApplicationContext(),
                 )
@@ -120,6 +121,57 @@ class SearchViewModelTest {
             val wide = awaitUntil { it.searched && it.filters == listOf(SearchFilter.Photos) }
             assertEquals(2, wide.count)
             assertEquals(listOf(SearchFilter.Photos), SearchFilter.decode(viewModel.encoded()))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun aSentenceIsReadAsSeveralChipsAndReturnAddsThemAll() = runTest {
+        val viewModel = viewModel()
+        viewModel.state.test {
+            viewModel.setQuery("porto photos only")
+            val typing = awaitUntil { it.understood.isNotEmpty() }
+            assertEquals(listOf(SearchFilter.Photos, SearchFilter.Text("porto")), typing.understood)
+            viewModel.commit()
+            val found = awaitUntil { it.searched && it.query.isEmpty() }
+            assertEquals(listOf(SearchFilter.Photos, SearchFilter.Text("porto")), found.filters)
+            assertEquals(1, found.count)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun searchesAreRememberedAndCanBeForgotten() = runTest {
+        val viewModel = viewModel()
+        viewModel.state.test {
+            viewModel.add(SearchFilter.Text("porto"))
+            viewModel.add(SearchFilter.Videos)
+            val porto = listOf(SearchFilter.Text("porto"))
+            val portoVideos = listOf(SearchFilter.Text("porto"), SearchFilter.Videos)
+            assertEquals(listOf(portoVideos, porto), awaitUntil { it.recents.size == 2 }.recents)
+
+            viewModel.clear()
+            viewModel.search(porto)
+            // The search moves to the top of the recent searches.
+            awaitUntil { it.searched && it.filters == porto && it.recents.firstOrNull() == porto }
+
+            viewModel.forget(porto)
+            assertEquals(listOf(portoVideos), awaitUntil { it.recents.size == 1 }.recents)
+            viewModel.clearRecents()
+            awaitUntil { it.recents.isEmpty() }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun aWordsChipCanBeChanged() = runTest {
+        val viewModel = viewModel()
+        viewModel.state.test {
+            viewModel.add(SearchFilter.Text("lisbon"))
+            viewModel.changeWords(SearchFilter.Text("lisbon"), " porto ")
+            assertEquals(1, awaitUntil { it.searched && it.filters == listOf(SearchFilter.Text("porto")) }.count)
+            viewModel.changeWords(SearchFilter.Text("porto"), " ")
+            awaitUntil { it.filters.isEmpty() }
             cancelAndIgnoreRemainingEvents()
         }
     }
