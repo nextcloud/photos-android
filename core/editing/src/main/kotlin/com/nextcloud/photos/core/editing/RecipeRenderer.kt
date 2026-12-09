@@ -56,7 +56,7 @@ object RecipeRenderer {
     private const val CPU_PIXELS = 256 * 256
 
     /** The shaders can be used: Android 13 or later. */
-    val gpuAvailable: Boolean get() = Build.VERSION.SDK_INT >= AgslColor.MIN_API
+    val gpuAvailable: Boolean get() = Build.VERSION.SDK_INT >= AGSL_MIN_API
 
     /** [source] with [edits]: a new bitmap, or [source] itself when the edit changes nothing this app renders. */
     fun render(source: Bitmap, edits: PhotoEdits, useShader: Boolean = gpuAvailable): Bitmap {
@@ -174,12 +174,11 @@ object RecipeRenderer {
         return bitmapOf(pixels, input)
     }
 
-    private fun useGpu(input: Bitmap) =
-        Build.VERSION.SDK_INT >= AgslColor.MIN_API && input.width * input.height > CPU_PIXELS
+    private fun useGpu(input: Bitmap) = Build.VERSION.SDK_INT >= AGSL_MIN_API && input.width * input.height > CPU_PIXELS
 
     /** [shader] of [input] drawn on the GPU; null when the device's shader compiler fails (the CPU renders then). */
     private fun gpu(input: Bitmap, shader: (Float, Float) -> RuntimeShader): Bitmap? {
-        if (Build.VERSION.SDK_INT < AgslColor.MIN_API) return null
+        if (Build.VERSION.SDK_INT < AGSL_MIN_API) return null
         return try {
             draw(input, shader(input.width.toFloat(), input.height.toFloat()))
         } catch (@Suppress("TooGenericExceptionCaught") e: RuntimeException) {

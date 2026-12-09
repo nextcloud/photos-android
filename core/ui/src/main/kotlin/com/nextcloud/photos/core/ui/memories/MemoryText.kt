@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
-import androidx.core.os.ConfigurationCompat
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.MemoryKind
 import com.nextcloud.photos.core.ui.R
@@ -74,7 +73,7 @@ object MemoryText {
 
 @Composable
 @ReadOnlyComposable
-private fun locale(): Locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
+private fun locale(): Locale = LocalConfiguration.current.locales[0]
 
 /** The memory's title in the device's language. */
 @Composable

@@ -15,6 +15,7 @@ cd "$(dirname "$0")/../.."
     detekt \
     lintGenericDebug \
     lintGplayDebug \
+    lintDebug \
     verifyRoborazziGenericDebug \
     verifyRoborazziDebug \
     testDebugUnitTest \
