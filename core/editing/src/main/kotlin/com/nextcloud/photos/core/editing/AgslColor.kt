@@ -55,10 +55,12 @@ object AgslColor {
         }
     """.trimIndent()
 
-    /** The shader; constants as in [ColorAdjust], [ColorMixer] and [ToneCurves], branches where the CPU has them. */
-    val SOURCE = """
-        uniform shader image;
-        uniform shader tables;
+    /**
+     * The adjustments of [ColorAdjust.apply] as a function `adjust` of sRGB values, with their uniforms (set by
+     * [setAdjust]); shared by the colour shader and the mask shader ([AgslMask]). Also defines `LUMA` and the
+     * transfer functions.
+     */
+    internal val ADJUST = """
         uniform float exposureGain;
         uniform float brightness;
         uniform float contrast;
@@ -67,6 +69,53 @@ object AgslColor {
         uniform float shadows;
         uniform float vibrance;
         uniform float3 whiteBalance;
+
+        const float3 LUMA = float3(${ColorAdjust.LUMA_R}, ${ColorAdjust.LUMA_G}, ${ColorAdjust.LUMA_B});
+
+        $TRANSFER
+
+        float tone(float luma) {
+            float s = clamp(luma, 0.0, 1.0);
+            float lifted = luma + shadows * ${ColorAdjust.SHADOW_STRENGTH} * s * (1.0 - s) * (1.0 - s);
+            float h = clamp(lifted, 0.0, 1.0);
+            return lifted - highlights * ${ColorAdjust.HIGHLIGHT_STRENGTH} * h * h * (1.0 - h);
+        }
+
+        float3 adjust(float3 color) {
+            float3 c = color;
+            if (exposureGain != 1.0) {
+                c = toSrgb(toLinear(c) * exposureGain);
+            }
+            float luma = dot(c, LUMA);
+            c = ((luma + (c - luma) * saturation + brightness) - ${ColorAdjust.MID_GREY}) * contrast +
+                ${ColorAdjust.MID_GREY};
+            if (highlights != 0.0 || shadows != 0.0) {
+                float y = dot(c, LUMA);
+                float toned = tone(y);
+                if (y > 0.0001) {
+                    c = c * (toned / y);
+                } else {
+                    c = c + (toned - y);
+                }
+            }
+            if (vibrance != 0.0) {
+                float chroma = clamp(max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)), 0.0, 1.0);
+                float amount = 1.0 + vibrance * (1.0 - chroma);
+                float y = dot(c, LUMA);
+                c = y + (c - y) * amount;
+            }
+            if (whiteBalance.r != 1.0 || whiteBalance.g != 1.0 || whiteBalance.b != 1.0) {
+                c = toSrgb(toLinear(c) * whiteBalance);
+            }
+            return clamp(c, 0.0, 1.0);
+        }
+    """.trimIndent()
+
+    /** The shader; constants as in [ColorAdjust], [ColorMixer] and [ToneCurves], branches where the CPU has them. */
+    val SOURCE = """
+        uniform shader image;
+        uniform shader tables;
+        $ADJUST
         uniform float hasCurves;
         uniform float hasMixer;
         uniform float3 mixer0;
@@ -82,17 +131,7 @@ object AgslColor {
         uniform float3 filterGains;
         uniform float hasFilterCurves;
 
-        const float3 LUMA = float3(${ColorAdjust.LUMA_R}, ${ColorAdjust.LUMA_G}, ${ColorAdjust.LUMA_B});
         const float LAST = ${ToneCurves.TABLE_SIZE - 1}.0;
-
-        $TRANSFER
-
-        float tone(float luma) {
-            float s = clamp(luma, 0.0, 1.0);
-            float lifted = luma + shadows * ${ColorAdjust.SHADOW_STRENGTH} * s * (1.0 - s) * (1.0 - s);
-            float h = clamp(lifted, 0.0, 1.0);
-            return lifted - highlights * ${ColorAdjust.HIGHLIGHT_STRENGTH} * h * h * (1.0 - h);
-        }
 
         float level(float value, int channel, float row) {
             float x = floor(clamp(value, 0.0, 1.0) * LAST + 0.5) + 0.5;
@@ -180,32 +219,7 @@ object AgslColor {
             if (alpha <= 0.0) {
                 return pixel;
             }
-            float3 c = float3(pixel.rgb) / alpha;
-            if (exposureGain != 1.0) {
-                c = toSrgb(toLinear(c) * exposureGain);
-            }
-            float luma = dot(c, LUMA);
-            c = ((luma + (c - luma) * saturation + brightness) - ${ColorAdjust.MID_GREY}) * contrast +
-                ${ColorAdjust.MID_GREY};
-            if (highlights != 0.0 || shadows != 0.0) {
-                float y = dot(c, LUMA);
-                float toned = tone(y);
-                if (y > 0.0001) {
-                    c = c * (toned / y);
-                } else {
-                    c = c + (toned - y);
-                }
-            }
-            if (vibrance != 0.0) {
-                float chroma = clamp(max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)), 0.0, 1.0);
-                float amount = 1.0 + vibrance * (1.0 - chroma);
-                float y = dot(c, LUMA);
-                c = y + (c - y) * amount;
-            }
-            if (whiteBalance.r != 1.0 || whiteBalance.g != 1.0 || whiteBalance.b != 1.0) {
-                c = toSrgb(toLinear(c) * whiteBalance);
-            }
-            c = clamp(c, 0.0, 1.0);
+            float3 c = adjust(float3(pixel.rgb) / alpha);
             if (hasCurves > 0.0) {
                 c = curve(c, 0.0);
             }
@@ -228,16 +242,7 @@ object AgslColor {
 
     /** Sets the uniforms and tables of [look] (a slider moved: no new shader is compiled). */
     fun RuntimeShader.update(look: ColorLook) {
-        val adjust = look.adjust
-        setFloatUniform("exposureGain", adjust.exposureGain.toFloat())
-        setFloatUniform("brightness", adjust.brightness.toFloat())
-        setFloatUniform("contrast", adjust.contrast.toFloat())
-        setFloatUniform("saturation", adjust.saturation.toFloat())
-        setFloatUniform("highlights", adjust.highlights.toFloat())
-        setFloatUniform("shadows", adjust.shadows.toFloat())
-        setFloatUniform("vibrance", adjust.vibrance.toFloat())
-        val (r, g, b) = adjust.whiteBalance
-        setFloatUniform("whiteBalance", r.toFloat(), g.toFloat(), b.toFloat())
+        setAdjust(look.adjust)
         setFloatUniform("hasCurves", if (look.curvesTable != null) 1f else 0f)
         setFloatUniform("hasMixer", if (look.mixer.isIdentity) 0f else 1f)
         ColorBand.entries.forEachIndexed { index, band ->
@@ -260,6 +265,19 @@ object AgslColor {
         )
         setFloatUniform("hasFilterCurves", if (look.filterTable != null) 1f else 0f)
         setInputShader(TABLES, tables(look))
+    }
+
+    /** Sets the uniforms of [ADJUST]. */
+    internal fun RuntimeShader.setAdjust(adjust: ColorAdjust) {
+        setFloatUniform("exposureGain", adjust.exposureGain.toFloat())
+        setFloatUniform("brightness", adjust.brightness.toFloat())
+        setFloatUniform("contrast", adjust.contrast.toFloat())
+        setFloatUniform("saturation", adjust.saturation.toFloat())
+        setFloatUniform("highlights", adjust.highlights.toFloat())
+        setFloatUniform("shadows", adjust.shadows.toFloat())
+        setFloatUniform("vibrance", adjust.vibrance.toFloat())
+        val (r, g, b) = adjust.whiteBalance
+        setFloatUniform("whiteBalance", r.toFloat(), g.toFloat(), b.toFloat())
     }
 
     /** The curves of [look] (row 0) and of its filter (row 1) as a bitmap, read texel by texel. */

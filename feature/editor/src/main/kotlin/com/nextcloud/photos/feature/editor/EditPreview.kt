@@ -9,6 +9,7 @@ package com.nextcloud.photos.feature.editor
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.RenderEffect
+import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Canvas
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -49,9 +51,12 @@ import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.domain.editing.SpatialEffects
 import com.nextcloud.photos.core.editing.AgslColor
 import com.nextcloud.photos.core.editing.AgslColor.update
+import com.nextcloud.photos.core.editing.AgslMask
+import com.nextcloud.photos.core.editing.AgslMask.setMask
 import com.nextcloud.photos.core.editing.AgslSpatial
 import com.nextcloud.photos.core.editing.AgslSpatial.setDenoise
 import com.nextcloud.photos.core.editing.AgslSpatial.setDetail
+import com.nextcloud.photos.core.editing.EditMasks
 import com.nextcloud.photos.core.editing.RecipeRenderer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -60,6 +65,9 @@ import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+
+/** The tint over the chosen mask, for tests that wait for it. */
+internal const val MASK_TINT_TAG = "editor-mask-tint"
 
 /** Long edge of the picture the CPU colours live on Android 12 and older: small enough for a slider to follow. */
 private const val CPU_PREVIEW_PIXELS = 640
@@ -72,7 +80,8 @@ private val HANDLE_LENGTH = 18.dp
  * The picture being edited, rendered live (SPEC §7.16): the geometry on the CPU (a canvas transform), the look
  * (noise reduction, colours, sharpness, vignette) with the AGSL shaders as render effects of the layer on Android 13+
  * (no bitmap per slider step), on the CPU on a smaller copy before. With [cropping] the picture is shown without its
- * crop, under a frame that is dragged.
+ * crop, under a frame that is dragged. The masks of [maskLookups] (found on [source]) are turned and cropped with the
+ * picture; [highlightedMask] is tinted over it (the Masks tool, as iOS).
  */
 @Composable
 internal fun EditPreview(
@@ -81,6 +90,8 @@ internal fun EditPreview(
     cropping: Boolean,
     onCrop: (CropRect) -> Unit,
     modifier: Modifier = Modifier,
+    maskLookups: Map<MaskKey, EditMasks.Lookup> = emptyMap(),
+    highlightedMask: MaskKey? = null,
 ) {
     val geometry = remember(source, edits.rotation, edits.straighten, edits.flipped, cropping) {
         RecipeRenderer.renderGeometry(source, edits.withoutAdjustments(), crop = false)
@@ -100,6 +111,8 @@ internal fun EditPreview(
         centerY = plan.transform.mapY(source.width / 2.0, source.height / 2.0) - (cut?.top ?: 0),
         radius = hypot(source.width.toDouble(), source.height.toDouble()) / 2,
     )
+    val shownMasks = rememberShownMasks(source, maskLookups, edits, cut)
+    val tint = rememberMaskTint(highlightedMask?.let { shownMasks[it] })
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val density = LocalDensity.current
         val scale = min(
@@ -109,7 +122,15 @@ internal fun EditPreview(
         val width = with(density) { (shown.width * scale).toDp() }
         val height = with(density) { (shown.height * scale).toDp() }
         Box(Modifier.size(width, height)) {
-            LookedPicture(shown, edits, vignetteAt, scale, Modifier.size(width, height))
+            LookedPicture(shown, edits, shownMasks, vignetteAt, scale, Modifier.size(width, height))
+            tint?.let {
+                Image(
+                    it,
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.size(width, height).testTag(MASK_TINT_TAG),
+                )
+            }
             if (cropping) {
                 CropFrame(
                     crop = cropArea ?: CropRect.FULL,
@@ -130,12 +151,13 @@ internal fun EditPreview(
 private fun LookedPicture(
     picture: Bitmap,
     edits: PhotoEdits,
+    masks: Map<MaskKey, Bitmap>,
     vignetteAt: SpatialEffects.Vignette,
     scale: Float,
     modifier: Modifier,
 ) {
     if (Build.VERSION.SDK_INT >= AgslColor.MIN_API) {
-        ShaderPicture(picture, edits, vignetteAt, scale, modifier)
+        ShaderPicture(picture, edits, masks, vignetteAt, scale, modifier)
     } else {
         val proxy = remember(picture) {
             val longEdge = max(picture.width, picture.height)
@@ -148,14 +170,21 @@ private fun LookedPicture(
         }
         val factor = proxy.width.toDouble() / picture.width
         val look = edits.withoutGeometry()
-        val looked by produceState(proxy.asImageBitmap(), proxy, look, vignetteAt) {
+        val fields = remember(masks) { masks.mapValues { EditMasks.field(it.value) } }
+        val looked by produceState(proxy.asImageBitmap(), proxy, look, vignetteAt, fields) {
             value = withContext(Dispatchers.Default) {
                 val proxyVignette = SpatialEffects.Vignette(
                     vignetteAt.centerX * factor,
                     vignetteAt.centerY * factor,
                     vignetteAt.radius * factor,
                 )
-                RecipeRenderer.renderLook(proxy, look, useShader = false, vignetteAt = proxyVignette).asImageBitmap()
+                RecipeRenderer.renderLook(
+                    proxy,
+                    look,
+                    useShader = false,
+                    vignetteAt = proxyVignette,
+                    masks = { fields[it.key] },
+                ).asImageBitmap()
             }
         }
         Image(looked, contentDescription = null, contentScale = ContentScale.FillBounds, modifier = modifier)
@@ -168,11 +197,15 @@ private fun LookedPicture(
 private fun ShaderPicture(
     picture: Bitmap,
     edits: PhotoEdits,
+    masks: Map<MaskKey, Bitmap>,
     vignetteAt: SpatialEffects.Vignette,
     scale: Float,
     modifier: Modifier,
 ) {
     val colorShader = remember { AgslColor.shader(ColorLook()) }
+    val filterShader = remember { AgslColor.shader(ColorLook()) }
+    // One shader per mask, made once and given new uniforms after (at most MaskAdjustment.MAXIMUM).
+    val maskShaders = remember { mutableListOf<RuntimeShader>() }
     val denoiseShader = remember { AgslSpatial.denoise(1f, 1f, 0.0, null) }
     val detailShader = remember { AgslSpatial.detail(1f, 1f, 0.0, 0.0, SpatialEffects.Vignette(0.0, 0.0, 1.0)) }
     val radius = SpatialEffects.colorRadius(edits[Adjustment.COLOR_NOISE_REDUCTION], picture.width, picture.height)
@@ -190,15 +223,29 @@ private fun ShaderPicture(
     val vignette = edits[Adjustment.VIGNETTE]
     val layerWidth = picture.width * scale
     val layerHeight = picture.height * scale
-    val effect = remember(look, luminance, field, sharpness, vignette, vignetteAt, scale) {
+    val masked = edits.normalized.masks.mapNotNull { mask -> masks[mask.key]?.let { mask to it } }
+    val effect = remember(look, masked, luminance, field, sharpness, vignette, vignetteAt, scale) {
         val effects = mutableListOf<RenderEffect>()
         if (luminance > 0 || field != null) {
             denoiseShader.setDenoise(layerWidth, layerHeight, luminance, field, scale = 1 / scale)
             effects += RenderEffect.createRuntimeShaderEffect(denoiseShader, AgslColor.INPUT)
         }
-        if (!look.isIdentity) {
-            colorShader.update(look)
+        // The masks come between the colour mixer and the filter (EDIT-FORMAT §4.1).
+        val before = if (masked.isEmpty()) look else look.withoutFilter
+        if (!before.isIdentity) {
+            colorShader.update(before)
             effects += AgslColor.renderEffect(colorShader)
+        }
+        masked.forEachIndexed { index, (mask, bitmap) ->
+            if (index == maskShaders.size) {
+                maskShaders += AgslMask.shader(layerWidth, layerHeight, mask, bitmap, invert = false)
+            }
+            maskShaders[index].setMask(layerWidth, layerHeight, mask, bitmap, invert = false)
+            effects += RenderEffect.createRuntimeShaderEffect(maskShaders[index], AgslColor.INPUT)
+        }
+        if (masked.isNotEmpty() && !look.filterOnly.isIdentity) {
+            filterShader.update(look.filterOnly)
+            effects += AgslColor.renderEffect(filterShader)
         }
         if (sharpness > 0 || vignette > 0) {
             val at = SpatialEffects.Vignette(

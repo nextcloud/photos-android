@@ -73,7 +73,7 @@ class RenderingGoldenTest {
                 .with(ColorBand.BLUE, BandAdjustment(saturation = 1.0, luminance = -1.0))
                 .with(ColorBand.ORANGE, BandAdjustment(hue = -1.0, saturation = 0.5)),
         ) + PhotoFilter.entries.map { PhotoEdits(filter = it) } +
-            BuiltInPreset.entries.filter { !it.needsMasks }.map { preset ->
+            BuiltInPreset.entries.filter { it.segmentations.isEmpty() }.map { preset ->
                 val edits = preset.recipe.edits
                 edits.copy(adjustments = edits.adjustments.filterKeys { key -> key !in SPATIAL })
             } +

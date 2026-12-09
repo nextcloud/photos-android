@@ -26,6 +26,12 @@ data class ColorLook(
     /** The filter's curves as a table, or null when it has none. */
     val filterTable: FloatArray? by lazy { filter.look.curves.takeUnless { it.isIdentity }?.table() }
 
+    /** Everything but the filter: what comes before the masks (EDIT-FORMAT §4.1 steps 4–6). */
+    val withoutFilter: ColorLook get() = copy(filter = PhotoFilter.NONE)
+
+    /** Only the filter: what comes after the masks (EDIT-FORMAT §4.1 step 8). */
+    val filterOnly: ColorLook get() = ColorLook(filter = filter)
+
     /** One pixel, sRGB values 0…1 in, sRGB values 0…1 out. */
     fun apply(red: Double, green: Double, blue: Double): Triple<Double, Double, Double> {
         var (r, g, b) = adjust.apply(red, green, blue)

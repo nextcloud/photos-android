@@ -73,18 +73,17 @@ data class EditPreset(
 /**
  * The presets the app comes with, with the iOS app's ids and values (`EditPreset.BuiltIn`), so a built-in preset looks
  * the same on both. Their names are shown in the user's language by each app.
- *
- * @param needsMasks the look works with masks (sky, subject), which this app does not render yet
+
  */
 @Suppress("MagicNumber") // the looks themselves, as iOS
-enum class BuiltInPreset(val key: String, val needsMasks: Boolean = false) {
+enum class BuiltInPreset(val key: String) {
     VIVID("vivid"),
     WARM("warm"),
     COOL("cool"),
     MATTE("matte"),
     BLACK_AND_WHITE("blackAndWhite"),
-    DRAMATIC_SKY("dramaticSky", needsMasks = true),
-    PORTRAIT("portrait", needsMasks = true),
+    DRAMATIC_SKY("dramaticSky"),
+    PORTRAIT("portrait"),
     NIGHT("night"),
     ;
 
@@ -93,7 +92,6 @@ enum class BuiltInPreset(val key: String, val needsMasks: Boolean = false) {
     val recipe: EditRecipe
         get() {
             var edits = PhotoEdits()
-            var masks: JsonArray? = null
             when (this) {
                 VIVID -> edits = edits.with(Adjustment.VIBRANCE, 0.35).with(Adjustment.CONTRAST, 1.06)
                     .copy(curves = ToneCurves(rgb = ToneCurve.of(0.0 to 0.0, 0.25 to 0.22, 0.75 to 0.79, 1.0 to 1.0)))
@@ -116,14 +114,23 @@ enum class BuiltInPreset(val key: String, val needsMasks: Boolean = false) {
                 BLACK_AND_WHITE -> edits = edits.with(Adjustment.SATURATION, 0.0).with(Adjustment.CONTRAST, 1.12)
                     .copy(curves = ToneCurves(rgb = ToneCurve.of(0.0 to 0.02, 0.3 to 0.25, 0.7 to 0.76, 1.0 to 1.0)))
 
-                DRAMATIC_SKY -> masks = JsonArray(
-                    listOf(mask("sky", "exposure" to -0.45, "contrast" to 1.15, "saturation" to 1.2)),
+                DRAMATIC_SKY -> edits = edits.copy(
+                    masks = listOf(
+                        MaskAdjustment(MaskTarget.SKY)
+                            .with(Adjustment.EXPOSURE, -0.45)
+                            .with(Adjustment.CONTRAST, 1.15)
+                            .with(Adjustment.SATURATION, 1.2),
+                    ),
                 )
 
-                PORTRAIT -> masks = JsonArray(
-                    listOf(
-                        mask("subject", "exposure" to 0.25, "vibrance" to 0.15),
-                        mask("background", "exposure" to -0.2, "saturation" to 0.85),
+                PORTRAIT -> edits = edits.copy(
+                    masks = listOf(
+                        MaskAdjustment(MaskTarget.SUBJECT)
+                            .with(Adjustment.EXPOSURE, 0.25)
+                            .with(Adjustment.VIBRANCE, 0.15),
+                        MaskAdjustment(MaskTarget.BACKGROUND)
+                            .with(Adjustment.EXPOSURE, -0.2)
+                            .with(Adjustment.SATURATION, 0.85),
                     ),
                 )
 
@@ -132,18 +139,13 @@ enum class BuiltInPreset(val key: String, val needsMasks: Boolean = false) {
                     .with(Adjustment.SHADOWS, 0.25)
                     .with(Adjustment.HIGHLIGHTS, 0.85)
             }
-            val source = masks?.let { JsonObject(mapOf("masks" to it)) } ?: JsonObject(emptyMap())
-            return EditRecipe(edits = edits, source = source)
+            return EditRecipe(edits = edits)
         }
 
     val preset: EditPreset get() = EditPreset(id, key, recipe, Instant.EPOCH)
 
-    private fun mask(target: String, vararg values: Pair<String, Double>) = JsonObject(
-        mapOf(
-            "target" to JsonPrimitive(target),
-            "adjustments" to JsonObject(values.associate { it.first to JsonPrimitive(it.second) }),
-        ),
-    )
+    /** The segmentations the look needs (sky, subject): offered only where the device finds them. */
+    val segmentations: Set<MaskTarget> get() = recipe.edits.masks.map { it.target.segmentation }.toSet()
 }
 
 /**
