@@ -27,6 +27,7 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
+import coil3.request.transformations
 import coil3.util.CoilUtils
 import com.nextcloud.android.common.ui.image.compose.NextcloudAvatar
 import com.nextcloud.android.common.ui.image.compose.NextcloudPreviewImage
@@ -38,6 +39,7 @@ import com.nextcloud.android.common.ui.image.model.PreviewSize
 import com.nextcloud.android.common.ui.image.view.loadNextcloudPreview
 import com.nextcloud.android.common.ui.map.NextcloudStaticMap
 import com.nextcloud.photos.R
+import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AlbumCover
 import com.nextcloud.photos.core.model.DeviceMediaIds
@@ -57,8 +59,12 @@ import java.io.File
 
 /** Grid tiles: square previews in the bucket that fits the tile, BlurHash while loading (SPEC §5.4, §6.4). */
 @Composable
-fun rememberTileImageLoader(account: Account, imageLoader: ImageLoader): TileImageLoader =
-    remember(account.id, account.serverUrl, imageLoader) {
+fun rememberTileImageLoader(
+    account: Account,
+    imageLoader: ImageLoader,
+    edits: Map<Long, PhotoEdits> = emptyMap(),
+): TileImageLoader = // A new loader when an edit changes: the grid loads its tiles again (SPEC §7.16).
+    remember(account.id, account.serverUrl, imageLoader, edits) {
         object : TileImageLoader {
             override fun load(view: ImageView, entry: TimelineEntry, sizePx: Int) {
                 // A device photo that is not backed up yet (SPEC §7.18.7): MediaStore's thumbnail.
@@ -68,6 +74,14 @@ fun rememberTileImageLoader(account: Account, imageLoader: ImageLoader): TileIma
                         DeviceThumbnailRequest(device, entry.kind == MediaKind.VIDEO, sizePx),
                         imageLoader,
                     )
+                    return
+                }
+                // An edited photo: the whole preview with the edit drawn on it, cropped to the tile by the view.
+                val edit = edits[entry.fileId]
+                if (edit != null) {
+                    view.loadNextcloudPreview(tileRequest(account, entry, sizePx, PreviewCrop.NONE), imageLoader) {
+                        transformations(EditTransformation(edit))
+                    }
                     return
                 }
                 view.loadNextcloudPreview(tileRequest(account, entry, sizePx), imageLoader, blurHash = entry.blurHash)
@@ -252,16 +266,17 @@ fun rememberPersonCovers(account: Account, imageLoader: ImageLoader): PersonCove
 private const val COVER_PIXELS = 512
 private const val MOSAIC_PIXELS = 256
 
-/** A square preview in the bucket that fits the tile. */
-private fun tileRequest(account: Account, entry: TimelineEntry, sizePx: Int) = NextcloudPreviewRequest(
-    accountKey = account.id.value,
-    serverUrl = account.serverUrl,
-    fileId = entry.fileId,
-    etag = entry.etag,
-    size = PreviewSize.forPixels(sizePx, PreviewCrop.SQUARE),
-    crop = PreviewCrop.SQUARE,
-    mimeFallback = true,
-)
+/** A square preview in the bucket that fits the tile (or, with [crop] NONE, the whole picture). */
+private fun tileRequest(account: Account, entry: TimelineEntry, sizePx: Int, crop: PreviewCrop = PreviewCrop.SQUARE) =
+    NextcloudPreviewRequest(
+        accountKey = account.id.value,
+        serverUrl = account.serverUrl,
+        fileId = entry.fileId,
+        etag = entry.etag,
+        size = PreviewSize.forPixels(sizePx, crop),
+        crop = crop,
+        mimeFallback = true,
+    )
 
 /**
  * Viewer photos, progressive (SPEC §5.4): BlurHash, then the 1024 preview, then the 4096 preview on top once zoomed.
@@ -269,31 +284,92 @@ private fun tileRequest(account: Account, entry: TimelineEntry, sizePx: Int) = N
  * preview, at the screen's size and, once zoomed, at up to 4096 px, instead of the server's 4096 preview.
  */
 @Composable
-fun rememberViewerImage(account: Account, imageLoader: ImageLoader): ViewerImage =
-    remember(account.id, account.serverUrl, imageLoader) {
-        ViewerImage { item, zoomed, local, modifier ->
-            Box(modifier) {
-                NextcloudPreviewImage(
-                    request = item.request(account, PreviewSize.LARGE),
-                    contentDescription = null,
-                    blurHash = item.blurHash,
-                    imageLoader = imageLoader,
-                    modifier = Modifier.matchParentSize(),
-                )
-                if (local != null) {
-                    LocalImage(local, zoomed = false, imageLoader)
-                    if (zoomed) LocalImage(local, zoomed = true, imageLoader)
-                } else if (zoomed) {
-                    NextcloudPreviewImage(
-                        request = item.request(account, PreviewSize.FULL),
-                        contentDescription = null,
-                        imageLoader = imageLoader,
-                        modifier = Modifier.matchParentSize(),
-                    )
-                }
-            }
+fun rememberViewerImage(
+    account: Account,
+    imageLoader: ImageLoader,
+    edits: Map<Long, PhotoEdits> = emptyMap(),
+): ViewerImage = remember(account.id, account.serverUrl, imageLoader, edits) {
+    ViewerImage { item, zoomed, local, modifier ->
+        val edit = edits[item.fileId]
+        if (edit != null) {
+            EditedViewerImage(account, item, zoomed, local, edit, imageLoader, modifier)
+        } else {
+            PreviewViewerImage(account, item, zoomed, local, imageLoader, modifier)
         }
     }
+}
+
+/** A photo without edit in the viewer: progressive previews, or the copy kept offline. */
+@Composable
+private fun PreviewViewerImage(
+    account: Account,
+    item: MediaItem,
+    zoomed: Boolean,
+    local: File?,
+    imageLoader: ImageLoader,
+    modifier: Modifier,
+) {
+    Box(modifier) {
+        NextcloudPreviewImage(
+            request = item.request(account, PreviewSize.LARGE),
+            contentDescription = null,
+            blurHash = item.blurHash,
+            imageLoader = imageLoader,
+            modifier = Modifier.matchParentSize(),
+        )
+        if (local != null) {
+            LocalImage(local, zoomed = false, imageLoader)
+            if (zoomed) LocalImage(local, zoomed = true, imageLoader)
+        } else if (zoomed) {
+            NextcloudPreviewImage(
+                request = item.request(account, PreviewSize.FULL),
+                contentDescription = null,
+                imageLoader = imageLoader,
+                modifier = Modifier.matchParentSize(),
+            )
+        }
+    }
+}
+
+/**
+ * An edited photo in the viewer (SPEC §7.16): the 1024 preview (or the copy kept offline) with the edit drawn on it,
+ * and once zoomed a larger picture, at most [EDITED_ZOOM_PIXELS] so that rendering it stays light.
+ */
+@Composable
+private fun EditedViewerImage(
+    account: Account,
+    item: MediaItem,
+    zoomed: Boolean,
+    local: File?,
+    edit: PhotoEdits,
+    imageLoader: ImageLoader,
+    modifier: Modifier,
+) {
+    val context = LocalPlatformContext.current
+    val transformation = remember(edit) { EditTransformation(edit) }
+    Box(modifier) {
+        val screen = remember(item.fileId, item.etag, local, transformation) {
+            ImageRequest.Builder(context)
+                .data(local ?: item.request(account, PreviewSize.LARGE))
+                .apply { if (local != null) size(PreviewSize.LARGE.pixels) }
+                .transformations(transformation)
+                .build()
+        }
+        AsyncImage(screen, null, imageLoader, Modifier.matchParentSize(), contentScale = ContentScale.Fit)
+        if (zoomed) {
+            val large = remember(item.fileId, item.etag, local, transformation) {
+                ImageRequest.Builder(context)
+                    .data(local ?: item.request(account, PreviewSize.FULL))
+                    .size(EDITED_ZOOM_PIXELS)
+                    .transformations(transformation)
+                    .build()
+            }
+            AsyncImage(large, null, imageLoader, Modifier.matchParentSize(), contentScale = ContentScale.Fit)
+        }
+    }
+}
+
+private const val EDITED_ZOOM_PIXELS = 2048
 
 /** A file on the device: decoded for the screen, or at most as large as the 4096 preview when [zoomed]. */
 @Composable

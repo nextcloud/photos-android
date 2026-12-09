@@ -14,6 +14,7 @@ import com.nextcloud.photos.core.data.cast.CastDevice
 import com.nextcloud.photos.core.data.cast.CastState
 import com.nextcloud.photos.core.data.cast.TvCast
 import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
+import com.nextcloud.photos.core.data.editing.EditLibrary
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.media.AccountHttp
 import com.nextcloud.photos.core.data.memories.MemoriesRepository
@@ -36,6 +37,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -124,6 +126,7 @@ class ViewerViewModel @AssistedInject constructor(
     private val memories: MemoriesRepository,
     private val cast: TvCast,
     private val smartAlbums: SmartAlbumStore,
+    private val edits: EditLibrary,
 ) : ViewModel() {
     private val archives get() = media.archives
 
@@ -134,6 +137,16 @@ class ViewerViewModel @AssistedInject constructor(
     }
 
     val initialFileId: Long get() = start.fileId
+
+    /**
+     * [fileId] has an edit (SPEC §7.16): the viewer shows the edited previews, and not the original's tiles beyond
+     * the 4096 preview, which would show it unedited.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun edited(fileId: Long): Flow<Boolean> = account.flatMapLatest { current ->
+        current?.let { edits.recipes(it.id).map { recipes -> recipes[fileId]?.edits?.isIdentity == false } }
+            ?: flowOf(false)
+    }.distinctUntilChanged()
     private val albumId = start.albumId
 
     /** The folder the viewer pages through (FS-1, FS-2); "Show in folder" (FS-3) is not offered for it. */

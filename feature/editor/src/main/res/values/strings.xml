@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<resources>
+    <!-- Title of the photo editor (SPEC §7.16) -->
+    <string name="editor_title">Edit</string>
+    <!-- Editor: leaves without saving -->
+    <string name="editor_cancel">Cancel</string>
+    <!-- Editor: saves the edit and closes -->
+    <string name="editor_done">Done</string>
+    <!-- Editor: the menu with more actions -->
+    <string name="editor_more">More</string>
+    <!-- Editor menu: removes all edits of the photo -->
+    <string name="editor_revert">Revert to Original</string>
+    <!-- Title of the question before all edits of a photo are removed -->
+    <string name="editor_revert_title">Revert to the original?</string>
+    <!-- Text of the question before all edits of a photo are removed -->
+    <string name="editor_revert_message">All edits of this photo are removed, also on your other devices.</string>
+    <!-- Button that removes all edits of a photo -->
+    <string name="editor_revert_confirm">Revert</string>
+    <!-- Shown when the photo's edit was made with a newer version of the app, which this one cannot show -->
+    <string name="editor_newer_format">This photo was edited with a newer version of Nextcloud Photos. Saving replaces that edit.</string>
+    <!-- Shown when the photo could not be loaded into the editor -->
+    <string name="editor_load_failed">Couldn\'t load the photo.</string>
+    <!-- Editor tool: colour and light sliders -->
+    <string name="editor_tool_adjust">Adjust</string>
+    <!-- Editor tool: crop, straighten, rotate and flip -->
+    <string name="editor_tool_crop">Crop</string>
+    <!-- Adjustment slider: exposure in stops -->
+    <string name="editor_exposure">Exposure</string>
+    <!-- Adjustment slider -->
+    <string name="editor_brightness">Brightness</string>
+    <!-- Adjustment slider -->
+    <string name="editor_contrast">Contrast</string>
+    <!-- Adjustment slider: brightness of the bright parts -->
+    <string name="editor_highlights">Highlights</string>
+    <!-- Adjustment slider: brightness of the dark parts -->
+    <string name="editor_shadows">Shadows</string>
+    <!-- Adjustment slider -->
+    <string name="editor_saturation">Saturation</string>
+    <!-- Adjustment slider: saturation that spares colours that are strong already -->
+    <string name="editor_vibrance">Vibrance</string>
+    <!-- Adjustment slider: colour temperature (warmer or cooler) -->
+    <string name="editor_warmth">Warmth</string>
+    <!-- Adjustment slider: green to magenta -->
+    <string name="editor_tint">Tint</string>
+    <!-- Button that sets the chosen adjustment back to unchanged -->
+    <string name="editor_reset_adjustment">Reset %s</string>
+    <!-- Crop tool: turns the photo a quarter to the left -->
+    <string name="editor_rotate_left">Rotate Left</string>
+    <!-- Crop tool: turns the photo a quarter to the right -->
+    <string name="editor_rotate_right">Rotate Right</string>
+    <!-- Crop tool: mirrors the photo left to right -->
+    <string name="editor_flip">Flip</string>
+    <!-- Crop tool: sets crop, turns and straighten back -->
+    <string name="editor_reset">Reset</string>
+    <!-- Crop tool: slider that turns the photo by a few degrees -->
+    <string name="editor_straighten">Straighten</string>
+    <!-- Crop tool: the straighten angle; %s is the number of degrees -->
+    <string name="editor_degrees">%s°</string>
+    <!-- Crop aspect ratio: any, dragged by hand -->
+    <string name="editor_aspect_free">Freeform</string>
+    <!-- Crop aspect ratio: the photo's own -->
+    <string name="editor_aspect_original">Original</string>
+    <!-- Crop aspect ratio -->
+    <string name="editor_aspect_square">Square</string>
+    <!-- Crop frame, for accessibility: what dragging it does -->
+    <string name="editor_crop_frame">Crop frame. Drag the corners or edges to crop, or the middle to move it.</string>
+</resources>

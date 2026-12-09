@@ -114,9 +114,11 @@ import com.nextcloud.photos.home.MemoryDetail
 import com.nextcloud.photos.home.MemoryDetailActions
 import com.nextcloud.photos.home.OpenCollection
 import com.nextcloud.photos.home.PlacesSlots
+import com.nextcloud.photos.images.PhotoEditsViewModel
 import com.nextcloud.photos.images.deviceThumbnail
 import com.nextcloud.photos.images.locationMap
 import com.nextcloud.photos.images.rememberAlbumCovers
+import com.nextcloud.photos.images.rememberEditorImages
 import com.nextcloud.photos.images.rememberFolderImages
 import com.nextcloud.photos.images.rememberLazyGridTiles
 import com.nextcloud.photos.images.rememberMemoryCovers
@@ -135,6 +137,7 @@ import com.nextcloud.photos.navigation.BackupSettingsRoute
 import com.nextcloud.photos.navigation.BackupSetupRoute
 import com.nextcloud.photos.navigation.DeepLinkViewModel
 import com.nextcloud.photos.navigation.DevicePhotoRoute
+import com.nextcloud.photos.navigation.EditorRoute
 import com.nextcloud.photos.navigation.FreeUpRoute
 import com.nextcloud.photos.navigation.FullScreenOverlaySceneStrategy
 import com.nextcloud.photos.navigation.HomeRoute
@@ -172,6 +175,7 @@ import com.nextcloud.photos.feature.backup.BackupSetupRoute as BackupSetupScreen
 import com.nextcloud.photos.feature.backup.FreeUpRoute as FreeUpScreenRoute
 import com.nextcloud.photos.feature.backup.NotBackedUpRoute as NotBackedUpScreenRoute
 import com.nextcloud.photos.feature.discover.memories.MemoriesRoute as DiscoverMemoriesRoute
+import com.nextcloud.photos.feature.editor.EditorRoute as EditorScreenRoute
 import com.nextcloud.photos.feature.login.LoginRoute as LoginScreen
 import com.nextcloud.photos.feature.settings.AboutRoute as AboutScreenRoute
 import com.nextcloud.photos.feature.settings.AccountsRoute as AccountsScreenRoute
@@ -278,8 +282,11 @@ private fun SignedInApp(
         backStack.openLink(target, onTab = { selectedTab = it }, onCollection = { collectionRequest = it })
     }
     val imageLoader = SingletonImageLoader.get(LocalPlatformContext.current)
-    val tileImages = rememberTileImageLoader(state.current, imageLoader)
-    val viewerImage = rememberViewerImage(state.current, imageLoader)
+    // Edited photos show their edit everywhere (SPEC §7.16).
+    val edited by hiltViewModel<PhotoEditsViewModel>().recipes.collectAsStateWithLifecycle()
+    val tileImages = rememberTileImageLoader(state.current, imageLoader, edited)
+    val viewerImage = rememberViewerImage(state.current, imageLoader, edited)
+    val editorImages = rememberEditorImages(state.current, imageLoader)
     val albumCovers = rememberAlbumCovers(state.current, imageLoader)
     val folderImages = rememberFolderImages(state.current, imageLoader)
     val trashPreviews = rememberTrashPreviews(state.current, imageLoader)
@@ -366,7 +373,9 @@ private fun SignedInApp(
         derivedStateOf { isOverlay(backStack.lastOrNull()) }
     }
     // "Share via Nextcloud" over the viewer: the viewer stays composed under it but gets no keys and no TalkBack.
-    val viewerCovered = remember { derivedStateOf { backStack.lastOrNull() is ShareViaNextcloudRoute } }
+    val viewerCovered = remember {
+        derivedStateOf { backStack.lastOrNull().let { it is ShareViaNextcloudRoute || it is EditorRoute } }
+    }
     val listDetail = rememberListDetailSceneStrategy<NavKey>(
         // Back closes the detail next to the list, as on a phone.
         backNavigationBehavior = BackNavigationBehavior.PopLatest,
@@ -538,6 +547,7 @@ private fun SignedInApp(
                                     onShowInFolder = onShowInFolder,
                                     search = route.search,
                                     smartAlbum = route.smartAlbum,
+                                    onEdit = { backStack.add(EditorRoute(it)) },
                                 )
                                 // An archived photo is not shown again after the app was in the background (§7.13).
                                 if (route.archive) {
@@ -605,6 +615,13 @@ private fun SignedInApp(
                     }
                     entry<DevicePhotoRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
                         DevicePhotoRoute(mediaStoreId = route.mediaStoreId, onClose = { backStack.removeLastOrNull() })
+                    }
+                    entry<EditorRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
+                        EditorScreenRoute(
+                            fileId = route.fileId,
+                            images = editorImages,
+                            onClose = { backStack.removeLastOrNull() },
+                        )
                     }
                     entry<ShareViaNextcloudRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
                         NextcloudShareRoute(
@@ -904,7 +921,8 @@ private fun photoRoute(fileId: Long, album: Long?, folder: String? = null): Rout
 
 /** Screens drawn over the one they were opened from (SPEC §6.2). */
 private fun isOverlay(key: NavKey?): Boolean =
-    key is ViewerRoute || key is ShareViaNextcloudRoute || key is DevicePhotoRoute || key is SlideshowRoute
+    key is ViewerRoute || key is ShareViaNextcloudRoute || key is DevicePhotoRoute || key is SlideshowRoute ||
+        key is EditorRoute
 
 /** The backup screen from a backup notification or the Quick Settings tiles' long press (SPEC §7.18.6). */
 private fun MutableList<NavKey>.openBackupScreen(backup: BackupEntry) {
