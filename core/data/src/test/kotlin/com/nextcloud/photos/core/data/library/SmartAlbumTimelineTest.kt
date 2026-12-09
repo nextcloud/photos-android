@@ -38,7 +38,7 @@ class SmartAlbumTimelineTest {
     private lateinit var databases: LibraryDatabases
     private lateinit var repository: LibraryRepository
 
-    private fun at(year: Int, month: Int) = LocalDate.of(year, month, 10).atStartOfDay(zone).toInstant().toEpochMilli()
+    private fun at(year: Int, month: Int) = LocalDate.of(year, month, 10).atStartOfDay(zone).toEpochSecond()
 
     @Before
     fun setUp() = runTest {
@@ -79,7 +79,12 @@ class SmartAlbumTimelineTest {
                     "limit" to limit?.let { kotlinx.serialization.json.JsonPrimitive(it) },
                 ),
             )
-        return repository.smartAlbumTimeline(account, album, nowMillis = at(2024, 7), zone = zone).first().map {
+        return repository.smartAlbumTimeline(
+            account,
+            album,
+            nowMillis = at(2024, 7) * MILLIS,
+            zone = zone,
+        ).first().map {
             it.fileId
         }
     }
@@ -123,5 +128,9 @@ class SmartAlbumTimelineTest {
             SmartAlbumList(listOf(SmartAlbum.create("x", SmartRules.fromSearch(chips, zone), 1.0))).encode(),
         )!!
         assertEquals(SmartRules.fromSearch(chips, zone), list.live.single().rule)
+    }
+
+    private companion object {
+        const val MILLIS = 1000L
     }
 }

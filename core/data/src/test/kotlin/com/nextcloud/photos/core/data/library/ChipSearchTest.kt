@@ -34,7 +34,7 @@ class ChipSearchTest {
     private lateinit var databases: LibraryDatabases
     private lateinit var repository: LibraryRepository
 
-    private fun at(year: Int, month: Int) = LocalDate.of(year, month, 10).atStartOfDay(zone).toInstant().toEpochMilli()
+    private fun at(year: Int, month: Int) = LocalDate.of(year, month, 10).atStartOfDay(zone).toEpochSecond()
 
     @Before
     fun setUp() = runTest {

@@ -95,8 +95,9 @@ internal object SearchSql {
         }
 
         is SearchFilter.DateRange -> {
-            args += filter.start.atStartOfDay(zone).toInstant().toEpochMilli()
-            args += filter.endExclusive.atStartOfDay(zone).toInstant().toEpochMilli()
+            // The index keeps capture times in seconds.
+            args += filter.start.atStartOfDay(zone).toEpochSecond()
+            args += filter.endExclusive.atStartOfDay(zone).toEpochSecond()
             "(media.capture_time >= ? AND media.capture_time < ?)"
         }
 
