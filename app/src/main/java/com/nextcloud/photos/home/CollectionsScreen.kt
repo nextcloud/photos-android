@@ -58,12 +58,13 @@ import com.nextcloud.photos.feature.albums.SectionTitle
 import com.nextcloud.photos.feature.albums.albumsSection
 import com.nextcloud.photos.feature.albums.fullWidthRow
 import com.nextcloud.photos.feature.albums.sharedAlbumsSection
+import com.nextcloud.photos.feature.discover.cleanup.CleanUpIcon
 
 /**
  * The Collections tab (SPEC §6.1): the collections that come from the library itself, then the albums (AL-1); "Shared"
  * with the folders shared with the user (FS-2) and the albums shared with them (SH-3) as cards; and the utilities with
- * the Folders view (FS-1), Tags (TG-1, [tags]), the archive and Recently deleted. Folders need the Photos app on the
- * server ([folders]), Tags its system tags, People (PE-2, [people]) the Recognize app.
+ * the Folders view (FS-1), Tags (TG-1, [tags]), Clean up (§7.15), the archive and Recently deleted. Folders need the
+ * Photos app on the server ([folders]), Tags its system tags, People (PE-2, [people]) the Recognize app.
  * People, places, shared and utilities are added with their milestones (a missing feature is hidden, not disabled).
  *
  * @param selected the collection open next to the list (list-detail), highlighted
@@ -217,6 +218,15 @@ fun CollectionsScreen(
                             onClick = { onOpen(OpenCollection.Tags) },
                         )
                     }
+                }
+                // Clean up (SPEC §7.15) from the index: every server.
+                item(key = "clean-up", span = fullWidth) {
+                    CollectionRow(
+                        label = R.string.collections_clean_up,
+                        icon = CleanUpIcon,
+                        selected = selected == OpenCollection.CleanUp || selected is OpenCollection.CleanUpPart,
+                        onClick = { onOpen(OpenCollection.CleanUp) },
+                    )
                 }
                 item(key = "archive", span = fullWidth) {
                     CollectionRow(

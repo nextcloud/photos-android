@@ -58,6 +58,7 @@
     <string name="collections_people">People</string>
     <string name="collections_archive">Archive</string>
     <string name="collections_recently_deleted">Recently deleted</string>
+    <string name="collections_clean_up">Clean up</string>
     <string name="settings_choose">Choose a setting</string>
     <!-- The backup in the account menu (SPEC §7.18.7) -->
     <string name="backup_summary_all">All backed up</string>

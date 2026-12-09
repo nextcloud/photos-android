@@ -28,6 +28,7 @@ import com.nextcloud.photos.core.model.FolderPaths
 import com.nextcloud.photos.core.model.FolderView
 import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.TimelineFilter
+import com.nextcloud.photos.feature.discover.cleanup.CleanUpSection
 import com.nextcloud.photos.navigation.openDetail
 import kotlinx.serialization.Serializable
 
@@ -53,6 +54,12 @@ data object RecentlyDeletedKey : NavKey
 
 @Serializable
 data object MemoriesKey : NavKey
+
+@Serializable
+data object CleanUpKey : NavKey
+
+@Serializable
+data class CleanUpSectionKey(val section: CleanUpSection) : NavKey
 
 @Serializable
 data class MemoryKey(val id: String) : NavKey
@@ -103,6 +110,12 @@ sealed interface OpenCollection {
     /** The trash bin's photos and videos (SPEC §7.14). */
     data object RecentlyDeleted : OpenCollection
 
+    /** Clean up (SPEC §7.15): duplicates, large videos, screenshots and screen recordings. */
+    data object CleanUp : OpenCollection
+
+    /** A section of Clean up that reviews and deletes, opened from it. */
+    data class CleanUpPart(val section: CleanUpSection) : OpenCollection
+
     /** All memories (SPEC §7.12). */
     data object Memories : OpenCollection
 
@@ -141,6 +154,8 @@ private fun OpenCollection.key(): NavKey = when (this) {
     is OpenCollection.Folder -> FolderKey(view, FolderPaths.normalize(path), highlight)
     OpenCollection.Archive -> ArchiveKey
     OpenCollection.RecentlyDeleted -> RecentlyDeletedKey
+    OpenCollection.CleanUp -> CleanUpKey
+    is OpenCollection.CleanUpPart -> CleanUpSectionKey(section)
     OpenCollection.Memories -> MemoriesKey
     is OpenCollection.Memory -> MemoryKey(id)
     OpenCollection.Tags -> TagsKey
@@ -160,6 +175,8 @@ private fun NavKey.opened(): OpenCollection? = when (this) {
     is FolderKey -> OpenCollection.Folder(view, path, highlight)
     ArchiveKey -> OpenCollection.Archive
     RecentlyDeletedKey -> OpenCollection.RecentlyDeleted
+    CleanUpKey -> OpenCollection.CleanUp
+    is CleanUpSectionKey -> OpenCollection.CleanUpPart(section)
     MemoriesKey -> OpenCollection.Memories
     is MemoryKey -> OpenCollection.Memory(id)
     TagsKey -> OpenCollection.Tags
@@ -267,6 +284,12 @@ fun CollectionsPane(
             }
             entry<RecentlyDeletedKey>(metadata = ListDetailSceneStrategy.detailPane()) {
                 detail(OpenCollection.RecentlyDeleted, { back() }, within)
+            }
+            entry<CleanUpKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                detail(OpenCollection.CleanUp, { back() }, within)
+            }
+            entry<CleanUpSectionKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                detail(OpenCollection.CleanUpPart(key.section), { back() }, within)
             }
             entry<MemoriesKey>(metadata = ListDetailSceneStrategy.detailPane()) {
                 detail(OpenCollection.Memories, { back() }, within)

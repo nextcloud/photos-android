@@ -145,6 +145,42 @@ interface MediaDao {
     )
     fun observeSharedCount(): Flow<Int>
 
+    /**
+     * The visible items that can be exact duplicates of another (SPEC §7.15, as iOS `duplicateCandidates`): another
+     * visible item has the same size, capture second and pixel size. `Duplicates.groups` over these gives the same
+     * groups as over the whole library, without loading every row.
+     */
+    @Query(
+        """
+        SELECT m.* FROM media m
+        JOIN (
+            SELECT size AS k_size, capture_time AS k_time, width AS k_width, height AS k_height FROM media
+            WHERE is_live_photo_video = 0 AND source_root != '$ARCHIVE_ROOT' AND size > 0
+              AND width IS NOT NULL AND height IS NOT NULL
+            GROUP BY size, capture_time, width, height HAVING COUNT(*) >= 2
+        ) k ON m.size = k.k_size AND m.capture_time = k.k_time AND m.width = k.k_width AND m.height = k.k_height
+        WHERE m.is_live_photo_video = 0 AND m.source_root != '$ARCHIVE_ROOT'
+        ORDER BY m.capture_time DESC
+        """,
+    )
+    fun observeDuplicateCandidates(): Flow<List<MediaEntity>>
+
+    /**
+     * The visible items that can be "Free up space" candidates (SPEC §7.15, as iOS `cleanupCandidates`): videos, PNGs
+     * and images whose name or folder has the words of a screenshot (wider than `Cleanup`'s patterns: `%` for the
+     * separators, apostrophes and accents). The exact rules stay in `Cleanup` (core/domain).
+     */
+    @Query(
+        """
+        SELECT * FROM media
+        WHERE is_live_photo_video = 0 AND source_root != '$ARCHIVE_ROOT'
+          AND (kind = 'VIDEO' OR (kind = 'IMAGE' AND (lower(mime_type) = 'image/png'
+            OR path LIKE '%screen%shot%' OR path LIKE '%bildschirmfoto%' OR path LIKE '%capture d%cran%'
+            OR path LIKE '%captura de pantalla%' OR path LIKE '%schermafbeelding%')))
+        """,
+    )
+    fun observeCleanupCandidates(): Flow<List<MediaEntity>>
+
     @Query("SELECT * FROM media WHERE file_id = :fileId")
     suspend fun get(fileId: Long): MediaEntity?
 
