@@ -8,8 +8,10 @@ package com.nextcloud.photos.core.network.di
 
 import com.nextcloud.photos.core.network.AlbumService
 import com.nextcloud.photos.core.network.FileOperations
+import com.nextcloud.photos.core.network.FileVersionService
 import com.nextcloud.photos.core.network.LibraryAlbumService
 import com.nextcloud.photos.core.network.LibraryFileOperations
+import com.nextcloud.photos.core.network.LibraryFileVersionService
 import com.nextcloud.photos.core.network.LibrarySharedFileService
 import com.nextcloud.photos.core.network.LibraryTrashService
 import com.nextcloud.photos.core.network.SharedFileService
@@ -49,6 +51,9 @@ abstract class NetworkModule {
 
     @Binds
     abstract fun trashService(impl: LibraryTrashService): TrashService
+
+    @Binds
+    abstract fun fileVersionService(impl: LibraryFileVersionService): FileVersionService
 
     @Binds
     abstract fun sharedFileService(impl: LibrarySharedFileService): SharedFileService

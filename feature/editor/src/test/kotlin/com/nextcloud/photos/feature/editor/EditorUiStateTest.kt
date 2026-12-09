@@ -158,4 +158,15 @@ class EditorUiStateTest {
         assertTrue(state.canSavePreset)
         assertFalse(EditorUiState().rotated(clockwise = true).canSavePreset)
     }
+
+    /** With "Apply Edits to the File" on, Done writes the file only where it can and when something changed. */
+    @Test
+    fun applyToFile() {
+        val edited = EditorUiState(loaded = true, applyToFile = true, overwriteProblem = null)
+            .withAdjustment(Adjustment.EXPOSURE).withValue(0.5)
+        assertTrue(edited.writesFile)
+        assertFalse(edited.copy(applyToFile = false).writesFile)
+        assertFalse(edited.copy(overwriteProblem = SaveProblem.UNSUPPORTED_FORMAT).writesFile)
+        assertFalse(edited.withValue(0.0).writesFile)
+    }
 }

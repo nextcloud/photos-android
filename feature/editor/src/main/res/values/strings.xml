@@ -186,4 +186,50 @@
     <string name="editor_discard">Discard Changes</string>
     <!-- Button that stays in the editor -->
     <string name="editor_keep_editing">Keep Editing</string>
+    <!-- Editor menu: writes the edited photo as a new file next to it -->
+    <string name="editor_save_copy">Save as Copy</string>
+    <!-- Editor menu: replaces the file with the edited photo (asks first) -->
+    <string name="editor_overwrite">Overwrite Original…</string>
+    <!-- Title of the question before the file is replaced by the edited photo -->
+    <string name="editor_overwrite_title">Overwrite the original?</string>
+    <!-- Text of the question before the file is replaced by the edited photo -->
+    <string name="editor_overwrite_message">The edit is written into the file itself, for every app. The original is kept as a named version on your Nextcloud.</string>
+    <!-- Button that replaces the file with the edited photo -->
+    <string name="editor_overwrite_confirm">Overwrite Original</string>
+    <!-- Editor option: Done writes the edit into the file -->
+    <string name="editor_apply_to_file">Apply Edits to the File</string>
+    <!-- Title of the question before the option is turned on -->
+    <string name="editor_apply_to_file_title">Apply edits to the file?</string>
+    <!-- Text of the question before the option is turned on -->
+    <string name="editor_apply_to_file_message">Done then writes your edits into the photo\'s file, so the web and every other app show them. The original is kept as a named version on your Nextcloud and can be restored at any time. Edits saved this way can\'t be changed later with the sliders.</string>
+    <!-- Editor menu: puts the kept original version back -->
+    <string name="editor_restore">Restore Original…</string>
+    <!-- Title of the question before the kept original version is restored -->
+    <string name="editor_restore_title">Restore the original?</string>
+    <!-- Text of the question before the kept original version is restored -->
+    <string name="editor_restore_message">The original becomes the photo\'s file again. The edited picture stays in the file\'s versions on your Nextcloud.</string>
+    <!-- Button that restores the kept original version -->
+    <string name="editor_restore_confirm">Restore Original</string>
+    <!-- Shown while the edited photo is rendered and uploaded -->
+    <string name="editor_saving">Saving…</string>
+    <!-- Shown while the original version is restored -->
+    <string name="editor_restoring">Restoring…</string>
+    <!-- Title of the message when saving the edited photo as a file failed -->
+    <string name="editor_save_failed">Couldn\'t save</string>
+    <!-- Saving failed: the file is shared without edit permission -->
+    <string name="editor_problem_read_only">The photo is shared with you without permission to edit it.</string>
+    <!-- Saving failed: the format cannot be written back -->
+    <string name="editor_problem_format">Photos in this format can\'t be changed in place. Edit the photo and save a copy instead.</string>
+    <!-- Saving failed: the file changed on the server -->
+    <string name="editor_problem_changed">The photo was changed on the server in the meantime. Nothing was overwritten; try again after the next sync.</string>
+    <!-- Saving failed: the server keeps no file versions -->
+    <string name="editor_problem_versions">Your Nextcloud doesn\'t keep file versions, so the original couldn\'t be kept. The file was not changed.</string>
+    <!-- Saving failed for another reason (offline, server error) -->
+    <string name="editor_problem_failed">The edited photo couldn\'t be saved. Check your connection and try again.</string>
+    <!-- Button that closes a message -->
+    <string name="editor_ok">OK</string>
+    <!-- Accessibility: an option of the menu is on -->
+    <string name="editor_option_on">On</string>
+    <!-- Accessibility: an option of the menu is off -->
+    <string name="editor_option_off">Off</string>
 </resources>

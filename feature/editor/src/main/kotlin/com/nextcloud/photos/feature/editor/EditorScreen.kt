@@ -31,6 +31,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -80,6 +81,11 @@ data class EditorActions(
     val onRevert: () -> Unit = {},
     val onSavePreset: (String) -> Unit = {},
     val onDeletePreset: (EditPreset) -> Unit = {},
+    val onSaveCopy: () -> Unit = {},
+    val onOverwrite: () -> Unit = {},
+    val onApplyToFile: (Boolean) -> Unit = {},
+    val onRestoreOriginal: () -> Unit = {},
+    val onDismissProblem: () -> Unit = {},
 )
 
 /** The photo editor (SPEC §7.16) for [fileId], over the viewer; closes itself when saved, reverted or cancelled. */
@@ -107,6 +113,11 @@ fun EditorRoute(
             onRevert = viewModel::revert,
             onSavePreset = viewModel::savePreset,
             onDeletePreset = viewModel::deletePreset,
+            onSaveCopy = viewModel::saveCopy,
+            onOverwrite = viewModel::overwrite,
+            onApplyToFile = viewModel::setApplyToFile,
+            onRestoreOriginal = viewModel::restoreOriginal,
+            onDismissProblem = viewModel::dismissProblem,
         ),
     )
 }
@@ -124,6 +135,7 @@ sealed interface SourceState {
 fun EditorContent(state: EditorUiState, source: SourceState, actions: EditorActions, modifier: Modifier = Modifier) {
     var confirmRevert by rememberSaveable { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    var fileQuestion by rememberSaveable { mutableStateOf<FileQuestion?>(null) }
     // Leaving with changes that are not saved asks first (Cancel and Back), as the system Photos apps do.
     val close = { if (state.changed) confirmDiscard = true else actions.onCancel() }
     BackHandler(enabled = state.changed) { confirmDiscard = true }
@@ -132,7 +144,9 @@ fun EditorContent(state: EditorUiState, source: SourceState, actions: EditorActi
         modifier = modifier,
         containerColor = Color.Black,
         contentColor = Color.White,
-        topBar = { EditorTopBar(state, actions, onCancel = close, onRevert = { confirmRevert = true }) },
+        topBar = {
+            EditorTopBar(state, actions, onCancel = close, onRevert = { confirmRevert = true }) { fileQuestion = it }
+        },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             state.newerFormat?.let {
@@ -161,19 +175,14 @@ fun EditorContent(state: EditorUiState, source: SourceState, actions: EditorActi
             }
             Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    when (state.tool) {
-                        EditorTool.ADJUST -> AdjustPanel(state.edits, state.adjustment, actions)
-                        EditorTool.CROP -> CropPanel(state.edits, bitmap, actions)
-                        EditorTool.PRESETS -> PresetsPanel(state, bitmap, actions)
-                        EditorTool.FILTERS -> FiltersPanel(state.edits, bitmap, actions)
-                        EditorTool.CURVES -> CurvesPanel(state.edits.curves, state.curveChannel, actions)
-                        EditorTool.COLOR -> ColorPanel(state.edits.colorMixer, state.colorBand, actions)
-                    }
+                    ToolPanel(state, bitmap, actions)
                     ToolBar(state.tool) { tool -> actions.onChange { it.withTool(tool) } }
                 }
             }
         }
     }
+    FileDialogs(state, actions, fileQuestion) { fileQuestion = null }
+    state.working?.let { WorkingOverlay(it) }
     if (confirmDiscard) {
         AlertDialog(
             onDismissRequest = { confirmDiscard = false },
@@ -210,7 +219,13 @@ fun EditorContent(state: EditorUiState, source: SourceState, actions: EditorActi
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditorTopBar(state: EditorUiState, actions: EditorActions, onCancel: () -> Unit, onRevert: () -> Unit) {
+private fun EditorTopBar(
+    state: EditorUiState,
+    actions: EditorActions,
+    onCancel: () -> Unit,
+    onRevert: () -> Unit,
+    onAsk: (FileQuestion) -> Unit,
+) {
     var menu by remember { mutableStateOf(false) }
     TopAppBar(
         title = { Text(stringResource(R.string.editor_title)) },
@@ -220,25 +235,45 @@ private fun EditorTopBar(state: EditorUiState, actions: EditorActions, onCancel:
             }
         },
         actions = {
-            if (state.canRevert) {
-                IconButton(onClick = { menu = true }) {
+            if (state.item != null) {
+                IconButton(onClick = { menu = true }, enabled = state.working == null) {
                     Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.editor_more))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.editor_revert)) },
-                        onClick = {
-                            menu = false
-                            onRevert()
-                        },
-                    )
+                    FileMenuItems(state, actions, close = { menu = false }, onAsk = onAsk)
+                    if (state.canRevert) {
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.editor_revert)) },
+                            onClick = {
+                                menu = false
+                                onRevert()
+                            },
+                        )
+                    }
                 }
             }
-            TextButton(onClick = actions.onDone, enabled = state.loaded && state.item != null) {
+            TextButton(
+                onClick = actions.onDone,
+                enabled = state.loaded && state.item != null && state.working == null,
+            ) {
                 Text(stringResource(R.string.editor_done))
             }
         },
     )
+}
+
+/** The controls of the chosen tool. */
+@Composable
+private fun ToolPanel(state: EditorUiState, bitmap: Bitmap?, actions: EditorActions) {
+    when (state.tool) {
+        EditorTool.ADJUST -> AdjustPanel(state.edits, state.adjustment, actions)
+        EditorTool.CROP -> CropPanel(state.edits, bitmap, actions)
+        EditorTool.PRESETS -> PresetsPanel(state, bitmap, actions)
+        EditorTool.FILTERS -> FiltersPanel(state.edits, bitmap, actions)
+        EditorTool.CURVES -> CurvesPanel(state.edits.curves, state.curveChannel, actions)
+        EditorTool.COLOR -> ColorPanel(state.edits.colorMixer, state.colorBand, actions)
+    }
 }
 
 /** The sliders of the Adjust tool (iOS's order): a chip per adjustment, the chosen one's slider below. */

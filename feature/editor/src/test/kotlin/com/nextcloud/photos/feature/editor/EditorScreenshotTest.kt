@@ -32,6 +32,8 @@ import com.nextcloud.photos.core.domain.editing.CurveChannel
 import com.nextcloud.photos.core.domain.editing.EditPreset
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.domain.editing.PhotoFilter
+import com.nextcloud.photos.core.model.MediaItem
+import com.nextcloud.photos.core.model.MediaKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -205,6 +207,56 @@ class EditorScreenshotTest {
         assertTrue(cancelled)
     }
 
+    /** The file entries of the menu (as iOS's More menu); Overwrite Original asks first (no screenshot: ripples). */
+    @Test
+    fun fileMenu() {
+        var overwritten = false
+        var copied = false
+        show(
+            EditorUiState(
+                loaded = true,
+                item = item,
+                edits = PhotoEdits().with(Adjustment.EXPOSURE, 0.5),
+                overwriteProblem = null,
+                keptOriginal = true,
+            ),
+            EditorActions(onOverwrite = { overwritten = true }, onSaveCopy = { copied = true }),
+        )
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Apply Edits to the File").assertExists()
+        compose.onNodeWithText("Restore Original…").assertExists()
+        compose.onNodeWithText("Overwrite Original…").performClick()
+        compose.onNodeWithText("Overwrite the original?").assertExists()
+        compose.onNodeWithText("Overwrite Original").performClick()
+        assertTrue(overwritten)
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Save as Copy").performClick()
+        assertTrue(copied)
+    }
+
+    /** A HEIC or a shared file is not written back: only Save as Copy. */
+    @Test
+    fun fileMenuWithoutOverwrite() {
+        show(
+            EditorUiState(
+                loaded = true,
+                item = item,
+                edits = PhotoEdits().with(Adjustment.EXPOSURE, 0.5),
+                overwriteProblem = SaveProblem.UNSUPPORTED_FORMAT,
+            ),
+        )
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Save as Copy").assertExists()
+        compose.onNodeWithText("Overwrite Original…").assertDoesNotExist()
+        compose.onNodeWithText("Apply Edits to the File").assertDoesNotExist()
+    }
+
+    @Test
+    fun aFailedSaveIsExplained() {
+        show(EditorUiState(loaded = true, item = item, problem = SaveProblem.VERSIONS_UNAVAILABLE))
+        compose.onNode(isDialog()).captureRoboImage()
+    }
+
     @Test
     fun cancelWithoutChangesLeavesAtOnce() {
         var cancelled = false
@@ -212,6 +264,34 @@ class EditorScreenshotTest {
         compose.onNodeWithContentDescription("Cancel").performClick()
         assertTrue(cancelled)
     }
+
+    private val item = MediaItem(
+        fileId = 1,
+        path = "/Photos/IMG_1.JPG",
+        name = "IMG_1.JPG",
+        mimeType = "image/jpeg",
+        kind = MediaKind.IMAGE,
+        size = 1000,
+        etag = "e1",
+        modifiedTime = 0,
+        uploadTime = null,
+        captureTime = 0,
+        width = 320,
+        height = 240,
+        latitude = null,
+        longitude = null,
+        place = null,
+        placeCountry = null,
+        favorite = false,
+        permissions = "RGDNVW",
+        mountType = null,
+        ownerId = null,
+        hasPreview = true,
+        blurHash = null,
+        livePhotoPeer = null,
+        isLivePhotoVideo = false,
+        caption = null,
+    )
 
     /** The small pictures are made off the main thread. */
     private fun awaitThumbnails(count: Int) {

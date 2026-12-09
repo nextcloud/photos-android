@@ -15,6 +15,7 @@ import com.nextcloud.photos.core.data.editing.StoredEdit
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.domain.editing.EditPreset
 import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -39,6 +40,8 @@ class EditorViewModel @AssistedInject constructor(
     private val library: LibraryRepository,
     private val edits: EditLibrary,
     private val presets: EditPresetLibrary,
+    private val saver: EditedFileSaver,
+    private val settings: EditorSettings,
     private val clock: Clock,
 ) : ViewModel() {
     @AssistedFactory
@@ -70,7 +73,13 @@ class EditorViewModel @AssistedInject constructor(
                     saved = saved,
                     edits = saved?.edits ?: it.edits,
                     newerFormat = (stored as? StoredEdit.NewerFormat)?.version,
+                    applyToFile = settings.applyToFile,
+                    overwriteProblem = saver.overwriteProblem(item),
                 )
+            }
+            launch {
+                val kept = saver.hasKeptOriginal(current, item)
+                _state.update { it.copy(keptOriginal = kept) }
             }
             // The user's presets, also those made on their other devices (the editor syncs them when it opens).
             presets.start(current, force = true)
@@ -81,10 +90,17 @@ class EditorViewModel @AssistedInject constructor(
     /** Any change of the edit or the tools (see [EditorUiState]). */
     fun update(change: (EditorUiState) -> EditorUiState) = _state.update(change)
 
-    /** Stores the edit (or, when it changes nothing, reverts) and closes. */
+    /**
+     * Stores the edit (or, when it changes nothing, reverts) and closes; with "Apply Edits to the File" on, writes it
+     * into the file instead (as iOS `done()`).
+     */
     fun save() {
         val current = account ?: return
         val state = _state.value
+        if (state.writesFile) {
+            overwrite()
+            return
+        }
         if (!state.changed && state.newerFormat == null) {
             _state.update { it.copy(closed = true) }
             return
@@ -109,6 +125,34 @@ class EditorViewModel @AssistedInject constructor(
         val current = account ?: return
         if (preset.isBuiltIn) return
         viewModelScope.launch { presets.delete(current, preset.id) }
+    }
+
+    /** "Overwrite Original": the edit rendered into the file; the original stays as a named version. */
+    fun overwrite() = work(EditorWork.SAVING) { current, item -> saver.overwrite(current, item, _state.value.edits) }
+
+    /** "Save as Copy": the edit rendered into `<name> (edited).jpg` next to the photo; the photo stays as it is. */
+    fun saveCopy() = work(EditorWork.SAVING) { current, item -> saver.saveCopy(current, item, _state.value.edits) }
+
+    /** "Restore Original": the kept original becomes the file again. */
+    fun restoreOriginal() = work(EditorWork.RESTORING) { current, item -> saver.restoreOriginal(current, item) }
+
+    /** "Apply Edits to the File" on or off, kept for the next edits (as iOS, a setting of the device). */
+    fun setApplyToFile(on: Boolean) {
+        settings.applyToFile = on
+        _state.update { it.copy(applyToFile = on) }
+    }
+
+    fun dismissProblem() = _state.update { it.copy(problem = null) }
+
+    private fun work(kind: EditorWork, block: suspend (Account, MediaItem) -> SaveProblem?) {
+        val current = account ?: return
+        val item = _state.value.item ?: return
+        if (_state.value.working != null) return
+        _state.update { it.copy(working = kind) }
+        viewModelScope.launch {
+            val problem = block(current, item)
+            _state.update { it.copy(working = null, problem = problem, closed = problem == null) }
+        }
     }
 
     /** Back to the original, here and on the user's other devices. */
