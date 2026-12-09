@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.FilterVintage
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.Tune
@@ -160,6 +161,7 @@ private val EditorTool.icon: ImageVector
         EditorTool.FILTERS -> Icons.Default.FilterVintage
         EditorTool.CURVES -> Icons.Default.ShowChart
         EditorTool.COLOR -> Icons.Default.Palette
+        EditorTool.MASKS -> Icons.Default.Layers
     }
 
 internal val EditorTool.title: Int
@@ -170,6 +172,7 @@ internal val EditorTool.title: Int
         EditorTool.FILTERS -> R.string.editor_tool_filters
         EditorTool.CURVES -> R.string.editor_tool_curves
         EditorTool.COLOR -> R.string.editor_tool_color
+        EditorTool.MASKS -> R.string.editor_tool_masks
     }
 
 /**

@@ -186,6 +186,11 @@ dependencies {
         add("${flavor}Implementation", libs.play.services.cast.framework)
         add("${flavor}Implementation", libs.androidx.mediarouter)
     }
+    // Subject and people masks of the editor (SPEC §7.16): ML Kit in the gplay and qa builds only
+    for (flavor in listOf("gplay", "qa")) {
+        add("${flavor}Implementation", libs.mlkit.subject.segmentation)
+        add("${flavor}Implementation", libs.mlkit.selfie.segmentation)
+    }
 
     testImplementation(projects.core.testing)
 

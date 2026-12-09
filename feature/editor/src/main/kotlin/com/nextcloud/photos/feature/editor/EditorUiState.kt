@@ -17,6 +17,8 @@ import com.nextcloud.photos.core.domain.editing.CurveChannel
 import com.nextcloud.photos.core.domain.editing.EditGeometry
 import com.nextcloud.photos.core.domain.editing.EditPreset
 import com.nextcloud.photos.core.domain.editing.EditRecipe
+import com.nextcloud.photos.core.domain.editing.MaskAdjustment
+import com.nextcloud.photos.core.domain.editing.MaskTarget
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.domain.editing.PhotoFilter
 import com.nextcloud.photos.core.domain.editing.ToneCurve
@@ -30,7 +32,7 @@ enum class FileQuestion { OVERWRITE, APPLY_TO_FILE, RESTORE }
 enum class EditorWork { SAVING, RESTORING }
 
 /** The editor's tools, in the order of iOS's tool bar (as far as this app has them). */
-enum class EditorTool { ADJUST, CROP, PRESETS, FILTERS, CURVES, COLOR }
+enum class EditorTool { ADJUST, CROP, PRESETS, FILTERS, CURVES, COLOR, MASKS }
 
 /**
  * The editor of one photo (SPEC §7.16, as iOS `EditorView`): the edit as it is being made, and the recipe it started
@@ -39,9 +41,11 @@ enum class EditorTool { ADJUST, CROP, PRESETS, FILTERS, CURVES, COLOR }
  * @param saved the recipe stored for the photo when the editor opened (null: none); what the iOS app or a newer
  * version wrote beyond this app's tools is in it and is kept on save
  * @param newerFormat the stored recipe is of a newer format: it is not shown, and saving replaces it
- * @param look the look of the preset applied last: what it has beyond [edits] (masks, auto-enhance of the iOS app)
- * goes into the recipe with it
+ * @param look the look of the preset applied last: what it has beyond [edits] (auto-enhance of the iOS app) goes
+ * into the recipe with it
  * @param userPresets the user's own presets, newest first (shared with the iOS app)
+ * @param selectedMask the mask shown and changed in the Masks tool (an index of the edit's masks)
+ * @param maskTargets the kinds of masks this device finds (no subject or people without ML Kit)
  */
 @Suppress("TooManyFunctions") // one change per control of the editor
 data class EditorUiState(
@@ -56,6 +60,9 @@ data class EditorUiState(
     val curveChannel: CurveChannel = CurveChannel.RGB,
     val colorBand: ColorBand = ColorBand.RED,
     val userPresets: List<EditPreset> = emptyList(),
+    val selectedMask: Int? = null,
+    val maskAdjustment: Adjustment = Adjustment.EXPOSURE,
+    val maskTargets: Set<MaskTarget> = MaskTarget.entries.toSet(),
     /** "Apply Edits to the File" is on: Done writes the edit into the file (as iOS, off by default). */
     val applyToFile: Boolean = false,
     /** Why the file cannot be replaced by the edited picture (null: it can; then Overwrite Original is offered). */
@@ -75,9 +82,10 @@ data class EditorUiState(
     /** Done writes the edit into the file instead of a recipe. */
     val writesFile: Boolean get() = applyToFile && overwriteProblem == null && !edits.isIdentity
 
-    /** The presets to offer: the built-in ones this app renders (not those of masks yet), then the user's. */
+    /** The presets to offer: the built-in ones whose masks this device finds, then the user's. */
     val presets: List<EditPreset>
-        get() = BuiltInPreset.entries.filter { !it.needsMasks }.map { it.preset } + userPresets
+        get() = BuiltInPreset.entries.filter { maskTargets.containsAll(it.segmentations) }.map { it.preset } +
+            userPresets
 
     /** The current look can be kept as a preset: it changes something besides the crop and turns. */
     val canSavePreset: Boolean get() = recipe(Instant.EPOCH).hasLook
@@ -98,7 +106,64 @@ data class EditorUiState(
     fun withFilter(filter: PhotoFilter) = copy(edits = edits.copy(filter = filter))
 
     /** The look of [preset] replaces this edit's: crop, turns and mirror stay (as iOS `apply(look:)`). */
-    fun withPreset(preset: EditPreset) = copy(edits = edits.withLookOf(preset.recipe.edits), look = preset.recipe.look)
+    fun withPreset(preset: EditPreset): EditorUiState {
+        val next = edits.withLookOf(preset.recipe.edits)
+        return copy(edits = next, look = preset.recipe.look, selectedMask = if (next.masks.isEmpty()) null else 0)
+    }
+
+    /** The mask chosen in the Masks tool, if any. */
+    val mask: MaskAdjustment? get() = selectedMask?.let { edits.masks.getOrNull(it) }
+
+    /** Another mask can be added (at most [MaskAdjustment.MAXIMUM], as iOS). */
+    val canAddMask: Boolean get() = edits.masks.size < MaskAdjustment.MAXIMUM
+
+    fun withSelectedMask(index: Int) = copy(selectedMask = index.takeIf { it in edits.masks.indices })
+
+    /** A new mask of [target], with a visible change to start with, chosen (as iOS's "Add Mask"). */
+    fun addMask(target: MaskTarget): EditorUiState {
+        if (!canAddMask) return this
+        val masks = edits.masks + MaskAdjustment.started(target)
+        return copy(
+            edits = edits.copy(masks = masks),
+            selectedMask = masks.lastIndex,
+            maskAdjustment = Adjustment.EXPOSURE,
+        )
+    }
+
+    fun withMaskAdjustment(adjustment: Adjustment) = copy(maskAdjustment = adjustment)
+
+    /** The chosen mask's chosen slider moved to [value]. */
+    fun withMaskValue(value: Double) = changeMask { it.with(maskAdjustment, value) }
+
+    /** The chosen mask adjusts everything but its part ("Invert"). */
+    fun withMaskInverted(inverted: Boolean) = changeMask { it.copy(inverted = inverted) }
+
+    /** Removes the chosen mask; the one after it (or before) is chosen. */
+    fun deleteMask(): EditorUiState {
+        val index = selectedMask?.takeIf { it in edits.masks.indices } ?: return this
+        val masks = edits.masks.filterIndexed { i, _ -> i != index }
+        return copy(
+            edits = edits.copy(masks = masks),
+            selectedMask = if (masks.isEmpty()) null else minOf(index, masks.lastIndex),
+        )
+    }
+
+    private fun changeMask(change: (MaskAdjustment) -> MaskAdjustment): EditorUiState {
+        val index = selectedMask?.takeIf { it in edits.masks.indices } ?: return this
+        return copy(
+            edits = edits.copy(
+                masks = edits.masks.mapIndexed { i, mask ->
+                    if (i ==
+                        index
+                    ) {
+                        change(mask)
+                    } else {
+                        mask
+                    }
+                },
+            ),
+        )
+    }
 
     fun withCurveChannel(channel: CurveChannel) = copy(curveChannel = channel)
 

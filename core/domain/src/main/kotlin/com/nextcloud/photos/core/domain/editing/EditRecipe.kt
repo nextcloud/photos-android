@@ -28,8 +28,8 @@ import java.time.temporal.ChronoUnit
  * and read by both apps.
  *
  * [edits] is what this app understands; [source] is the whole JSON object as it was read. Writing starts from
- * [source] and replaces only the keys of [edits], so what this app does not know (curves, masks, filters, RAW and Live
- * settings of the iOS app, keys of a newer version) is kept as it is (EDIT-FORMAT §7.4).
+ * [source] and replaces only the keys of [edits], so what this app does not know (auto-enhance, RAW and Live settings
+ * of the iOS app, keys of a newer version) is kept as it is (EDIT-FORMAT §7.4).
  */
 data class EditRecipe(
     val edits: PhotoEdits = PhotoEdits(),
@@ -114,11 +114,12 @@ data class EditRecipe(
         return JsonObject(fields.toSortedMap())
     }
 
-    /** The filter, curves and colour mixer: only what changes something (as iOS `encode(to:)`). */
+    /** The filter, curves, colour mixer and masks: only what changes something (as iOS `encode(to:)`). */
     private fun writeLook(root: MutableMap<String, JsonElement>) {
         root.remove(FILTER)
         root.remove(CURVES)
         root.remove(COLOR_MIXER)
+        writeMasks(root)
         // A filter of a newer app is kept for the apps that know it, until another one is chosen.
         val unknownFilter = source[FILTER].string()?.takeIf {
             it != PhotoFilter.NONE.key &&
@@ -151,6 +152,29 @@ data class EditRecipe(
                 }.toSortedMap(),
             )
         }
+    }
+
+    /**
+     * The masks (EDIT-FORMAT §3.2): as they were read when they are unchanged (so what a newer app wrote into them — a
+     * kind of mask this app does not know, keys of its own — stays), else written anew, in their order.
+     */
+    private fun writeMasks(root: MutableMap<String, JsonElement>) {
+        val masks = edits.normalized.masks
+        if (masks == readMasks(source[MASKS])) return
+        root.remove(MASKS)
+        if (masks.isEmpty()) return
+        root[MASKS] = JsonArray(
+            masks.map { mask ->
+                val fields = sortedMapOf<String, JsonElement>(TARGET to JsonPrimitive(mask.target.key))
+                if (mask.inverted) fields[INVERTED] = JsonPrimitive(true)
+                fields[ADJUSTMENTS] = JsonObject(
+                    MaskAdjustment.ADJUSTMENTS.filter { mask[it] != it.neutral }
+                        .associate { it.key to JsonPrimitive(mask[it]) }
+                        .toSortedMap(),
+                )
+                JsonObject(fields)
+            },
+        )
     }
 
     /**
@@ -229,6 +253,8 @@ data class EditRecipe(
         private const val CURVES = "curves"
         private const val COLOR_MIXER = "colorMixer"
         private const val MASKS = "masks"
+        private const val TARGET = "target"
+        private const val INVERTED = "inverted"
         private const val RAW = "raw"
         private const val HUE = "hue"
         private const val SATURATION = "saturation"
@@ -321,7 +347,27 @@ data class EditRecipe(
             root[FILTER].string()?.let { edits = edits.copy(filter = PhotoFilter.of(it)) }
             (root[CURVES] as? JsonObject)?.let { edits = edits.copy(curves = readCurves(it)) }
             (root[COLOR_MIXER] as? JsonObject)?.let { edits = edits.copy(colorMixer = readMixer(it)) }
+            edits = edits.copy(masks = readMasks(root[MASKS]))
             return edits
+        }
+
+        /**
+         * The masks of a recipe (as iOS): a mask of a kind this version does not know is left out (the others still
+         * apply), as is a mask without adjustments; at most [MaskAdjustment.MAXIMUM].
+         */
+        private fun readMasks(json: JsonElement?): List<MaskAdjustment> =
+            (json as? JsonArray).orEmpty().mapNotNull(::readMask).filter { !it.isIdentity }
+                .take(MaskAdjustment.MAXIMUM)
+
+        private fun readMask(element: JsonElement): MaskAdjustment? {
+            val fields = element as? JsonObject ?: return null
+            val target = MaskTarget.of(fields[TARGET].string()) ?: return null
+            var mask = MaskAdjustment(target, inverted = fields[INVERTED].bool() ?: false)
+            val values = fields[ADJUSTMENTS] as? JsonObject ?: return mask
+            MaskAdjustment.ADJUSTMENTS.forEach { adjustment ->
+                values[adjustment.key].double()?.let { mask = mask.with(adjustment, it) }
+            }
+            return mask
         }
 
         private fun readCurves(json: JsonObject): ToneCurves {

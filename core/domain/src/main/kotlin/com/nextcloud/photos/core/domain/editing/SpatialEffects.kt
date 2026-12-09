@@ -293,7 +293,7 @@ object SpatialEffects {
     }
 
     /** The 3 × 3 binomial blur (1 2 1) of the lumas at ([x], [y]), edges clamped. */
-    private fun blurredLuma(lumas: DoubleArray, width: Int, height: Int, x: Int, y: Int): Double {
+    internal fun blurredLuma(lumas: DoubleArray, width: Int, height: Int, x: Int, y: Int): Double {
         var sum = 0.0
         for (dy in -1..1) {
             val py = (y + dy).coerceIn(0, height - 1)

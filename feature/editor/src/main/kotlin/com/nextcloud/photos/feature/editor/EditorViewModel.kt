@@ -14,6 +14,7 @@ import com.nextcloud.photos.core.data.editing.EditPresetLibrary
 import com.nextcloud.photos.core.data.editing.StoredEdit
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.domain.editing.EditPreset
+import com.nextcloud.photos.core.editing.EditMasks
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
@@ -72,6 +73,8 @@ class EditorViewModel @AssistedInject constructor(
                     item = item,
                     saved = saved,
                     edits = saved?.edits ?: it.edits,
+                    selectedMask = if (saved?.edits?.masks.isNullOrEmpty()) null else 0,
+                    maskTargets = EditMasks.targets,
                     newerFormat = (stored as? StoredEdit.NewerFormat)?.version,
                     applyToFile = settings.applyToFile,
                     overwriteProblem = saver.overwriteProblem(item),

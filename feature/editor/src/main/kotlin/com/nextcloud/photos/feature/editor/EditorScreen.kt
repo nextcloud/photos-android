@@ -61,6 +61,7 @@ import com.nextcloud.photos.core.domain.editing.CropAspect
 import com.nextcloud.photos.core.domain.editing.EditGeometry
 import com.nextcloud.photos.core.domain.editing.EditPreset
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
+import com.nextcloud.photos.core.editing.EditMasks
 import com.nextcloud.photos.core.model.MediaItem
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -140,6 +141,8 @@ fun EditorContent(state: EditorUiState, source: SourceState, actions: EditorActi
     val close = { if (state.changed) confirmDiscard = true else actions.onCancel() }
     BackHandler(enabled = state.changed) { confirmDiscard = true }
     val bitmap = (source as? SourceState.Loaded)?.bitmap
+    // What each mask covers, found on the picture before any edit (it does not change while sliders move).
+    val maskLookups = rememberMaskLookups(bitmap, state.edits.masks)
     Scaffold(
         modifier = modifier,
         containerColor = Color.Black,
@@ -168,6 +171,8 @@ fun EditorContent(state: EditorUiState, source: SourceState, actions: EditorActi
                         source = source.bitmap,
                         edits = state.edits,
                         cropping = state.tool == EditorTool.CROP,
+                        maskLookups = maskLookups,
+                        highlightedMask = state.mask?.key?.takeIf { state.tool == EditorTool.MASKS },
                         onCrop = { crop -> actions.onChange { it.withCrop(crop) } },
                         modifier = Modifier.fillMaxSize(),
                     )
@@ -175,7 +180,7 @@ fun EditorContent(state: EditorUiState, source: SourceState, actions: EditorActi
             }
             Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    ToolPanel(state, bitmap, actions)
+                    ToolPanel(state, bitmap, maskLookups, actions)
                     ToolBar(state.tool) { tool -> actions.onChange { it.withTool(tool) } }
                 }
             }
@@ -265,7 +270,12 @@ private fun EditorTopBar(
 
 /** The controls of the chosen tool. */
 @Composable
-private fun ToolPanel(state: EditorUiState, bitmap: Bitmap?, actions: EditorActions) {
+private fun ToolPanel(
+    state: EditorUiState,
+    bitmap: Bitmap?,
+    maskLookups: Map<MaskKey, EditMasks.Lookup>,
+    actions: EditorActions,
+) {
     when (state.tool) {
         EditorTool.ADJUST -> AdjustPanel(state.edits, state.adjustment, actions)
         EditorTool.CROP -> CropPanel(state.edits, bitmap, actions)
@@ -273,41 +283,58 @@ private fun ToolPanel(state: EditorUiState, bitmap: Bitmap?, actions: EditorActi
         EditorTool.FILTERS -> FiltersPanel(state.edits, bitmap, actions)
         EditorTool.CURVES -> CurvesPanel(state.edits.curves, state.curveChannel, actions)
         EditorTool.COLOR -> ColorPanel(state.edits.colorMixer, state.colorBand, actions)
+        EditorTool.MASKS -> MasksPanel(state, maskLookups, actions)
     }
 }
 
 /** The sliders of the Adjust tool (iOS's order): a chip per adjustment, the chosen one's slider below. */
 @Composable
 private fun AdjustPanel(edits: PhotoEdits, selected: Adjustment, actions: EditorActions) {
+    AdjustmentSliders(
+        adjustments = ADJUSTMENT_ORDER,
+        selected = selected,
+        value = { edits[it] },
+        onSelect = { adjustment -> actions.onChange { it.withAdjustment(adjustment) } },
+        onValue = { value -> actions.onChange { it.withValue(value) } },
+    )
+}
+
+/** A chip per adjustment of [adjustments] and the [selected] one's slider, its change and a reset button. */
+@Composable
+internal fun AdjustmentSliders(
+    adjustments: List<Adjustment>,
+    selected: Adjustment,
+    value: (Adjustment) -> Double,
+    onSelect: (Adjustment) -> Unit,
+    onValue: (Double) -> Unit,
+) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        ADJUSTMENT_ORDER.forEach { adjustment ->
+        adjustments.forEach { adjustment ->
             FilterChip(
                 selected = adjustment == selected,
-                onClick = { actions.onChange { it.withAdjustment(adjustment) } },
+                onClick = { onSelect(adjustment) },
                 label = { Text(stringResource(adjustment.title)) },
             )
         }
     }
     val title = stringResource(selected.title)
+    val current = value(selected)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Slider(
-            value = edits[selected].toFloat(),
-            onValueChange = { value -> actions.onChange { it.withValue(value.toDouble()) } },
+            value = current.toFloat(),
+            onValueChange = { onValue(it.toDouble()) },
             valueRange = selected.min.toFloat()..selected.max.toFloat(),
             modifier = Modifier.weight(1f),
         )
         Text(
-            formatDelta(edits[selected] - selected.neutral),
+            formatDelta(current - selected.neutral),
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.widthIn(min = 48.dp).padding(start = 8.dp),
         )
-        IconButton(
-            onClick = { actions.onChange { it.withValue(selected.neutral) } },
-            enabled = edits[selected] != selected.neutral,
-        ) {
+        IconButton(onClick = { onValue(selected.neutral) }, enabled = current != selected.neutral) {
             Icon(Icons.Default.RestartAlt, contentDescription = stringResource(R.string.editor_reset_adjustment, title))
         }
     }
@@ -395,7 +422,7 @@ private val ADJUSTMENT_ORDER = listOf(
     Adjustment.COLOR_NOISE_REDUCTION,
 )
 
-private val Adjustment.title: Int
+internal val Adjustment.title: Int
     get() = when (this) {
         Adjustment.EXPOSURE -> R.string.editor_exposure
         Adjustment.BRIGHTNESS -> R.string.editor_brightness

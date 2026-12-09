@@ -27,6 +27,9 @@ import com.nextcloud.photos.core.domain.editing.Adjustment
 import com.nextcloud.photos.core.domain.editing.ColorLook
 import com.nextcloud.photos.core.domain.editing.EditGeometry
 import com.nextcloud.photos.core.domain.editing.GeometryPlan
+import com.nextcloud.photos.core.domain.editing.MaskAdjustment
+import com.nextcloud.photos.core.domain.editing.MaskBlend
+import com.nextcloud.photos.core.domain.editing.MaskField
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.domain.editing.SpatialEffects
 import com.nextcloud.photos.core.logging.PhotosLog
@@ -34,11 +37,11 @@ import kotlin.math.roundToInt
 
 /**
  * Renders the edit of a photo on a picture of it (SPEC §7.16, docs/EDIT-FORMAT.md §4.1): noise reduction, the colours
- * (adjustments, curves, colour mixer, filter), sharpness and vignette, then the geometry. The picture can be any size
- * (a grid preview, the viewer's, the original): the recipe fits all of them.
+ * (adjustments, curves, colour mixer), the masks, the filter, sharpness and vignette, then the geometry. The picture
+ * can be any size (a grid preview, the viewer's, the original): the recipe fits all of them.
  *
- * Each step is an AGSL shader on Android 13 and later ([AgslColor], [AgslSpatial]), and the same arithmetic on the CPU
- * before ([ColorLook.apply], [SpatialEffects]); the golden tests compare both.
+ * Each step is an AGSL shader on Android 13 and later ([AgslColor], [AgslMask], [AgslSpatial]), and the same
+ * arithmetic on the CPU before ([ColorLook.apply], [MaskBlend], [SpatialEffects]); the golden tests compare both.
  */
 @Suppress("TooManyFunctions") // each step on the GPU and on the CPU
 object RecipeRenderer {
@@ -65,13 +68,15 @@ object RecipeRenderer {
 
     /**
      * Everything but the geometry (EDIT-FORMAT §4.1 steps 2a–8): the picture keeps its size. [vignetteAt] is where the
-     * vignette is centred, when [source] is not the whole picture (the editor's, turned and cropped).
+     * vignette is centred, when [source] is not the whole picture (the editor's, turned and cropped). [masks] gives
+     * what each mask covers (null: nothing); by default the masks are found on [source].
      */
     fun renderLook(
         source: Bitmap,
         edits: PhotoEdits,
         useShader: Boolean = gpuAvailable,
         vignetteAt: SpatialEffects.Vignette? = null,
+        masks: (MaskAdjustment) -> MaskField? = { EditMasks.field(it, source) },
     ): Bitmap {
         var image = source
         fun step(next: Bitmap) {
@@ -79,7 +84,16 @@ object RecipeRenderer {
             image = next
         }
         step(renderDenoise(image, edits, useShader))
-        step(renderColor(image, ColorLook.of(edits), useShader))
+        val look = ColorLook.of(edits)
+        val masked = edits.normalized.masks
+        if (masked.isEmpty()) {
+            step(renderColor(image, look, useShader))
+        } else {
+            // The masks come between the colour mixer and the filter (EDIT-FORMAT §4.1 steps 6–8).
+            step(renderColor(image, look.withoutFilter, useShader))
+            masked.forEach { mask -> masks(mask)?.let { step(renderMask(image, mask, it, useShader)) } }
+            step(renderColor(image, look.filterOnly, useShader))
+        }
         step(
             renderDetail(
                 image,
@@ -114,6 +128,25 @@ object RecipeRenderer {
         }
         return cpuColor(input, look)
     }
+
+    /** [mask]'s adjustments where [field] covers [source] (EDIT-FORMAT §4.6); [source] when it changes nothing. */
+    fun renderMask(source: Bitmap, mask: MaskAdjustment, field: MaskField, useShader: Boolean = gpuAvailable): Bitmap {
+        if (mask.isIdentity) return source
+        val input = software(source)
+        if (useShader && useGpu(input)) {
+            val bitmap = EditMasks.bitmap(field)
+            gpu(input) { width, height -> AgslMask.shader(width, height, mask, bitmap, invert = false) }
+                ?.let { return it }
+        }
+        return bitmapOf(MaskBlend.apply(pixelsOf(input), input.width, input.height, mask, field), input)
+    }
+
+    /** A mask with the AGSL shader (for the golden tests: whatever the picture's size). */
+    @RequiresApi(AgslColor.MIN_API)
+    fun shaderMask(source: Bitmap, mask: MaskAdjustment, field: MaskField): Bitmap = draw(
+        software(source),
+        AgslMask.shader(source.width.toFloat(), source.height.toFloat(), mask, EditMasks.bitmap(field), false),
+    )
 
     /** Sharpness, then vignette (EDIT-FORMAT §4.1 step 8); [source] when there is neither. */
     fun renderDetail(

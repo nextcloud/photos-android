@@ -78,6 +78,8 @@
     <string name="editor_tool_curves">Curves</string>
     <!-- Editor tool: hue, saturation and luminance per colour -->
     <string name="editor_tool_color">Color</string>
+    <!-- Editor tool: adjustments of the subject, the background, the sky or the people -->
+    <string name="editor_tool_masks">Masks</string>
     <!-- Adjustment slider: sharpens details -->
     <string name="editor_sharpness">Sharpness</string>
     <!-- Adjustment slider: darkens the corners -->
@@ -232,4 +234,30 @@
     <string name="editor_option_on">On</string>
     <!-- Accessibility: an option of the menu is off -->
     <string name="editor_option_off">Off</string>
+    <!-- Masks tool: adds a mask -->
+    <string name="editor_mask_add">Add Mask</string>
+    <!-- Mask: the main subject of the photo -->
+    <string name="editor_mask_subject">Subject</string>
+    <!-- Mask: everything but the subject -->
+    <string name="editor_mask_background">Background</string>
+    <!-- Mask: the sky -->
+    <string name="editor_mask_sky">Sky</string>
+    <!-- Mask: all people in the photo -->
+    <string name="editor_mask_people">People</string>
+    <!-- Mask chip of an inverted mask, e.g. "Not Sky"; %s is the mask's kind -->
+    <string name="editor_mask_not">Not %s</string>
+    <!-- Masks tool: adjusts everything but the mask -->
+    <string name="editor_mask_invert">Invert</string>
+    <!-- Masks tool: removes the chosen mask -->
+    <string name="editor_mask_delete">Delete Mask</string>
+    <!-- Masks tool: shown while the photo has no mask -->
+    <string name="editor_mask_empty">Add a mask to change only the subject, the background, the sky or the people of this photo.</string>
+    <!-- Masks tool: no subject was found in the photo -->
+    <string name="editor_mask_no_subject">No subject found in this photo.</string>
+    <!-- Masks tool: no sky was found in the photo -->
+    <string name="editor_mask_no_sky">No sky found in this photo.</string>
+    <!-- Masks tool: no person was found in the photo -->
+    <string name="editor_mask_no_people">No people found in this photo.</string>
+    <!-- Masks tool: this device cannot find this kind of mask (for example a build without Google Play services); the mask is kept for other devices -->
+    <string name="editor_mask_unavailable">This device can’t find this mask. It stays in the edit and shows on your other devices.</string>
 </resources>

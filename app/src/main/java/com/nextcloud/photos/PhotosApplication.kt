@@ -18,6 +18,8 @@ import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.applock.AppLock
 import com.nextcloud.photos.core.data.library.LibrarySyncWorker
 import com.nextcloud.photos.core.data.settings.SettingsRepository
+import com.nextcloud.photos.core.editing.EditMasks
+import com.nextcloud.photos.core.editing.MaskSegmenter
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.notifications.PushCoordinator
 import com.nextcloud.photos.images.AccountCallFactories
@@ -71,6 +73,9 @@ class PhotosApplication :
     @Inject
     lateinit var systemSurfaces: SystemSurfaces
 
+    @Inject
+    lateinit var maskSegmenter: MaskSegmenter
+
     /** Coil's app-wide loader is the one with the Nextcloud components (android-common). */
     override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader.get()
 
@@ -85,6 +90,8 @@ class PhotosApplication :
         PhotosLog.init(File(filesDir, "logs"))
         PhotosLog.i("App", "Started ${BuildConfig.VERSION_NAME} (${BuildConfig.FLAVOR})")
         LibrarySyncWorker.schedule(WorkManager.getInstance(this))
+        // The editor's subject and people masks (SPEC §7.16): ML Kit in Google Play builds, none in F-Droid ones.
+        EditMasks.segmenter = maskSegmenter
         // Backup passes and runs (SPEC §7.18.3, §7.18.5); nothing is scheduled while the engine is off
         // (BackupEngine.AVAILABLE, or the developer switch of debuggable builds).
         @OptIn(DelicateCoroutinesApi::class)

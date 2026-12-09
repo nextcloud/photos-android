@@ -14,6 +14,7 @@ import android.graphics.Shader
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -30,6 +31,7 @@ import com.nextcloud.photos.core.domain.editing.ColorMixer
 import com.nextcloud.photos.core.domain.editing.CropRect
 import com.nextcloud.photos.core.domain.editing.CurveChannel
 import com.nextcloud.photos.core.domain.editing.EditPreset
+import com.nextcloud.photos.core.domain.editing.MaskTarget
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.domain.editing.PhotoFilter
 import com.nextcloud.photos.core.model.MediaItem
@@ -190,6 +192,56 @@ class EditorScreenshotTest {
         compose.onRoot().captureRoboImage()
     }
 
+    /** The Masks tool: the chosen mask (the sky) tinted on the picture, its Invert, sliders and Delete. */
+    @Test
+    fun masks() {
+        var state = EditorUiState(
+            loaded = true,
+            tool = EditorTool.MASKS,
+            edits = PhotoEdits(masks = BuiltInPreset.DRAMATIC_SKY.recipe.edits.masks),
+            selectedMask = 0,
+        )
+        show(state, EditorActions(onChange = { state = it(state) }))
+        compose.waitUntil(MASK_WAIT) {
+            compose.onAllNodesWithTag(MASK_TINT_TAG, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onRoot().captureRoboImage()
+        compose.onNodeWithText("Contrast").performClick()
+        assertEquals(Adjustment.CONTRAST, state.maskAdjustment)
+        compose.onNodeWithText("Delete Mask").performClick()
+        assertTrue(state.edits.masks.isEmpty())
+    }
+
+    /** A mask this device cannot find (no subject segmentation in this build) says so. */
+    @Test
+    fun maskNotAvailable() {
+        val state = EditorUiState(
+            loaded = true,
+            tool = EditorTool.MASKS,
+            edits = PhotoEdits(masks = BuiltInPreset.PORTRAIT.recipe.edits.masks),
+            selectedMask = 1,
+            maskTargets = setOf(MaskTarget.SKY),
+        )
+        show(state)
+        compose.waitUntil(MASK_WAIT) {
+            compose.onAllNodesWithText("This device", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onRoot().captureRoboImage()
+    }
+
+    /** Without masks: the hint; Add Mask offers the kinds this device finds. */
+    @Test
+    fun noMasks() {
+        var state = EditorUiState(loaded = true, tool = EditorTool.MASKS, maskTargets = setOf(MaskTarget.SKY))
+        show(state, EditorActions(onChange = { state = it(state) }))
+        compose.onRoot().captureRoboImage()
+        compose.onNodeWithText("Add Mask").performClick()
+        // Only the sky in a build without subject segmentation.
+        compose.onNodeWithText("Subject").assertDoesNotExist()
+        compose.onNodeWithText("Sky").performClick()
+        assertEquals(MaskTarget.SKY, state.mask?.target)
+    }
+
     /** Leaving with changes asks first; Keep Editing stays, Discard Changes leaves. */
     @Test
     fun cancelAsksToDiscardChanges() {
@@ -302,6 +354,7 @@ class EditorScreenshotTest {
 
     private companion object {
         const val THUMBNAIL_WAIT = 10_000L
+        const val MASK_WAIT = 10_000L
         const val PICTURE_WIDTH = 320
         const val PICTURE_HEIGHT = 240
     }

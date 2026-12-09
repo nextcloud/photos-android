@@ -290,10 +290,11 @@ class EditLookTest {
             assertEquals(preset, preset.preset.builtIn)
         }
         assertEquals(
-            listOf(BuiltInPreset.DRAMATIC_SKY, BuiltInPreset.PORTRAIT),
-            BuiltInPreset.entries.filter {
-                it.needsMasks
-            },
+            mapOf(
+                BuiltInPreset.DRAMATIC_SKY to setOf(MaskTarget.SKY),
+                BuiltInPreset.PORTRAIT to setOf(MaskTarget.SUBJECT),
+            ),
+            BuiltInPreset.entries.filter { it.segmentations.isNotEmpty() }.associateWith { it.segmentations },
         )
         val vivid = BuiltInPreset.VIVID.recipe.edits
         assertEquals(0.35, vivid[Adjustment.VIBRANCE], 0.0)

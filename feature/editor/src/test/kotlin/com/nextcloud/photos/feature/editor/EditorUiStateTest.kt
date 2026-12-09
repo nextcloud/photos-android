@@ -17,11 +17,13 @@ import com.nextcloud.photos.core.domain.editing.CropRect
 import com.nextcloud.photos.core.domain.editing.CurveChannel
 import com.nextcloud.photos.core.domain.editing.EditPreset
 import com.nextcloud.photos.core.domain.editing.EditRecipe
+import com.nextcloud.photos.core.domain.editing.MaskTarget
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.domain.editing.PhotoFilter
 import com.nextcloud.photos.core.domain.editing.ToneCurve
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -151,12 +153,55 @@ class EditorUiStateTest {
         assertTrue(state.changed)
         val json = Json.parseToJsonElement(state.recipe(now).encode()).jsonObject
         assertTrue("masks" in json)
-        // Built-in presets that need masks are not offered yet; the user's follow the built-in ones.
+        assertEquals(0, state.selectedMask)
+        // Every built-in preset where the device finds the sky and subjects; the user's follow the built-in ones.
         val offered = state.copy(userPresets = listOf(user)).presets
-        assertEquals(BuiltInPreset.entries.count { !it.needsMasks } + 1, offered.size)
+        assertEquals(BuiltInPreset.entries.size + 1, offered.size)
         assertEquals("A1", offered.last().id)
+        // Without subjects (F-Droid) Portrait Pop is not offered; Dramatic Sky is.
+        val fdroid = state.copy(maskTargets = setOf(MaskTarget.SKY)).presets.mapNotNull { it.builtIn }
+        assertFalse(BuiltInPreset.PORTRAIT in fdroid)
+        assertTrue(BuiltInPreset.DRAMATIC_SKY in fdroid)
         assertTrue(state.canSavePreset)
         assertFalse(EditorUiState().rotated(clockwise = true).canSavePreset)
+    }
+
+    /** The Masks tool (as iOS `MasksPanel`): add, choose, adjust, invert and delete masks. */
+    @Test
+    fun masks() {
+        var state = EditorUiState(loaded = true, tool = EditorTool.MASKS)
+        assertNull(state.mask)
+        state = state.addMask(MaskTarget.SKY)
+        assertEquals(0, state.selectedMask)
+        assertEquals(1.15, state.mask!![Adjustment.SATURATION], 0.0)
+        assertTrue(state.changed)
+        state = state.addMask(MaskTarget.SUBJECT).withMaskAdjustment(Adjustment.WARMTH).withMaskValue(0.5)
+        assertEquals(1, state.selectedMask)
+        assertEquals(0.5, state.edits.masks[1][Adjustment.WARMTH], 0.0)
+        assertEquals(0.2, state.edits.masks[1][Adjustment.EXPOSURE], 0.0)
+        state = state.withMaskInverted(true)
+        assertTrue(state.edits.masks[1].inverted)
+        assertFalse(state.edits.masks[0].inverted)
+        // At most eight.
+        var full = state
+        repeat(10) { full = full.addMask(MaskTarget.PEOPLE) }
+        assertEquals(8, full.edits.masks.size)
+        assertFalse(full.canAddMask)
+        // Deleting chooses the one before when the last goes.
+        state = state.deleteMask()
+        assertEquals(listOf(MaskTarget.SKY), state.edits.masks.map { it.target })
+        assertEquals(0, state.selectedMask)
+        state = state.deleteMask()
+        assertNull(state.selectedMask)
+        assertFalse(state.changed)
+        // A mask the user set back to unchanged is no mask in the recipe.
+        val unchanged = EditorUiState(loaded = true).addMask(MaskTarget.SKY).withMaskAdjustment(Adjustment.SATURATION)
+            .withMaskValue(1.0)
+        assertTrue(unchanged.recipe(now).isIdentity)
+        val json = Json.parseToJsonElement(
+            EditorUiState(loaded = true).addMask(MaskTarget.PEOPLE).withMaskInverted(true).recipe(now).encode(),
+        ).jsonObject
+        assertEquals(JsonPrimitive("people"), json["masks"]!!.jsonArray[0].jsonObject["target"])
     }
 
     /** With "Apply Edits to the File" on, Done writes the file only where it can and when something changed. */
