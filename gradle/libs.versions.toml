@@ -45,6 +45,9 @@ datastore = "1.3.0"
 hiltAndroidx = "1.4.0"
 lifecycle = "2.11.1"
 media3 = "1.11.1"
+# Chromecast (gplay only, SPEC §7.2): the versions media3-cast is built with
+playServicesCast = "22.3.1"
+mediarouter = "1.8.1"
 navigation3 = "1.2.2"
 profileinstaller = "1.4.1"
 adaptiveNavigation3 = "1.3.0"
@@ -115,6 +118,9 @@ androidx-material3-adaptive-navigation3 = { module = "androidx.compose.material3
 androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
 androidx-media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3" }
 androidx-media3-datasource-okhttp = { module = "androidx.media3:media3-datasource-okhttp", version.ref = "media3" }
+androidx-media3-cast = { module = "androidx.media3:media3-cast", version.ref = "media3" }
+androidx-mediarouter = { module = "androidx.mediarouter:mediarouter", version.ref = "mediarouter" }
+play-services-cast-framework = { module = "com.google.android.gms:play-services-cast-framework", version.ref = "playServicesCast" }
 androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "navigation3" }
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }

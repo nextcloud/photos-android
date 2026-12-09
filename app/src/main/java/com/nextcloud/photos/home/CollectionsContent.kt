@@ -299,6 +299,8 @@ class AlbumAdding(
 class MemoryDetailActions(
     val onOpenPhoto: (fileId: Long, memoryId: String) -> Unit,
     val onPlay: (Memory) -> Unit,
+    /** "Show on TV": the slideshow on a Chromecast (gplay only, SPEC §7.12); null without Cast. */
+    val onShowOnTv: ((Memory) -> Unit)? = null,
     /** "Save as album": the server has albums. */
     val canSaveAsAlbum: Boolean,
     /** "Share as link…" with the memory's photos and name; null where links can't be made. */
