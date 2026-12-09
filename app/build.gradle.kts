@@ -191,6 +191,11 @@ dependencies {
         add("${flavor}Implementation", libs.mlkit.subject.segmentation)
         add("${flavor}Implementation", libs.mlkit.selfie.segmentation)
     }
+    // On-device labels and text for search (SR-7, SPEC §7.20): ML Kit with bundled models in the gplay and qa builds
+    for (flavor in listOf("gplay", "qa")) {
+        add("${flavor}Implementation", libs.mlkit.image.labeling)
+        add("${flavor}Implementation", libs.mlkit.text.recognition)
+    }
 
     testImplementation(projects.core.testing)
 

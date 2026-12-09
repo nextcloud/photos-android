@@ -19,12 +19,14 @@ internal object SearchSql {
     private val wordSeparator = Regex("\\s+")
 
     /**
-     * One word: the start of a word in the indexed text (name, folder, place, country, caption), or of a word of one of
-     * the file's visible tags (SR-3).
+     * One word: the start of a word in the indexed text (name, folder, place, country, caption), of a word of one of
+     * the file's visible tags (SR-3), or of a label or the text this device recognised in the photo (SR-7, `ml_label`,
+     * whose rowid is the file id).
      */
     const val WORD = "(media.rowid IN (SELECT rowid FROM media_fts WHERE media_fts MATCH ?) " +
         "OR media.file_id IN (SELECT mt.file_id FROM media_tag mt JOIN tag t ON t.id = mt.tag_id " +
-        "WHERE t.user_visible = 1 AND (t.name LIKE ? OR t.name LIKE ?)))"
+        "WHERE t.user_visible = 1 AND (t.name LIKE ? OR t.name LIKE ?)) " +
+        "OR media.file_id IN (SELECT rowid FROM ml_label_fts WHERE ml_label_fts MATCH ?))"
 
     /** The timeline's columns of `media` (as `TimelineRow`), for the WHERE that follows. */
     const val TIMELINE_SELECT = "SELECT media.file_id, media.capture_time, media.kind, media.mime_type, media.etag, " +
@@ -47,6 +49,7 @@ internal object SearchSql {
             args += "$word*"
             args += "$word%"
             args += "% $word%"
+            args += "$word*"
             WORD
         }
     }

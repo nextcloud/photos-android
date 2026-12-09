@@ -73,6 +73,7 @@ interface SearchDao {
             TagEntity::class, PersonEntity::class, PersonItemEntity::class, AlbumEntity::class, AlbumItemEntity::class,
             OfflineFileEntity::class,
             OfflinePinEntity::class,
+            ContentLabelEntity::class,
         ],
     )
     fun observeTimeline(query: SupportSQLiteQuery): Flow<List<TimelineRow>>

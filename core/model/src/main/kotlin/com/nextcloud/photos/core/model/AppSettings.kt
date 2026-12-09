@@ -39,6 +39,11 @@ data class AppSettings(
     val appLockTimeout: AppLockTimeout = AppLockTimeout.IMMEDIATELY,
     /** While app lock is on, the recent apps show no picture of the app (FLAG_SECURE, which also stops screenshots). */
     val appLockHideInRecents: Boolean = true,
+    /**
+     * "Recognize what's in photos" (SR-7, as iOS Settings › Search): labels and text recognised on the device in the
+     * cached previews, for search. Off by default; only offered where the build can recognise (gplay).
+     */
+    val recognizeContent: Boolean = false,
 ) {
     companion object {
         /** Decimal, as Android shows sizes ("2 GB"). */

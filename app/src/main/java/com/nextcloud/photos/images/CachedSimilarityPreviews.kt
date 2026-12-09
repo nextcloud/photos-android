@@ -18,6 +18,7 @@ import com.nextcloud.android.common.ui.image.coil.NextcloudPreviewKeyer
 import com.nextcloud.android.common.ui.image.model.NextcloudPreviewRequest
 import com.nextcloud.android.common.ui.image.model.PreviewSize
 import com.nextcloud.photos.core.data.cleanup.SimilarityPreviews
+import com.nextcloud.photos.core.data.labels.LabelPreviews
 import com.nextcloud.photos.core.domain.cleanup.GreyPicture
 import com.nextcloud.photos.core.domain.widgets.WidgetBitmaps
 import com.nextcloud.photos.core.model.Account
@@ -35,17 +36,19 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * The previews "Similar shots" measures (SPEC §7.15): read from the image loader's disk cache under android-common's
- * keys, the bucket that fits first (256 px for the hashes, 1024 px for the best shot). When asked to, a preview that
- * is not cached is loaded through the image loader (the grid's preview endpoint) into that cache first. Nothing is
- * sent anywhere but the preview request.
+ * The previews "Similar shots" measures (SPEC §7.15) and the on-device recognition looks at (SR-7): read from the
+ * image loader's disk cache under android-common's keys, the bucket that fits first (256 px for the hashes, 1024 px
+ * for the best shot). When asked to, a preview that is not cached is loaded through the image loader (the grid's
+ * preview endpoint) into that cache first. Nothing is sent anywhere but the preview request. The recognition only
+ * takes what is cached, the larger bucket first.
  */
 @Singleton
 class CachedSimilarityPreviews @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val diskCache: dagger.Lazy<ResizableDiskCache>,
     private val imageLoader: dagger.Lazy<ImageLoader>,
-) : SimilarityPreviews {
+) : SimilarityPreviews,
+    LabelPreviews {
     private val keyer = NextcloudPreviewKeyer()
     private val options by lazy { Options(context) }
 
@@ -68,6 +71,9 @@ class CachedSimilarityPreviews @Inject constructor(
         return cached(account, fileId, etag, sizes, longEdge)
     }
 
+    override suspend fun cached(account: Account, fileId: Long, etag: String): Bitmap? =
+        cachedBitmap(account, fileId, etag, listOf(PreviewSize.LARGE, PreviewSize.MEDIUM), PreviewSize.LARGE.pixels)
+
     /** The bucket asked for first, then larger ones; the 256 px tiles are too small for the best shot. */
     private fun buckets(longEdge: Int): List<PreviewSize> = if (longEdge <= PreviewSize.MEDIUM.pixels) {
         listOf(PreviewSize.MEDIUM, PreviewSize.LARGE, PreviewSize.FULL)
@@ -81,17 +87,26 @@ class CachedSimilarityPreviews @Inject constructor(
         etag: String,
         sizes: List<PreviewSize>,
         longEdge: Int,
-    ): GreyPicture? = withContext(Dispatchers.IO) {
+    ): GreyPicture? = cachedBitmap(account, fileId, etag, sizes, longEdge)?.let { bitmap ->
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        GreyPicture.fromArgb(bitmap.width, bitmap.height, pixels).also { bitmap.recycle() }
+    }
+
+    /** The first of [sizes] in the disk cache, decoded to at most [longEdge] pixels. */
+    private suspend fun cachedBitmap(
+        account: Account,
+        fileId: Long,
+        etag: String,
+        sizes: List<PreviewSize>,
+        longEdge: Int,
+    ): Bitmap? = withContext(Dispatchers.IO) {
         sizes.firstNotNullOfOrNull { size ->
             val key = keyer.key(
                 NextcloudPreviewRequest(account.id.value, account.serverUrl, fileId, etag, size),
                 options,
             )
             diskCache.get().openSnapshot(key)?.use { snapshot -> decode(snapshot.data.toFile(), longEdge) }
-        }?.let { bitmap ->
-            val pixels = IntArray(bitmap.width * bitmap.height)
-            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-            GreyPicture.fromArgb(bitmap.width, bitmap.height, pixels).also { bitmap.recycle() }
         }
     }
 
@@ -120,4 +135,7 @@ class CachedSimilarityPreviews @Inject constructor(
 abstract class SimilarityPreviewsModule {
     @Binds
     abstract fun similarityPreviews(impl: CachedSimilarityPreviews): SimilarityPreviews
+
+    @Binds
+    abstract fun labelPreviews(impl: CachedSimilarityPreviews): LabelPreviews
 }

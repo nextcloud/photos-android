@@ -52,6 +52,9 @@ media3 = "1.11.1"
 playServicesCast = "22.3.1"
 mlkitSubjectSegmentation = "16.0.0-beta1"
 mlkitSelfieSegmentation = "16.0.0-beta6"
+# On-device labels and text for search (gplay only, SPEC §7.20): ML Kit with bundled models
+mlkitImageLabeling = "17.0.9"
+mlkitTextRecognition = "16.0.1"
 mediarouter = "1.8.1"
 navigation3 = "1.2.2"
 profileinstaller = "1.4.1"
@@ -134,6 +137,8 @@ androidx-mediarouter = { module = "androidx.mediarouter:mediarouter", version.re
 play-services-cast-framework = { module = "com.google.android.gms:play-services-cast-framework", version.ref = "playServicesCast" }
 mlkit-subject-segmentation = { module = "com.google.android.gms:play-services-mlkit-subject-segmentation", version.ref = "mlkitSubjectSegmentation" }
 mlkit-selfie-segmentation = { module = "com.google.mlkit:segmentation-selfie", version.ref = "mlkitSelfieSegmentation" }
+mlkit-image-labeling = { module = "com.google.mlkit:image-labeling", version.ref = "mlkitImageLabeling" }
+mlkit-text-recognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkitTextRecognition" }
 androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "navigation3" }
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
