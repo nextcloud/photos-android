@@ -7,7 +7,10 @@
 package com.nextcloud.photos.e2e
 
 import android.content.Intent
-import android.util.Base64
+import android.graphics.Bitmap
+import android.graphics.Color
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -29,10 +32,12 @@ import org.hamcrest.Matchers.allOf
 import org.hamcrest.Matchers.containsString
 import org.hamcrest.Matchers.startsWith
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
 import java.util.TimeZone
 import kotlin.math.abs
 
@@ -81,14 +86,19 @@ class MetadataEditTest {
     private fun applyAndClose() {
         compose.waitUntilAtLeastOneExists(hasText("Apply") and isEnabled(), TIMEOUT)
         compose.onNode(hasText("Apply")).performClick()
-        compose.waitUntilAtLeastOneExists(hasText("1 item changed"), TIMEOUT)
+        compose.waitUntilAtLeastOneExists(hasText("changed", substring = true), TIMEOUT)
+        // On failure, say what the sheet says (for example why the photo was not changed).
+        val texts = compose.onAllNodes(hasText("", substring = true), useUnmergedTree = true)
+            .fetchSemanticsNodes()
+            .mapNotNull { it.config.getOrNull(SemanticsProperties.Text)?.joinToString() }
+        assertTrue("Sheet shows: $texts", texts.any { it == "1 item changed" })
         compose.onNode(hasText("Done")).performClick()
     }
 
     @Test
     fun placeAndDateReachTheServer() {
         // In 2031, so that its tile is the only one of that year; no EXIF, so the date is the modification time.
-        TestServer.upload(name, Base64.decode(TINY_JPEG, Base64.DEFAULT), mtime = MTIME_2031)
+        TestServer.upload(name, jpeg(), mtime = MTIME_2031)
         val tile = allOf(withContentDescription(startsWith("Photo, ")), withContentDescription(containsString("2031")))
         signedIn().use {
             waitForView(first(tile)).perform(click())
@@ -115,7 +125,18 @@ class MetadataEditTest {
         }
     }
 
+    /**
+     * A 16 × 16 JPEG as a camera writes it (the other tests' tiny JPEG has a cut-short table that viewers accept but
+     * EXIF writers refuse).
+     */
+    private fun jpeg(): ByteArray {
+        val bitmap = Bitmap.createBitmap(SIDE, SIDE, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLUE) }
+        return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, QUALITY, it) }.toByteArray()
+    }
+
     private companion object {
+        const val SIDE = 16
+        const val QUALITY = 90
         const val TIMEOUT = 60_000L
         const val SERVER_TIMEOUT = 90_000L
         const val MILLIS = 1000L
@@ -126,13 +147,5 @@ class MetadataEditTest {
 
         /** 3 March 2031, 12:00 UTC. */
         const val MTIME_2031 = 1_930_305_600L
-
-        /** A 16 × 16 JPEG. */
-        const val TINY_JPEG =
-            "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNy" +
-                "wtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09P" +
-                "T09PT09PT09PT09PT09PT09PT0//wAARCAAQABADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEA" +
-                "EAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABQb/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMB" +
-                "AAIRAxEAPwCUAQpH/9k="
     }
 }

@@ -42,7 +42,11 @@ class MetadataEditViewModel @Inject constructor(
 
     /** Opens the sheet for [fileIds] (stacks with all their copies) on [mode]. */
     fun open(fileIds: List<Long>, mode: MetadataEditMode) {
-        if (opened == fileIds) return
+        // Opened again for the same photos while it was left mid-way (rotation, Cancel): the form stays. After a
+        // change was applied, it starts again with what the photos are now.
+        val state = ui.value
+        val midWay = state.result == null && state.progress == null
+        if (opened == fileIds && state.mode == mode && midWay) return
         opened = fileIds
         ui.value = MetadataEditUiState(mode = mode)
         loading?.cancel()

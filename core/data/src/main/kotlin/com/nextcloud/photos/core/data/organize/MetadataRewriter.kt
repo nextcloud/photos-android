@@ -75,6 +75,7 @@ object MetadataRewriter {
             exif.saveAttributes()
             true
         } catch (_: IOException) {
+            // Also files ExifInterface can't parse (broken markers): they are reported, not changed.
             false
         } catch (_: UnsupportedOperationException) {
             false
