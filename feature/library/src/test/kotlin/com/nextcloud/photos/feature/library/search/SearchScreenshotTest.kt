@@ -83,4 +83,29 @@ class SearchScreenshotTest {
         ),
         darkTheme = true,
     )
+
+    @Test
+    fun recentSearches() = capture(
+        SearchUiState(
+            recents = listOf(
+                listOf(SearchFilter.Place("Lisbon"), SearchDates.year(2019)),
+                listOf(SearchFilter.Person(1, "Anna"), SearchFilter.Videos),
+                listOf(SearchFilter.Text("birthday cake")),
+            ),
+        ),
+    )
+
+    @Test
+    fun understoodSentence() = capture(
+        SearchUiState(
+            query = "videos of anna in paris 2023",
+            understood = listOf(
+                SearchFilter.Videos,
+                SearchFilter.Person(1, "Anna"),
+                SearchFilter.Place("Paris"),
+                SearchDates.year(2023),
+            ),
+            suggestions = listOf(SearchFilter.Text("videos of anna in paris 2023")),
+        ),
+    )
 }

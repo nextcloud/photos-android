@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,8 +29,11 @@ import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.DateRange
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PhotoAlbum
@@ -40,8 +44,12 @@ import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,11 +57,13 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -85,6 +95,9 @@ import com.nextcloud.photos.feature.library.R
 import com.nextcloud.photos.feature.library.describe
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import com.nextcloud.photos.feature.library.grid.TimelineGrid
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
@@ -103,6 +116,11 @@ fun SearchRoute(
             onQuery = viewModel::setQuery,
             onCommit = viewModel::commit,
             onAdd = viewModel::add,
+            onAddAll = viewModel::addAll,
+            onSearch = viewModel::search,
+            onForget = viewModel::forget,
+            onClearRecents = viewModel::clearRecents,
+            onChangeWords = viewModel::changeWords,
             onReplace = viewModel::replace,
             onRemove = viewModel::remove,
             onClear = viewModel::clear,
@@ -164,9 +182,9 @@ private fun SearchContent(
         if (state.filters.isNotEmpty()) ChipBar(state, actions)
         if (!state.online) OfflineBanner()
         when {
-            state.typing -> Suggestions(state.suggestions, actions.onAdd)
+            state.typing -> Suggestions(state.understood, state.suggestions, actions)
 
-            state.filters.isEmpty() -> StartScreen(actions.onAdd)
+            state.filters.isEmpty() -> StartScreen(state.recents, actions)
 
             state.noResults -> StateMessage(
                 icon = Icons.Outlined.SearchOff,
@@ -192,34 +210,89 @@ private fun SearchContent(
     }
 }
 
-/** Before anything is searched: what can be searched for, and the chips that need no words. */
+/**
+ * Before anything is searched: the recent searches, else what can be searched for; and the chips that need no
+ * words.
+ */
 @Composable
-private fun StartScreen(onAdd: (SearchFilter) -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(horizontal = 16.dp),
-        ) {
-            listOf(SearchFilter.Favorites, SearchFilter.Videos, SearchFilter.Photos).forEach { chip ->
-                SuggestionChip(
-                    onClick = { onAdd(chip) },
-                    label = { Text(chipLabel(chip)) },
-                    icon = { Icon(chip.icon, contentDescription = null) },
+private fun StartScreen(recents: List<List<SearchFilter>>, actions: SearchActions) {
+    if (recents.isEmpty()) {
+        Column(Modifier.fillMaxSize()) {
+            QuickChips(actions.onAdd)
+            StateMessage(
+                icon = Icons.Outlined.Search,
+                title = stringResource(R.string.search_hint),
+                message = stringResource(R.string.search_intro),
+            )
+        }
+        return
+    }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        item(key = "quick") { QuickChips(actions.onAdd) }
+        item(key = "header") {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp),
+            ) {
+                Text(
+                    stringResource(R.string.search_recent),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
                 )
+                val clear = stringResource(R.string.search_recent_clear)
+                TextButton(
+                    onClick = actions.onClearRecents,
+                    modifier = Modifier.semantics { contentDescription = clear },
+                ) {
+                    Text(stringResource(R.string.search_clear))
+                }
             }
         }
-        StateMessage(
-            icon = Icons.Outlined.Search,
-            title = stringResource(R.string.search_hint),
-            message = stringResource(R.string.search_intro),
-        )
+        items(recents, key = { search -> search.joinToString("\n") { it.key } }) { search ->
+            ListItem(
+                headlineContent = { Text(search.map { chipLabel(it) }.joinToString(", "), maxLines = 2) },
+                leadingContent = { Icon(Icons.Outlined.History, contentDescription = null) },
+                trailingContent = {
+                    IconButton(onClick = { actions.onForget(search) }) {
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.search_recent_remove))
+                    }
+                },
+                modifier = Modifier.clickable { actions.onSearch(search) },
+            )
+        }
     }
 }
 
-/** The chips for the typed words, each with what kind of thing it is (iOS suggestion rows). */
 @Composable
-private fun Suggestions(suggestions: List<SearchFilter>, onAdd: (SearchFilter) -> Unit) {
+private fun QuickChips(onAdd: (SearchFilter) -> Unit) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(horizontal = 16.dp),
+    ) {
+        listOf(SearchFilter.Favorites, SearchFilter.Videos, SearchFilter.Photos).forEach { chip ->
+            SuggestionChip(
+                onClick = { onAdd(chip) },
+                label = { Text(chipLabel(chip)) },
+                icon = { Icon(chip.icon, contentDescription = null) },
+            )
+        }
+    }
+}
+
+/**
+ * The chips for the typed words, each with what kind of thing it is (iOS suggestion rows); on top, when the words say
+ * several things, the chips the whole sentence was read as (iOS `NaturalSearch`).
+ */
+@Composable
+private fun Suggestions(understood: List<SearchFilter>, suggestions: List<SearchFilter>, actions: SearchActions) {
+    val onAdd = actions.onAdd
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
+        if (understood.isNotEmpty()) {
+            item(key = "understood") {
+                Understood(understood) { actions.onAddAll(understood) }
+                HorizontalDivider()
+            }
+        }
         items(suggestions, key = { it.key }) { chip ->
             val label = if (chip is SearchFilter.Text) {
                 stringResource(R.string.search_text_suggestion, chip.text)
@@ -233,6 +306,34 @@ private fun Suggestions(suggestions: List<SearchFilter>, onAdd: (SearchFilter) -
                     Text(stringResource(chip.kind), style = MaterialTheme.typography.labelMedium)
                 },
                 modifier = Modifier.clickable { onAdd(chip) },
+            )
+        }
+    }
+}
+
+/** The chips a typed sentence was read as; a tap (or Return in the field) adds them all. */
+@Composable
+private fun Understood(chips: List<SearchFilter>, onApply: () -> Unit) {
+    val labels = chips.map { chipLabel(it) }
+    val description = stringResource(R.string.search_understood, labels.joinToString(", "))
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onApply)
+            .semantics(mergeDescendants = true) { contentDescription = description }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Icon(
+            Icons.Outlined.Search,
+            contentDescription = null,
+            modifier = Modifier.align(Alignment.CenterVertically).padding(end = 8.dp),
+        )
+        chips.forEachIndexed { index, chip ->
+            AssistChip(
+                onClick = onApply,
+                label = { Text(labels[index], maxLines = 1) },
+                leadingIcon = { Icon(chip.icon, contentDescription = null) },
             )
         }
     }
@@ -305,6 +406,8 @@ private fun SaveSmartAlbumDialog(suggested: String, onSave: (String) -> Unit, on
 @Composable
 private fun Chip(chip: SearchFilter, vocabulary: SearchVocabulary, actions: SearchActions) {
     var open by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
     val kind = stringResource(chip.kind)
     val label = chipLabel(chip)
     val hint = stringResource(R.string.search_chip_change)
@@ -321,7 +424,11 @@ private fun Chip(chip: SearchFilter, vocabulary: SearchVocabulary, actions: Sear
             open = false
             actions.onReplace(chip, replacement)
         }
-        ChipChanges(chip, vocabulary, actions, choose)
+        val edit = {
+            open = false
+            if (chip is SearchFilter.Text) editing = true else picking = true
+        }
+        ChipChanges(chip, vocabulary, actions, choose, edit)
         DropdownMenuItem(
             text = { Text(stringResource(R.string.search_chip_remove)) },
             leadingIcon = { Icon(Icons.Outlined.RemoveCircleOutline, contentDescription = null) },
@@ -330,6 +437,18 @@ private fun Chip(chip: SearchFilter, vocabulary: SearchVocabulary, actions: Sear
                 actions.onRemove(chip)
             },
         )
+    }
+    if (editing && chip is SearchFilter.Text) {
+        WordsDialog(chip.text, onDone = { words ->
+            editing = false
+            actions.onChangeWords(chip, words)
+        }, onDismiss = { editing = false })
+    }
+    if (picking && chip is SearchFilter.DateRange) {
+        ChooseDatesDialog(chip, onChoose = { range ->
+            picking = false
+            actions.onReplace(chip, range)
+        }, onDismiss = { picking = false })
     }
 }
 
@@ -340,6 +459,7 @@ private fun ChipChanges(
     vocabulary: SearchVocabulary,
     actions: SearchActions,
     choose: (SearchFilter) -> Unit,
+    edit: () -> Unit,
 ) {
     when (chip) {
         is SearchFilter.DateRange -> {
@@ -349,6 +469,7 @@ private fun ChipChanges(
             actions.shifted(chip, 1)?.let { later ->
                 ChangeItem(dateLabel(later), Icons.Outlined.ChevronRight) { choose(later) }
             }
+            ChangeItem(stringResource(R.string.search_chip_choose_dates), Icons.Outlined.DateRange, edit)
         }
 
         SearchFilter.Videos -> ChangeItem(stringResource(R.string.search_chip_photos_instead), Icons.Outlined.Image) {
@@ -394,7 +515,9 @@ private fun ChipChanges(
             choose,
         )
 
-        is SearchFilter.Text, SearchFilter.Favorites -> return
+        is SearchFilter.Text -> ChangeItem(stringResource(R.string.search_chip_change_words), Icons.Outlined.Edit, edit)
+
+        SearchFilter.Favorites -> return
     }
     HorizontalDivider()
 }
