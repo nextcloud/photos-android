@@ -1,0 +1,61 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.core.database.library
+
+import androidx.room.Dao
+import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.sqlite.db.SupportSQLiteQuery
+import kotlinx.coroutines.flow.Flow
+
+/** Something the search can suggest by name (SR-1): a person, a tag or an album. */
+data class SearchNameRow(val id: Long, val name: String)
+
+/** Search over the library index (SPEC §7.7, SR-1…SR-3): the suggestions' names and the results of chips. */
+@Dao
+interface SearchDao {
+    /** The places and countries of the timeline's photos (not the archive). */
+    @Query(
+        """
+        SELECT place FROM media WHERE place IS NOT NULL AND place != '' AND source_root != '$ARCHIVE_ROOT'
+        UNION
+        SELECT place_country FROM media
+        WHERE place_country IS NOT NULL AND place_country != '' AND source_root != '$ARCHIVE_ROOT'
+        """,
+    )
+    fun observePlaces(): Flow<List<String>>
+
+    /** People with a name, not hidden on this device. */
+    @Query("SELECT id, name FROM person WHERE hidden = 0 ORDER BY count DESC, name COLLATE NOCASE")
+    fun observePeople(): Flow<List<SearchNameRow>>
+
+    /** Visible tags the user's photos have (as the Tags list, TG-1). */
+    @Query(
+        """
+        SELECT t.id, t.name FROM tag t
+        WHERE t.user_visible = 1
+          AND (t.count > 0 OR EXISTS(SELECT 1 FROM media_tag mt JOIN media m ON m.file_id = mt.file_id
+              WHERE mt.tag_id = t.id))
+        ORDER BY t.name COLLATE NOCASE
+        """,
+    )
+    fun observeTags(): Flow<List<SearchNameRow>>
+
+    /** Own and shared albums. */
+    @Query("SELECT id, name FROM album WHERE deleted = 0 ORDER BY name COLLATE NOCASE")
+    fun observeAlbums(): Flow<List<SearchNameRow>>
+
+    /** A search built from chips at run time, see `LibraryRepository.searchTimeline`. */
+    @RawQuery(
+        observedEntities = [
+            MediaEntity::class, MediaProbeEntity::class, MediaCaptureEntity::class, TagMemberEntity::class,
+            TagEntity::class, PersonItemEntity::class, AlbumItemEntity::class, OfflineFileEntity::class,
+            OfflinePinEntity::class,
+        ],
+    )
+    fun observeTimeline(query: SupportSQLiteQuery): Flow<List<TimelineRow>>
+}

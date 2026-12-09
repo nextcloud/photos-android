@@ -28,6 +28,7 @@ import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MotionVideo
 import com.nextcloud.photos.core.model.PhotoExif
+import com.nextcloud.photos.core.model.SearchFilter
 import com.nextcloud.photos.core.model.Tag
 import com.nextcloud.photos.core.model.TimelineFilter
 import dagger.assisted.Assisted
@@ -81,6 +82,8 @@ data class ViewerStart(
     val map: String? = null,
     /** A person's photos (PE-3), by Recognize's cluster id. */
     val person: Long? = null,
+    /** The results of a search (SR-2), its chips as [SearchFilter.encode] gives them. */
+    val search: String? = null,
 )
 
 /** A file kept offline (SPEC §7.19): its copy on the device, and whether the user made it available offline. */
@@ -160,6 +163,9 @@ class ViewerViewModel @AssistedInject constructor(
 
                 // A memory's photos, oldest first as its grid (ME-4).
                 start.memory != null -> memories.timeline(account.id, start.memory)
+
+                // A search's results, as their grid (SR-2).
+                start.search != null -> library.searchTimeline(account.id, SearchFilter.decode(start.search).orEmpty())
 
                 // A place's or a map area's photos, as their grid (MP-1, MP-2).
                 start.map != null -> when (val map = MapSelection.decode(start.map)) {

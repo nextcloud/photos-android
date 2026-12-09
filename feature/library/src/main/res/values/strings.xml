@@ -122,9 +122,41 @@
     <string name="library_zoom_open_day">Show all photos of this day</string>
     <string name="search_hint">Search your photos</string>
     <string name="search_clear">Clear</string>
-    <string name="search_intro">Search by file name, folder, place or caption.</string>
+    <string name="search_intro">Places, people, tags, albums, dates like “June 2023”, or file names.</string>
     <string name="search_no_results">No photos found for “%1$s”</string>
     <string name="search_no_results_message">Check the spelling, or search for a place, a folder or a word from a caption.</string>
+    <string name="search_no_results_chips">No photos found</string>
+    <string name="search_no_results_chips_message">Remove a filter or change it with a tap.</string>
+    <string name="search_kind_place">Place</string>
+    <string name="search_kind_person">Person</string>
+    <string name="search_kind_tag">Tag</string>
+    <string name="search_kind_album">Album</string>
+    <string name="search_kind_date">Date</string>
+    <string name="search_kind_type">Type</string>
+    <string name="search_kind_text">Words</string>
+    <string name="search_chip_favorites">Favourites</string>
+    <string name="search_chip_videos">Videos</string>
+    <string name="search_chip_photos">Photos</string>
+    <!-- Typed words that become the Favourites chip, separated by commas. -->
+    <string name="search_words_favorites">favourites,favorites,faves,loved</string>
+    <!-- Typed words that become the Videos chip, separated by commas. -->
+    <string name="search_words_videos">videos,clips,movies</string>
+    <!-- Typed words that become the Photos chip (still photos only, no videos), separated by commas. -->
+    <string name="search_words_photos">photos,pictures,stills</string>
+    <string name="search_text_suggestion">Search for “%1$s”</string>
+    <string name="search_chip_remove">Remove</string>
+    <string name="search_chip_change">Change or remove this filter</string>
+    <string name="search_chip_other_person">Other person</string>
+    <string name="search_chip_other_place">Other place</string>
+    <string name="search_chip_other_tag">Other tag</string>
+    <string name="search_chip_other_album">Other album</string>
+    <string name="search_chip_photos_instead">Photos instead</string>
+    <string name="search_chip_videos_instead">Videos instead</string>
+    <string name="search_clear_filters">Clear all</string>
+    <plurals name="search_result_count">
+        <item quantity="one">%1$s result</item>
+        <item quantity="other">%1$s results</item>
+    </plurals>
     <string name="library_add_to_album">Add to album</string>
     <string name="library_remove_from_album">Remove from album</string>
     <string name="library_more">More options</string>

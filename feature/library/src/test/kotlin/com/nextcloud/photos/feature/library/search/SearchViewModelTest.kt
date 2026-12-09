@@ -6,15 +6,18 @@
  */
 package com.nextcloud.photos.feature.library.search
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.nextcloud.photos.core.data.library.SyncReason
 import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.SearchFilter
 import com.nextcloud.photos.core.testing.remotePhoto
 import com.nextcloud.photos.feature.library.LibraryTestEnvironment
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +34,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Search's no-results state and offline banner (SPEC §6.3). */
+/** Search with chips (SR-1, SR-2), its no-results state and offline banner (SPEC §6.3). */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class SearchViewModelTest {
@@ -59,7 +62,19 @@ class SearchViewModelTest {
 
     private fun viewModel(): SearchViewModel = ViewModelProvider(
         store,
-        viewModelFactory { initializer { SearchViewModel(env.accounts, env.repository, env.network) } },
+        viewModelFactory {
+            initializer {
+                SearchViewModel(
+                    env.accounts,
+                    env.repository,
+                    env.network,
+                    env.people,
+                    env.albums,
+                    SavedStateHandle(),
+                    ApplicationProvider.getApplicationContext(),
+                )
+            }
+        },
     )[SearchViewModel::class.java]
 
     private suspend fun ReceiveTurbine<SearchUiState>.awaitUntil(
@@ -72,16 +87,50 @@ class SearchViewModelTest {
     }
 
     @Test
+    fun typedWordsSuggestChipsAndReturnAddsTheTopOne() = runTest {
+        val viewModel = viewModel()
+        viewModel.state.test {
+            viewModel.setQuery("lisb")
+            val typing = awaitUntil { it.suggestions.isNotEmpty() }
+            assertEquals(SearchFilter.Text("lisb"), typing.suggestions.last())
+            viewModel.commit()
+            val found = awaitUntil { it.searched && it.query.isEmpty() }
+            assertEquals(listOf(SearchFilter.Text("lisb")), found.filters)
+            assertEquals(1, found.count)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun chipsNarrowAndRemovingOneWidensAgain() = runTest {
+        val viewModel = viewModel()
+        viewModel.state.test {
+            viewModel.add(SearchFilter.Photos)
+            assertEquals(2, awaitUntil { it.searched }.count)
+            viewModel.add(SearchFilter.Text("porto"))
+            assertEquals(1, awaitUntil { it.searched && it.filters.size == 2 }.count)
+            viewModel.add(SearchFilter.Videos)
+            assertTrue(awaitUntil { it.searched && SearchFilter.Videos in it.filters }.noResults)
+            viewModel.remove(SearchFilter.Text("porto"))
+            viewModel.replace(SearchFilter.Videos, SearchFilter.Photos)
+            val wide = awaitUntil { it.searched && it.filters == listOf(SearchFilter.Photos) }
+            assertEquals(2, wide.count)
+            assertEquals(listOf(SearchFilter.Photos), SearchFilter.decode(viewModel.encoded()))
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun unknownWordEndsInNoResults() = runTest {
         val viewModel = viewModel()
         viewModel.state.test {
-            viewModel.setQuery("lisbon")
-            val found = awaitUntil { it.searched && it.query == "lisbon" }
+            viewModel.add(SearchFilter.Text("lisbon"))
+            val found = awaitUntil { it.searched && it.filters == listOf(SearchFilter.Text("lisbon")) }
             assertFalse(found.noResults)
             assertEquals(1, found.results.count { it is com.nextcloud.photos.core.domain.timeline.GridItem.Photo })
 
-            viewModel.setQuery("madrid")
-            assertTrue(awaitUntil { it.searched && it.query == "madrid" }.noResults)
+            viewModel.replace(SearchFilter.Text("lisbon"), SearchFilter.Text("madrid"))
+            assertTrue(awaitUntil { it.searched && it.filters == listOf(SearchFilter.Text("madrid")) }.noResults)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -91,7 +140,7 @@ class SearchViewModelTest {
         env.network.online.value = false
         val viewModel = viewModel()
         viewModel.state.test {
-            viewModel.setQuery("porto")
+            viewModel.add(SearchFilter.Text("porto"))
             val state = awaitUntil { it.searched }
             assertFalse(state.online)
             assertFalse(state.noResults)
