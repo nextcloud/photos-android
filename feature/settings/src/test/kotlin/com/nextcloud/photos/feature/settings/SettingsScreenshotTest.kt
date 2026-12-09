@@ -21,6 +21,9 @@ import com.nextcloud.photos.core.model.AccountKind
 import com.nextcloud.photos.core.model.AppLockTimeout
 import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.OfflineQuality
+import com.nextcloud.photos.core.model.PushAvailability
+import com.nextcloud.photos.core.model.PushRegistrationState
+import com.nextcloud.photos.core.model.PushTransportKind
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.network.NetworkFailure
 import org.junit.Rule
@@ -93,6 +96,46 @@ class SettingsScreenshotTest {
         onColorsSelected = {},
         onExportDiagnostics = {},
     )
+
+    /** Settings › Notifications (SPEC §7.21): off, the server's On this day, push per account (Google Play build). */
+    @Test
+    fun notifications() = capture {
+        NotificationsScreen(
+            state = NotificationsUiState(
+                allowed = false,
+                transport = PushTransportKind.FIREBASE,
+                availability = PushAvailability.Ready(),
+                accounts = listOf(
+                    AccountPush(own.label, PushRegistrationState.REGISTERED),
+                    AccountPush(sso.label, PushRegistrationState.FILES_APP_ACCOUNT),
+                ),
+                onThisDay = true,
+            ),
+            onBack = {},
+            onAllow = {},
+            onOpenCategories = {},
+            onOnThisDay = {},
+            onChooseProvider = {},
+        )
+    }
+
+    /** The F-Droid build without a UnifiedPush distributor. */
+    @Test
+    @Config(qualifiers = "+night")
+    fun notificationsNoDistributorDark() = capture(darkTheme = true) {
+        NotificationsScreen(
+            state = NotificationsUiState(
+                transport = PushTransportKind.UNIFIED_PUSH,
+                availability = PushAvailability.NoDistributor(),
+                accounts = listOf(AccountPush(own.label, PushRegistrationState.PENDING)),
+            ),
+            onBack = {},
+            onAllow = {},
+            onOpenCategories = {},
+            onOnThisDay = {},
+            onChooseProvider = {},
+        )
+    }
 
     @Test
     fun accounts() = capture {

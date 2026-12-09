@@ -41,6 +41,10 @@ class PhotosConfigService @Inject constructor(
     suspend fun setAlbumSortOrder(credentials: ClientCredentials, photos: Boolean, value: String) =
         setConfig(credentials, if (photos) ALBUM_PHOTOS_SORT_ORDER else ALBUMS_SORT_ORDER, value)
 
+    /** Writes `onThisDayNotifications` (the server's daily On this day notification, ME-1), on servers that have it. */
+    suspend fun setOnThisDayNotifications(credentials: ClientCredentials, enabled: Boolean) =
+        setConfig(credentials, ON_THIS_DAY_NOTIFICATIONS, enabled.toString())
+
     private suspend fun setConfig(credentials: ClientCredentials, key: String, value: String) = certificates.retrying {
         withContext(Dispatchers.IO) {
             val client = clients.nextcloudClient(credentials)
@@ -85,6 +89,7 @@ class PhotosConfigService @Inject constructor(
         const val UPLOAD_FOLDER = "photosLocation"
         const val ALBUMS_SORT_ORDER = "albumsSortOrder"
         const val ALBUM_PHOTOS_SORT_ORDER = "albumPhotosSortOrder"
+        const val ON_THIS_DAY_NOTIFICATIONS = "onThisDayNotifications"
     }
 }
 

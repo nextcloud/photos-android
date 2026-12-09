@@ -130,6 +130,7 @@ import com.nextcloud.photos.navigation.MapPhotosRoute
 import com.nextcloud.photos.navigation.MapRoute
 import com.nextcloud.photos.navigation.MemoryRoute
 import com.nextcloud.photos.navigation.NotBackedUpListRoute
+import com.nextcloud.photos.navigation.NotificationsRoute
 import com.nextcloud.photos.navigation.Route
 import com.nextcloud.photos.navigation.ServerInfoRoute
 import com.nextcloud.photos.navigation.SettingsRoute
@@ -141,6 +142,7 @@ import com.nextcloud.photos.navigation.UploadsRoute
 import com.nextcloud.photos.navigation.ViewerRoute
 import com.nextcloud.photos.navigation.coveredByOverlayDecorator
 import com.nextcloud.photos.navigation.openDetail
+import com.nextcloud.photos.push.NotificationPermissionStep
 import kotlinx.coroutines.launch
 import com.nextcloud.photos.feature.backup.BackupFolderRoute as BackupFolderScreenRoute
 import com.nextcloud.photos.feature.backup.BackupOverviewRoute as BackupOverviewScreenRoute
@@ -152,6 +154,7 @@ import com.nextcloud.photos.feature.discover.memories.MemoriesRoute as DiscoverM
 import com.nextcloud.photos.feature.login.LoginRoute as LoginScreen
 import com.nextcloud.photos.feature.settings.AboutRoute as AboutScreenRoute
 import com.nextcloud.photos.feature.settings.AccountsRoute as AccountsScreenRoute
+import com.nextcloud.photos.feature.settings.NotificationsRoute as NotificationsScreenRoute
 import com.nextcloud.photos.feature.settings.ServerInfoRoute as ServerInfoScreenRoute
 import com.nextcloud.photos.feature.settings.SettingsRoute as SettingsScreenRoute
 import com.nextcloud.photos.feature.settings.StorageRoute as StorageScreenRoute
@@ -202,17 +205,21 @@ fun PhotosApp(
                 LoginScreen(onSignedIn = {}, loginLink = loginLink)
             }
 
-            is AppUiState.SignedIn -> SignedInApp(
-                state = current,
-                backupOffer = backupOffer,
-                loginLink = loginLink,
-                onLoginLinkConsumed = onLoginLinkConsumed,
-                onSwitchAccount = viewModel::switchTo,
-                onRemoveAccount = viewModel::remove,
-                backup = BackupEntry(backupSummary, openBackup, onOpenBackupConsumed),
-                link = LinkEntry(deepLink, onDeepLinkConsumed),
-                castSupported = viewModel.castSupported.collectAsStateWithLifecycle().value,
-            )
+            is AppUiState.SignedIn -> {
+                val notificationPrompt by viewModel.notificationPrompt.collectAsStateWithLifecycle()
+                NotificationPermissionStep(notificationPrompt, onDone = viewModel::notificationPromptDone)
+                SignedInApp(
+                    state = current,
+                    backupOffer = backupOffer,
+                    loginLink = loginLink,
+                    onLoginLinkConsumed = onLoginLinkConsumed,
+                    onSwitchAccount = viewModel::switchTo,
+                    onRemoveAccount = viewModel::remove,
+                    backup = BackupEntry(backupSummary, openBackup, onOpenBackupConsumed),
+                    link = LinkEntry(deepLink, onDeepLinkConsumed),
+                    castSupported = viewModel.castSupported.collectAsStateWithLifecycle().value,
+                )
+            }
         }
     }
 }
@@ -579,6 +586,7 @@ private fun SignedInApp(
                             onOpenTimelineFolders = { openSettingsDetail(TimelineFoldersRoute) },
                             onOpenStorage = { openSettingsDetail(StorageRoute) },
                             onOpenBackup = { openSettingsDetail(BackupSettingsRoute) },
+                            onOpenNotifications = { openSettingsDetail(NotificationsRoute) },
                         )
                     }
                     entry<BackupSetupRoute> {
@@ -622,6 +630,9 @@ private fun SignedInApp(
                             // Only while backup runs for this account: what it frees is what backup put on the server.
                             onOpenFreeUp = if (backup.summary != null) ({ backStack.add(FreeUpRoute) }) else null,
                         )
+                    }
+                    entry<NotificationsRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
+                        NotificationsScreenRoute(onBack = { backStack.removeLastOrNull() })
                     }
                     entry<TimelineFoldersRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
                         TimelineFoldersScreenRoute(onBack = { backStack.removeLastOrNull() })

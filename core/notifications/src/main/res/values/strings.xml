@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ~ Nextcloud Photos - Android Client
+  ~
+  ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  ~ SPDX-License-Identifier: AGPL-3.0-or-later
+  -->
+<resources>
+    <!-- Notification channels (SPEC §7.21), as shown in the system's notification settings -->
+    <string name="notification_channel_on_this_day">On this day</string>
+    <string name="notification_channel_on_this_day_description">Photos taken on this day in earlier years</string>
+    <string name="notification_channel_shared_albums">Shared albums</string>
+    <string name="notification_channel_shared_albums_description">Albums shared with you and new photos in shared albums</string>
+    <string name="notification_channel_comments">Comments</string>
+    <string name="notification_channel_comments_description">Comments on your photos and albums</string>
+    <!-- Shown on the lock screen instead of a notification's text -->
+    <string name="notification_hidden">New notification</string>
+</resources>

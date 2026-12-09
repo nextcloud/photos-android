@@ -24,6 +24,8 @@ import com.nextcloud.photos.core.network.people.LibraryPeopleService
 import com.nextcloud.photos.core.network.people.PeopleService
 import com.nextcloud.photos.core.network.places.LibraryPlaceService
 import com.nextcloud.photos.core.network.places.PlaceService
+import com.nextcloud.photos.core.network.push.NextcloudPushServer
+import com.nextcloud.photos.core.network.push.PushServer
 import com.nextcloud.photos.core.network.tags.LibraryTagService
 import com.nextcloud.photos.core.network.tags.TagService
 import com.nextcloud.photos.core.network.upload.LibraryUploadService
@@ -68,4 +70,7 @@ abstract class NetworkModule {
 
     @Binds
     abstract fun backupLookupService(impl: LibraryBackupLookupService): BackupLookupService
+
+    @Binds
+    abstract fun pushServer(impl: NextcloudPushServer): PushServer
 }

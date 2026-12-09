@@ -63,6 +63,7 @@ class BackupRunTest {
     fun setUp() {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         MediaPermissions.requested().forEach { automation.grantRuntimePermission(context.packageName, it) }
+        grantNotificationPermission()
     }
 
     @After

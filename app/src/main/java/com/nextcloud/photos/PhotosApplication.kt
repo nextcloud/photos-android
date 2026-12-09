@@ -19,6 +19,7 @@ import com.nextcloud.photos.core.data.applock.AppLock
 import com.nextcloud.photos.core.data.library.LibrarySyncWorker
 import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.logging.PhotosLog
+import com.nextcloud.photos.core.notifications.PushCoordinator
 import com.nextcloud.photos.images.AccountCallFactories
 import com.nextcloud.photos.images.ResizableDiskCache
 import com.nextcloud.photos.widgets.WidgetUpdates
@@ -63,6 +64,9 @@ class PhotosApplication :
     @Inject
     lateinit var widgets: WidgetUpdates
 
+    @Inject
+    lateinit var push: PushCoordinator
+
     /** Coil's app-wide loader is the one with the Nextcloud components (android-common). */
     override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader.get()
 
@@ -87,6 +91,9 @@ class PhotosApplication :
         // Home screen widgets (SPEC §7.22): their refresh, and drawn anew when app lock or the accounts change.
         @OptIn(DelicateCoroutinesApi::class)
         widgets.start(GlobalScope)
+        // Notification channels and push registration of every account (SPEC §7.21).
+        @OptIn(DelicateCoroutinesApi::class)
+        push.start(GlobalScope)
         // New app passwords and removed accounts need new HTTP clients for images.
         @OptIn(DelicateCoroutinesApi::class)
         GlobalScope.launch { accounts.accounts.collect { callFactories.forget() } }

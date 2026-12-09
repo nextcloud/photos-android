@@ -1,0 +1,34 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.core.notifications.di
+
+import com.nextcloud.photos.core.data.accounts.AccountCleanup
+import com.nextcloud.photos.core.notifications.DataStorePushRegistrations
+import com.nextcloud.photos.core.notifications.KeystorePushKeys
+import com.nextcloud.photos.core.notifications.PushAccountCleanup
+import com.nextcloud.photos.core.notifications.PushKeys
+import com.nextcloud.photos.core.notifications.PushRegistrations
+import dagger.Binds
+import dagger.Module
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
+
+/** The app's flavors bind the push transport (Firebase in gplay, UnifiedPush in generic). */
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class NotificationsModule {
+    @Binds
+    abstract fun registrations(impl: DataStorePushRegistrations): PushRegistrations
+
+    @Binds
+    abstract fun keys(impl: KeystorePushKeys): PushKeys
+
+    @Binds
+    @IntoSet
+    abstract fun cleanup(impl: PushAccountCleanup): AccountCleanup
+}

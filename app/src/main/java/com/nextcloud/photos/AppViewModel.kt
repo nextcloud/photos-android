@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos
 
+import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.backup.BackupSettingsStore
@@ -31,6 +32,8 @@ import com.nextcloud.photos.core.network.CertificateDetails
 import com.nextcloud.photos.core.network.CertificateTrust
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.notifications.PushRegistrations
+import com.nextcloud.photos.core.notifications.PushTransport
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -77,6 +80,8 @@ class AppViewModel @Inject constructor(
     backupStatus: BackupStatusSource,
     notBackedUp: NotBackedUpSource,
     cast: TvCast,
+    private val pushRegistrations: PushRegistrations,
+    private val pushTransport: PushTransport,
 ) : ViewModel() {
 
     /** Chromecast works in this build (gplay with Play services, SPEC §7.12): memories offer "Show on TV". */
@@ -107,6 +112,25 @@ class AppViewModel @Inject constructor(
     ) { shown, configuration, account ->
         account != null && !account.isDemo && !shown && !configuration.disableBackup
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    /**
+     * The notification permission is asked for once, after the backup step (or right after the first login where an
+     * organisation turned backup off), not at first launch (SPEC §7.21).
+     */
+    val notificationPrompt: StateFlow<Boolean> = combine(
+        backupSettings.offerShown,
+        managed.configuration,
+        accounts.currentAccount,
+        pushRegistrations.permissionAsked,
+    ) { offerShown, configuration, account, asked ->
+        account != null && !account.isDemo && !asked && (offerShown || configuration.disableBackup)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), false)
+
+    /** The question was answered (or not needed); when notifications are allowed, push may need an activity. */
+    fun notificationPromptDone(activity: Activity?, allowed: Boolean) {
+        viewModelScope.launch { pushRegistrations.setPermissionAsked() }
+        if (allowed && activity != null) pushTransport.onActivity(activity)
+    }
 
     /** The backup of the current account in one line, for the account menu (SPEC §7.18.7); null while off. */
     val backupSummary: StateFlow<BackupSummary?> = accounts.currentAccount.flatMapLatest { account ->
