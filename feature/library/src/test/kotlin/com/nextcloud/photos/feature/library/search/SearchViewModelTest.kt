@@ -152,8 +152,8 @@ class SearchViewModelTest {
 
             viewModel.clear()
             viewModel.search(porto)
-            val again = awaitUntil { it.searched && it.filters == porto }
-            assertEquals(porto, again.recents.first())
+            // The search moves to the top of the recent searches.
+            awaitUntil { it.searched && it.filters == porto && it.recents.firstOrNull() == porto }
 
             viewModel.forget(porto)
             assertEquals(listOf(portoVideos), awaitUntil { it.recents.size == 1 }.recents)
