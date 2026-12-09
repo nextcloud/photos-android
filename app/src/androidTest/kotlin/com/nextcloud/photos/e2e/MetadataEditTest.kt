@@ -11,12 +11,10 @@ import android.util.Base64
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.action.ViewActions.click
@@ -95,13 +93,14 @@ class MetadataEditTest {
 
             openMenuItem("Set location…")
             compose.waitUntilAtLeastOneExists(hasText("Use this place"), TIMEOUT)
-            compose.onNode(hasSetTextAction()).performTextInput("$LISBON_LATITUDE, $LISBON_LONGITUDE")
+            // The test map's centre is Paris.
+            compose.onNode(hasText("Use this place")).performClick()
             compose.waitUntilAtLeastOneExists(hasText("Sets the place of 1 item."), TIMEOUT)
             applyAndClose()
             eventually(SERVER_TIMEOUT) {
                 val position = TestServer.photoMetadata(name).second
-                position != null && abs(position.first - LISBON_LATITUDE) < TOLERANCE &&
-                    abs(position.second - LISBON_LONGITUDE) < TOLERANCE
+                position != null && abs(position.first - PARIS_LATITUDE) < TOLERANCE &&
+                    abs(position.second - PARIS_LONGITUDE) < TOLERANCE
             }
 
             openMenuItem("Adjust date and time…")
@@ -120,8 +119,6 @@ class MetadataEditTest {
         const val MILLIS = 1000L
         const val DAY = 86_400L
         const val TOLERANCE = 0.001
-        const val LISBON_LATITUDE = 38.7174
-        const val LISBON_LONGITUDE = -9.1331
         const val PARIS_LATITUDE = 48.8566
         const val PARIS_LONGITUDE = 2.3522
 
