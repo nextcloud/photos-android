@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MotionPhotosOn
 import androidx.compose.material.icons.outlined.VideocamOff
@@ -129,6 +130,7 @@ fun ViewerRoute(
     onShowInFolder: ((location: FolderLocation, fileId: Long) -> Unit)? = null,
     search: String? = null,
     smartAlbum: String? = null,
+    onEdit: ((fileId: Long) -> Unit)? = null,
     viewModel: ViewerViewModel = hiltViewModel<ViewerViewModel, ViewerViewModel.Factory> {
         it.create(ViewerStart(fileId, albumId, folder, archive, memory, tag, map, person, search, smartAlbum))
     },
@@ -156,6 +158,7 @@ fun ViewerRoute(
             onShareLink,
             onEditTags,
             onShowInFolder,
+            onEdit,
         )
     }
 }
@@ -176,6 +179,7 @@ private fun ViewerContent(
     onShareLink: ((List<Long>) -> Unit)? = null,
     onEditTags: ((List<Long>) -> Unit)? = null,
     onShowInFolder: ((FolderLocation, Long) -> Unit)? = null,
+    onEdit: ((Long) -> Unit)? = null,
 ) {
     val ids = state.fileIds
     val pager = rememberPagerState(initialPage = startPage) { ids.size }
@@ -270,6 +274,8 @@ private fun ViewerContent(
                                     ?.let { location -> { show(location, item.fileId) } }
                             }
                         },
+                        // The editor (SPEC §7.16) for the copy shown.
+                        onEdit = onEdit?.let { edit -> { item: MediaItem -> edit(item.fileId) } },
                         onOffline = { item, keep ->
                             if (keep) {
                                 media.makeOffline(
@@ -469,6 +475,7 @@ private fun DeletedSnackbar(snackbar: SnackbarHostState, deleted: Boolean, viewM
  * What the viewer does with the photo's file: share, save, export and "Open with" (VW-3, SPEC §7.24). Share and "Open
  * with" are null when the organization turned sharing to other apps off (`disableExternalSharing`, SPEC §5.1).
  */
+@Suppress("LongParameterList") // one per action of the viewer's menu
 internal class ViewerFileActions(
     val onShare: ((MediaItem) -> Unit)?,
     val onSave: (MediaItem) -> Unit,
@@ -487,6 +494,8 @@ internal class ViewerFileActions(
      * server has no folders (Photos app).
      */
     val onShowInFolder: ((MediaItem) -> (() -> Unit)?)? = null,
+    /** "Edit" (SPEC §7.16): the photo editor; null where it is not offered. */
+    val onEdit: ((MediaItem) -> Unit)? = null,
 )
 
 /** Close, favourite, info and delete over the photo (VW-3). */
@@ -558,6 +567,12 @@ private fun ViewerTopBarActions(
                 files.onShare?.let { share ->
                     IconButton(onClick = { share(item) }) {
                         Icon(Icons.Default.Share, contentDescription = stringResource(R.string.viewer_share))
+                    }
+                }
+                // The editor, for the user's own photos (SPEC §7.16); videos are not edited.
+                files.onEdit?.takeIf { own && item.kind == MediaKind.IMAGE }?.let { edit ->
+                    IconButton(onClick = { edit(item) }) {
+                        Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.viewer_edit))
                     }
                 }
                 IconButton(onClick = { viewModel.showInfo(true) }) {
@@ -709,6 +724,7 @@ private fun StackStrip(
     }
 }
 
+@Suppress("CyclomaticComplexMethod") // photo or video, Live, originals, offline copy, edit
 @Composable
 private fun Page(
     item: MediaItem,
@@ -740,6 +756,7 @@ private fun Page(
                 if (isCurrent && motion == null) motion = viewModel.liveMotion(item)
             }
             val live = motion?.fromCopy(localOriginal)
+            val edited by remember(item.fileId) { viewModel.edited(item.fileId) }.collectAsState(initial = false)
             // Beyond the 4096 preview the original's visible part is drawn over it (SPEC §5.4); one kept offline is
             // there without downloading, so it is used by itself.
             val original = rememberOriginal(
@@ -763,10 +780,11 @@ private fun Page(
             ) {
                 image.Content(item, zoom.isZoomed, local?.file, Modifier.fillMaxSize())
                 val source = original.source
-                if (source != null && original.needed) OriginalImage(source, zoom, Modifier.fillMaxSize())
+                // An edited photo shows its edit (SPEC §7.16): not the unedited original's tiles.
+                if (source != null && original.needed && !edited) OriginalImage(source, zoom, Modifier.fillMaxSize())
             }
             if (live != null) LivePhoto(live, viewModel, playingLive && isCurrent) { playingLive = it }
-            if (isCurrent) {
+            if (isCurrent && !edited) {
                 OriginalChip(
                     original,
                     Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(16.dp),

@@ -124,3 +124,7 @@ data class MapRoute(val latitude: Double? = null, val longitude: Double? = null)
 /** The photos of a place or of an area of the map (MP-1, MP-2), opened from [MapRoute]; `MapSelection.encode`. */
 @Serializable
 data class MapPhotosRoute(val selection: String) : Route
+
+/** The photo editor (SPEC §7.16), over the viewer. */
+@Serializable
+data class EditorRoute(val fileId: Long) : Route

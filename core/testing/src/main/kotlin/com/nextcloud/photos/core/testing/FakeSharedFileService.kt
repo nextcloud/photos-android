@@ -11,6 +11,7 @@ import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.core.network.SharedFile
 import com.nextcloud.photos.core.network.SharedFileService
+import com.nextcloud.photos.core.network.SharedFolder
 
 /**
  * Files in memory with ETags, answering conditional writes as Nextcloud does: 412 when `If-Match` names another
@@ -54,6 +55,49 @@ class FakeSharedFileService : SharedFileService {
         }
         return put(path, data.decodeToString())
     }
+
+    /** Folders' ETags change with every write and delete below them, as on Nextcloud. */
+    override suspend fun folderEtag(credentials: ClientCredentials, path: String): String? {
+        failure?.let { throw it }
+        calls += "etag $path"
+        return folderEtagOf(path)
+    }
+
+    override suspend fun list(credentials: ClientCredentials, path: String): SharedFolder? {
+        failure?.let { throw it }
+        calls += "list $path"
+        val etag = folderEtagOf(path) ?: return null
+        val prefix = "${path.trimEnd('/')}/"
+        val children = files.filterKeys { it.startsWith(prefix) && '/' !in it.removePrefix(prefix) }
+        return SharedFolder(etag, children.entries.associate { (key, file) -> key.removePrefix(prefix) to file.etag })
+    }
+
+    override suspend fun delete(credentials: ClientCredentials, path: String, ifMatch: String?) {
+        failure?.let { throw it }
+        calls += "delete $path ${ifMatch ?: "any"}"
+        beforeWrite(path)
+        val current = files[path] ?: return
+        if (ifMatch != null && current.etag != ifMatch) {
+            throw NetworkException(NetworkFailure.OTHER, "HTTP 412", httpStatus = HTTP_PRECONDITION_FAILED)
+        }
+        files.remove(path)
+        version++
+    }
+
+    /** Removes a file as another device would. */
+    fun remove(path: String) {
+        files.remove(path)
+        version++
+    }
+
+    private fun folderEtagOf(path: String): String? {
+        val prefix = "${path.trimEnd('/')}/"
+        if (files.keys.none { it.startsWith(prefix) } && path !in folders) return null
+        return "folder-$version"
+    }
+
+    /** Folders that exist although they are empty. */
+    val folders = mutableSetOf<String>()
 
     private companion object {
         const val HTTP_PRECONDITION_FAILED = 412

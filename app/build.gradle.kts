@@ -149,6 +149,8 @@ dependencies {
     implementation(projects.feature.sharing)
     implementation(projects.feature.discover)
     implementation(projects.feature.organize)
+    implementation(projects.feature.editor)
+    implementation(projects.core.editing)
     implementation(projects.widgets)
     implementation(projects.shortcuts)
     implementation(projects.core.backup)

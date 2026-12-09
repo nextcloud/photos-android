@@ -10,6 +10,8 @@
     <string name="viewer_favorite">Add to favourites</string>
     <string name="viewer_unfavorite">Remove from favourites</string>
     <string name="viewer_info">Info</string>
+    <!-- Viewer button that opens the photo editor (SPEC §7.16) -->
+    <string name="viewer_edit">Edit</string>
     <string name="viewer_delete">Delete</string>
     <string name="viewer_share">Share</string>
     <string name="viewer_share_via_nextcloud">Share via Nextcloud</string>

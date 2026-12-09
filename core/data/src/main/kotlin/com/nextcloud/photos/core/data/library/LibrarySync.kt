@@ -9,6 +9,7 @@ package com.nextcloud.photos.core.data.library
 import androidx.room.withTransaction
 import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
 import com.nextcloud.photos.core.data.accounts.AccountHealth
+import com.nextcloud.photos.core.data.editing.EditLibrary
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.offline.OfflineScheduler
 import com.nextcloud.photos.core.data.tags.TagSync
@@ -65,6 +66,7 @@ data class SyncStatus(
  * - and who has which tag is copied for search, at most every 30 minutes (SPEC §7.10, [TagSync]).
  */
 @Singleton
+@Suppress("LongParameterList") // the index and what follows a sync (offsets, offline, tags, edits)
 class LibrarySync @Inject constructor(
     private val databases: LibraryDatabases,
     private val features: ServerFeaturesRepository,
@@ -78,6 +80,8 @@ class LibrarySync @Inject constructor(
     private val offline: OfflineScheduler? = null,
     /** Copies who has which tag for search after a sync (SPEC §7.10, SR-3); null in tests. */
     private val tags: TagSync? = null,
+    /** Sends and reads the edit recipes after a sync (SPEC §7.16); null in tests. */
+    private val edits: EditLibrary? = null,
 ) {
     private val statuses = MutableStateFlow<Map<AccountId, SyncStatus>>(emptyMap())
     private val locks = ConcurrentHashMap<AccountId, Mutex>()
@@ -96,6 +100,7 @@ class LibrarySync @Inject constructor(
             if (result.isSuccess) {
                 captureOffsets?.start(account)
                 tags?.start(account)
+                edits?.start(account)
                 offline?.librarySynced(account.id)
             }
         }
