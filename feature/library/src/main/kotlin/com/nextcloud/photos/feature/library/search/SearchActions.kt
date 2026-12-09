@@ -28,4 +28,6 @@ data class SearchActions(
     /** Saves the chips as a smart album with this name (SR-5); null where it cannot be saved. */
     val onSave: ((String) -> Unit)? = null,
     val onDismissSaved: () -> Unit = {},
+    /** Opens the command palette (the Search tab's button, as iOS's ⌘ button); null where there is none. */
+    val onOpenPalette: (() -> Unit)? = null,
 )

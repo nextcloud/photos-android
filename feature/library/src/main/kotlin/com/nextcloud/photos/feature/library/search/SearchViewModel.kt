@@ -16,6 +16,7 @@ import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.people.PeopleRepository
 import com.nextcloud.photos.core.data.search.RecentSearchStore
+import com.nextcloud.photos.core.data.search.SearchRequests
 import com.nextcloud.photos.core.data.search.SmartAlbumStore
 import com.nextcloud.photos.core.domain.search.DatePhrases
 import com.nextcloud.photos.core.domain.search.NaturalSearch
@@ -41,6 +42,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -90,7 +92,7 @@ data class SearchUiState(
  */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 @HiltViewModel
-@Suppress("TooManyFunctions") // one function per thing the search screen does with chips
+@Suppress("TooManyFunctions", "LongParameterList") // one function per thing the search screen does; Hilt injects
 class SearchViewModel @Inject constructor(
     accounts: AccountRepository,
     private val library: LibraryRepository,
@@ -99,6 +101,7 @@ class SearchViewModel @Inject constructor(
     albums: AlbumRepository,
     private val smartAlbums: SmartAlbumStore,
     private val recentSearches: RecentSearchStore,
+    requests: SearchRequests,
     private val savedState: SavedStateHandle,
     @ApplicationContext context: Context,
 ) : ViewModel() {
@@ -109,7 +112,7 @@ class SearchViewModel @Inject constructor(
     )
     private val account = accounts.currentAccount
     private val savedAs = MutableStateFlow<String?>(null)
-    private val keywords = keywords(context)
+    private val keywords = SearchKeywords.of(context)
     private val locale: Locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
 
     /** Person and album chips need their photos; they are read from the server when the chip is added. */
@@ -174,6 +177,16 @@ class SearchViewModel @Inject constructor(
         .combine(savedAs) { state, saved -> state.copy(savedAs = saved) }
         .combine(recents) { state, recents -> state.copy(recents = recents.entries) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SearchUiState())
+
+    init {
+        // A search chosen in the command palette (a year, a typed sentence).
+        viewModelScope.launch {
+            requests.requests.filterNotNull().collect { chips ->
+                search(chips)
+                requests.consume(chips)
+            }
+        }
+    }
 
     fun setQuery(value: String) {
         query.value = value
@@ -301,14 +314,16 @@ class SearchViewModel @Inject constructor(
         const val STOP_TIMEOUT_MS = 5_000L
         const val KEY_QUERY = "search_query"
         const val KEY_FILTERS = "search_filters"
+    }
+}
 
-        /** The words that mean favourites, videos or still photos, in the user's language. */
-        fun keywords(context: Context): List<Pair<String, SearchFilter>> = listOf(
-            R.string.search_words_favorites to SearchFilter.Favorites,
-            R.string.search_words_videos to SearchFilter.Videos,
-            R.string.search_words_photos to SearchFilter.Photos,
-        ).flatMap { (words, chip) ->
-            context.getString(words).split(',').map { it.trim() }.filter { it.isNotEmpty() }.map { it to chip }
-        }
+/** The words that mean favourites, videos or still photos, in the user's language. */
+internal object SearchKeywords {
+    fun of(context: Context): List<Pair<String, SearchFilter>> = listOf(
+        R.string.search_words_favorites to SearchFilter.Favorites,
+        R.string.search_words_videos to SearchFilter.Videos,
+        R.string.search_words_photos to SearchFilter.Photos,
+    ).flatMap { (words, chip) ->
+        context.getString(words).split(',').map { it.trim() }.filter { it.isNotEmpty() }.map { it to chip }
     }
 }

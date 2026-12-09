@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.KeyboardCommandKey
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material.icons.outlined.Place
@@ -108,10 +109,11 @@ fun SearchRoute(
     images: TileImageLoader,
     onOpenPhoto: (fileId: Long, search: String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenPalette: (() -> Unit)? = null,
     viewModel: SearchViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val actions = remember(viewModel) {
+    val actions = remember(viewModel, onOpenPalette) {
         SearchActions(
             onQuery = viewModel::setQuery,
             onCommit = viewModel::commit,
@@ -127,6 +129,7 @@ fun SearchRoute(
             shifted = viewModel::shifted,
             onSave = viewModel::saveSmartAlbum,
             onDismissSaved = viewModel::dismissSaved,
+            onOpenPalette = onOpenPalette,
         )
     }
     SearchScreen(state, images, actions, onOpenPhoto = { onOpenPhoto(it, viewModel.encoded()) }, modifier)
@@ -169,9 +172,17 @@ private fun SearchContent(
             placeholder = { Text(stringResource(R.string.search_hint)) },
             leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
             trailingIcon = {
+                val palette = actions.onOpenPalette
                 if (state.query.isNotEmpty()) {
                     IconButton(onClick = { actions.onQuery("") }) {
                         Icon(Icons.Default.Close, contentDescription = stringResource(R.string.search_clear))
+                    }
+                } else if (palette != null) {
+                    IconButton(onClick = palette) {
+                        Icon(
+                            Icons.Outlined.KeyboardCommandKey,
+                            contentDescription = stringResource(R.string.palette_open),
+                        )
                     }
                 }
             },

@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.Flow
 /** Something the search can suggest by name (SR-1): a person, a tag or an album. */
 data class SearchNameRow(val id: Long, val name: String)
 
+/** How many photos and videos a year of the library has (the command palette's years). */
+data class YearCountRow(val year: Int, val count: Int)
+
 /** Search over the library index (SPEC §7.7, SR-1…SR-3): the suggestions' names and the results of chips. */
 @Dao
 interface SearchDao {
@@ -48,6 +51,20 @@ interface SearchDao {
     /** Own and shared albums. */
     @Query("SELECT id, name FROM album WHERE deleted = 0 ORDER BY name COLLATE NOCASE")
     fun observeAlbums(): Flow<List<SearchNameRow>>
+
+    /**
+     * The years of the timeline (not the archive), newest first, with their counts; [offsetSeconds] is the device's
+     * offset from UTC at the turn of the year.
+     */
+    @Query(
+        """
+        SELECT CAST(strftime('%Y', capture_time + :offsetSeconds, 'unixepoch') AS INTEGER) AS year,
+               COUNT(*) AS count
+        FROM media WHERE is_live_photo_video = 0 AND source_root != '$ARCHIVE_ROOT'
+        GROUP BY year ORDER BY year DESC
+        """,
+    )
+    fun observeYears(offsetSeconds: Long): Flow<List<YearCountRow>>
 
     /** A search built from chips or a smart album's rule at run time, see `LibraryRepository.searchTimeline`. */
     @RawQuery(
