@@ -56,6 +56,7 @@ import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.DeviceMediaIds
 import com.nextcloud.photos.core.model.FolderLocation
 import com.nextcloud.photos.core.model.MapSelection
+import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.ui.CloseInBackground
 import com.nextcloud.photos.core.ui.HiddenInRecents
@@ -210,6 +211,7 @@ fun PhotosApp(
                 onRemoveAccount = viewModel::remove,
                 backup = BackupEntry(backupSummary, openBackup, onOpenBackupConsumed),
                 link = LinkEntry(deepLink, onDeepLinkConsumed),
+                castSupported = viewModel.castSupported.collectAsStateWithLifecycle().value,
             )
         }
     }
@@ -235,6 +237,7 @@ private fun SignedInApp(
     onRemoveAccount: (AccountId) -> Unit,
     backup: BackupEntry = BackupEntry(),
     link: LinkEntry = LinkEntry(),
+    castSupported: Boolean = false,
 ) {
     val backStack = rememberNavBackStack(HomeRoute)
     // The tab and the collection a link chooses (SPEC §4.6).
@@ -277,6 +280,7 @@ private fun SignedInApp(
         onShareMemory = { ids, title -> quickShare = QuickShareRequest(ids, title) },
         onAddToAlbum = onAddToAlbum,
         onShareViaNextcloud = onShareViaNextcloud,
+        tv = castSupported,
     )
     val messages = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -549,6 +553,7 @@ private fun SignedInApp(
                     entry<SlideshowRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
                         MemorySlideshowRoute(
                             memoryId = route.memoryId,
+                            showOnTv = route.tv,
                             image = viewerImage,
                             onClose = { backStack.removeLastOrNull() },
                         )
@@ -807,9 +812,12 @@ private fun memoryActions(
     onShareMemory: (List<Long>, String) -> Unit,
     onAddToAlbum: ((List<Long>) -> Unit)?,
     onShareViaNextcloud: ((Long) -> Unit)?,
+    tv: Boolean,
 ) = MemoryDetailActions(
     onOpenPhoto = { fileId, memory -> open(ViewerRoute(fileId, memory = memory)) },
     onPlay = { open(SlideshowRoute(it.id)) },
+    // "Show on TV" with Chromecast (gplay, SPEC §7.12).
+    onShowOnTv = { memory: Memory -> open(SlideshowRoute(memory.id, tv = true)) }.takeIf { tv },
     canSaveAsAlbum = albums,
     onShareLink = onShareMemory.takeIf { onShareLink != null },
     onAddToAlbum = onAddToAlbum,

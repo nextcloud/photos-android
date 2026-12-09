@@ -10,6 +10,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.albums.AlbumPhotos
+import com.nextcloud.photos.core.data.cast.CastDevice
+import com.nextcloud.photos.core.data.cast.CastState
+import com.nextcloud.photos.core.data.cast.TvCast
 import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.media.AccountHttp
@@ -111,6 +114,7 @@ class ViewerViewModel @AssistedInject constructor(
     network: NetworkMonitor,
     private val albumPhotos: AlbumPhotos,
     private val memories: MemoriesRepository,
+    private val cast: TvCast,
 ) : ViewModel() {
     private val archives get() = media.archives
 
@@ -269,6 +273,23 @@ class ViewerViewModel @AssistedInject constructor(
     /** The player knows the duration: keep it for the grid's badge when the header could not tell (iOS §5.5.3). */
     fun recordDuration(item: MediaItem, durationMs: Long) {
         viewModelScope.launch { account.first()?.let { media.probes.recordDuration(it, item, durationMs) } }
+    }
+
+    /** Chromecast (SPEC §7.2, gplay only): the Cast button and what the TV shows. */
+    val castState: StateFlow<CastState> = cast.state
+
+    fun startCastDiscovery(): AutoCloseable = cast.startDiscovery()
+
+    fun connectCast(device: CastDevice) = cast.connect(device)
+
+    fun disconnectCast() = cast.disconnect()
+
+    /** Shows [item] on the TV while casting: paging in the viewer follows on the TV. */
+    suspend fun showOnTv(item: MediaItem) {
+        val account = account.first() ?: return
+        // A photo the TV can't get (offline, server error) leaves the last one there.
+        val result = runCatching { cast.show(account, item) }
+        result.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
     }
 
     fun toggleChrome() = ui.value.let { ui.value = it.copy(chromeVisible = !it.chromeVisible) }

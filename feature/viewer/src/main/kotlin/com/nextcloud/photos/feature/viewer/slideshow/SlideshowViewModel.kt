@@ -9,6 +9,9 @@ package com.nextcloud.photos.feature.viewer.slideshow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
+import com.nextcloud.photos.core.data.cast.CastDevice
+import com.nextcloud.photos.core.data.cast.CastState
+import com.nextcloud.photos.core.data.cast.TvCast
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.media.AccountHttp
 import com.nextcloud.photos.core.data.memories.MemoriesRepository
@@ -52,6 +55,7 @@ class SlideshowViewModel @AssistedInject constructor(
     private val library: LibraryRepository,
     private val http: AccountHttp,
     music: SlideshowMusicStore,
+    private val cast: TvCast,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -82,6 +86,22 @@ class SlideshowViewModel @AssistedInject constructor(
     suspend fun httpClient(): OkHttpClient? = account.first()?.let { http.client(it) }
 
     suspend fun davUrl(item: MediaItem): String? = account.first()?.let { http.davUrl(it, item.path) }
+
+    /** "Show on TV" (SPEC §7.12, Chromecast in gplay): the slides follow on the TV. */
+    val castState: StateFlow<CastState> = cast.state
+
+    fun startCastDiscovery(): AutoCloseable = cast.startDiscovery()
+
+    fun connectCast(device: CastDevice) = cast.connect(device)
+
+    fun disconnectCast() = cast.disconnect()
+
+    suspend fun showOnTv(item: MediaItem) {
+        val account = account.first() ?: return
+        // A slide the TV can't get leaves the last one there.
+        val result = runCatching { cast.show(account, item) }
+        result.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
+    }
 
     private companion object {
         const val STOP_TIMEOUT_MS = 5_000L

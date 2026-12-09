@@ -72,6 +72,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.core.data.cast.CastState
 import com.nextcloud.photos.core.data.memories.SlideshowMusic
 import com.nextcloud.photos.core.domain.memories.MemorySlideshow
 import com.nextcloud.photos.core.model.MediaItem
@@ -86,6 +87,8 @@ import com.nextcloud.photos.core.ui.rememberReducedMotion
 import com.nextcloud.photos.feature.viewer.R
 import com.nextcloud.photos.feature.viewer.VideoPlayer
 import com.nextcloud.photos.feature.viewer.ViewerImage
+import com.nextcloud.photos.feature.viewer.cast.CastButton
+import com.nextcloud.photos.feature.viewer.cast.CastControl
 import kotlinx.coroutines.delay
 
 /** Plays a video of the slideshow; the app's account client and the server's address come from the ViewModel. */
@@ -116,6 +119,7 @@ fun MemorySlideshowRoute(
     image: ViewerImage,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    showOnTv: Boolean = false,
     viewModel: SlideshowViewModel = hiltViewModel<SlideshowViewModel, SlideshowViewModel.Factory>(key = memoryId) {
         it.create(memoryId)
     },
@@ -124,6 +128,13 @@ fun MemorySlideshowRoute(
     if (state.loaded && state.memory == null) {
         LaunchedEffect(Unit) { onClose() }
         return
+    }
+    // The slide shown, which follows on the TV while casting.
+    var slideItem by remember { mutableStateOf<MediaItem?>(null) }
+    val castState by viewModel.castState.collectAsStateWithLifecycle()
+    val session = (castState as? CastState.Connected)?.session
+    LaunchedEffect(slideItem?.fileId, session) {
+        if (session != null) slideItem?.let { viewModel.showOnTv(it) }
     }
     val video = remember(viewModel) {
         SlideshowVideo { item, playing, muted, onEnded, onError ->
@@ -156,6 +167,8 @@ fun MemorySlideshowRoute(
         modifier = modifier,
         video = video,
         musicPlayer = SlideshowMusicPlayer { music, playing -> SlideshowMusicPlayback(music.file, playing) },
+        cast = slideshowCast(viewModel, castState, showOnTv),
+        onSlideItem = { slideItem = it },
     )
 }
 
@@ -180,6 +193,8 @@ fun MemorySlideshow(
     musicPlayer: SlideshowMusicPlayer = SlideshowMusicPlayer.None,
     initialSlide: Int = 0,
     initialControls: Boolean = true,
+    cast: CastControl = CastControl.None,
+    onSlideItem: (MediaItem?) -> Unit = {},
 ) {
     val memory = state.memory
     val items = state.items
@@ -194,6 +209,10 @@ fun MemorySlideshow(
     var stills by remember { mutableStateOf(emptySet<Long>()) }
     if (slide >= count) slide = 0
     val timed = isTimed(items.getOrNull(slide - 1), stills)
+    val slideItem = tvItem(items, slide, memory)
+    LaunchedEffect(slideItem) { onSlideItem(slideItem) }
+    // While casting, the TV plays the sound.
+    val silentVideos = silentVideos(state.music != null && !muted, cast.state)
     val next = { slide = MemorySlideshow.next(slide, count) }
     val previous = { slide = MemorySlideshow.previous(slide, count) }
 
@@ -234,7 +253,7 @@ fun MemorySlideshow(
                 slide = slide,
                 look = SlideLook(image, video, reducedMotion),
                 // With music the videos are silent; the speaker turns the music off, and their sound on.
-                video = VideoState(playing, state.music != null && !muted, stills),
+                video = VideoState(playing, silentVideos, stills),
                 onVideoEnded = { index -> if (playing && index == slide) next() },
                 onVideoFailed = { stills = stills + it },
             )
@@ -250,6 +269,7 @@ fun MemorySlideshow(
                 onPrevious = previous,
                 onNext = next,
                 onMute = { muted = !muted },
+                cast = cast,
             )
         }
     }
@@ -408,6 +428,7 @@ private fun Controls(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onMute: () -> Unit,
+    cast: CastControl,
 ) {
     val colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White)
     Box(Modifier.fillMaxSize()) {
@@ -431,6 +452,7 @@ private fun Controls(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
             )
+            CastButton(cast.state, onClick = cast.onPick, colors = colors)
             if (music) {
                 IconButton(onClick = onMute, colors = colors) {
                     Icon(

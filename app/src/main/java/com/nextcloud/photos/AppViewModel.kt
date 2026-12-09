@@ -14,6 +14,8 @@ import com.nextcloud.photos.core.backup.NotBackedUpSource
 import com.nextcloud.photos.core.data.accounts.AccountHealth
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.accounts.UnauthorizedOutcome
+import com.nextcloud.photos.core.data.cast.CastState
+import com.nextcloud.photos.core.data.cast.TvCast
 import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.managed.ManagedConfigurationRepository
@@ -39,6 +41,7 @@ import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -73,7 +76,12 @@ class AppViewModel @Inject constructor(
     backupSettings: BackupSettingsStore,
     backupStatus: BackupStatusSource,
     notBackedUp: NotBackedUpSource,
+    cast: TvCast,
 ) : ViewModel() {
+
+    /** Chromecast works in this build (gplay with Play services, SPEC §7.12): memories offer "Show on TV". */
+    val castSupported: StateFlow<Boolean> = cast.state.map { it != CastState.Unsupported }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, cast.state.value != CastState.Unsupported)
 
     /** A server certificate waiting for "Trust this certificate?" (SPEC §5.1). */
     val untrustedCertificate: StateFlow<CertificateDetails?> = certificates.pending

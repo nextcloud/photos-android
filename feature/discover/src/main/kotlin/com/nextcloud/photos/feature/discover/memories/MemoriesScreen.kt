@@ -183,8 +183,9 @@ private fun LazyGridScope.section(
 
 /**
  * The top bar's actions of a memory (ME-4, as iOS `MemoryScreen`): "Play slideshow" and the "More" menu with "Save as
- * album" (where the server has albums, [canSaveAsAlbum]), "Share as link…" ([onShareLink], where links can be made) and
- * the slideshow's music (none, the chosen file, or "Choose audio file…").
+ * album" (where the server has albums, [canSaveAsAlbum]), "Share as link…" ([onShareLink], where links can be made),
+ * "Show on TV" ([onShowOnTv], Chromecast in gplay) and the slideshow's music (none, the chosen file, or "Choose audio
+ * file…").
  */
 @Composable
 fun MemoryActions(
@@ -192,6 +193,7 @@ fun MemoryActions(
     onPlay: (Memory) -> Unit,
     canSaveAsAlbum: Boolean,
     onShareLink: ((fileIds: List<Long>, title: String) -> Unit)?,
+    onShowOnTv: ((Memory) -> Unit)? = null,
     viewModel: MemoryViewModel = hiltViewModel(),
     media: MediaActionsViewModel = hiltViewModel(),
 ) {
@@ -231,7 +233,14 @@ fun MemoryActions(
                     share(memory.items, albumTitle)
                 })
             }
-            if (canSaveAsAlbum || shareLink != null) HorizontalDivider()
+            // The slideshow on a TV with Chromecast (gplay only).
+            onShowOnTv?.let { show ->
+                DropdownMenuItem(text = { Text(stringResource(R.string.memories_show_on_tv)) }, onClick = {
+                    menu = false
+                    show(memory)
+                })
+            }
+            if (canSaveAsAlbum || shareLink != null || onShowOnTv != null) HorizontalDivider()
             Text(
                 stringResource(R.string.memories_music),
                 style = MaterialTheme.typography.labelMedium,

@@ -35,7 +35,7 @@ android {
     productFlavors {
         // F-Droid: no Play Services, UnifiedPush, no on-device ML
         create("generic") { dimension = "version" }
-        // Google Play: FCM, ML Kit
+        // Google Play: FCM, ML Kit, Chromecast
         create("gplay") { dimension = "version" }
         // Nightly builds
         create("dev") {
@@ -47,6 +47,19 @@ android {
             dimension = "version"
             applicationIdSuffix = ".qa"
         }
+    }
+
+    /*
+     * Play Services code (Chromecast, SPEC §7.2) lives in src/gplay behind interfaces, with no-op implementations in
+     * src/generic. The QA builds testers install from every PR use the gplay side (so Cast can be tested), the nightly
+     * dev builds the generic one.
+     */
+    sourceSets {
+        getByName("qa") {
+            kotlin.directories.add("src/gplay/java")
+            manifest.srcFile("src/gplay/AndroidManifest.xml")
+        }
+        getByName("dev") { kotlin.directories.add("src/generic/java") }
     }
 
     buildTypes {
@@ -120,6 +133,13 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.serialization.json)
+
+    // Chromecast (SPEC §7.2, §7.12) in the gplay and qa builds only
+    for (flavor in listOf("gplay", "qa")) {
+        add("${flavor}Implementation", libs.androidx.media3.cast)
+        add("${flavor}Implementation", libs.play.services.cast.framework)
+        add("${flavor}Implementation", libs.androidx.mediarouter)
+    }
 
     testImplementation(projects.core.testing)
 

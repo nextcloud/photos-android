@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.core.data.cast.CastState
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.designsystem.StateAction
 import com.nextcloud.photos.core.designsystem.StateMessage
@@ -93,6 +94,9 @@ import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.OfflineQuality
 import com.nextcloud.photos.core.ui.OfflineBanner
 import com.nextcloud.photos.core.ui.rememberMediaActions
+import com.nextcloud.photos.feature.viewer.cast.CastButton
+import com.nextcloud.photos.feature.viewer.cast.CastControl
+import com.nextcloud.photos.feature.viewer.cast.CastingMessage
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
@@ -184,6 +188,7 @@ private fun ViewerContent(
     val media = rememberMediaActions(onMessage = { scope.launch { snackbar.showSnackbar(it) } })
     DeletedSnackbar(snackbar, state.deleted != null, viewModel)
     ArchivedSnackbar(snackbar, state.archived, viewModel)
+    val cast = viewerCast(current, viewModel)
     // Opens out of the tile and closes into the tile of the photo shown then (SPEC §6.2).
     val close = transitionClose(transition, currentId, current, scope, onClose)
     ViewerKeys(viewerKeyActions(state, pager, scope, current, currentId, viewModel, close))
@@ -214,6 +219,7 @@ private fun ViewerContent(
                 viewModel = viewModel,
                 autoOriginals = state.autoOriginals,
                 online = state.online,
+                castingTo = (cast.state as? CastState.Connected)?.device,
                 onZoomChanged = { anyZoomed = it },
                 onClose = close,
                 modifier = Modifier.viewerTransition(
@@ -273,6 +279,7 @@ private fun ViewerContent(
                     ),
                     online = state.online,
                     onAddToAlbum = onAddToAlbum,
+                    cast = cast,
                 )
             }
             SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp))
@@ -318,6 +325,7 @@ private fun ViewerPager(
     viewModel: ViewerViewModel,
     autoOriginals: Boolean,
     online: Boolean,
+    castingTo: String?,
     onZoomChanged: (Boolean) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -340,6 +348,7 @@ private fun ViewerPager(
                 viewModel = viewModel,
                 autoOriginals = autoOriginals,
                 online = online,
+                castingTo = castingTo,
                 onTap = viewModel::toggleChrome,
                 onZoomChanged = { zoomed -> if (page == pager.currentPage) onZoomChanged(zoomed) },
                 onClose = onClose,
@@ -487,9 +496,10 @@ private fun ViewerTopBar(
     files: ViewerFileActions,
     online: Boolean,
     onAddToAlbum: ((List<Long>) -> Unit)? = null,
+    cast: CastControl = CastControl.None,
 ) {
     Column {
-        ViewerTopBarActions(current, leaderId, onClose, viewModel, files, onAddToAlbum)
+        ViewerTopBarActions(current, leaderId, onClose, viewModel, files, onAddToAlbum, cast)
         // Full-size previews and videos need the server; saved previews still show (SPEC §6.3).
         if (!online) OfflineBanner()
     }
@@ -505,6 +515,7 @@ private fun ViewerTopBarActions(
     viewModel: ViewerViewModel,
     files: ViewerFileActions,
     onAddToAlbum: ((List<Long>) -> Unit)?,
+    cast: CastControl,
 ) {
     var menu by remember { mutableStateOf(false) }
     val offline by remember(current?.fileId) {
@@ -525,6 +536,8 @@ private fun ViewerTopBarActions(
             }
         },
         actions = {
+            // Chromecast (SPEC §7.2): while a device is found or connected.
+            CastButton(cast.state, onClick = cast.onPick)
             current?.let { item ->
                 // Others' photos in a shared album can only be looked at, shared and saved (SH-3).
                 val own = item.isInOwnFiles
@@ -691,6 +704,7 @@ private fun Page(
     viewModel: ViewerViewModel,
     autoOriginals: Boolean,
     online: Boolean,
+    castingTo: String?,
     onTap: () -> Unit,
     onZoomChanged: (Boolean) -> Unit,
     onClose: () -> Unit,
@@ -704,7 +718,7 @@ private fun Page(
     LaunchedEffect(zoom.isZoomed) { onZoomChanged(zoom.isZoomed) }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         if (item.kind == MediaKind.VIDEO) {
-            VideoContent(item, localOriginal, isCurrent, viewModel)
+            VideoContent(item, localOriginal, isCurrent, viewModel, castingTo)
         } else {
             var playingLive by remember(item.fileId) { mutableStateOf(false) }
             // The motion part is looked up once the page is shown (a motion photo's header is read then, SPEC §5.4).
@@ -760,7 +774,10 @@ private fun VideoContent(
     localOriginal: java.io.File?,
     isCurrent: Boolean,
     viewModel: ViewerViewModel,
+    castingTo: String?,
 ) {
+    // While casting, the video plays on the TV (SPEC §7.2).
+    if (castingTo != null) return CastingMessage(castingTo)
     val client by produceState<okhttp3.OkHttpClient?>(null) { value = viewModel.httpClient() }
     val url by produceState<String?>(null, item.fileId) { value = viewModel.davUrl(item) }
     val http = client

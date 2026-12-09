@@ -94,9 +94,9 @@ data object AllMemoriesRoute : Route
 @Serializable
 data class MemoryRoute(val id: String) : Route
 
-/** A memory's slideshow (ME-4), over the screen it was started from. */
+/** A memory's slideshow (ME-4), over the screen it was started from; [tv]: "Show on TV" (Cast) opens its picker. */
 @Serializable
-data class SlideshowRoute(val memoryId: String) : Route
+data class SlideshowRoute(val memoryId: String, val tv: Boolean = false) : Route
 
 /**
  * "Share via Nextcloud" (SH-7): the android-common share screen for one file or folder (FS-1, its [name]), over the

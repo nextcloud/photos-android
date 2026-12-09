@@ -79,4 +79,16 @@
     <!-- TalkBack: which slide shows, for example "Photo 3 of 12" -->
     <string name="slideshow_photo_of">Photo %1$d of %2$d</string>
     <string name="slideshow_video_of">Video %1$d of %2$d</string>
+    <!-- Chromecast (SPEC §7.2): the top bar's Cast button -->
+    <string name="cast_button">Cast to TV</string>
+    <!-- Cast button while connected, for example "Casting to Living room TV" -->
+    <string name="cast_button_connected">Casting to %1$s</string>
+    <string name="cast_button_connecting">Connecting to %1$s</string>
+    <string name="cast_pick_title">Show on TV</string>
+    <string name="cast_pick_searching">Looking for devices on your network…</string>
+    <string name="cast_pick_privacy">The TV loads the photos and videos from this phone over your local network. Keep the app open while you cast.</string>
+    <string name="cast_stop">Stop casting</string>
+    <string name="cast_cancel">Cancel</string>
+    <!-- Over a video that plays on the TV, for example "Playing on Living room TV" -->
+    <string name="cast_playing_on">Playing on %1$s</string>
 </resources>
