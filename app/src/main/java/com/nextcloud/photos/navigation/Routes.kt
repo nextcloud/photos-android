@@ -90,6 +90,8 @@ data class ViewerRoute(
     val person: Long? = null,
     /** A search's results it pages through (SR-2), its chips as `SearchFilter.encode` gives them. */
     val search: String? = null,
+    /** A smart album's photos it pages through (SR-5), by its id. */
+    val smartAlbum: String? = null,
 ) : Route
 
 /** All memories, from "All memories" in the Library's strip (SPEC §7.12). */

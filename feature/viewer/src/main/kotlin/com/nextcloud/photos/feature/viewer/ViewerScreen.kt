@@ -127,8 +127,9 @@ fun ViewerRoute(
     person: Long? = null,
     onShowInFolder: ((location: FolderLocation, fileId: Long) -> Unit)? = null,
     search: String? = null,
+    smartAlbum: String? = null,
     viewModel: ViewerViewModel = hiltViewModel<ViewerViewModel, ViewerViewModel.Factory> {
-        it.create(ViewerStart(fileId, albumId, folder, archive, memory, tag, map, person, search))
+        it.create(ViewerStart(fileId, albumId, folder, archive, memory, tag, map, person, search, smartAlbum))
     },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()

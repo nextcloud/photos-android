@@ -25,6 +25,7 @@ import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.People
 import com.nextcloud.photos.core.model.SearchFilter
+import com.nextcloud.photos.core.model.SmartAlbum
 import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.core.model.TimelineFilter
 import kotlinx.coroutines.flow.Flow
@@ -257,6 +258,20 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
             .distinctUntilChanged()
             .map { rows -> CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone) }
     }
+
+    /** A smart album's photos (SR-5) in its order and up to its limit; follows changes of the index. */
+    fun smartAlbumTimeline(
+        account: AccountId,
+        album: SmartAlbum,
+        nowMillis: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Flow<List<TimelineEntry>> = databases.get(account).searchDao()
+        .observeTimeline(SmartRuleSql.timeline(album, nowMillis))
+        .distinctUntilChanged()
+        .map { rows ->
+            val entries = rows.map { it.toEntry(zone) }
+            if (album.newestFirst) CaptureTime.inTimelineOrder(entries, zone) else entries
+        }
 
     /** The places, named people, tags and albums the search suggests (SR-1). */
     fun searchVocabulary(account: AccountId): Flow<SearchVocabulary> {

@@ -88,6 +88,7 @@ class LibraryViewModelTest {
                     env.memories,
                     env.tags,
                     env.people,
+                    env.smartAlbums,
                 )
             }
         },

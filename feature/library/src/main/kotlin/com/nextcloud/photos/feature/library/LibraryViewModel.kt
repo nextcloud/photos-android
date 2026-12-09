@@ -27,6 +27,7 @@ import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.outbox.PendingArchive
 import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.people.PeopleRepository
+import com.nextcloud.photos.core.data.search.SmartAlbumStore
 import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.data.tags.TagRepository
 import com.nextcloud.photos.core.domain.backup.DeviceTimeline
@@ -57,9 +58,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -113,10 +116,13 @@ data class LibraryUiState(
     val memory: Memory? = null,
     /** The place or area of the map shown, when this is its photos (MP-1, MP-2). */
     val mapSelection: MapSelection? = null,
+    /** The id of the smart album shown, when this is its photos (SR-5). */
+    val smartAlbumId: String? = null,
 ) {
     /** A folder's, a memory's, the map's or a person's photos: the app gives the title, actions and empty state. */
     val slotted: Boolean
-        get() = folderSource != null || memoryId != null || mapSelection != null || personId != null
+        get() = folderSource != null || memoryId != null || mapSelection != null || personId != null ||
+            smartAlbumId != null
 
     val photoCount: Int get() = items.count { it is GridItem.Photo }
 
@@ -227,6 +233,7 @@ class LibraryViewModel @Inject constructor(
     private val memories: MemoriesRepository,
     private val tags: TagRepository,
     private val people: PeopleRepository,
+    private val smartAlbums: SmartAlbumStore,
 ) : ViewModel() {
 
     private val online = network.online
@@ -247,6 +254,7 @@ class LibraryViewModel @Inject constructor(
         },
     )
     private val memoryId = MutableStateFlow<String?>(savedState[KEY_MEMORY])
+    private val smartAlbumId = MutableStateFlow<String?>(savedState[KEY_SMART])
     private val mapSelection = MutableStateFlow(savedState.get<String>(KEY_MAP)?.let(MapSelection::decode))
     private val columns = MutableStateFlow(savedState[KEY_COLUMNS] ?: LibraryUiState.DEFAULT_COLUMNS)
     private val account = accounts.currentAccount
@@ -295,6 +303,7 @@ class LibraryViewModel @Inject constructor(
         .combine(tagId) { query, tag -> query.copy(tag = tag) }
         .combine(mapSelection) { query, map -> query.copy(map = map) }
         .combine(personId) { query, person -> query.copy(person = person) }
+        .combine(smartAlbumId) { query, smart -> query.copy(smartAlbum = smart) }
         // Most column changes keep the grouping (days or months): the timeline stays as it is.
         .distinctUntilChanged()
         .flatMapLatest { query ->
@@ -322,6 +331,12 @@ class LibraryViewModel @Inject constructor(
                     query.map is MapSelection.OfPlace -> library.placeTimeline(account.id, query.map.name)
 
                     query.map is MapSelection.OfArea -> library.areaTimeline(account.id, query.map.area)
+
+                    // A smart album's photos (SR-5), from the index.
+                    query.smartAlbum != null -> flow {
+                        val album = smartAlbums.album(account.id, query.smartAlbum)
+                        if (album == null) emit(emptyList()) else emitAll(library.smartAlbumTimeline(account.id, album))
+                    }
 
                     // The device's photos that are not backed up yet stand among the server's (SPEC §7.18.7).
                     else -> combine(
@@ -469,6 +484,8 @@ class LibraryViewModel @Inject constructor(
         state.copy(mapSelection = map)
     }.combine(personId) { state, person ->
         state.copy(personId = person)
+    }.combine(smartAlbumId) { state, smart ->
+        state.copy(smartAlbumId = smart)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState())
 
     /** Tiles on screen whose header is read: video duration badge, motion photos (SPEC §6.4). */
@@ -530,6 +547,13 @@ class LibraryViewModel @Inject constructor(
         if (archive.value) return
         savedState[KEY_ARCHIVE] = true
         archive.value = true
+    }
+
+    /** Shows the photos of the smart album [id] instead of the timeline (SR-5). */
+    fun setSmartAlbum(id: String) {
+        if (smartAlbumId.value == id) return
+        savedState[KEY_SMART] = id
+        smartAlbumId.value = id
     }
 
     /** Shows the photos of a place or of an area of the map instead of the timeline (MP-1, MP-2). */
@@ -726,6 +750,7 @@ class LibraryViewModel @Inject constructor(
         val tag: Long? = null,
         val map: MapSelection? = null,
         val person: Long? = null,
+        val smartAlbum: String? = null,
     )
 
     private data class ContentSource(
@@ -748,6 +773,7 @@ class LibraryViewModel @Inject constructor(
         const val KEY_TAG = "tag"
         const val KEY_MAP = "map"
         const val KEY_PERSON = "person"
+        const val KEY_SMART = "smartAlbum"
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }

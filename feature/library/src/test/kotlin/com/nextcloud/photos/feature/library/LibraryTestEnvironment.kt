@@ -28,6 +28,7 @@ import com.nextcloud.photos.core.data.media.MediaProbes
 import com.nextcloud.photos.core.data.memories.MemoriesRepository
 import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.people.PeopleRepository
+import com.nextcloud.photos.core.data.search.SmartAlbumStore
 import com.nextcloud.photos.core.data.tags.TagRepository
 import com.nextcloud.photos.core.data.trash.TrashRepository
 import com.nextcloud.photos.core.domain.media.ByteSource
@@ -86,6 +87,7 @@ class LibraryTestEnvironment {
     val trashRepository = TrashRepository(credentials, trash, features, sync)
     val sharedFiles = FakeSharedFileService()
     val covers = AlbumCoverStore(AccountStorage(context), databases, credentials, sharedFiles, Clock.systemUTC())
+    val smartAlbums = SmartAlbumStore(AccountStorage(context), credentials, sharedFiles, Clock.systemUTC())
     val albums = AlbumRepository(databases, credentials, albumService, { }, Clock.systemUTC(), covers)
     val folderService = FakeFolderService()
     val folders = FolderRepository(databases, credentials, folderService, server, features, Clock.systemUTC())

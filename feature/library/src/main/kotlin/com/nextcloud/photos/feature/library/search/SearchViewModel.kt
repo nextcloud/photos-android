@@ -15,10 +15,12 @@ import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.people.PeopleRepository
+import com.nextcloud.photos.core.data.search.SmartAlbumStore
 import com.nextcloud.photos.core.domain.search.SearchChips
 import com.nextcloud.photos.core.domain.search.SearchDates
 import com.nextcloud.photos.core.domain.search.SearchSuggestions
 import com.nextcloud.photos.core.domain.search.SearchVocabulary
+import com.nextcloud.photos.core.domain.search.SmartRules
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.domain.timeline.Grouping
 import com.nextcloud.photos.core.domain.timeline.TimelineSections
@@ -35,10 +37,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -60,6 +64,8 @@ data class SearchUiState(
     val online: Boolean = true,
     /** What a chip can be changed to (another person, place, tag or album). */
     val vocabulary: SearchVocabulary = SearchVocabulary(),
+    /** The name of the smart album just saved from the chips (SR-5), while its message shows. */
+    val savedAs: String? = null,
 ) {
     val typing: Boolean get() = query.isNotBlank()
 
@@ -80,6 +86,7 @@ class SearchViewModel @Inject constructor(
     network: NetworkMonitor,
     people: PeopleRepository,
     albums: AlbumRepository,
+    private val smartAlbums: SmartAlbumStore,
     private val savedState: SavedStateHandle,
     @ApplicationContext context: Context,
 ) : ViewModel() {
@@ -89,6 +96,7 @@ class SearchViewModel @Inject constructor(
         savedState.get<String>(KEY_FILTERS)?.let(SearchFilter::decode).orEmpty(),
     )
     private val account = accounts.currentAccount
+    private val savedAs = MutableStateFlow<String?>(null)
     private val keywords = keywords(context)
     private val locale: Locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
 
@@ -142,6 +150,7 @@ class SearchViewModel @Inject constructor(
             online = online,
         )
     }.combine(vocabulary) { state, vocabulary -> state.copy(vocabulary = vocabulary) }
+        .combine(savedAs) { state, saved -> state.copy(savedAs = saved) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SearchUiState())
 
     fun setQuery(value: String) {
@@ -180,6 +189,25 @@ class SearchViewModel @Inject constructor(
     /** The period before or after a date chip; null when it would be in the future. */
     fun shifted(chip: SearchFilter.DateRange, step: Int): SearchFilter.DateRange? =
         SearchDates.shifted(chip, step, LocalDate.now())
+
+    /**
+     * Saves the chips as a smart album (SR-5) shared with the user's other devices and the iOS app
+     * (`/.nextcloud-photos/smart-albums.json`).
+     */
+    fun saveSmartAlbum(name: String) {
+        val chips = filters.value
+        val title = name.trim()
+        if (chips.isEmpty() || title.isEmpty()) return
+        viewModelScope.launch {
+            val current = account.first() ?: return@launch
+            smartAlbums.create(current, title, SmartRules.fromSearch(chips, ZoneId.systemDefault()))
+            savedAs.value = title
+        }
+    }
+
+    fun dismissSaved() {
+        savedAs.value = null
+    }
 
     /** The chips as they go to the viewer, which pages through the same results. */
     fun encoded(): String = SearchFilter.encode(filters.value)

@@ -36,6 +36,7 @@ import com.nextcloud.photos.feature.discover.tags.TagsRoute
 import com.nextcloud.photos.feature.library.ArchiveRoute
 import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
+import com.nextcloud.photos.feature.library.search.SmartAlbumsRoute
 import com.nextcloud.photos.feature.library.trash.RecentlyDeletedRoute
 import com.nextcloud.photos.feature.library.trash.TrashPreviews
 import com.nextcloud.photos.feature.upload.AlbumCardDropTarget
@@ -133,8 +134,25 @@ fun CollectionDetail(
     places: PlacesSlots? = null,
     personCovers: PersonCovers = PersonCovers.None,
     onOpenPersonPhoto: (fileId: Long, personId: Long) -> Unit = { _, _ -> },
+    onOpenSmartAlbumPhoto: (fileId: Long, smartAlbumId: String) -> Unit = { _, _ -> },
 ) {
     when (open) {
+        OpenCollection.SmartAlbums -> SmartAlbumsRoute(
+            onOpen = { onOpen(OpenCollection.SmartAlbum(it.id)) },
+            onBack = onBack,
+        )
+
+        is OpenCollection.SmartAlbum -> SmartAlbumDetail(
+            id = open.id,
+            images = images,
+            onOpenPhoto = { onOpenSmartAlbumPhoto(it, open.id) },
+            onBack = onBack,
+            onLogIn = onLogIn,
+            onAddToAlbum = onAddToAlbum,
+            onShareViaNextcloud = onShareViaNextcloud,
+            onShareLink = onShareLink,
+        )
+
         OpenCollection.People, is OpenCollection.Person -> PersonCollection(
             open = open,
             images = images,
