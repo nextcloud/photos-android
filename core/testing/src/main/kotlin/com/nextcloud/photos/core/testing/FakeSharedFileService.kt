@@ -56,11 +56,11 @@ class FakeSharedFileService : SharedFileService {
         return put(path, data.decodeToString())
     }
 
-    /** Folders' ETags change with every write and delete below them, as on Nextcloud. */
+    /** Folders' ETags change with every write and delete below them, as on Nextcloud; a file answers its own. */
     override suspend fun folderEtag(credentials: ClientCredentials, path: String): String? {
         failure?.let { throw it }
         calls += "etag $path"
-        return folderEtagOf(path)
+        return files[path]?.etag ?: folderEtagOf(path)
     }
 
     override suspend fun list(credentials: ClientCredentials, path: String): SharedFolder? {

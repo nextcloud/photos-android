@@ -70,4 +70,120 @@
     <string name="editor_aspect_square">Square</string>
     <!-- Crop frame, for accessibility: what dragging it does -->
     <string name="editor_crop_frame">Crop frame. Drag the corners or edges to crop, or the middle to move it.</string>
+    <!-- Editor tool: saved looks -->
+    <string name="editor_tool_presets">Presets</string>
+    <!-- Editor tool: photo filters -->
+    <string name="editor_tool_filters">Filters</string>
+    <!-- Editor tool: tone curves -->
+    <string name="editor_tool_curves">Curves</string>
+    <!-- Editor tool: hue, saturation and luminance per colour -->
+    <string name="editor_tool_color">Color</string>
+    <!-- Adjustment slider: sharpens details -->
+    <string name="editor_sharpness">Sharpness</string>
+    <!-- Adjustment slider: darkens the corners -->
+    <string name="editor_vignette">Vignette</string>
+    <!-- Adjustment slider: luminance noise reduction -->
+    <string name="editor_noise_reduction">Noise Reduction</string>
+    <!-- Adjustment slider: colour noise reduction (blotches of colour) -->
+    <string name="editor_color_noise">Color Noise</string>
+    <!-- Photo filter: no filter -->
+    <string name="editor_filter_none">None</string>
+    <!-- Photo filter -->
+    <string name="editor_filter_vivid">Vivid</string>
+    <!-- Photo filter -->
+    <string name="editor_filter_vivid_warm">Vivid warm</string>
+    <!-- Photo filter -->
+    <string name="editor_filter_vivid_cool">Vivid cool</string>
+    <!-- Photo filter -->
+    <string name="editor_filter_dramatic">Dramatic</string>
+    <!-- Photo filter: black and white -->
+    <string name="editor_filter_mono">Mono</string>
+    <!-- Photo filter: soft black and white -->
+    <string name="editor_filter_silvertone">Silvertone</string>
+    <!-- Photo filter: black and white with hard contrast -->
+    <string name="editor_filter_noir">Noir</string>
+    <!-- Edit preset: richer colours -->
+    <string name="editor_preset_vivid">Vivid</string>
+    <!-- Edit preset: warmer colours -->
+    <string name="editor_preset_warm">Warm</string>
+    <!-- Edit preset: cooler colours -->
+    <string name="editor_preset_cool">Cool</string>
+    <!-- Edit preset: lifted blacks, softer colours -->
+    <string name="editor_preset_matte">Matte</string>
+    <!-- Edit preset: black and white -->
+    <string name="editor_preset_black_and_white">Black &amp; White</string>
+    <!-- Edit preset: darker, richer sky -->
+    <string name="editor_preset_dramatic_sky">Dramatic Sky</string>
+    <!-- Edit preset: brighter subject, calmer background -->
+    <string name="editor_preset_portrait">Portrait Pop</string>
+    <!-- Edit preset: noise reduction and lifted shadows -->
+    <string name="editor_preset_night">Clean Night</string>
+    <!-- Presets: keeps the current look as a preset -->
+    <string name="editor_save_preset">Save as Preset…</string>
+    <!-- Title of the dialog that names a new preset -->
+    <string name="editor_save_preset_title">Save as Preset</string>
+    <!-- Text of the dialog that names a new preset -->
+    <string name="editor_save_preset_message">The look of this edit, without crop and turns, on all your devices.</string>
+    <!-- Name field of a new preset -->
+    <string name="editor_preset_name">Name</string>
+    <!-- Button that saves a new preset -->
+    <string name="editor_save">Save</string>
+    <!-- Presets: removes one of the user's presets -->
+    <string name="editor_delete_preset">Delete Preset</string>
+    <!-- Title of the question before one of the user's presets is removed; %s is its name -->
+    <string name="editor_delete_preset_title">Delete “%s”?</string>
+    <!-- Text of the question before one of the user's presets is removed -->
+    <string name="editor_delete_preset_message">The preset is removed on all your devices.</string>
+    <!-- Button that removes a preset -->
+    <string name="editor_delete">Delete</string>
+    <!-- Presets, for accessibility: what tapping one does -->
+    <string name="editor_preset_hint">Apply this look</string>
+    <!-- Curves tool: the curve of all three colour channels -->
+    <string name="editor_curve_rgb">RGB</string>
+    <!-- Curves tool: the red channel -->
+    <string name="editor_curve_red">Red</string>
+    <!-- Curves tool: the green channel -->
+    <string name="editor_curve_green">Green</string>
+    <!-- Curves tool: the blue channel -->
+    <string name="editor_curve_blue">Blue</string>
+    <!-- Curves tool, for accessibility: how the curve is edited; %s is the channel -->
+    <string name="editor_curve_description">%s curve. Drag a point to move it, tap to add one, double-tap a point to remove it.</string>
+    <!-- Curves tool, for accessibility: adds a point in the middle of the curve -->
+    <string name="editor_curve_add_point">Add point</string>
+    <!-- Curves tool, for accessibility: raises the output of a point; %d is its number -->
+    <string name="editor_curve_raise_point">Raise point %d</string>
+    <!-- Curves tool, for accessibility: lowers the output of a point; %d is its number -->
+    <string name="editor_curve_lower_point">Lower point %d</string>
+    <!-- Colour mixer range -->
+    <string name="editor_band_red">Reds</string>
+    <!-- Colour mixer range -->
+    <string name="editor_band_orange">Oranges</string>
+    <!-- Colour mixer range -->
+    <string name="editor_band_yellow">Yellows</string>
+    <!-- Colour mixer range -->
+    <string name="editor_band_green">Greens</string>
+    <!-- Colour mixer range (cyan) -->
+    <string name="editor_band_aqua">Aquas</string>
+    <!-- Colour mixer range -->
+    <string name="editor_band_blue">Blues</string>
+    <!-- Colour mixer range -->
+    <string name="editor_band_purple">Purples</string>
+    <!-- Colour mixer range -->
+    <string name="editor_band_magenta">Magentas</string>
+    <!-- Colour mixer, for accessibility: this colour range is changed -->
+    <string name="editor_band_changed">Changed</string>
+    <!-- Colour mixer: shifts the hue of a colour range -->
+    <string name="editor_hue">Hue</string>
+    <!-- Colour mixer: brightness of a colour range -->
+    <string name="editor_luminance">Luminance</string>
+    <!-- Colour mixer: removes every colour change -->
+    <string name="editor_reset_colors">Reset All Colors</string>
+    <!-- Title of the question when the editor is left with changes that are not saved -->
+    <string name="editor_discard_title">Discard changes?</string>
+    <!-- Text of the question when the editor is left with changes that are not saved -->
+    <string name="editor_discard_message">The changes you made to this photo are not saved.</string>
+    <!-- Button that leaves the editor without saving -->
+    <string name="editor_discard">Discard Changes</string>
+    <!-- Button that stays in the editor -->
+    <string name="editor_keep_editing">Keep Editing</string>
 </resources>

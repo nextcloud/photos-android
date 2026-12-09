@@ -51,15 +51,23 @@ enum class Adjustment(val key: String, val neutral: Double, val min: Double, val
     VIBRANCE("vibrance", 0.0, -1.0, 1.0),
     WARMTH("warmth", 0.0, -1.0, 1.0),
     TINT("tint", 0.0, -1.0, 1.0),
+    SHARPNESS("sharpness", 0.0, 0.0, 2.0),
+    VIGNETTE("vignette", 0.0, 0.0, 2.0),
+
+    /** Luminance noise reduction (version 2). */
+    NOISE_REDUCTION("noiseReduction", 0.0, 0.0, 1.0),
+
+    /** Colour noise reduction, blotches of colour (version 2). */
+    COLOR_NOISE_REDUCTION("colorNoiseReduction", 0.0, 0.0, 1.0),
     ;
 
     fun clamp(value: Double): Double = value.coerceIn(min, max)
 }
 
 /**
- * The edit of one photo as far as this app knows it (SPEC §7.16, as iOS `PhotoEdits`): geometry and the adjustments of
- * [Adjustment]. What else a recipe holds (curves, masks, filters… of the iOS app or a newer version) stays in
- * [EditRecipe]'s JSON and is written back unchanged.
+ * The edit of one photo as far as this app knows it (SPEC §7.16, as iOS `PhotoEdits`): geometry, the adjustments of
+ * [Adjustment], the filter, curves and colour mixer. What else a recipe holds (masks, auto-enhance, RAW and Live
+ * settings of the iOS app, keys of a newer version) stays in [EditRecipe]'s JSON and is written back unchanged.
  */
 data class PhotoEdits(
     /** Quarter turns clockwise, 0…3. */
@@ -76,6 +84,11 @@ data class PhotoEdits(
     val aspectLocked: Boolean = false,
     /** Values of [Adjustment]; a missing one is unchanged. */
     val adjustments: Map<Adjustment, Double> = emptyMap(),
+    val filter: PhotoFilter = PhotoFilter.NONE,
+    /** Tone curves, RGB and per channel (version 2). */
+    val curves: ToneCurves = ToneCurves(),
+    /** Hue, saturation and luminance of eight colour ranges (version 2). */
+    val colorMixer: ColorMixer = ColorMixer(),
 ) {
     operator fun get(adjustment: Adjustment): Double = adjustments[adjustment] ?: adjustment.neutral
 
@@ -91,7 +104,7 @@ data class PhotoEdits(
         )
     }
 
-    /** The same edit with what changes nothing taken out: a lock alone, a crop of the whole picture. */
+    /** The same edit without what changes nothing: a lock alone, a crop of the whole picture, straight curves. */
     val normalized: PhotoEdits
         get() {
             val crop = crop?.takeUnless { it.isFull }
@@ -100,6 +113,8 @@ data class PhotoEdits(
                 crop = crop,
                 aspect = if (aspect == CropAspect.FREE && crop == null) CropAspect.ORIGINAL else aspect,
                 adjustments = adjustments.filter { (key, value) -> value != key.neutral },
+                curves = if (curves.isIdentity) ToneCurves() else curves,
+                colorMixer = colorMixer.normalized,
             )
         }
 
@@ -126,11 +141,23 @@ data class PhotoEdits(
     /** Mirrors the picture left to right as the user sees it; the crop is mirrored with it. */
     fun flipped(): PhotoEdits = copy(flipped = !flipped, crop = crop?.flippedHorizontally())
 
-    /** Only the colours and tones of this edit: the crop, turns and mirror are reset. */
-    fun withoutGeometry(): PhotoEdits = PhotoEdits(adjustments = adjustments)
+    /** Only the look of this edit (colours, tones, filter): the crop, turns and mirror are reset. */
+    fun withoutGeometry(): PhotoEdits =
+        PhotoEdits(adjustments = adjustments, filter = filter, curves = curves, colorMixer = colorMixer)
 
     /** Only the geometry of this edit. */
-    fun withoutAdjustments(): PhotoEdits = copy(adjustments = emptyMap())
+    fun withoutAdjustments(): PhotoEdits =
+        copy(adjustments = emptyMap(), filter = PhotoFilter.NONE, curves = ToneCurves(), colorMixer = ColorMixer())
+
+    /** This edit's geometry with the look of [look] (a preset, Paste Edits): crop, turns and mirror stay. */
+    fun withLookOf(look: PhotoEdits): PhotoEdits = look.withoutGeometry().copy(
+        rotation = rotation,
+        straighten = straighten,
+        flipped = flipped,
+        aspect = aspect,
+        crop = crop,
+        aspectLocked = aspectLocked,
+    )
 
     companion object {
         const val QUARTER_TURNS = 4

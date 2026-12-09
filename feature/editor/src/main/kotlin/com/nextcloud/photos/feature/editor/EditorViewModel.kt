@@ -10,8 +10,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.editing.EditLibrary
+import com.nextcloud.photos.core.data.editing.EditPresetLibrary
 import com.nextcloud.photos.core.data.editing.StoredEdit
 import com.nextcloud.photos.core.data.library.LibraryRepository
+import com.nextcloud.photos.core.domain.editing.EditPreset
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.MediaKind
 import dagger.assisted.Assisted
@@ -36,6 +38,7 @@ class EditorViewModel @AssistedInject constructor(
     private val accounts: AccountRepository,
     private val library: LibraryRepository,
     private val edits: EditLibrary,
+    private val presets: EditPresetLibrary,
     private val clock: Clock,
 ) : ViewModel() {
     @AssistedFactory
@@ -69,6 +72,9 @@ class EditorViewModel @AssistedInject constructor(
                     newerFormat = (stored as? StoredEdit.NewerFormat)?.version,
                 )
             }
+            // The user's presets, also those made on their other devices (the editor syncs them when it opens).
+            presets.start(current, force = true)
+            presets.presets(current.id).collect { list -> _state.update { it.copy(userPresets = list) } }
         }
     }
 
@@ -87,6 +93,22 @@ class EditorViewModel @AssistedInject constructor(
             edits.save(current, fileId, state.recipe(clock.instant()))
             _state.update { it.copy(closed = true) }
         }
+    }
+
+    /** Keeps the current look as a preset named [name], on all the user's devices (as iOS `savePreset`). */
+    fun savePreset(name: String) {
+        val current = account ?: return
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        val preset = EditPreset.create(trimmed, _state.value.recipe(clock.instant()), clock.instant())
+        viewModelScope.launch { presets.save(current, preset) }
+    }
+
+    /** Removes one of the user's presets, also on their other devices. */
+    fun deletePreset(preset: EditPreset) {
+        val current = account ?: return
+        if (preset.isBuiltIn) return
+        viewModelScope.launch { presets.delete(current, preset.id) }
     }
 
     /** Back to the original, here and on the user's other devices. */

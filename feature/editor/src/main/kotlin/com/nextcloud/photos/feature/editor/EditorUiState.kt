@@ -7,16 +7,24 @@
 package com.nextcloud.photos.feature.editor
 
 import com.nextcloud.photos.core.domain.editing.Adjustment
+import com.nextcloud.photos.core.domain.editing.BandAdjustment
+import com.nextcloud.photos.core.domain.editing.BuiltInPreset
+import com.nextcloud.photos.core.domain.editing.ColorBand
+import com.nextcloud.photos.core.domain.editing.ColorMixer
 import com.nextcloud.photos.core.domain.editing.CropAspect
 import com.nextcloud.photos.core.domain.editing.CropRect
+import com.nextcloud.photos.core.domain.editing.CurveChannel
 import com.nextcloud.photos.core.domain.editing.EditGeometry
+import com.nextcloud.photos.core.domain.editing.EditPreset
 import com.nextcloud.photos.core.domain.editing.EditRecipe
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
+import com.nextcloud.photos.core.domain.editing.PhotoFilter
+import com.nextcloud.photos.core.domain.editing.ToneCurve
 import com.nextcloud.photos.core.model.MediaItem
 import java.time.Instant
 
 /** The editor's tools, in the order of iOS's tool bar (as far as this app has them). */
-enum class EditorTool { ADJUST, CROP }
+enum class EditorTool { ADJUST, CROP, PRESETS, FILTERS, CURVES, COLOR }
 
 /**
  * The editor of one photo (SPEC §7.16, as iOS `EditorView`): the edit as it is being made, and the recipe it started
@@ -25,7 +33,11 @@ enum class EditorTool { ADJUST, CROP }
  * @param saved the recipe stored for the photo when the editor opened (null: none); what the iOS app or a newer
  * version wrote beyond this app's tools is in it and is kept on save
  * @param newerFormat the stored recipe is of a newer format: it is not shown, and saving replaces it
+ * @param look the look of the preset applied last: what it has beyond [edits] (masks, auto-enhance of the iOS app)
+ * goes into the recipe with it
+ * @param userPresets the user's own presets, newest first (shared with the iOS app)
  */
+@Suppress("TooManyFunctions") // one change per control of the editor
 data class EditorUiState(
     val loaded: Boolean = false,
     val item: MediaItem? = null,
@@ -34,11 +46,22 @@ data class EditorUiState(
     val tool: EditorTool = EditorTool.ADJUST,
     val adjustment: Adjustment = Adjustment.EXPOSURE,
     val newerFormat: Int? = null,
+    val look: EditRecipe? = null,
+    val curveChannel: CurveChannel = CurveChannel.RGB,
+    val colorBand: ColorBand = ColorBand.RED,
+    val userPresets: List<EditPreset> = emptyList(),
     /** The editor is done (saved, reverted or the photo is gone): the screen closes. */
     val closed: Boolean = false,
 ) {
-    /** Something differs from the stored edit: Save does something. */
-    val changed: Boolean get() = edits.normalized != (saved?.edits ?: PhotoEdits()).normalized
+    /** Something differs from the stored edit: Save does something, and Cancel asks first. */
+    val changed: Boolean get() = edits.normalized != (saved?.edits ?: PhotoEdits()).normalized || look != null
+
+    /** The presets to offer: the built-in ones this app renders (not those of masks yet), then the user's. */
+    val presets: List<EditPreset>
+        get() = BuiltInPreset.entries.filter { !it.needsMasks }.map { it.preset } + userPresets
+
+    /** The current look can be kept as a preset: it changes something besides the crop and turns. */
+    val canSavePreset: Boolean get() = recipe(Instant.EPOCH).hasLook
 
     /** There is an edit to revert: stored, of a newer format, or made now. */
     val canRevert: Boolean get() = saved != null || newerFormat != null || !edits.isIdentity
@@ -51,6 +74,27 @@ data class EditorUiState(
     fun withValue(value: Double) = copy(edits = edits.with(adjustment, value))
 
     fun resetAdjustments() = copy(edits = edits.copy(adjustments = emptyMap()))
+
+    /** A filter (iOS's Filters tool); [PhotoFilter.NONE] removes it. */
+    fun withFilter(filter: PhotoFilter) = copy(edits = edits.copy(filter = filter))
+
+    /** The look of [preset] replaces this edit's: crop, turns and mirror stay (as iOS `apply(look:)`). */
+    fun withPreset(preset: EditPreset) = copy(edits = edits.withLookOf(preset.recipe.edits), look = preset.recipe.look)
+
+    fun withCurveChannel(channel: CurveChannel) = copy(curveChannel = channel)
+
+    /** The shown channel's curve changed. */
+    fun withCurve(curve: ToneCurve) = copy(edits = edits.copy(curves = edits.curves.with(curveChannel, curve)))
+
+    fun resetCurve() = withCurve(ToneCurve.IDENTITY)
+
+    fun withColorBand(band: ColorBand) = copy(colorBand = band)
+
+    /** The chosen colour range changed. */
+    fun withBand(adjustment: BandAdjustment) =
+        copy(edits = edits.copy(colorMixer = edits.colorMixer.with(colorBand, adjustment.clamped())))
+
+    fun resetColors() = copy(edits = edits.copy(colorMixer = ColorMixer()))
 
     fun rotated(clockwise: Boolean) = copy(edits = edits.rotated(clockwise))
 
@@ -88,6 +132,6 @@ data class EditorUiState(
         val base = saved ?: EditRecipe(
             original = item?.let { EditRecipe.Original(it.name, it.etag, it.width, it.height) },
         )
-        return base.edited(edits, now)
+        return (look?.let(base::withLook) ?: base).edited(edits, now)
     }
 }

@@ -16,27 +16,31 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RenderNode
+import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.hardware.HardwareBuffer
 import android.media.Image
 import android.media.ImageReader
 import android.os.Build
 import androidx.annotation.RequiresApi
-import com.nextcloud.photos.core.domain.editing.ColorAdjust
+import com.nextcloud.photos.core.domain.editing.Adjustment
+import com.nextcloud.photos.core.domain.editing.ColorLook
 import com.nextcloud.photos.core.domain.editing.EditGeometry
 import com.nextcloud.photos.core.domain.editing.GeometryPlan
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
+import com.nextcloud.photos.core.domain.editing.SpatialEffects
 import com.nextcloud.photos.core.logging.PhotosLog
 import kotlin.math.roundToInt
 
 /**
- * Renders the edit of a photo on a picture of it (SPEC §7.16, docs/EDIT-FORMAT.md §4): the colour and tone
- * adjustments, then the geometry. The picture can be any size (a grid preview, the viewer's, the original): the
- * recipe fits all of them.
+ * Renders the edit of a photo on a picture of it (SPEC §7.16, docs/EDIT-FORMAT.md §4.1): noise reduction, the colours
+ * (adjustments, curves, colour mixer, filter), sharpness and vignette, then the geometry. The picture can be any size
+ * (a grid preview, the viewer's, the original): the recipe fits all of them.
  *
- * Colours are rendered with the AGSL shader of [AgslColor] on Android 13 and later, and with the same arithmetic on
- * the CPU ([ColorAdjust.apply]) before; both are compared with the reference in the golden tests.
+ * Each step is an AGSL shader on Android 13 and later ([AgslColor], [AgslSpatial]), and the same arithmetic on the CPU
+ * before ([ColorLook.apply], [SpatialEffects]); the golden tests compare both.
  */
+@Suppress("TooManyFunctions") // each step on the GPU and on the CPU
 object RecipeRenderer {
     private const val CHANNEL = 255.0
     private const val RED_SHIFT = 16
@@ -48,42 +52,143 @@ object RecipeRenderer {
     /** Pictures of up to this many pixels (grid tiles) are quicker on the CPU than with a GPU round trip. */
     private const val CPU_PIXELS = 256 * 256
 
-    /** The shader can be used: Android 13 or later. */
+    /** The shaders can be used: Android 13 or later. */
     val gpuAvailable: Boolean get() = Build.VERSION.SDK_INT >= AgslColor.MIN_API
 
     /** [source] with [edits]: a new bitmap, or [source] itself when the edit changes nothing this app renders. */
     fun render(source: Bitmap, edits: PhotoEdits, useShader: Boolean = gpuAvailable): Bitmap {
-        val colored = renderColor(source, ColorAdjust.of(edits), useShader)
-        val result = renderGeometry(colored, edits)
-        if (colored !== source && colored !== result) colored.recycle()
+        val looked = renderLook(source, edits, useShader)
+        val result = renderGeometry(looked, edits)
+        if (looked !== source && looked !== result) looked.recycle()
         return result
     }
 
-    /** Only the colours and tones; the size stays. */
-    fun renderColor(source: Bitmap, adjust: ColorAdjust, useShader: Boolean = gpuAvailable): Bitmap {
-        if (adjust.isIdentity) return source
-        val input = software(source)
-        if (useShader && Build.VERSION.SDK_INT >= AgslColor.MIN_API && input.width * input.height > CPU_PIXELS) {
-            try {
-                return shaderColor(input, adjust)
-            } catch (@Suppress("TooGenericExceptionCaught") e: RuntimeException) {
-                // A device whose shader compiler fails: the CPU renders the same.
-                PhotosLog.w(TAG, "Shader failed, rendering on the CPU", e)
-            }
+    /**
+     * Everything but the geometry (EDIT-FORMAT §4.1 steps 2a–8): the picture keeps its size. [vignetteAt] is where the
+     * vignette is centred, when [source] is not the whole picture (the editor's, turned and cropped).
+     */
+    fun renderLook(
+        source: Bitmap,
+        edits: PhotoEdits,
+        useShader: Boolean = gpuAvailable,
+        vignetteAt: SpatialEffects.Vignette? = null,
+    ): Bitmap {
+        var image = source
+        fun step(next: Bitmap) {
+            if (image !== source && image !== next) image.recycle()
+            image = next
         }
-        return cpuColor(input, adjust)
+        step(renderDenoise(image, edits, useShader))
+        step(renderColor(image, ColorLook.of(edits), useShader))
+        step(
+            renderDetail(
+                image,
+                edits,
+                useShader,
+                vignetteAt ?: SpatialEffects.Vignette.of(source.width, source.height),
+            ),
+        )
+        return image
     }
 
+    /** Colour, then luminance noise reduction (EDIT-FORMAT §4.3); [source] when there is none. */
+    fun renderDenoise(source: Bitmap, edits: PhotoEdits, useShader: Boolean = gpuAvailable): Bitmap {
+        val luminance = edits[Adjustment.NOISE_REDUCTION]
+        val radius = SpatialEffects.colorRadius(edits[Adjustment.COLOR_NOISE_REDUCTION], source.width, source.height)
+        if (luminance <= 0 && radius < SpatialEffects.MIN_COLOR_RADIUS) return source
+        val input = software(source)
+        val pixels = pixelsOf(input)
+        val field = SpatialEffects.blurField(pixels, input.width, input.height, radius)
+        if (useShader && useGpu(input)) {
+            gpu(input) { width, height -> AgslSpatial.denoise(width, height, luminance, field) }?.let { return it }
+        }
+        return bitmapOf(SpatialEffects.denoise(pixels, input.width, input.height, luminance, field), input)
+    }
+
+    /** The colours (EDIT-FORMAT §4.1 steps 4–8 without masks, sharpness and vignette); [source] when unchanged. */
+    fun renderColor(source: Bitmap, look: ColorLook, useShader: Boolean = gpuAvailable): Bitmap {
+        if (look.isIdentity) return source
+        val input = software(source)
+        if (useShader && useGpu(input)) {
+            gpu(input) { _, _ -> AgslColor.shader(look) }?.let { return it }
+        }
+        return cpuColor(input, look)
+    }
+
+    /** Sharpness, then vignette (EDIT-FORMAT §4.1 step 8); [source] when there is neither. */
+    fun renderDetail(
+        source: Bitmap,
+        edits: PhotoEdits,
+        useShader: Boolean = gpuAvailable,
+        vignetteAt: SpatialEffects.Vignette = SpatialEffects.Vignette.of(source.width, source.height),
+    ): Bitmap {
+        val sharpness = edits[Adjustment.SHARPNESS]
+        val vignette = edits[Adjustment.VIGNETTE]
+        if (sharpness <= 0 && vignette <= 0) return source
+        val input = software(source)
+        if (useShader && useGpu(input)) {
+            gpu(input) { width, height -> AgslSpatial.detail(width, height, sharpness, vignette, vignetteAt) }
+                ?.let { return it }
+        }
+        val pixels = SpatialEffects.detail(
+            pixelsOf(input),
+            input.width,
+            input.height,
+            sharpness,
+            vignette,
+            vignetteAt,
+        )
+        return bitmapOf(pixels, input)
+    }
+
+    private fun useGpu(input: Bitmap) =
+        Build.VERSION.SDK_INT >= AgslColor.MIN_API && input.width * input.height > CPU_PIXELS
+
+    /** [shader] of [input] drawn on the GPU; null when the device's shader compiler fails (the CPU renders then). */
+    private fun gpu(input: Bitmap, shader: (Float, Float) -> RuntimeShader): Bitmap? {
+        if (Build.VERSION.SDK_INT < AgslColor.MIN_API) return null
+        return try {
+            draw(input, shader(input.width.toFloat(), input.height.toFloat()))
+        } catch (@Suppress("TooGenericExceptionCaught") e: RuntimeException) {
+            PhotosLog.w(TAG, "Shader failed, rendering on the CPU", e)
+            null
+        }
+    }
+
+    /** The colours with the AGSL shader (for the golden tests: whatever the picture's size). */
+    @RequiresApi(AgslColor.MIN_API)
+    fun shaderColor(source: Bitmap, look: ColorLook): Bitmap = draw(software(source), AgslColor.shader(look))
+
+    /** Noise reduction with the AGSL shader (for the golden tests). */
+    @RequiresApi(AgslColor.MIN_API)
+    fun shaderDenoise(source: Bitmap, luminance: Double, field: SpatialEffects.BlurField?): Bitmap = draw(
+        software(source),
+        AgslSpatial.denoise(source.width.toFloat(), source.height.toFloat(), luminance, field),
+    )
+
+    /** Sharpness and vignette with the AGSL shader (for the golden tests). */
+    @RequiresApi(AgslColor.MIN_API)
+    fun shaderDetail(source: Bitmap, sharpness: Double, vignette: Double): Bitmap = draw(
+        software(source),
+        AgslSpatial.detail(
+            source.width.toFloat(),
+            source.height.toFloat(),
+            sharpness,
+            vignette,
+            SpatialEffects.Vignette.of(source.width, source.height),
+        ),
+    )
+
     /**
-     * The colours with the AGSL shader, drawn into a new bitmap. Runtime shaders draw only on the GPU, so the picture
-     * is rendered by a [HardwareRenderer] into an [ImageReader]'s buffer and copied out.
+     * [shader] with [source] as its picture, drawn into a new bitmap. Runtime shaders draw only on the GPU, so the
+     * picture is rendered by a [HardwareRenderer] into an [ImageReader]'s buffer and copied out.
      */
     @RequiresApi(AgslColor.MIN_API)
-    fun shaderColor(source: Bitmap, adjust: ColorAdjust): Bitmap {
+    private fun draw(source: Bitmap, shader: RuntimeShader): Bitmap {
         val width = source.width
         val height = source.height
-        val picture = BitmapShader(software(source), Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-        val paint = Paint().apply { shader = AgslColor.withInput(AgslColor.shader(adjust), picture) }
+        val picture = BitmapShader(source, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+        val paint = Paint().apply { this.shader = AgslColor.withInput(shader, picture) }
         val reader = ImageReader.newInstance(
             width,
             height,
@@ -125,15 +230,13 @@ object RecipeRenderer {
         return Bitmap.createBitmap(padded, 0, 0, image.width, image.height).also { padded.recycle() }
     }
 
-    /** The colours with [ColorAdjust.apply] for each pixel (Android 12 and older). */
-    fun cpuColor(source: Bitmap, adjust: ColorAdjust): Bitmap {
-        val width = source.width
-        val height = source.height
-        val pixels = IntArray(width * height)
-        software(source).getPixels(pixels, 0, width, 0, 0, width, height)
+    /** The colours with [ColorLook.apply] for each pixel (Android 12 and older, small pictures). */
+    fun cpuColor(source: Bitmap, look: ColorLook): Bitmap {
+        val input = software(source)
+        val pixels = pixelsOf(input)
         for (index in pixels.indices) {
             val pixel = pixels[index]
-            val (r, g, b) = adjust.apply(
+            val (r, g, b) = look.apply(
                 (pixel shr RED_SHIFT and BYTE) / CHANNEL,
                 (pixel shr GREEN_SHIFT and BYTE) / CHANNEL,
                 (pixel and BYTE) / CHANNEL,
@@ -143,8 +246,15 @@ object RecipeRenderer {
                 ((g * CHANNEL).roundToInt() shl GREEN_SHIFT) or
                 (b * CHANNEL).roundToInt()
         }
-        return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+        return bitmapOf(pixels, input)
     }
+
+    private fun pixelsOf(bitmap: Bitmap): IntArray = IntArray(bitmap.width * bitmap.height).also {
+        bitmap.getPixels(it, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    }
+
+    private fun bitmapOf(pixels: IntArray, like: Bitmap): Bitmap =
+        Bitmap.createBitmap(pixels, like.width, like.height, Bitmap.Config.ARGB_8888)
 
     /**
      * Straighten, quarter turns, mirror and crop (EDIT-FORMAT §4.8); without [crop] everything but the crop (what the

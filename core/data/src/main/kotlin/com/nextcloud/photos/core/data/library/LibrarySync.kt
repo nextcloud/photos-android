@@ -10,6 +10,7 @@ import androidx.room.withTransaction
 import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
 import com.nextcloud.photos.core.data.accounts.AccountHealth
 import com.nextcloud.photos.core.data.editing.EditLibrary
+import com.nextcloud.photos.core.data.editing.EditPresetLibrary
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.offline.OfflineScheduler
 import com.nextcloud.photos.core.data.tags.TagSync
@@ -82,6 +83,8 @@ class LibrarySync @Inject constructor(
     private val tags: TagSync? = null,
     /** Sends and reads the edit recipes after a sync (SPEC §7.16); null in tests. */
     private val edits: EditLibrary? = null,
+    /** Syncs the user's edit presets after a sync, at most every 15 minutes (SPEC §7.16); null in tests. */
+    private val presets: EditPresetLibrary? = null,
 ) {
     private val statuses = MutableStateFlow<Map<AccountId, SyncStatus>>(emptyMap())
     private val locks = ConcurrentHashMap<AccountId, Mutex>()
@@ -101,6 +104,7 @@ class LibrarySync @Inject constructor(
                 captureOffsets?.start(account)
                 tags?.start(account)
                 edits?.start(account)
+                presets?.start(account)
                 offline?.librarySynced(account.id)
             }
         }

@@ -7,6 +7,7 @@
 package com.nextcloud.photos.feature.editor
 
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,9 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -60,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.domain.editing.Adjustment
 import com.nextcloud.photos.core.domain.editing.CropAspect
 import com.nextcloud.photos.core.domain.editing.EditGeometry
+import com.nextcloud.photos.core.domain.editing.EditPreset
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.model.MediaItem
 import java.util.Locale
@@ -79,6 +78,8 @@ data class EditorActions(
     val onDone: () -> Unit = {},
     val onCancel: () -> Unit = {},
     val onRevert: () -> Unit = {},
+    val onSavePreset: (String) -> Unit = {},
+    val onDeletePreset: (EditPreset) -> Unit = {},
 )
 
 /** The photo editor (SPEC §7.16) for [fileId], over the viewer; closes itself when saved, reverted or cancelled. */
@@ -104,6 +105,8 @@ fun EditorRoute(
             onDone = viewModel::save,
             onCancel = onClose,
             onRevert = viewModel::revert,
+            onSavePreset = viewModel::savePreset,
+            onDeletePreset = viewModel::deletePreset,
         ),
     )
 }
@@ -120,11 +123,16 @@ sealed interface SourceState {
 @Composable
 fun EditorContent(state: EditorUiState, source: SourceState, actions: EditorActions, modifier: Modifier = Modifier) {
     var confirmRevert by rememberSaveable { mutableStateOf(false) }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    // Leaving with changes that are not saved asks first (Cancel and Back), as the system Photos apps do.
+    val close = { if (state.changed) confirmDiscard = true else actions.onCancel() }
+    BackHandler(enabled = state.changed) { confirmDiscard = true }
+    val bitmap = (source as? SourceState.Loaded)?.bitmap
     Scaffold(
         modifier = modifier,
         containerColor = Color.Black,
         contentColor = Color.White,
-        topBar = { EditorTopBar(state, actions, onRevert = { confirmRevert = true }) },
+        topBar = { EditorTopBar(state, actions, onCancel = close, onRevert = { confirmRevert = true }) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             state.newerFormat?.let {
@@ -155,12 +163,32 @@ fun EditorContent(state: EditorUiState, source: SourceState, actions: EditorActi
                 Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     when (state.tool) {
                         EditorTool.ADJUST -> AdjustPanel(state.edits, state.adjustment, actions)
-                        EditorTool.CROP -> CropPanel(state.edits, (source as? SourceState.Loaded)?.bitmap, actions)
+                        EditorTool.CROP -> CropPanel(state.edits, bitmap, actions)
+                        EditorTool.PRESETS -> PresetsPanel(state, bitmap, actions)
+                        EditorTool.FILTERS -> FiltersPanel(state.edits, bitmap, actions)
+                        EditorTool.CURVES -> CurvesPanel(state.edits.curves, state.curveChannel, actions)
+                        EditorTool.COLOR -> ColorPanel(state.edits.colorMixer, state.colorBand, actions)
                     }
-                    ToolSwitch(state.tool) { tool -> actions.onChange { it.withTool(tool) } }
+                    ToolBar(state.tool) { tool -> actions.onChange { it.withTool(tool) } }
                 }
             }
         }
+    }
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text(stringResource(R.string.editor_discard_title)) },
+            text = { Text(stringResource(R.string.editor_discard_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDiscard = false
+                    actions.onCancel()
+                }) { Text(stringResource(R.string.editor_discard)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.editor_keep_editing)) }
+            },
+        )
     }
     if (confirmRevert) {
         AlertDialog(
@@ -182,12 +210,12 @@ fun EditorContent(state: EditorUiState, source: SourceState, actions: EditorActi
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditorTopBar(state: EditorUiState, actions: EditorActions, onRevert: () -> Unit) {
+private fun EditorTopBar(state: EditorUiState, actions: EditorActions, onCancel: () -> Unit, onRevert: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     TopAppBar(
         title = { Text(stringResource(R.string.editor_title)) },
         navigationIcon = {
-            IconButton(onClick = actions.onCancel) {
+            IconButton(onClick = onCancel) {
                 Icon(Icons.Default.Close, contentDescription = stringResource(R.string.editor_cancel))
             }
         },
@@ -211,28 +239,6 @@ private fun EditorTopBar(state: EditorUiState, actions: EditorActions, onRevert:
             }
         },
     )
-}
-
-@Composable
-private fun ToolSwitch(tool: EditorTool, onTool: (EditorTool) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        EditorTool.entries.forEachIndexed { index, entry ->
-            SegmentedButton(
-                selected = tool == entry,
-                onClick = { onTool(entry) },
-                shape = SegmentedButtonDefaults.itemShape(index, EditorTool.entries.size),
-            ) {
-                Text(
-                    stringResource(
-                        when (entry) {
-                            EditorTool.ADJUST -> R.string.editor_tool_adjust
-                            EditorTool.CROP -> R.string.editor_tool_crop
-                        },
-                    ),
-                )
-            }
-        }
-    }
 }
 
 /** The sliders of the Adjust tool (iOS's order): a chip per adjustment, the chosen one's slider below. */
@@ -259,7 +265,7 @@ private fun AdjustPanel(edits: PhotoEdits, selected: Adjustment, actions: Editor
             modifier = Modifier.weight(1f),
         )
         Text(
-            format(edits[selected] - selected.neutral),
+            formatDelta(edits[selected] - selected.neutral),
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.widthIn(min = 48.dp).padding(start = 8.dp),
         )
@@ -348,6 +354,10 @@ private val ADJUSTMENT_ORDER = listOf(
     Adjustment.VIBRANCE,
     Adjustment.WARMTH,
     Adjustment.TINT,
+    Adjustment.SHARPNESS,
+    Adjustment.VIGNETTE,
+    Adjustment.NOISE_REDUCTION,
+    Adjustment.COLOR_NOISE_REDUCTION,
 )
 
 private val Adjustment.title: Int
@@ -361,10 +371,14 @@ private val Adjustment.title: Int
         Adjustment.VIBRANCE -> R.string.editor_vibrance
         Adjustment.WARMTH -> R.string.editor_warmth
         Adjustment.TINT -> R.string.editor_tint
+        Adjustment.SHARPNESS -> R.string.editor_sharpness
+        Adjustment.VIGNETTE -> R.string.editor_vignette
+        Adjustment.NOISE_REDUCTION -> R.string.editor_noise_reduction
+        Adjustment.COLOR_NOISE_REDUCTION -> R.string.editor_color_noise
     }
 
 /** A slider's change from unchanged, in hundredths, with its sign: "+40", "−15", "0". */
-private fun format(delta: Double): String {
+internal fun formatDelta(delta: Double): String {
     val value = (delta * PERCENT).roundToInt()
     return when {
         value > 0 -> "+$value"

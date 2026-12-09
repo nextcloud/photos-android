@@ -60,6 +60,7 @@ data class EditRecipe(
         original?.let { root[ORIGINAL] = it.toJson((source[ORIGINAL] as? JsonObject) ?: EMPTY) }
         root[GEOMETRY] = geometryJson((source[GEOMETRY] as? JsonObject) ?: EMPTY)
         root[ADJUSTMENTS] = adjustmentsJson((source[ADJUSTMENTS] as? JsonObject) ?: EMPTY)
+        writeLook(root)
         root[VERSION] = JsonPrimitive(versionOf(root))
         return JsonObject(root.toSortedMap())
     }
@@ -113,6 +114,70 @@ data class EditRecipe(
         return JsonObject(fields.toSortedMap())
     }
 
+    /** The filter, curves and colour mixer: only what changes something (as iOS `encode(to:)`). */
+    private fun writeLook(root: MutableMap<String, JsonElement>) {
+        root.remove(FILTER)
+        root.remove(CURVES)
+        root.remove(COLOR_MIXER)
+        // A filter of a newer app is kept for the apps that know it, until another one is chosen.
+        val unknownFilter = source[FILTER].string()?.takeIf {
+            it != PhotoFilter.NONE.key &&
+                PhotoFilter.of(it) == PhotoFilter.NONE
+        }
+        when {
+            edits.filter != PhotoFilter.NONE -> root[FILTER] = JsonPrimitive(edits.filter.key)
+            unknownFilter != null -> root[FILTER] = JsonPrimitive(unknownFilter)
+        }
+        if (!edits.curves.isIdentity) {
+            root[CURVES] = JsonObject(
+                CurveChannel.entries.filter { !edits.curves[it].isIdentity }.associate { channel ->
+                    channel.key to JsonArray(
+                        edits.curves[channel].points.map {
+                            JsonArray(listOf(JsonPrimitive(it.x), JsonPrimitive(it.y)))
+                        },
+                    )
+                },
+            )
+        }
+        if (!edits.colorMixer.isIdentity) {
+            root[COLOR_MIXER] = JsonObject(
+                ColorBand.entries.filter { !edits.colorMixer[it].isIdentity }.associate { band ->
+                    val adjustment = edits.colorMixer[band]
+                    val fields = mutableMapOf<String, JsonElement>()
+                    if (adjustment.hue != 0.0) fields[HUE] = JsonPrimitive(adjustment.hue)
+                    if (adjustment.saturation != 0.0) fields[SATURATION] = JsonPrimitive(adjustment.saturation)
+                    if (adjustment.luminance != 0.0) fields[LUMINANCE] = JsonPrimitive(adjustment.luminance)
+                    band.key to JsonObject(fields.toSortedMap())
+                }.toSortedMap(),
+            )
+        }
+    }
+
+    /**
+     * The look of this edit (docs/EDIT-FORMAT.md §5, as iOS `EditRecipe.look`): colour, tone, curves, colour mixer,
+     * masks, noise reduction, filter and RAW settings, without the geometry, the Live Photo effect, removed objects and
+     * the original's description. What a preset keeps and Copy Edits copies.
+     */
+    val look: EditRecipe
+        get() {
+            val json = toJson()
+            val kept = json.filterKeys { it in LOOK_KEYS || it == RAW || it == FORMAT || it == UPDATED_AT }
+            return EditRecipe(edits = edits.withoutGeometry(), updatedAt = updatedAt, source = JsonObject(kept))
+        }
+
+    /** The look has something to apply. */
+    val hasLook: Boolean get() = !look.isIdentity
+
+    /**
+     * This edit with its look replaced by [look]'s (a preset, Paste Edits): the photo keeps its own crop, turns,
+     * straighten, mirror, Live Photo effect, removed objects and RAW settings (this app develops no RAW).
+     */
+    fun withLook(look: EditRecipe): EditRecipe {
+        val lookJson = look.toJson()
+        val merged = source.filterKeys { it !in LOOK_KEYS } + lookJson.filterKeys { it in LOOK_KEYS }
+        return copy(edits = edits.withLookOf(look.edits), source = JsonObject(merged))
+    }
+
     private fun adjustmentsJson(old: JsonObject): JsonObject {
         val fields = (old - Adjustment.entries.map { it.key }.toSet()).toMutableMap()
         Adjustment.entries.forEach { adjustment ->
@@ -160,6 +225,17 @@ data class EditRecipe(
         private const val ASPECT = "aspect"
         private const val ASPECT_LOCKED = "aspectLocked"
         private const val CROP = "crop"
+        private const val FILTER = "filter"
+        private const val CURVES = "curves"
+        private const val COLOR_MIXER = "colorMixer"
+        private const val MASKS = "masks"
+        private const val RAW = "raw"
+        private const val HUE = "hue"
+        private const val SATURATION = "saturation"
+        private const val LUMINANCE = "luminance"
+
+        /** What a look is made of (EDIT-FORMAT §5): replaced as a whole by a preset or Paste Edits. */
+        private val LOOK_KEYS = setOf(ADJUSTMENTS, FILTER, CURVES, COLOR_MIXER, MASKS)
         private const val DIGEST_BYTES = 6
         private val HEADER_KEYS = setOf(FORMAT, VERSION, UPDATED_AT, ORIGINAL)
         private val GEOMETRY_KEYS = setOf(ROTATION, STRAIGHTEN, FLIPPED, ASPECT, ASPECT_LOCKED, CROP)
@@ -241,7 +317,40 @@ data class EditRecipe(
                     values[adjustment.key].double()?.let { edits = edits.with(adjustment, it) }
                 }
             }
+            // A filter this version does not know shows the photo without it (as iOS).
+            root[FILTER].string()?.let { edits = edits.copy(filter = PhotoFilter.of(it)) }
+            (root[CURVES] as? JsonObject)?.let { edits = edits.copy(curves = readCurves(it)) }
+            (root[COLOR_MIXER] as? JsonObject)?.let { edits = edits.copy(colorMixer = readMixer(it)) }
             return edits
+        }
+
+        private fun readCurves(json: JsonObject): ToneCurves {
+            var curves = ToneCurves()
+            CurveChannel.entries.forEach { channel ->
+                val pairs = json[channel.key] as? JsonArray ?: return@forEach
+                val points = pairs.mapNotNull { pair ->
+                    val values = (pair as? JsonArray)?.takeIf { it.size >= 2 } ?: return@mapNotNull null
+                    val x = values[0].double() ?: return@mapNotNull null
+                    val y = values[1].double() ?: return@mapNotNull null
+                    CurvePoint(x, y)
+                }
+                curves = curves.with(channel, ToneCurve.of(points))
+            }
+            return curves
+        }
+
+        private fun readMixer(json: JsonObject): ColorMixer {
+            var mixer = ColorMixer()
+            ColorBand.entries.forEach { band ->
+                val values = json[band.key] as? JsonObject ?: return@forEach
+                val adjustment = BandAdjustment(
+                    hue = values[HUE].double() ?: 0.0,
+                    saturation = values[SATURATION].double() ?: 0.0,
+                    luminance = values[LUMINANCE].double() ?: 0.0,
+                ).clamped()
+                mixer = mixer.with(band, adjustment)
+            }
+            return mixer
         }
 
         private fun readOriginal(json: JsonObject): Original? = json["name"].string()?.let { name ->
