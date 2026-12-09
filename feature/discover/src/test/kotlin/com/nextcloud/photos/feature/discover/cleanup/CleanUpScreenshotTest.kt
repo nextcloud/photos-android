@@ -16,9 +16,14 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.data.cleanup.DuplicateSet
+import com.nextcloud.photos.core.data.cleanup.SimilarCounts
+import com.nextcloud.photos.core.data.cleanup.SimilarProgress
+import com.nextcloud.photos.core.data.cleanup.SimilarShotSet
 import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.domain.cleanup.BestShot
 import com.nextcloud.photos.core.domain.cleanup.Cleanup
 import com.nextcloud.photos.core.domain.cleanup.Duplicates
+import com.nextcloud.photos.core.domain.cleanup.SimilarShots
 import com.nextcloud.photos.feature.discover.folders.FolderImages
 import org.junit.Rule
 import org.junit.Test
@@ -76,7 +81,52 @@ class CleanUpScreenshotTest {
         DuplicateReview(it, chosen[it.id] ?: it.suggested.fileId, userChose = it.id in chosen)
     }
 
-    private val full = CleanUpUiState(duplicates = reviews(), candidates = candidates)
+    private val series = listOf(
+        SimilarShotSet(
+            SimilarShots.Group(
+                ids = listOf(20, 21, 22, 23),
+                shots = listOf(listOf(20), listOf(21), listOf(22, 23)),
+                best = 21,
+                kept = listOf(21),
+                others = listOf(20, 22, 23),
+                bytes = 11 * mib,
+                reasons = listOf(BestShot.Reason.SHARPEST, BestShot.Reason.WELL_EXPOSED),
+                analysed = 3,
+            ),
+            listOf(
+                item(20, "/InstantUpload/Camera/IMG_0020.jpg", 3 * mib),
+                item(21, "/InstantUpload/Camera/IMG_0021.jpg", 4 * mib),
+                item(22, "/InstantUpload/Camera/IMG_0022.jpg", 3 * mib),
+                item(23, "/InstantUpload/Camera/IMG_0022.dng", 5 * mib, mime = "image/x-adobe-dng"),
+            ).associateBy { it.fileId },
+        ),
+        SimilarShotSet(
+            SimilarShots.Group(
+                ids = listOf(30, 31),
+                shots = listOf(listOf(30), listOf(31)),
+                best = 31,
+                kept = listOf(31),
+                others = listOf(30),
+                bytes = 2 * mib,
+            ),
+            listOf(
+                item(30, "/Photos/Sunset/IMG_0030.jpg", 2 * mib),
+                item(31, "/Photos/Sunset/IMG_0031.jpg", 2 * mib),
+            ).associateBy { it.fileId },
+        ),
+    )
+    private fun similar(chosen: Map<Long, Long> = emptyMap()) = series.map {
+        SimilarReview(it, chosen[it.id] ?: it.group.best, userChose = it.id in chosen)
+    }
+    private val incomplete = SimilarStatus(SimilarCounts(total = 12_480, compared = 8_312))
+
+    private val full = CleanUpUiState(
+        duplicates = reviews(),
+        candidates = candidates,
+        similar = similar(),
+        similarStatus = SimilarStatus(SimilarCounts(total = 12_480, compared = 12_480)),
+    )
+    private val empty = CleanUpUiState(emptyList(), emptyList(), similar = emptyList())
 
     private fun capture(darkTheme: Boolean = false, content: @Composable () -> Unit) {
         compose.setContent {
@@ -97,7 +147,7 @@ class CleanUpScreenshotTest {
 
     @Test
     fun nothingToCleanUp() = capture {
-        CleanUpScreen(CleanUpUiState(emptyList(), emptyList()), images, CleanUpActions(), onBack = {})
+        CleanUpScreen(empty, images, CleanUpActions(), onBack = {})
     }
 
     @Test
@@ -125,8 +175,30 @@ class CleanUpScreenshotTest {
 
     @Test
     fun noScreenshots() = capture {
-        val empty = CleanUpUiState(emptyList(), emptyList())
         CandidatesScreen(CleanUpSection.SCREENSHOTS, empty, images, CleanUpActions(), onBack = {})
+    }
+
+    @Test
+    fun similarShots() = capture {
+        SimilarShotsScreen(full.copy(similarStatus = incomplete), images, CleanUpActions(), onBack = {})
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun similarShotsChosenDark() = capture(darkTheme = true) {
+        val state = full.copy(similar = similar(mapOf(20L to 22L)))
+        SimilarShotsScreen(state, images, CleanUpActions(), onBack = {})
+    }
+
+    @Test
+    fun similarShotsComparing() = capture {
+        val state = empty.copy(similarStatus = incomplete.copy(running = SimilarProgress(done = 120, total = 4_168)))
+        SimilarShotsScreen(state, images, CleanUpActions(), onBack = {})
+    }
+
+    @Test
+    fun similarShotsNoneYet() = capture {
+        SimilarShotsScreen(empty.copy(similarStatus = incomplete), images, CleanUpActions(), onBack = {})
     }
 
     private companion object {

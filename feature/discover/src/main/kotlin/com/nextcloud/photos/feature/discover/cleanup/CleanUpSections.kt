@@ -176,7 +176,7 @@ private fun DuplicateSetView(review: DuplicateReview, previews: FolderImages, ac
 }
 
 @Composable
-private fun CopyCard(item: MediaItem, kept: Boolean, previews: FolderImages, onKeep: () -> Unit) {
+internal fun CopyCard(item: MediaItem, kept: Boolean, previews: FolderImages, onKeep: () -> Unit) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(CORNER)
