@@ -166,6 +166,18 @@
     <string name="search_chip_choose_dates">Choose dates…</string>
     <string name="search_words">Words</string>
     <string name="search_done">Done</string>
+    <string name="palette_title">Quick actions</string>
+    <string name="palette_hint">Go to, open or search…</string>
+    <string name="palette_open">Quick actions (Ctrl+K)</string>
+    <string name="palette_kind_search">Search</string>
+    <string name="palette_kind_command">Command</string>
+    <string name="palette_kind_destination">Go to</string>
+    <string name="palette_kind_album">Album</string>
+    <string name="palette_kind_smart_album">Smart album</string>
+    <string name="palette_kind_person">Person</string>
+    <string name="palette_kind_place">Place</string>
+    <string name="palette_kind_tag">Tag</string>
+    <string name="palette_kind_year">Year</string>
     <string name="search_saved_smart_album">Saved as smart album “%1$s”</string>
     <string name="smart_albums_title">Smart albums</string>
     <string name="smart_albums_empty_title">No smart albums yet</string>
@@ -178,6 +190,10 @@
     <string name="smart_album_delete_message">The saved search is deleted on all your devices. Your photos are not affected.</string>
     <string name="smart_album_more">More options for “%1$s”</string>
     <string name="smart_album_other_conditions">more conditions</string>
+    <plurals name="palette_year_count">
+        <item quantity="one">%1$s photo</item>
+        <item quantity="other">%1$s photos</item>
+    </plurals>
     <plurals name="search_result_count">
         <item quantity="one">%1$s result</item>
         <item quantity="other">%1$s results</item>

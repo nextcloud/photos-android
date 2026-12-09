@@ -86,4 +86,18 @@
     <string name="link_unknown_account_title">Account not on this device</string>
     <!-- %1$s: the account the link names, for example alice@cloud.example.com -->
     <string name="link_unknown_account_message">This link is for %1$s, which is not logged in on this device. Add the account to open it.</string>
+    <string name="palette_shortcuts">General</string>
+    <string name="palette_shortcut_open">Quick actions</string>
+    <string name="palette_albums">Albums</string>
+    <string name="palette_map">Map</string>
+    <string name="palette_backup">Backup</string>
+    <string name="palette_backup_settings">Backup settings</string>
+    <string name="palette_free_up">Free up space</string>
+    <string name="palette_uploads">Uploads</string>
+    <string name="palette_storage">Storage</string>
+    <string name="palette_notifications">Notifications</string>
+    <string name="palette_about">About Nextcloud Photos</string>
+    <string name="palette_upload">Upload photos…</string>
+    <string name="palette_new_album">New album…</string>
+    <string name="palette_sync_now">Sync now</string>
 </resources>

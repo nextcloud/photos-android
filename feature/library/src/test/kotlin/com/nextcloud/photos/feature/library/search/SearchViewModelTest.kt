@@ -75,6 +75,7 @@ class SearchViewModelTest {
                     env.albums,
                     env.smartAlbums,
                     env.recentSearches,
+                    env.searchRequests,
                     SavedStateHandle(),
                     ApplicationProvider.getApplicationContext(),
                 )

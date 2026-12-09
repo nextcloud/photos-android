@@ -6,6 +6,11 @@
  */
 package com.nextcloud.photos
 
+import android.content.res.Resources
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -36,6 +41,8 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
@@ -52,6 +59,7 @@ import coil3.compose.LocalPlatformContext
 import com.nextcloud.photos.backup.DevicePhotoRoute
 import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.domain.backup.BackupSummary
+import com.nextcloud.photos.core.domain.search.CommandPalette
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.DeviceMediaIds
 import com.nextcloud.photos.core.model.FolderLocation
@@ -60,11 +68,14 @@ import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.ui.CloseInBackground
 import com.nextcloud.photos.core.ui.HiddenInRecents
+import com.nextcloud.photos.core.ui.KeyShortcuts
 import com.nextcloud.photos.core.ui.LocalCovered
 import com.nextcloud.photos.core.ui.LocalTileLocators
 import com.nextcloud.photos.core.ui.TileLocators
 import com.nextcloud.photos.demo.LocalComposeGrid
 import com.nextcloud.photos.feature.albums.AddToAlbumSheet
+import com.nextcloud.photos.feature.albums.AlbumDialog
+import com.nextcloud.photos.feature.albums.AlbumDialogHost
 import com.nextcloud.photos.feature.albums.AlbumMessages
 import com.nextcloud.photos.feature.albums.AlbumsViewModel
 import com.nextcloud.photos.feature.albums.QuickShareSheet
@@ -77,6 +88,7 @@ import com.nextcloud.photos.feature.discover.tags.TagPickerSheet
 import com.nextcloud.photos.feature.library.AlbumPickerRoute
 import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.grid.LocalLazyGridTiles
+import com.nextcloud.photos.feature.library.search.CommandPaletteDialog
 import com.nextcloud.photos.feature.library.search.SearchRoute
 import com.nextcloud.photos.feature.settings.LicensesScreen
 import com.nextcloud.photos.feature.sharing.NextcloudShareRoute
@@ -131,6 +143,7 @@ import com.nextcloud.photos.navigation.MapRoute
 import com.nextcloud.photos.navigation.MemoryRoute
 import com.nextcloud.photos.navigation.NotBackedUpListRoute
 import com.nextcloud.photos.navigation.NotificationsRoute
+import com.nextcloud.photos.navigation.PaletteCommand
 import com.nextcloud.photos.navigation.Route
 import com.nextcloud.photos.navigation.ServerInfoRoute
 import com.nextcloud.photos.navigation.SettingsRoute
@@ -142,6 +155,10 @@ import com.nextcloud.photos.navigation.UploadsRoute
 import com.nextcloud.photos.navigation.ViewerRoute
 import com.nextcloud.photos.navigation.coveredByOverlayDecorator
 import com.nextcloud.photos.navigation.openDetail
+import com.nextcloud.photos.navigation.openPalette
+import com.nextcloud.photos.navigation.paletteIcon
+import com.nextcloud.photos.navigation.paletteItems
+import com.nextcloud.photos.navigation.paletteKeys
 import com.nextcloud.photos.push.NotificationPermissionStep
 import kotlinx.coroutines.launch
 import com.nextcloud.photos.feature.backup.BackupFolderRoute as BackupFolderScreenRoute
@@ -247,6 +264,8 @@ private fun SignedInApp(
     castSupported: Boolean = false,
 ) {
     val backStack = rememberNavBackStack(HomeRoute)
+    // The command palette (Ctrl+K, and the Search tab's button), SPEC §7.7.
+    var paletteOpen by rememberSaveable { mutableStateOf(false) }
     // The tab and the collection a link chooses (SPEC §4.6).
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.LIBRARY) }
     var collectionRequest by remember { mutableStateOf<OpenCollection?>(null) }
@@ -465,6 +484,7 @@ private fun SignedInApp(
                                                 onOpenPhoto = { id, search ->
                                                     backStack.add(ViewerRoute(id, search = search))
                                                 },
+                                                onOpenPalette = { paletteOpen = true },
                                             )
                                         }
                                     }
@@ -675,6 +695,15 @@ private fun SignedInApp(
         }
         // "From this device" in an album (AL-4) opens the upload sheet with the album chosen.
         UploadSheetHost(uploads)
+        CommandPaletteHost(
+            open = paletteOpen,
+            onOpen = { paletteOpen = it },
+            items = { resources -> paletteItems(state.features, backup.summary != null, resources) },
+            uploads = uploads,
+            albums = albums,
+        ) { action ->
+            backStack.openPalette(action, onTab = { selectedTab = it }, onCollection = { collectionRequest = it })
+        }
         addToAlbum?.let { ids ->
             AddToAlbumSheet(fileIds = ids, covers = albumCovers, onDismiss = { addToAlbum = null })
         }
@@ -684,6 +713,66 @@ private fun SignedInApp(
         Box(Modifier.fillMaxSize().navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) {
             SnackbarHost(messages, Modifier.padding(bottom = MESSAGE_BOTTOM))
         }
+    }
+}
+
+/**
+ * The command palette over the app (SPEC §7.7): Ctrl+K opens it wherever the keyboard is; its commands Upload photos
+ * (the photo picker, then the upload sheet) and New album (then the album opens) run here, everything else goes
+ * through [onGo].
+ */
+@Composable
+private fun CommandPaletteHost(
+    open: Boolean,
+    onOpen: (Boolean) -> Unit,
+    items: (Resources) -> List<CommandPalette.Item>,
+    uploads: UploadViewModel,
+    albums: AlbumsViewModel,
+    onGo: (CommandPalette.Action) -> Unit,
+) {
+    val title = stringResource(R.string.palette_shortcuts)
+    val shortcut = stringResource(R.string.palette_shortcut_open)
+    val group = remember(title, shortcut) {
+        paletteKeys.group(title) { shortcut }
+    }
+    KeyShortcuts(group) { press ->
+        (paletteKeys.command(press) != null).also { if (it) onOpen(true) }
+    }
+    val resolver = LocalContext.current.contentResolver
+    val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        uploads.open(uris.map(Uri::toString), uris.map { resolver.getType(it) }, copy = false)
+    }
+    var newAlbum by rememberSaveable { mutableStateOf(false) }
+    if (open) {
+        val resources = LocalResources.current
+        val fixed = remember(resources, items) { items(resources) }
+        CommandPaletteDialog(
+            fixed = fixed,
+            icons = ::paletteIcon,
+            onDismiss = { onOpen(false) },
+            onAction = { action ->
+                when ((action as? CommandPalette.Action.Command)?.command) {
+                    PaletteCommand.UPLOAD.id -> pickMedia.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),
+                    )
+
+                    PaletteCommand.NEW_ALBUM.id -> newAlbum = true
+
+                    // Sync now ran in the palette.
+                    PaletteCommand.SYNC_NOW.id -> Unit
+
+                    else -> onGo(action)
+                }
+            },
+        )
+    }
+    if (newAlbum) {
+        AlbumDialogHost(
+            dialog = AlbumDialog.Create,
+            onDismiss = { newAlbum = false },
+            onCreated = { onGo(CommandPalette.Action.OpenAlbum(it)) },
+            viewModel = albums,
+        )
     }
 }
 

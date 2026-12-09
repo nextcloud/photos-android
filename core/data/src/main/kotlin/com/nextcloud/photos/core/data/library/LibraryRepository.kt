@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -289,6 +290,13 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
                 albums = albums.map { SearchFilter.Album(it.id, it.name) },
             )
         }
+    }
+
+    /** The years of the library with their numbers of photos and videos, newest first (the command palette). */
+    fun years(account: AccountId, zone: ZoneId = ZoneId.systemDefault()): Flow<List<Pair<Int, Int>>> {
+        val newYear = LocalDate.now(zone).withDayOfYear(1).atStartOfDay(zone)
+        val offset = newYear.offset.totalSeconds.toLong()
+        return databases.get(account).searchDao().observeYears(offset).map { rows -> rows.map { it.year to it.count } }
     }
 
     fun count(account: AccountId): Flow<Int> = databases.get(account).mediaDao().observeCount()
