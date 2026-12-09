@@ -65,6 +65,7 @@ import androidx.room.TypeConverters
     ],
 )
 @TypeConverters(LibraryConverters::class)
+@Suppress("TooManyFunctions") // one accessor per DAO
 abstract class LibraryDatabase : RoomDatabase() {
     abstract fun mediaDao(): MediaDao
 
@@ -73,6 +74,8 @@ abstract class LibraryDatabase : RoomDatabase() {
     abstract fun mediaProbeDao(): MediaProbeDao
 
     abstract fun mediaCaptureDao(): MediaCaptureDao
+
+    abstract fun metadataDao(): MetadataDao
 
     abstract fun syncStateDao(): SyncStateDao
 

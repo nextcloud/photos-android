@@ -89,10 +89,12 @@ import com.nextcloud.photos.core.model.DeviceBackup
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.MediaKind
+import com.nextcloud.photos.core.model.MetadataEditMode
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.core.ui.FailureBanner
 import com.nextcloud.photos.core.ui.FailureMessage
+import com.nextcloud.photos.core.ui.LocalMetadataEditLauncher
 import com.nextcloud.photos.core.ui.OfflineBanner
 import com.nextcloud.photos.core.ui.OfflineMessage
 import com.nextcloud.photos.core.ui.rememberMediaActions
@@ -274,6 +276,12 @@ fun LibraryRoute(
                 media.removeOffline(viewModel.selectedFileIds())
                 viewModel.setSelection(emptySet())
             },
+            onEditMetadata = LocalMetadataEditLauncher.current?.let { launcher ->
+                { mode ->
+                    launcher.open(viewModel.selectedFileIds(), mode)
+                    viewModel.setSelection(emptySet())
+                }
+            },
             onBackUp = viewModel::backUpSelection,
             onArchive = viewModel::archiveSelection,
             onUndoArchive = viewModel::undoArchive,
@@ -381,6 +389,11 @@ data class SelectionActions(
     /** "Make available offline" and "Remove from offline" (SPEC §7.19). */
     val onMakeOffline: () -> Unit = {},
     val onRemoveOffline: () -> Unit = {},
+    /**
+     * "Adjust date and time…" and "Set location…" for the selection (SPEC §7.16); null where the app has no metadata
+     * sheet. The sheet tells which photos it can't change.
+     */
+    val onEditMetadata: ((MetadataEditMode) -> Unit)? = null,
     /** "Back up now" on the selected device photos (SPEC §7.18.7); null where the Library has none. */
     val onBackUp: (() -> Unit)? = null,
     /** "Archive" (in the archive "Unarchive") for the selection (SPEC §7.13); null where it is not offered. */
@@ -704,6 +717,7 @@ private fun overflowEntries(
     if (useAsCover != null && single != null) add(R.string.library_use_as_cover to { useAsCover(single) })
     addAll(tagEntries(state, actions, selectedPhotos))
     addAll(personEntries(actions))
+    addAll(metadataEntries(actions, selectedPhotos))
     if (selectedPhotos.any { !it.entry.offlinePinned }) add(R.string.library_make_offline to actions.onMakeOffline)
     if (selectedPhotos.any { it.entry.offlinePinned }) add(R.string.library_remove_offline to actions.onRemoveOffline)
     add(R.string.library_export to actions.onExport)

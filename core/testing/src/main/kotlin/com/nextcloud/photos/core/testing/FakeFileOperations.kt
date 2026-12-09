@@ -9,13 +9,30 @@ package com.nextcloud.photos.core.testing
 import com.nextcloud.photos.core.network.ClientCredentials
 import com.nextcloud.photos.core.network.FileOperations
 import com.nextcloud.photos.core.network.NetworkException
+import java.io.File
 
 /** Records calls; [failure] makes the next calls fail. */
 class FakeFileOperations : FileOperations {
     val favorites = mutableListOf<Pair<String, Boolean>>()
     val deletes = mutableListOf<Pair<String, String?>>()
     val moves = mutableListOf<Pair<String, String>>()
+    val metadata = mutableListOf<MetadataCall>()
+    val replaced = mutableListOf<Replaced>()
     var failure: NetworkException? = null
+
+    /** The ETag [replace] answers. */
+    var nextEtag: String = "new-etag"
+
+    data class MetadataCall(
+        val path: String,
+        val serverTime: Long?,
+        val latitude: Double?,
+        val longitude: Double?,
+        val removeLocation: Boolean,
+    )
+
+    /** What [replace] uploaded: the file's bytes, as the file is temporary. */
+    class Replaced(val path: String, val bytes: ByteArray, val ifMatch: String, val modifiedAt: Long?)
 
     override suspend fun setFavorite(credentials: ClientCredentials, path: String, favorite: Boolean) {
         failure?.let { throw it }
@@ -30,5 +47,30 @@ class FakeFileOperations : FileOperations {
     override suspend fun move(credentials: ClientCredentials, source: String, target: String) {
         failure?.let { throw it }
         moves += source to target
+    }
+
+    override suspend fun setMetadata(
+        credentials: ClientCredentials,
+        path: String,
+        serverTime: Long?,
+        latitude: Double?,
+        longitude: Double?,
+        removeLocation: Boolean,
+    ) {
+        failure?.let { throw it }
+        metadata += MetadataCall(path, serverTime, latitude, longitude, removeLocation)
+    }
+
+    override suspend fun replace(
+        credentials: ClientCredentials,
+        path: String,
+        file: File,
+        mimeType: String,
+        ifMatch: String,
+        modifiedAt: Long?,
+    ): String? {
+        failure?.let { throw it }
+        replaced += Replaced(path, file.readBytes(), ifMatch, modifiedAt)
+        return nextEtag
     }
 }

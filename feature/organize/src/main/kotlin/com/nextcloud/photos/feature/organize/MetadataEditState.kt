@@ -1,0 +1,143 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.organize
+
+import com.nextcloud.photos.core.domain.organize.DateAdjustment
+import com.nextcloud.photos.core.domain.organize.PhotoCapture
+import com.nextcloud.photos.core.domain.timeline.Capture
+import com.nextcloud.photos.core.model.MediaItem
+import com.nextcloud.photos.core.model.MetadataEdit
+import com.nextcloud.photos.core.model.MetadataEditMode
+import com.nextcloud.photos.core.model.MetadataEditResult
+import com.nextcloud.photos.core.model.MetadataProblem
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+/** A photo in the sheet: what the index knows about it, and why it can't be changed (null: it can). */
+data class EditablePhoto(val item: MediaItem, val photo: PhotoCapture, val problem: MetadataProblem? = null) {
+    val hasLocation: Boolean get() = item.latitude != null && item.longitude != null
+}
+
+/**
+ * The date tab (as iOS `DateFixForm`): shift by days, hours and minutes, or set the first photo to a wall-clock time
+ * (the others follow); and, optionally, the time zone the photos were taken in.
+ */
+data class DateForm(
+    val setFirst: Boolean = false,
+    val days: Int = 0,
+    val hours: Int = 0,
+    val minutes: Int = 0,
+    /** The wall-clock time the first photo gets; null until the photos are loaded. */
+    val first: LocalDateTime? = null,
+    /** The zone id of "Taken in another time zone"; null keeps the zones. */
+    val zone: String? = null,
+) {
+    companion object {
+        const val MAX_DAYS = 3650
+        const val MAX_HOURS = 48
+        const val MAX_MINUTES = 59
+    }
+}
+
+/**
+ * The place tab (as iOS `LocationFixForm`): one position for all, or remove it; optionally only where there is none.
+ */
+data class PlaceForm(
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val remove: Boolean = false,
+    val onlyMissing: Boolean = false,
+)
+
+/** How far a batch change got: done of total. */
+data class EditProgress(val done: Int, val total: Int)
+
+/** The metadata sheet (SPEC §7.16, as iOS `BatchFixSheet`). */
+data class MetadataEditUiState(
+    val loaded: Boolean = false,
+    val mode: MetadataEditMode = MetadataEditMode.DATE,
+    /** The photos, oldest first. */
+    val photos: List<EditablePhoto> = emptyList(),
+    /** The server has no metadata editing: changes go into the files as new versions. */
+    val writesIntoFiles: Boolean = false,
+    val date: DateForm = DateForm(),
+    val place: PlaceForm = PlaceForm(),
+    val progress: EditProgress? = null,
+    val result: MetadataEditResult? = null,
+    val undoing: Boolean = false,
+    /** This device's time zone: photos without an offset show their time in it. */
+    val deviceZone: ZoneId = ZoneId.systemDefault(),
+) {
+    val editable: List<EditablePhoto> get() = photos.filter { it.problem == null }
+
+    val located: List<EditablePhoto> get() = photos.filter { it.hasLocation }
+
+    /** The photos the place tab changes. */
+    val placeTargets: List<EditablePhoto>
+        get() = when {
+            place.remove -> editable.filter { it.hasLocation }
+            place.onlyMissing -> editable.filterNot { it.hasLocation }
+            else -> editable
+        }
+
+    /** How many of the photos the current tab would skip, and why it is said under the tab. */
+    val skipped: Int get() = photos.count { it.problem != null }
+
+    val zone: ZoneId? get() = date.zone?.let { runCatching { ZoneId.of(it) }.getOrNull() }
+
+    /** The date tab's change. */
+    val adjustment: DateAdjustment
+        get() {
+            val first = photos.firstOrNull()?.photo
+            val target = date.first
+            return if (date.setFirst && first != null && target != null) {
+                DateAdjustment.settingFirst(first, target, deviceZone, zone)
+            } else {
+                DateAdjustment(
+                    shift =
+                        date.days * SECONDS_PER_DAY + date.hours * SECONDS_PER_HOUR + date.minutes * SECONDS_PER_MINUTE,
+                    zone = zone,
+                )
+            }
+        }
+
+    /** The edits Apply sends for the current tab. */
+    val edits: List<MetadataEdit>
+        get() = when (mode) {
+            MetadataEditMode.DATE -> adjustment.let { change ->
+                editable.mapNotNull { change.edit(it.photo, deviceZone) }
+            }
+
+            MetadataEditMode.PLACE -> placeEdits()
+        }
+
+    private fun placeEdits(): List<MetadataEdit> {
+        val latitude = place.latitude
+        val longitude = place.longitude
+        return when {
+            place.remove -> placeTargets.map { MetadataEdit(it.item.fileId, removeLocation = true) }
+
+            latitude != null && longitude != null ->
+                placeTargets.map { MetadataEdit(it.item.fileId, latitude = latitude, longitude = longitude) }
+
+            else -> emptyList()
+        }
+    }
+
+    /** What a photo shows before and after the date tab's change (null: no change). */
+    fun preview(photo: EditablePhoto): Pair<Capture, Capture?> {
+        val before = photo.photo.capture(deviceZone)
+        val edit = adjustment.edit(photo.photo, deviceZone) ?: return before to null
+        return before to Capture(edit.captureTime ?: before.instant, edit.captureOffset)
+    }
+
+    private companion object {
+        const val SECONDS_PER_DAY = 86_400L
+        const val SECONDS_PER_HOUR = 3_600L
+        const val SECONDS_PER_MINUTE = 60L
+    }
+}

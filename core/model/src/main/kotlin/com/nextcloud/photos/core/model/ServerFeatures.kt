@@ -62,6 +62,12 @@ data class ServerFeatures(
 ) {
     val version: ServerVersion? get() = ServerVersion.parse(serverVersion)
 
+    /**
+     * Dates and places of photos can be changed as server metadata (Nextcloud 35+, SPEC §7.16); on older servers they
+     * are written into the files. There is no probe without side effects, so the version decides (as iOS).
+     */
+    val metadataEdit: Boolean get() = (version?.major ?: 0) >= MetadataEditing.MIN_SERVER_MAJOR
+
     enum class ConfigSource { CONFIG_API, INITIAL_STATE, DEFAULTS }
 }
 

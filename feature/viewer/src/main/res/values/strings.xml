@@ -52,6 +52,12 @@
     <!-- Info pane: the photo's system tags (shared with Files and the web) -->
     <string name="info_tags">Tags</string>
     <string name="info_edit_tags">Edit tags</string>
+    <!-- Info pane: button next to the capture date that changes it (SPEC §7.16) -->
+    <string name="info_adjust_date">Adjust</string>
+    <!-- Info pane: button that gives a photo without a location one (SPEC §7.16) -->
+    <string name="info_add_location">Add a location</string>
+    <!-- Info pane: button next to the location that changes it (SPEC §7.16) -->
+    <string name="info_change_location">Change location</string>
     <string name="info_add_tags">Add tags</string>
     <string name="info_camera">Camera</string>
     <string name="info_lens">Lens</string>
@@ -65,6 +71,10 @@
     <string name="viewer_add_to_album">Add to album</string>
     <!-- Viewer menu: opens the photo's tags -->
     <string name="viewer_tags">Tags…</string>
+    <!-- Menu: change when the photo was taken (SPEC §7.16) -->
+    <string name="viewer_adjust_date">Adjust date and time…</string>
+    <!-- Menu: change where the photo was taken (SPEC §7.16) -->
+    <string name="viewer_set_location">Set location…</string>
     <string name="viewer_use_as_cover">Use as album cover</string>
     <!-- Memory slideshow (ME-4) -->
     <string name="slideshow_close">Close slideshow</string>

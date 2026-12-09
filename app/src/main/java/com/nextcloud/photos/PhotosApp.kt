@@ -65,12 +65,15 @@ import com.nextcloud.photos.core.model.DeviceMediaIds
 import com.nextcloud.photos.core.model.FolderLocation
 import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.Memory
+import com.nextcloud.photos.core.model.MetadataEditMode
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.ui.CloseInBackground
 import com.nextcloud.photos.core.ui.HiddenInRecents
 import com.nextcloud.photos.core.ui.KeyShortcuts
 import com.nextcloud.photos.core.ui.LocalCovered
+import com.nextcloud.photos.core.ui.LocalMetadataEditLauncher
 import com.nextcloud.photos.core.ui.LocalTileLocators
+import com.nextcloud.photos.core.ui.MetadataEditLauncher
 import com.nextcloud.photos.core.ui.TileLocators
 import com.nextcloud.photos.demo.LocalComposeGrid
 import com.nextcloud.photos.feature.albums.AddToAlbumSheet
@@ -90,6 +93,7 @@ import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.grid.LocalLazyGridTiles
 import com.nextcloud.photos.feature.library.search.CommandPaletteDialog
 import com.nextcloud.photos.feature.library.search.SearchRoute
+import com.nextcloud.photos.feature.organize.MetadataEditSheet
 import com.nextcloud.photos.feature.settings.LicensesScreen
 import com.nextcloud.photos.feature.sharing.NextcloudShareRoute
 import com.nextcloud.photos.feature.upload.UploadActions
@@ -287,6 +291,10 @@ private fun SignedInApp(
     // "Tags…" for a selection or the viewer's photo (SPEC §7.10) where the server has system tags.
     var editTags by remember { mutableStateOf<List<Long>?>(null) }
     val onEditTags = tagsAction(state.features) { editTags = it }
+    // "Adjust date and time…" and "Set location…" for a selection or the viewer's photo (SPEC §7.16).
+    var editMetadata by remember { mutableStateOf<MetadataEditRequest?>(null) }
+    val metadataLauncher =
+        remember { MetadataEditLauncher { ids, mode -> editMetadata = MetadataEditRequest(ids, mode) } }
     // "Share via Nextcloud" (SH-7) only where the server has the Sharing app's API (Nextcloud 36+).
     val onShareViaNextcloud: ((Long) -> Unit)? = if (state.features?.sharingApi == true) {
         { fileId -> backStack.add(ShareViaNextcloudRoute(fileId)) }
@@ -369,6 +377,7 @@ private fun SignedInApp(
     CompositionLocalProvider(
         LocalTileLocators provides remember { TileLocators() },
         LocalLazyGridTiles provides lazyGridTiles,
+        LocalMetadataEditLauncher provides metadataLauncher,
     ) {
         UploadDropTarget(Modifier.fillMaxSize(), viewModel = uploads) {
             NavDisplay(
@@ -709,6 +718,9 @@ private fun SignedInApp(
         }
         QuickShareHost(quickShare, onDismiss = { quickShare = null })
         TagPickerHost(editTags, onDismiss = { editTags = null })
+        editMetadata?.let { request ->
+            MetadataEditSheet(fileIds = request.fileIds, mode = request.mode, onDismiss = { editMetadata = null })
+        }
         AlbumMessages(onMessage = { text -> scope.launch { messages.showSnackbar(text) } })
         Box(Modifier.fillMaxSize().navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) {
             SnackbarHost(messages, Modifier.padding(bottom = MESSAGE_BOTTOM))
@@ -945,6 +957,9 @@ private fun TagPickerHost(fileIds: List<Long>?, onDismiss: () -> Unit) {
 /** "Tags…" (SPEC §7.10) where the server has system tags, else null. */
 private fun tagsAction(features: ServerFeatures?, open: (List<Long>) -> Unit): ((List<Long>) -> Unit)? =
     open.takeIf { features?.systemTags == true }
+
+/** The photos and the tab the metadata sheet (SPEC §7.16) is open for. */
+private data class MetadataEditRequest(val fileIds: List<Long>, val mode: MetadataEditMode)
 
 /** The "Share as link" sheet (SH-4) while [request] is being shared. */
 @Composable

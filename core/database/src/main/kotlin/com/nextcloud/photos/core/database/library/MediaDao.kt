@@ -277,6 +277,10 @@ interface MediaCaptureDao {
     @Upsert
     suspend fun upsert(captures: List<MediaCaptureEntity>)
 
+    /** Forgets what was read for the file: it is read again after the next sync. */
+    @Query("DELETE FROM media_capture WHERE file_id = :fileId")
+    suspend fun delete(fileId: Long)
+
     @Query("SELECT file_id FROM media WHERE file_id IN (:fileIds)")
     suspend fun existing(fileIds: List<Long>): List<Long>
 

@@ -59,6 +59,7 @@ import com.nextcloud.photos.core.domain.exif.ExifParser
 import com.nextcloud.photos.core.domain.timeline.CaptureTime
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
+import com.nextcloud.photos.core.model.MetadataEditMode
 import com.nextcloud.photos.core.model.PhotoExif
 import com.nextcloud.photos.core.model.Tag
 import com.nextcloud.photos.core.model.Tags
@@ -76,10 +77,21 @@ import java.util.Locale
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InfoSheet(item: MediaItem, exif: ExifState, onDismiss: () -> Unit, tags: InfoTags? = null) {
+fun InfoSheet(
+    item: MediaItem,
+    exif: ExifState,
+    onDismiss: () -> Unit,
+    tags: InfoTags? = null,
+    edits: InfoEdits? = null,
+) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        InfoContent(item, exif, tags = tags)
+        InfoContent(item, exif, tags = tags, edits = edits)
     }
+}
+
+/** Opens the date or place change for the photo (SPEC §7.16), where the user may change it. */
+fun interface InfoEdits {
+    fun edit(mode: MetadataEditMode)
 }
 
 /**
@@ -108,10 +120,11 @@ fun InfoPane(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     tags: InfoTags? = null,
+    edits: InfoEdits? = null,
 ) {
     Surface(modifier.width(INFO_PANE_WIDTH).fillMaxHeight(), tonalElevation = 1.dp) {
         Box(Modifier.windowInsetsPadding(WindowInsets.systemBars.only(PANE_INSETS))) {
-            InfoContent(item, exif, Modifier.fillMaxSize(), tags)
+            InfoContent(item, exif, Modifier.fillMaxSize(), tags, edits)
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)) {
                 Icon(Icons.Default.Close, contentDescription = stringResource(R.string.viewer_close_info))
             }
@@ -121,7 +134,13 @@ fun InfoPane(
 
 /** The pane's rows; the camera rows appear once the server answered. */
 @Composable
-fun InfoContent(item: MediaItem, exif: ExifState, modifier: Modifier = Modifier, tags: InfoTags? = null) {
+fun InfoContent(
+    item: MediaItem,
+    exif: ExifState,
+    modifier: Modifier = Modifier,
+    tags: InfoTags? = null,
+    edits: InfoEdits? = null,
+) {
     val context = LocalContext.current
     val details = (exif as? ExifState.Loaded)?.exif ?: PhotoExif()
     Column(modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
@@ -133,9 +152,13 @@ fun InfoContent(item: MediaItem, exif: ExifState, modifier: Modifier = Modifier,
         if (exif == ExifState.Loading && item.kind == MediaKind.IMAGE) {
             LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp))
         }
-        InfoRow(R.string.info_taken, captureDate(item.captureTime, details))
+        InfoRow(
+            R.string.info_taken,
+            captureDate(item.captureTime, details),
+            action = edits?.let { { it.edit(MetadataEditMode.DATE) } }?.let { R.string.info_adjust_date to it },
+        )
         CameraRows(details)
-        FileRows(item, context)
+        FileRows(item, context, edits)
         tags?.let { TagRows(it) }
     }
 }
@@ -201,7 +224,7 @@ private fun CameraRows(exif: PhotoExif) {
 }
 
 @Composable
-private fun FileRows(item: MediaItem, context: android.content.Context) {
+private fun FileRows(item: MediaItem, context: android.content.Context, edits: InfoEdits?) {
     InfoRow(R.string.info_name, item.name)
     // Others' photos in a shared album are not in the user's folders (SH-3).
     if (item.isInOwnFiles) InfoRow(R.string.info_folder, item.path.substringBeforeLast('/').ifEmpty { "/" })
@@ -230,12 +253,31 @@ private fun FileRows(item: MediaItem, context: android.content.Context) {
             ).fillMaxWidth().height(LOCATION_MAP_HEIGHT).clip(MaterialTheme.shapes.medium),
         )
     }
+    edits?.let { edit ->
+        val label = if (latitude != null &&
+            longitude != null
+        ) {
+            R.string.info_change_location
+        } else {
+            R.string.info_add_location
+        }
+        TextButton(onClick = { edit.edit(MetadataEditMode.PLACE) }, modifier = Modifier.padding(horizontal = 8.dp)) {
+            Text(stringResource(label))
+        }
+    }
     item.caption?.let { InfoRow(R.string.info_caption, it) }
 }
 
+/** A label and its value; [action] is a button after the value (its label and what it does). */
 @Composable
-private fun InfoRow(label: Int, value: String) {
-    ListItem(overlineContent = { Text(stringResource(label)) }, headlineContent = { Text(value) })
+private fun InfoRow(label: Int, value: String, action: Pair<Int, () -> Unit>? = null) {
+    ListItem(
+        overlineContent = { Text(stringResource(label)) },
+        headlineContent = { Text(value) },
+        trailingContent = action?.let { (text, onClick) ->
+            { TextButton(onClick = onClick) { Text(stringResource(text)) } }
+        },
+    )
 }
 
 private const val MEGA = 1_000_000.0

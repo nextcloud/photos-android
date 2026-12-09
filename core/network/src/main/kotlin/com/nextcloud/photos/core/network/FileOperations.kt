@@ -10,8 +10,13 @@ import com.nextcloud.android.lib.resources.files.CreateFolderRemoteOperation
 import com.nextcloud.android.lib.resources.files.DeleteFileRemoteOperation
 import com.nextcloud.android.lib.resources.files.MoveRemoteOperation
 import com.nextcloud.android.lib.resources.files.SetFavoriteRemoteOperation
+import com.nextcloud.android.lib.resources.files.upload.PutFileRemoteOperation
+import com.nextcloud.android.lib.resources.photos.SetPhotoMetadataRemoteOperation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.RequestBody.Companion.asRequestBody
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -28,6 +33,34 @@ interface FileOperations {
      * does when it archives (SPEC §7.13).
      */
     suspend fun move(credentials: ClientCredentials, source: String, target: String)
+
+    /**
+     * Changes when and where the photo at [path] was taken as server metadata (SPEC §7.16, Nextcloud 35+,
+     * android-library#2243): [serverTime] (epoch seconds) and the position, or [removeLocation]; null leaves a value.
+     * Older servers fail with 500, files the user may not change with 403.
+     */
+    @Suppress("LongParameterList")
+    suspend fun setMetadata(
+        credentials: ClientCredentials,
+        path: String,
+        serverTime: Long?,
+        latitude: Double?,
+        longitude: Double?,
+        removeLocation: Boolean,
+    )
+
+    /**
+     * Uploads [file] over the file at [path] while it still has the ETag [ifMatch] (else 412), keeping [modifiedAt]
+     * (epoch seconds) as its modification time; the old content stays in the file's versions. Returns the new ETag.
+     */
+    suspend fun replace(
+        credentials: ClientCredentials,
+        path: String,
+        file: File,
+        mimeType: String,
+        ifMatch: String,
+        modifiedAt: Long?,
+    ): String?
 }
 
 @Singleton
@@ -63,6 +96,37 @@ class LibraryFileOperations @Inject constructor(
                 }
                 if (!result.isSuccess) throw result.toNetworkException()
             }
+        }
+    }
+
+    override suspend fun setMetadata(
+        credentials: ClientCredentials,
+        path: String,
+        serverTime: Long?,
+        latitude: Double?,
+        longitude: Double?,
+        removeLocation: Boolean,
+    ) {
+        run {
+            SetPhotoMetadataRemoteOperation(path, serverTime, latitude, longitude, removeLocation)
+                .execute(clients.nextcloudClient(credentials))
+        }
+    }
+
+    override suspend fun replace(
+        credentials: ClientCredentials,
+        path: String,
+        file: File,
+        mimeType: String,
+        ifMatch: String,
+        modifiedAt: Long?,
+    ): String? = certificates.retrying {
+        withContext(Dispatchers.IO) {
+            val body = file.asRequestBody(mimeType.toMediaTypeOrNull())
+            val result = PutFileRemoteOperation(path, body, modificationTime = modifiedAt, ifMatch = ifMatch)
+                .execute(clients.nextcloudClient(credentials))
+            if (!result.isSuccess) throw result.toNetworkException()
+            result.resultData?.etag
         }
     }
 

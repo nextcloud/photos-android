@@ -250,6 +250,9 @@ class ViewerViewModel @AssistedInject constructor(
     /** All copies of the stack [leaderId] heads, or just it; "Tags…" acts on all of them (TL-6). */
     fun filesOf(leaderId: Long): List<Long> = stackOf(leaderId)
 
+    /** The page a file is shown on: the stack it is a copy of (VW-6), else itself. */
+    fun leaderOf(fileId: Long): Long = state.value.stacks.entries.firstOrNull { fileId in it.value }?.key ?: fileId
+
     suspend fun httpClient(): OkHttpClient? = account.first()?.let { http.client(it) }
 
     suspend fun davUrl(item: MediaItem): String? = account.first()?.let { http.davUrl(it, item.path) }

@@ -134,6 +134,7 @@ feature/search             search with chips, command palette
 feature/editor             photo editor
 feature/backup             backup settings and status, free up space, imports
 feature/cleanup            duplicates, similar shots, large videos, screenshots, best shot
+feature/organize           metadata editing: date, time zone and place of one or many photos (§7.16)
 feature/settings           settings, accounts, about, diagnostics
 feature/login              SSO account picker, Login Flow v2 (UI from android-common), QR code
 widgets/                   Glance widgets, Quick Settings tile
