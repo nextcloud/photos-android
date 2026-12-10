@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
@@ -61,6 +62,11 @@ data class TvHomeActions(
     val onOpen: (TvTarget) -> Unit = {},
     val onSyncNow: () -> Unit = {},
     val onLogOut: () -> Unit = {},
+    /** The family slideshow of the chosen album (TV-6). */
+    val onPlayFamily: () -> Unit = {},
+    val onNextInterval: () -> Unit = {},
+    val onToggleClock: () -> Unit = {},
+    val onStopFamily: () -> Unit = {},
 )
 
 private enum class TvTab(val title: Int) {
@@ -110,6 +116,9 @@ private fun Home(state: TvHomeUiState, actions: TvHomeActions) {
         verticalArrangement = Arrangement.spacedBy(32.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
+        state.familyAlbum?.let { album ->
+            item(key = "family") { FamilyBanner(album, actions.onPlayFamily) }
+        }
         if (state.memories.isNotEmpty()) {
             item {
                 Shelf(stringResource(R.string.tv_shelf_memories)) {
@@ -226,6 +235,43 @@ private fun Settings(state: TvHomeUiState, actions: TvHomeActions) {
                 Text(stringResource(R.string.tv_sync_now))
             }
             OutlinedButton(onClick = { confirmLogOut = true }) { Text(stringResource(R.string.tv_log_out)) }
+        }
+        Text(stringResource(R.string.tv_settings_slideshows), style = MaterialTheme.typography.titleLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            OutlinedButton(onClick = actions.onNextInterval) {
+                val seconds = state.slideshow.intervalSeconds
+                Text(pluralStringResource(R.plurals.tv_settings_interval, seconds, seconds))
+            }
+            OutlinedButton(onClick = actions.onToggleClock) {
+                val clock = when (state.slideshow.showsClock) {
+                    true -> R.string.tv_settings_clock_on
+                    false -> R.string.tv_settings_clock_off
+                }
+                Text(stringResource(clock))
+            }
+            state.familyAlbum?.let { album ->
+                OutlinedButton(onClick = actions.onStopFamily) {
+                    Text(stringResource(R.string.tv_settings_family_stop, album.name))
+                }
+            }
+        }
+        Text(stringResource(R.string.tv_settings_family_footer), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** The family slideshow at the top of Home, like a picture frame waiting to be started (TV-6). */
+@Composable
+private fun FamilyBanner(album: Album, onPlay: () -> Unit) {
+    Row(
+        Modifier.padding(horizontal = EDGE.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+    ) {
+        AlbumCard(album, onPlay)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.tv_family_title), style = MaterialTheme.typography.headlineSmall)
+            Text(album.name, style = MaterialTheme.typography.titleMedium)
+            Button(onClick = onPlay) { Text(stringResource(R.string.tv_play_slideshow)) }
         }
     }
 }

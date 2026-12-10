@@ -35,6 +35,18 @@
             </intent-filter>
         </activity>
 
+        <!-- The screensaver: the family slideshow (SPEC §9) -->
+        <service
+            android:name=".slideshow.TvDreamService"
+            android:exported="true"
+            android:label="@string/tv_dream_name"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
         <!-- WorkManager is set up by TvApplication (Hilt workers) -->
         <provider
             android:name="androidx.startup.InitializationProvider"

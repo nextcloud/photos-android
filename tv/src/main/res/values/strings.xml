@@ -61,6 +61,23 @@
     <!-- Where the photo is among the grid's: "3 of 48" -->
     <string name="tv_viewer_position">%1$d of %2$d</string>
 
+    <!-- Slideshows, family slideshow and screensaver (SPEC §9) -->
+    <string name="tv_play_slideshow">Play slideshow</string>
+    <string name="tv_use_for_family">Use for family slideshow</string>
+    <string name="tv_family_title">Family slideshow</string>
+    <string name="tv_settings_slideshows">Slideshows</string>
+    <plurals name="tv_settings_interval">
+        <item quantity="one">Time per photo: %d second</item>
+        <item quantity="other">Time per photo: %d seconds</item>
+    </plurals>
+    <string name="tv_settings_clock_on">Show time and date: on</string>
+    <string name="tv_settings_clock_off">Show time and date: off</string>
+    <!-- %1$s: the album's name -->
+    <string name="tv_settings_family_stop">Stop the family slideshow of %1$s</string>
+    <string name="tv_settings_family_footer">The family slideshow plays an album in a shuffled order for as long as you like, like a picture frame, and is the screensaver. Choose its album with "Use for family slideshow" on the album, and start it from Home.</string>
+    <string name="tv_dream_name">Nextcloud Photos</string>
+    <string name="tv_dream_signed_out">Log in to Nextcloud Photos to see your photos here.</string>
+
     <!-- Settings -->
     <string name="tv_sync_now">Sync now</string>
     <string name="tv_sync_running">Syncing…</string>

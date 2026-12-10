@@ -24,6 +24,8 @@ import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.AppPasswordService
 import com.nextcloud.photos.core.network.ClientCredentials
+import com.nextcloud.photos.tv.slideshow.TvSettingsStore
+import com.nextcloud.photos.tv.slideshow.TvSlideshowSettings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -46,8 +48,12 @@ data class TvHomeUiState(
     val sharedAlbums: List<Album> = emptyList(),
     val recent: List<TimelineEntry> = emptyList(),
     val sync: SyncStatus = SyncStatus(),
+    val slideshow: TvSlideshowSettings = TvSlideshowSettings(),
     val loaded: Boolean = false,
 ) {
+    /** The family slideshow's album, when one is chosen and still there (the Home banner, TV-6). */
+    val familyAlbum: Album? get() = (albums + sharedAlbums).firstOrNull { it.id == slideshow.familyAlbumId }
+
     val isEmpty: Boolean
         get() = memories.isEmpty() && favorites.isEmpty() && albums.isEmpty() && sharedAlbums.isEmpty() &&
             recent.isEmpty()
@@ -63,6 +69,7 @@ data class TvHomeUiState(
             timeline: List<TimelineEntry>,
             albums: List<Album>,
             sync: SyncStatus,
+            slideshow: TvSlideshowSettings,
         ) = TvHomeUiState(
             account = account,
             // Memories in the strip's order: On this day nearest year first, the year in review, trips newest first.
@@ -72,6 +79,7 @@ data class TvHomeUiState(
             sharedAlbums = albums.filter { it.sharedWithMe },
             recent = timeline.take(SHELF_LIMIT),
             sync = sync,
+            slideshow = slideshow,
             loaded = true,
         )
     }
@@ -86,6 +94,7 @@ class TvHomeViewModel @Inject constructor(
     memories: MemoriesRepository,
     private val albums: AlbumRepository,
     private val sync: LibrarySync,
+    private val slideshows: TvSettingsStore,
 ) : ViewModel() {
     @OptIn(ExperimentalCoroutinesApi::class)
     val state: StateFlow<TvHomeUiState> = accounts.currentAccount.distinctUntilChanged { a, b -> a?.id == b?.id }
@@ -101,8 +110,16 @@ class TvHomeViewModel @Inject constructor(
                     albums.albums(account.id),
                     sync.status(account.id),
                 ) { snapshot, favorites, timeline, albumList, status ->
-                    TvHomeUiState.of(account, snapshot.all, favorites, timeline, albumList, status)
-                }
+                    TvHomeUiState.of(
+                        account,
+                        snapshot.all,
+                        favorites,
+                        timeline,
+                        albumList,
+                        status,
+                        TvSlideshowSettings(),
+                    )
+                }.combine(slideshows.settings) { state, slideshow -> state.copy(slideshow = slideshow) }
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), TvHomeUiState())
@@ -119,8 +136,19 @@ class TvHomeViewModel @Inject constructor(
             val basic = runCatching { credentials.credentials(account) }.getOrNull() as? ClientCredentials.Basic
             if (basic != null && !appPasswords.revoke(basic)) PhotosLog.w(TAG, "App password not revoked")
             accounts.remove(account.id)
+            slideshows.clear()
         }
     }
+
+    /** Settings › Time per photo: the next of the offered times. */
+    fun nextInterval() =
+        slideshows.setInterval(TvSlideshowSettings.nextInterval(slideshows.settings.value.intervalSeconds))
+
+    /** Settings › Show time and date (family slideshow). */
+    fun toggleClock() = slideshows.setShowsClock(!slideshows.settings.value.showsClock)
+
+    /** "Use for family slideshow" on an album, or Settings › Family slideshow › None. */
+    fun setFamilyAlbum(id: Long?) = slideshows.setFamilyAlbum(id)
 
     private fun refresh(account: Account, reason: SyncReason) {
         viewModelScope.launch { sync.sync(account, reason) }
