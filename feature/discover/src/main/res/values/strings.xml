@@ -388,4 +388,35 @@
     <string name="then_and_now_all_photos">All photos from here</string>
     <!-- Then and now: closes the time-lapse -->
     <string name="then_and_now_close">Close</string>
+    <!-- Places: the travel map (as iOS's travel globe) -->
+    <string name="travel_title">Travel</string>
+    <!-- Travel: "37 countries · 412,000 km"; %1$s the countries, %2$s the distance -->
+    <string name="travel_stats">%1$s · %2$s</string>
+    <plurals name="travel_countries">
+        <item quantity="one">%d country</item>
+        <item quantity="other">%d countries</item>
+    </plurals>
+    <!-- Travel: a distance; %s is a number such as 412,000 -->
+    <string name="travel_kilometres">%s km</string>
+    <string name="travel_miles">%s mi</string>
+    <string name="travel_year">Year</string>
+    <string name="travel_all_years">All years</string>
+    <string name="travel_no_trips">No trips away from home</string>
+    <!-- Travel: a trip's line; %1$s its first day, %2$d its photos -->
+    <plurals name="travel_trip_line">
+        <item quantity="one">%1$s · %2$d photo</item>
+        <item quantity="other">%1$s · %2$d photos</item>
+    </plurals>
+    <!-- Travel: opens the photos of the trip picked -->
+    <string name="travel_trip_photos">Photos</string>
+    <string name="travel_empty_title">No travels yet</string>
+    <string name="travel_empty_message">Photos with a location show where you have been.</string>
+    <string name="travel_countries_title">Countries</string>
+    <!-- Travel: the share of the world's 195 countries; %d is a percentage -->
+    <string name="travel_world_share">%d %% of the world</string>
+    <!-- Travel: a country's line; %1$s its years (2019–2023), %2$d its photos -->
+    <plurals name="travel_country_line">
+        <item quantity="one">%1$s · %2$d photo</item>
+        <item quantity="other">%1$s · %2$d photos</item>
+    </plurals>
 </resources>
