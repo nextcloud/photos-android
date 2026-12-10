@@ -137,4 +137,17 @@
     <!-- TalkBack: what the film shows, followed by its date and place -->
     <string name="film_photo">Photo</string>
     <string name="film_video">Video</string>
+    <!-- Exporting a memory film as a video (SPEC §8) -->
+    <string name="film_export">Export video</string>
+    <string name="film_export_title">Export video</string>
+    <!-- What the exported video is made of, for example "1080p · Super 8 · Super 8 music" -->
+    <string name="film_export_details">1080p · %1$s · %2$s</string>
+    <string name="film_export_running">Making the video…</string>
+    <string name="film_export_done">The video is ready.</string>
+    <string name="film_export_saved">Saved to Movies/Nextcloud Photos.</string>
+    <string name="film_export_failed">The video could not be made.</string>
+    <string name="film_export_share">Share…</string>
+    <string name="film_export_save">Save to device</string>
+    <string name="film_export_cancel">Cancel</string>
+    <string name="film_export_close">Done</string>
 </resources>

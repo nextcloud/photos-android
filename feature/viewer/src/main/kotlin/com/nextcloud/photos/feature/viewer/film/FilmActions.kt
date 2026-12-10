@@ -18,4 +18,6 @@ internal class FilmActions(
     val onSeek: (Double) -> Unit,
     val onReplay: () -> Unit,
     val onChoose: (FilmChoice) -> Unit,
+    /** Export video; null where the film cannot be exported (previews). */
+    val onExport: (() -> Unit)?,
 )

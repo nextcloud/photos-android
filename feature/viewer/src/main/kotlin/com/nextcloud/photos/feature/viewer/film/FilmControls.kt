@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.Button
@@ -37,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -111,16 +113,35 @@ internal fun FilmControls(
                     )
                 }
             }
+            actions.onExport?.let { export ->
+                IconButton(onClick = export, colors = colors) {
+                    Icon(Icons.Default.Share, stringResource(R.string.film_export))
+                }
+            }
             StyleMenu(choice, ownMusic, actions.onChoose)
         }
         if (ended) {
-            Button(
-                onClick = actions.onReplay,
-                modifier = Modifier.align(Alignment.Center),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+            Column(
+                Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(Icons.Default.Replay, null, Modifier.padding(end = 8.dp))
-                Text(stringResource(R.string.film_play_again))
+                Button(
+                    onClick = actions.onReplay,
+                    colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                ) {
+                    Icon(Icons.Default.Replay, null, Modifier.padding(end = 8.dp))
+                    Text(stringResource(R.string.film_play_again))
+                }
+                actions.onExport?.let { export ->
+                    OutlinedButton(
+                        onClick = export,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                    ) {
+                        Icon(Icons.Default.Share, null, Modifier.padding(end = 8.dp))
+                        Text(stringResource(R.string.film_export))
+                    }
+                }
             }
         }
         Column(

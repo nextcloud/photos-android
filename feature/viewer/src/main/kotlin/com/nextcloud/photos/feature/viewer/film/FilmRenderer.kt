@@ -26,6 +26,7 @@ import android.text.TextPaint
 import com.nextcloud.photos.core.domain.films.FilmContent
 import com.nextcloud.photos.core.domain.films.FilmCrop
 import com.nextcloud.photos.core.domain.films.FilmLook
+import com.nextcloud.photos.core.domain.films.FilmPlan
 import com.nextcloud.photos.core.domain.films.KenBurns
 import com.nextcloud.photos.core.domain.films.MapFlight
 import com.nextcloud.photos.core.domain.films.look
@@ -149,6 +150,36 @@ class FilmRenderer(
             text.layout.draw(canvas)
             canvas.restore()
         }
+    }
+
+    /**
+     * A whole frame of [plan] at [time] (the video export): black, the layers on screen with the gate's jitter, then
+     * the look and the fades. [pictures] are the loaded pictures by shot index; a missing one stays black.
+     */
+    fun drawFrame(canvas: Canvas, plan: FilmPlan, time: Double, pictures: Map<Int, FilmPicture>, texts: FilmTexts) {
+        canvas.drawColor(Color.BLACK)
+        canvas.save()
+        val (x, y) = gate(time)
+        val overscan = look.overscan.toFloat()
+        canvas.translate(x, y)
+        canvas.scale(overscan, overscan, width / 2f, height / 2f)
+        for (layer in plan.layers(time)) {
+            val segment = plan.segments[layer.segment]
+            when (val content = segment.content) {
+                FilmContent.Title ->
+                    drawTitle(canvas, plan.cover?.let(pictures::get), texts, layer.progress, layer.opacity)
+
+                is FilmContent.Shot -> pictures[content.index]?.let {
+                    drawPicture(canvas, it, segment.seed, layer.progress, layer.opacity)
+                }
+
+                is FilmContent.Flight -> drawFlight(canvas, content, texts, layer.progress, layer.opacity)
+
+                is FilmContent.Card -> Unit
+            }
+        }
+        canvas.restore()
+        drawOverlay(canvas, time, plan.brightness(time))
     }
 
     /** Where the gate stands at [time]: the frame moves this much (pixels), drawn [FilmLook.overscan] larger. */
