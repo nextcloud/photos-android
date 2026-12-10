@@ -103,4 +103,38 @@
     <string name="cast_cancel">Cancel</string>
     <!-- Over a video that plays on the TV, for example "Playing on Living room TV" -->
     <string name="cast_playing_on">Playing on %1$s</string>
+    <!-- Memory films (SPEC §8, as iOS §15.1, §16.6) -->
+    <string name="film_close">Close film</string>
+    <string name="film_play">Play</string>
+    <string name="film_pause">Pause</string>
+    <string name="film_play_pause">Play or pause</string>
+    <string name="film_previous">Previous</string>
+    <string name="film_next">Next</string>
+    <string name="film_mute">Mute</string>
+    <string name="film_unmute">Unmute</string>
+    <string name="film_play_again">Play again</string>
+    <string name="film_keys_title">Memory film</string>
+    <!-- TalkBack: the film's position, for example "0:12 of 1:45" -->
+    <string name="film_position">%1$s of %2$s</string>
+    <!-- Menu of film styles (Cinematic, Upbeat, …) and music -->
+    <string name="film_style">Style</string>
+    <string name="film_music">Music</string>
+    <!-- The music made for a film style, for example "Upbeat music" -->
+    <string name="film_style_music">%1$s music</string>
+    <string name="film_no_music">No music</string>
+    <!-- Memory film style: the default, calm camera moves -->
+    <string name="film_style_cinematic">Cinematic</string>
+    <!-- Memory film style: quick cuts, lively music -->
+    <string name="film_style_upbeat">Upbeat</string>
+    <!-- Memory film style: monochrome pictures, slow dissolves -->
+    <string name="film_style_black_and_white">Black &amp; White</string>
+    <!-- Memory film style: looks like an old home movie (grain, warm colours) -->
+    <string name="film_style_super_eight">Super 8</string>
+    <!-- Memory film style: long dissolves, slow pace, soft music -->
+    <string name="film_style_calm">Calm</string>
+    <!-- A trip film's flight from one place to the next, for example "Lisbon to Porto" -->
+    <string name="film_flight">%1$s to %2$s</string>
+    <!-- TalkBack: what the film shows, followed by its date and place -->
+    <string name="film_photo">Photo</string>
+    <string name="film_video">Video</string>
 </resources>
