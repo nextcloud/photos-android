@@ -36,6 +36,11 @@ dependencyResolutionManagement {
                 includeGroupByRegex("androidx.*")
             }
         }
+        // Robolectric's native runtime (a large jar) from Google's mirror of Maven Central: Maven Central answers 429
+        // (Too Many Requests) to CI runners for it. The same files; dependency verification checks their checksums.
+        maven("https://maven-central.storage-download.googleapis.com/maven2/") {
+            content { includeGroup("org.robolectric") }
+        }
         mavenCentral()
         maven("https://jitpack.io") {
             content { includeGroupByRegex("com\\.github\\..*") }
