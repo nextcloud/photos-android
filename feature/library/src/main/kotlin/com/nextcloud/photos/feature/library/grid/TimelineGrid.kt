@@ -33,6 +33,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.domain.timeline.Grouping
 import com.nextcloud.photos.core.domain.zoom.LibraryZoomGesture
+import com.nextcloud.photos.core.model.CullingMark
 import com.nextcloud.photos.core.ui.LocalCovered
 import com.nextcloud.photos.core.ui.LocalTileLocators
 import com.nextcloud.photos.core.ui.TileLocator
@@ -126,6 +127,7 @@ fun TimelineGrid(
     zoom: GridZoom = GridZoom(),
     pointer: GridPointer = GridPointer(),
     alwaysSelecting: Boolean = false,
+    marks: Map<Long, CullingMark> = emptyMap(),
 ) {
     val colors = GridColors(
         placeholder = MaterialTheme.colorScheme.surfaceVariant.toArgb(),
@@ -173,6 +175,7 @@ fun TimelineGrid(
             layout.images = images
             layout.show(items, columns, zoom.scrollTo)
             layout.select(selection, alwaysSelecting)
+            layout.marks = marks
             layout.pointer = pointer
             layout.showCursor(pointer.cursor)
             layout.cover(zoom.covered || obscured, zoom.bottomPaddingPx)
@@ -415,6 +418,11 @@ internal class TimelineGridLayout(
             }
         })
     }
+
+    /** The tiles' ratings and flags (SPEC §7.8). */
+    var marks: Map<Long, CullingMark>
+        get() = adapter.marks
+        set(value) = adapter.updateMarks(value)
 
     /** Shows [selection]; selection mode while something is selected, or always with [always] (a picker, AL-4). */
     fun select(selection: Set<Long>, always: Boolean = false) =

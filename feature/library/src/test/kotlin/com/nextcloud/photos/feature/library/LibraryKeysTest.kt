@@ -15,7 +15,10 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nextcloud.photos.core.data.library.SyncStatus
 import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.model.CullingCommand
+import com.nextcloud.photos.core.model.CullingFlag
 import com.nextcloud.photos.core.model.LibraryZoomLevel
+import com.nextcloud.photos.core.ui.CullingUiState
 import com.nextcloud.photos.core.ui.HardwareKeys
 import com.nextcloud.photos.core.ui.KeyPress
 import com.nextcloud.photos.core.ui.LocalHardwareKeys
@@ -66,6 +69,11 @@ class LibraryKeysTest {
                             onClear = { state = state.copy(selection = emptySet()) },
                             onFavorite = { calls += "favorite ${state.selection}" },
                             onDelete = { calls += "delete ${state.selection}" },
+                            culling = GridCulling(
+                                state = CullingUiState(available = true),
+                                onApply = { command, ids -> calls += "$command $ids" },
+                                onUndo = { calls.add("undo rating") },
+                            ),
                         ),
                     )
                 }
@@ -79,6 +87,29 @@ class LibraryKeysTest {
         compose.runOnIdle { handled = keys.onKey(KeyPress(keyCode, ctrl = ctrl, shift = shift)) }
         compose.waitForIdle()
         return handled
+    }
+
+    @Test
+    fun ratingKeysRateThePhotoUnderTheCursorAndMoveOn() {
+        assertFalse(press(KeyEvent.KEYCODE_3)) // no cursor, no selection
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        assertTrue(press(KeyEvent.KEYCODE_3))
+        // Auto-advance: the next key is about the next photo.
+        assertTrue(press(KeyEvent.KEYCODE_P))
+        assertTrue(press(KeyEvent.KEYCODE_X, shift = true))
+        assertEquals(
+            listOf("${CullingCommand.Rate(3)} [1]", "${CullingCommand.Flag(CullingFlag.PICK)} [2]"),
+            calls.take(2),
+        )
+        assertEquals("${CullingCommand.Flag(CullingFlag.REJECT)} [3]", calls[2])
+        // A selection of several is rated as a whole and stays.
+        press(KeyEvent.KEYCODE_A, ctrl = true)
+        assertTrue(press(KeyEvent.KEYCODE_0))
+        assertEquals("${CullingCommand.Rate(0)} ${(1L..7L).toList()}", calls.last())
+        assertEquals((1L..7L).toSet(), state.selection)
+        // Ctrl+Z undoes the rating when no delete waits for Undo.
+        assertTrue(press(KeyEvent.KEYCODE_Z, ctrl = true))
+        assertEquals("undo rating", calls.last())
     }
 
     @Test

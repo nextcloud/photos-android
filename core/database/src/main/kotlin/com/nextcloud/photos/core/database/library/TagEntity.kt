@@ -98,3 +98,6 @@ data class TagRow(
     /** How many files have it here; tags given on this device show before the server counts them. */
     @ColumnInfo(name = "member_count") val memberCount: Int,
 )
+
+/** A file and the name of a tag it has. */
+data class NamedMember(@ColumnInfo(name = "file_id") val fileId: Long, val name: String)

@@ -18,6 +18,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.nextcloud.photos.core.model.CullingFlag
 import com.nextcloud.photos.core.model.DeviceBackup
 import com.nextcloud.photos.feature.library.R
 
@@ -111,6 +112,34 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
     }
     private val favoriteBadge = endBadge(R.drawable.ic_tile_favorite)
 
+    /** The flag and stars of a rated or flagged photo, top start (SPEC §7.8, as iOS `CullingBadgeView`). */
+    private val cullingFlag = ImageView(context).apply {
+        val size = dp(CULLING_FLAG_DP)
+        layoutParams = LinearLayout.LayoutParams(size, size).apply { marginEnd = dp(BADGE_GAP_DP) }
+        elevation = dp(1).toFloat()
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        visibility = GONE
+    }
+    private val cullingStars = TextView(context).apply {
+        setTextColor(Color.WHITE)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, STARS_SP)
+        paint.isFakeBoldText = true
+        includeFontPadding = false
+        setShadowLayer(STACK_SHADOW_RADIUS, 0f, 0f, Color.BLACK)
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        visibility = GONE
+    }
+    private val cullingBadge = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START)
+            .apply { setMargins(dp(BADGE_MARGIN_DP), dp(BADGE_MARGIN_DP), 0, 0) }
+        addView(cullingFlag)
+        addView(cullingStars)
+        visibility = GONE
+    }
+    private var stars = 0
+
     /** A device photo that is not backed up yet (SPEC §7.18.7), top end on a dark disc; device photos have no stack. */
     private val deviceBadge = ImageView(context).apply {
         val size = dp(DEVICE_BADGE_DP)
@@ -145,6 +174,7 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         addView(endBadges)
         addView(stackBadge)
         addView(deviceBadge)
+        addView(cullingBadge)
         addView(check)
         isFocusable = true
         outlineProvider = ViewOutlineProvider.BOUNDS
@@ -154,6 +184,7 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
     fun bindSelection(selectionMode: Boolean, selected: Boolean) {
         this.selectionMode = selectionMode
         check.visibility = if (selectionMode || isHovered) VISIBLE else GONE
+        placeCullingBadge()
         check.alpha = if (selected) 1f else UNSELECTED_CHECK_ALPHA
         selectionOverlay.visibility = if (selected) VISIBLE else GONE
         val scale = if (selected) SELECTED_SCALE else 1f
@@ -165,6 +196,7 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
     override fun onHoverChanged(hovered: Boolean) {
         super.onHoverChanged(hovered)
         check.visibility = if (selectionMode || hovered) VISIBLE else GONE
+        placeCullingBadge()
         val scale = if (hovered) HOVER_SCALE else 1f
         animate()
             .scaleX(scale)
@@ -182,6 +214,51 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         translationZ = 0f
         isHovered = false
         check.visibility = if (selectionMode) VISIBLE else GONE
+        placeCullingBadge()
+    }
+
+    /**
+     * The photo's rating and flag (SPEC §7.8): a yellow flag for a pick, a cross for a rejected photo, which is also
+     * dimmed (as in Lightroom: what is left to look at stands out), and the stars where the tile has room for them.
+     */
+    fun bindCulling(rating: Int, flag: CullingFlag) {
+        stars = rating
+        when (flag) {
+            CullingFlag.PICK -> {
+                cullingFlag.setImageResource(R.drawable.ic_tile_pick)
+                cullingFlag.setColorFilter(CULLING_YELLOW_ARGB)
+            }
+
+            CullingFlag.REJECT -> {
+                cullingFlag.setImageResource(R.drawable.ic_tile_reject)
+                cullingFlag.setColorFilter(Color.WHITE)
+            }
+
+            CullingFlag.NONE -> Unit
+        }
+        cullingFlag.visibility = if (flag != CullingFlag.NONE) VISIBLE else GONE
+        image.imageAlpha = if (flag == CullingFlag.REJECT) REJECTED_ALPHA else OPAQUE
+        showStars()
+    }
+
+    /** Stars only on tiles of at least 56 dp; smaller ones keep the flag (as iOS). */
+    private fun showStars() {
+        val text = STAR.repeat(stars).takeIf { stars > 0 && (width == 0 || width >= dp(STARS_MIN_TILE_DP)) }
+        cullingStars.text = text
+        cullingStars.visibility = if (text != null) VISIBLE else GONE
+        cullingBadge.visibility =
+            if (cullingFlag.visibility == VISIBLE || text != null) VISIBLE else GONE
+    }
+
+    /** Beside the check while it shows, else in the corner. */
+    private fun placeCullingBadge() {
+        val params = cullingBadge.layoutParams as LayoutParams
+        val start = dp(BADGE_MARGIN_DP) + if (check.visibility == VISIBLE) dp(CHECK_DP + BADGE_GAP_DP) else 0
+        val top = dp(BADGE_MARGIN_DP) + if (check.visibility == VISIBLE) (dp(CHECK_DP) - dp(CULLING_FLAG_DP)) / 2 else 0
+        if (params.marginStart == start && params.topMargin == top) return
+        params.marginStart = start
+        params.topMargin = top
+        cullingBadge.layoutParams = params
     }
 
     /**
@@ -230,6 +307,7 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (duration != null) post { showDuration() }
+        if (stars > 0) post { showStars() }
     }
 
     private fun endBadge(icon: Int) = ImageView(context).apply {
@@ -273,8 +351,17 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         const val HOVER_LIFT_DP = 6
         const val HOVER_IN_MS = 160L
         const val HOVER_OUT_MS = 240L
+        const val CULLING_FLAG_DP = 13
+        const val STARS_SP = 11f
+        const val STARS_MIN_TILE_DP = 56
+        const val REJECTED_ALPHA = 102
+        const val OPAQUE = 255
+        const val STAR = "★"
     }
 }
+
+/** The yellow of picks (core/ui `CullingYellow`). */
+private const val CULLING_YELLOW_ARGB = 0xFFFFC107.toInt()
 
 /** A day, month or year header across the full width. */
 @SuppressLint("ViewConstructor")

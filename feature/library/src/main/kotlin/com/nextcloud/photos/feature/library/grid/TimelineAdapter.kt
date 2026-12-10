@@ -14,6 +14,8 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.nextcloud.photos.core.domain.media.DurationText
 import com.nextcloud.photos.core.domain.timeline.GridItem
+import com.nextcloud.photos.core.model.CullingFlag
+import com.nextcloud.photos.core.model.CullingMark
 import com.nextcloud.photos.core.model.MediaKind
 import java.util.concurrent.Executors
 
@@ -71,6 +73,20 @@ class TimelineAdapter(
     /** The selection with [id] added, or removed when it is selected. */
     fun toggled(id: Long): Set<Long> = if (id in selection) selection - id else selection + id
 
+    /** Ratings and flags by file id (SPEC §7.8); a stack shows its tile's copy's. */
+    var marks: Map<Long, CullingMark> = emptyMap()
+        private set
+
+    fun updateMarks(marks: Map<Long, CullingMark>) {
+        if (marks == this.marks) return
+        val before = this.marks
+        this.marks = marks
+        val changed = (before.keys + marks.keys).filterTo(HashSet()) { before[it] != marks[it] }
+        currentList.forEachIndexed { index, item ->
+            if (item is GridItem.Photo && item.entry.fileId in changed) notifyItemChanged(index, PAYLOAD_MARK)
+        }
+    }
+
     /** The photo with the keyboard cursor (SPEC §6.6). */
     var cursor: Long? = null
         private set
@@ -114,11 +130,18 @@ class TimelineAdapter(
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
-        if (payloads.isNotEmpty() && payloads.all { it == PAYLOAD_SELECTION } && holder is TileHolder) {
-            holder.view.bindSelection(selectionMode, getItem(position).stableId in selection)
-            val fileId = (getItem(position) as? GridItem.Photo)?.entry?.fileId
-            holder.view.hasCursor = fileId == cursor
-            holder.view.alpha = if (fileId == hidden) 0f else 1f
+        val photo = getItem(position) as? GridItem.Photo
+        if (holder is TileHolder && photo != null && isPartial(payloads)) {
+            val fileId = photo.entry.fileId
+            if (PAYLOAD_SELECTION in payloads) {
+                holder.view.bindSelection(selectionMode, getItem(position).stableId in selection)
+                holder.view.hasCursor = fileId == cursor
+                holder.view.alpha = if (fileId == hidden) 0f else 1f
+            }
+            if (PAYLOAD_MARK in payloads) {
+                bindMark(holder.view, fileId)
+                holder.view.contentDescription = describe(photo)
+            }
             return
         }
         super.onBindViewHolder(holder, position, payloads)
@@ -153,11 +176,21 @@ class TimelineAdapter(
                 }
                 view.onCheckClick = { onPhotoCheck(item) }
                 view.bindSelection(selectionMode, entry.fileId in selection)
+                bindMark(view, entry.fileId)
                 view.hasCursor = entry.fileId == cursor
                 view.alpha = if (entry.fileId == hidden) 0f else 1f
                 images.load(view.image, entry, tileSizePx)
             }
         }
+    }
+
+    /** Only the selection, cursor or mark changed: the tile keeps its picture. */
+    private fun isPartial(payloads: List<Any>) =
+        payloads.isNotEmpty() && payloads.all { it == PAYLOAD_SELECTION || it == PAYLOAD_MARK }
+
+    private fun bindMark(view: TileView, fileId: Long) {
+        val mark = marks[fileId]
+        view.bindCulling(mark?.rating ?: 0, mark?.flag ?: CullingFlag.NONE)
     }
 
     override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
@@ -185,6 +218,7 @@ class TimelineAdapter(
         const val HEADER = 0
         const val TILE = 1
         private const val PAYLOAD_SELECTION = "selection"
+        private const val PAYLOAD_MARK = "mark"
         private val diffExecutor = Executors.newSingleThreadExecutor()
     }
 }

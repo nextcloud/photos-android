@@ -15,6 +15,8 @@ import com.nextcloud.photos.core.data.library.SyncStatus
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.domain.timeline.Grouping
 import com.nextcloud.photos.core.domain.timeline.TimelineSections
+import com.nextcloud.photos.core.model.CullingFlag
+import com.nextcloud.photos.core.model.CullingMark
 import com.nextcloud.photos.core.model.DeviceBackup
 import com.nextcloud.photos.core.model.DeviceMediaIds
 import com.nextcloud.photos.core.model.MediaKind
@@ -22,6 +24,7 @@ import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.core.network.NetworkFailure.UNREACHABLE
+import com.nextcloud.photos.core.ui.CullingUiState
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import org.junit.Rule
 import org.junit.Test
@@ -204,6 +207,43 @@ class LibraryScreenshotTest {
             selection = setOf(100L, DeviceMediaIds.of(98L)),
         ),
         selection = SelectionActions(onBackUp = {}),
+    )
+
+    /** Ratings and flags (SPEC §7.8): stars and flag top start, rejected photos dimmed. */
+    @Test
+    fun gridRated() = capture(LibraryUiState(items = items, loaded = true, sync = synced), selection = rated())
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun gridRatedDark() =
+        capture(LibraryUiState(items = items, loaded = true, sync = synced), darkTheme = true, selection = rated())
+
+    /** Below 56 dp the tiles keep the flag and leave out the stars (as iOS). */
+    @Test
+    fun gridRatedNineColumns() =
+        capture(LibraryUiState(items = items, loaded = true, sync = synced, columns = 9), selection = rated())
+
+    /** In selection mode the marks move beside the check. */
+    @Test
+    fun selectionRated() = capture(
+        LibraryUiState(items = items, loaded = true, selection = setOf(100L, 99L)),
+        selection = rated(),
+    )
+
+    private fun rated() = SelectionActions(
+        culling = GridCulling(
+            state = CullingUiState(
+                available = true,
+                marks = mapOf(
+                    100L to CullingMark(5, CullingFlag.PICK),
+                    99L to CullingMark(3),
+                    98L to CullingMark(flag = CullingFlag.REJECT),
+                    96L to CullingMark(1, CullingFlag.REJECT),
+                    95L to CullingMark(flag = CullingFlag.PICK),
+                ),
+            ),
+            onApply = { _, _ -> },
+        ),
     )
 
     @Test

@@ -93,6 +93,9 @@ import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.MetadataEditMode
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.ui.CullingProblemDialog
+import com.nextcloud.photos.core.ui.CullingSubmenu
+import com.nextcloud.photos.core.ui.CullingViewModel
 import com.nextcloud.photos.core.ui.FailureBanner
 import com.nextcloud.photos.core.ui.FailureMessage
 import com.nextcloud.photos.core.ui.LocalMetadataEditLauncher
@@ -147,8 +150,10 @@ fun LibraryRoute(
     personSelection: PersonSelection? = null,
     smartAlbum: String? = null,
     viewModel: LibraryViewModel = hiltViewModel(),
+    culling: CullingViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val cullingState by culling.state.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val media = rememberMediaActions(onMessage = { scope.launch { snackbar.showSnackbar(it) } })
@@ -289,6 +294,14 @@ fun LibraryRoute(
             onUndoArchive = viewModel::undoArchive,
             onArchivedDismissed = viewModel::dismissArchived,
             fileIds = viewModel::selectedFileIds,
+            culling = GridCulling(
+                state = cullingState,
+                onApply = culling::apply,
+                onUndo = culling::undo,
+                onFeedbackDone = culling::clearFeedback,
+                onDismissProblem = culling::dismissProblem,
+                onAutoAdvance = culling::setAutoAdvance,
+            ),
         ),
         snackbar = snackbar,
     )
@@ -405,6 +418,8 @@ data class SelectionActions(
     val onArchivedDismissed: () -> Unit = {},
     /** The selected photos' files, stacks with all their copies (a typed "add to Summer" in the palette, SPEC §7.7). */
     val fileIds: () -> List<Long> = { emptyList() },
+    /** Ratings and flags (SPEC §7.8); null where the grid offers none. */
+    val culling: GridCulling? = null,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -430,6 +445,7 @@ fun LibraryScreen(
     timelineHeader: @Composable () -> Unit = {},
 ) {
     UndoSnackbars(state, selection, snackbar)
+    selection.culling?.let { CullingProblemDialog(it.state.problem, it.onDismissProblem) }
     BackHandler(enabled = state.selection.isNotEmpty()) { selection.onClear() }
     var confirmDelete by remember { mutableStateOf(false) }
     if (confirmDelete) DeleteStacksDialog(selection, onDismiss = { confirmDelete = false })
@@ -694,7 +710,12 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions, reque
                     Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.library_delete))
                 }
             }
-            OverflowMenu(overflowEntries(state, actions, selectedPhotos))
+            OverflowMenu(overflowEntries(state, actions, selectedPhotos)) { submenu, onSubmenu, close ->
+                CullingMenuSection(actions.culling, selectedPhotos, submenu, onSubmenu) { command ->
+                    close()
+                    actions.culling?.onApply?.invoke(command, actions.fileIds())
+                }
+            }
         },
     )
 }
@@ -734,20 +755,39 @@ private fun overflowEntries(
     if (archive != null) add((if (state.archive) R.string.library_unarchive else R.string.library_archive) to archive)
 }
 
+/**
+ * The selection's overflow: [entries], then [extra] (Flag and Rating, SPEC §7.8), whose submenus show in the menu's
+ * place; a command of a submenu closes the menu.
+ */
 @Composable
-private fun OverflowMenu(entries: List<Pair<Int, () -> Unit>>) {
+private fun OverflowMenu(
+    entries: List<Pair<Int, () -> Unit>>,
+    extra: @Composable (
+        submenu: CullingSubmenu?,
+        onSubmenu: (CullingSubmenu?) -> Unit,
+        close: () -> Unit,
+    ) -> Unit = { _, _, _ -> },
+) {
     var open by remember { mutableStateOf(false) }
+    var submenu by remember { mutableStateOf<CullingSubmenu?>(null) }
+    val close = {
+        open = false
+        submenu = null
+    }
     Box {
         IconButton(onClick = { open = true }) {
             Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.library_more))
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            entries.forEach { (label, action) ->
-                DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
-                    open = false
-                    action()
-                })
+        DropdownMenu(expanded = open, onDismissRequest = close) {
+            if (submenu == null) {
+                entries.forEach { (label, action) ->
+                    DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
+                        close()
+                        action()
+                    })
+                }
             }
+            extra(submenu, { submenu = it }, close)
         }
     }
 }

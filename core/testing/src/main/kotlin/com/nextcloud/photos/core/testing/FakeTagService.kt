@@ -29,6 +29,9 @@ class FakeTagService : TagService {
     var failure: NetworkFailure? = null
     val forbidden = mutableSetOf<Long>()
 
+    /** Only admins may create tags on this server: [create] answers 403. */
+    var refuseCreate = false
+
     /** Every request, e.g. "inUse", "files 3", "assign 10 3", "create Beach". */
     val requests = mutableListOf<String>()
 
@@ -88,6 +91,7 @@ class FakeTagService : TagService {
 
     override suspend fun create(credentials: ClientCredentials, name: String): RemoteTag {
         check("create $name")
+        if (refuseCreate) throw NetworkException(NetworkFailure.OTHER, "Forbidden", httpStatus = FORBIDDEN)
         tags.values.firstOrNull { it.name.equals(name, ignoreCase = true) }?.let { return it }
         val tag = RemoteTag(nextId++, name)
         tags[tag.id] = tag

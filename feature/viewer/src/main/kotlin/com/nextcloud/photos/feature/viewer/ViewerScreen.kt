@@ -93,6 +93,12 @@ import com.nextcloud.photos.core.model.FolderLocation
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.OfflineQuality
+import com.nextcloud.photos.core.ui.CullingFeedbackOverlay
+import com.nextcloud.photos.core.ui.CullingMarkPill
+import com.nextcloud.photos.core.ui.CullingMenuEntries
+import com.nextcloud.photos.core.ui.CullingSubmenu
+import com.nextcloud.photos.core.ui.CullingSubmenuItems
+import com.nextcloud.photos.core.ui.CullingViewModel
 import com.nextcloud.photos.core.ui.LocalMetadataEditLauncher
 import com.nextcloud.photos.core.ui.OfflineBanner
 import com.nextcloud.photos.core.ui.ProvidePaletteSelection
@@ -135,6 +141,7 @@ fun ViewerRoute(
     viewModel: ViewerViewModel = hiltViewModel<ViewerViewModel, ViewerViewModel.Factory> {
         it.create(ViewerStart(fileId, albumId, folder, archive, memory, tag, map, person, search, smartAlbum))
     },
+    culling: CullingViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     if (!state.loaded) return
@@ -160,6 +167,7 @@ fun ViewerRoute(
             onEditTags,
             onShowInFolder,
             onEdit,
+            culling,
         )
     }
 }
@@ -181,6 +189,7 @@ private fun ViewerContent(
     onEditTags: ((List<Long>) -> Unit)? = null,
     onShowInFolder: ((FolderLocation, Long) -> Unit)? = null,
     onEdit: ((Long) -> Unit)? = null,
+    cullingModel: CullingViewModel? = null,
 ) {
     val ids = state.fileIds
     val pager = rememberPagerState(initialPage = startPage) { ids.size }
@@ -199,7 +208,8 @@ private fun ViewerContent(
     val cast = viewerCast(current, viewModel)
     // Opens out of the tile and closes into the tile of the photo shown then (SPEC §6.2).
     val close = transitionClose(transition, currentId, current, scope, onClose)
-    ViewerKeys(viewerKeyActions(state, pager, scope, current, currentId, viewModel, close))
+    val culling = viewerCulling(cullingModel, viewModel, currentId) { pager.turn(1, scope) }
+    ViewerKeys(viewerKeyActions(state, pager, scope, current, currentId, viewModel, close, culling))
     val files = ViewerFileActions(
         onShare = { item: MediaItem -> media.share(listOf(item.fileId)) }.takeIf { media.canShare },
         onSave = { item -> media.save(listOf(item.fileId)) },
@@ -223,6 +233,7 @@ private fun ViewerContent(
         },
         // The editor (SPEC §7.16) for the copy shown.
         onEdit = onEdit?.let { edit -> { item: MediaItem -> edit(item.fileId) } },
+        culling = culling,
         onOffline = { item, keep ->
             if (keep) {
                 media.makeOffline(
@@ -288,6 +299,16 @@ private fun ViewerContent(
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
             }
+            // The photo's stars and flag (SPEC §7.8), and the confirmation after a key or menu command.
+            val rated = current?.takeIf { chrome && culling?.rates(it) == true }
+            if (culling != null && rated != null) {
+                CullingMarkPill(
+                    culling.state.mark(currentId ?: rated.fileId),
+                    Modifier.align(Alignment.BottomStart).navigationBarsPadding()
+                        .padding(start = 16.dp, bottom = if (members != null) STRIP_CLEARANCE else 16.dp),
+                )
+            }
+            culling?.let { CullingFeedbackOverlay(it.state.feedback, it.onFeedbackDone, Modifier.fillMaxSize()) }
             AnimatedVisibility(chrome, enter = fadeIn(), exit = fadeOut()) {
                 ViewerTopBar(
                     current = current,
@@ -412,6 +433,7 @@ private fun photoSize(item: MediaItem): IntSize? {
 }
 
 /** What the viewer's keys do (SPEC §6.6) on the page shown. */
+@Suppress("LongParameterList") // the page, the pager and what acts on them
 private fun viewerKeyActions(
     state: ViewerUiState,
     pager: PagerState,
@@ -420,6 +442,7 @@ private fun viewerKeyActions(
     currentId: Long?,
     viewModel: ViewerViewModel,
     onClose: () -> Unit,
+    culling: ViewerCulling?,
 ) = ViewerKeyActions(
     onPrevious = { pager.turn(-1, scope) },
     onNext = { pager.turn(1, scope) },
@@ -442,7 +465,14 @@ private fun viewerKeyActions(
     onUndo = {
         val deleted = state.deleted != null
         if (deleted) viewModel.undoDelete()
-        deleted
+        deleted || culling?.onUndo?.invoke() == true
+    },
+    onCull = culling?.let { rating ->
+        { command ->
+            val item = current?.takeIf(rating::rates)
+            item?.let { rating.onCommand(it, command) }
+            item != null
+        }
     },
 )
 
@@ -505,6 +535,8 @@ internal class ViewerFileActions(
     val onShowInFolder: ((MediaItem) -> (() -> Unit)?)? = null,
     /** "Edit" (SPEC §7.16): the photo editor; null where it is not offered. */
     val onEdit: ((MediaItem) -> Unit)? = null,
+    /** Flag and Rating (SPEC §7.8); null where the server keeps no ratings. */
+    val culling: ViewerCulling? = null,
 )
 
 /** Close, favourite, info and delete over the photo (VW-3). */
@@ -540,6 +572,7 @@ private fun ViewerTopBarActions(
     cast: CastControl,
 ) {
     var menu by remember { mutableStateOf(false) }
+    var submenu by remember { mutableStateOf<CullingSubmenu?>(null) }
     val offline by remember(current?.fileId) {
         current?.let { viewModel.offline(it.fileId) } ?: kotlinx.coroutines.flow.flowOf(OfflineState())
     }.collectAsState(initial = OfflineState())
@@ -595,7 +628,29 @@ private fun ViewerTopBarActions(
                 IconButton(onClick = { menu = true }) {
                     Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.viewer_more))
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenu(expanded = menu, onDismissRequest = {
+                    menu = false
+                    submenu = null
+                }) {
+                    val culling = files.culling?.takeIf { it.rates(item) }
+                    // Flag and Rating (SPEC §7.8): their submenu in the menu's place.
+                    submenu?.let { open ->
+                        if (culling != null) {
+                            CullingSubmenuItems(
+                                submenu = open,
+                                mark = culling.state.mark(leaderId ?: item.fileId),
+                                onBack = { submenu = null },
+                                onCommand = { command ->
+                                    menu = false
+                                    submenu = null
+                                    culling.onCommand(item, command)
+                                },
+                                autoAdvance = culling.state.autoAdvance,
+                                onAutoAdvance = culling.onAutoAdvance,
+                            )
+                        }
+                        return@DropdownMenu
+                    }
                     ShareMenuItems(item, files, onDone = { menu = false })
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.viewer_save)) },
@@ -689,6 +744,8 @@ private fun ViewerTopBarActions(
                             files.onOffline(item, !pinned)
                         },
                     )
+                    // Flag and Rating last (SPEC §7.8): their submenus replace the menu.
+                    if (culling != null) CullingMenuEntries(onOpen = { submenu = it })
                 }
             }
         },
@@ -909,6 +966,9 @@ private const val CLOSE_DISTANCE = 1200f
 /** Material's expanded window width class starts here. */
 private val EXPANDED_WIDTH = 840.dp
 private val STRIP_TILE = 56.dp
+
+/** Room for the stack strip below the rating pill. */
+private val STRIP_CLEARANCE = STRIP_TILE + 32.dp
 private const val CLOSE_THRESHOLD = 250f
 private const val CHROME_ALPHA = 0.4f
 

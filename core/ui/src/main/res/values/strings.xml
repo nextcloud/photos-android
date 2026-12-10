@@ -82,4 +82,31 @@
     <string name="app_lock_locked">Nextcloud Photos is locked</string>
     <string name="app_lock_locked_message">Use your fingerprint, face or screen lock to open it.</string>
     <string name="app_lock_needs_screen_lock">App lock needs a screen lock (PIN, pattern, password or fingerprint) on this device.</string>
+    <!-- Ratings and flags (culling): the tags on the server have fixed names (★★★, Pick, Rejected); people see these. -->
+    <string name="culling_flag">Flag</string>
+    <string name="culling_rating">Rating</string>
+    <string name="culling_pick">Pick</string>
+    <string name="culling_reject">Reject</string>
+    <string name="culling_unflag">Unflag</string>
+    <string name="culling_no_rating">No rating</string>
+    <plurals name="culling_stars">
+        <item quantity="one">%d star</item>
+        <item quantity="other">%d stars</item>
+    </plurals>
+    <string name="culling_picked">Picked</string>
+    <string name="culling_rejected">Rejected</string>
+    <string name="culling_not_rated">Not rated</string>
+    <plurals name="culling_items">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <string name="culling_auto_advance">Auto-advance after rating</string>
+    <string name="culling_back">Back</string>
+    <string name="culling_keys_title">Ratings and flags</string>
+    <string name="culling_problem_title">Couldn\'t rate</string>
+    <string name="culling_unavailable">Ratings and flags need the Collaborative tags app on your server.</string>
+    <string name="culling_needs_connection">Connect to your server once to start rating: the app creates the tags for ratings and flags there.</string>
+    <string name="culling_cannot_create">Your server only lets administrators create tags. Ask your administrator to create these collaborative tags: %s.</string>
+    <string name="culling_failed">The rating couldn\'t be saved. Try again.</string>
+    <string name="culling_ok">OK</string>
 </resources>
