@@ -91,6 +91,31 @@ interface TagDao {
     @Query("SELECT * FROM media_tag WHERE file_id IN (:fileIds)")
     suspend fun membersOf(fileIds: List<Long>): List<TagMemberEntity>
 
+    /**
+     * Who has one of the tags named [names] (any case; the ratings and flags of SPEC §7.8, as iOS `CullingStore`):
+     * small, only files someone rated or flagged.
+     */
+    @Query(
+        """
+        SELECT mt.file_id AS file_id, t.name AS name FROM media_tag mt JOIN tag t ON t.id = mt.tag_id
+        WHERE t.name COLLATE NOCASE IN (:names)
+        """,
+    )
+    fun observeNamedMembers(names: List<String>): Flow<List<NamedMember>>
+
+    /** The tags named [names] (any case) that the files [fileIds] have, as the server names them. */
+    @Query(
+        """
+        SELECT mt.file_id AS file_id, t.name AS name FROM media_tag mt JOIN tag t ON t.id = mt.tag_id
+        WHERE mt.file_id IN (:fileIds) AND t.name COLLATE NOCASE IN (:names)
+        """,
+    )
+    suspend fun namedMembersOf(fileIds: List<Long>, names: List<String>): List<NamedMember>
+
+    /** The tags named [names] (any case), oldest first. */
+    @Query("SELECT * FROM tag WHERE name COLLATE NOCASE IN (:names) ORDER BY id")
+    suspend fun named(names: List<String>): List<TagEntity>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun addMembers(members: List<TagMemberEntity>)
 

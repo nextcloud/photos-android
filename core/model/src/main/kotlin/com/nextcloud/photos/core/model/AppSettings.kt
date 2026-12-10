@@ -44,6 +44,8 @@ data class AppSettings(
      * cached previews, for search. Off by default; only offered where the build can recognise (gplay).
      */
     val recognizeContent: Boolean = false,
+    /** After a rating or flag key the next photo is selected or shown (SPEC §7.8 ratings, as iOS). */
+    val cullingAutoAdvance: Boolean = true,
 ) {
     companion object {
         /** Decimal, as Android shows sizes ("2 GB"). */

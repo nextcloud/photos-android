@@ -13,9 +13,12 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
+import com.nextcloud.photos.core.model.CullingCommand
+import com.nextcloud.photos.core.ui.CullingKeys
 import com.nextcloud.photos.core.ui.KeyBinding
 import com.nextcloud.photos.core.ui.KeyMap
 import com.nextcloud.photos.core.ui.KeyShortcuts
+import com.nextcloud.photos.core.ui.cullingShortcuts
 
 /** What a key does in the viewer (SPEC §6.6). */
 enum class ViewerKey {
@@ -66,19 +69,29 @@ class ViewerKeyActions(
     val onDelete: () -> Boolean,
     val onInfo: () -> Boolean,
     val onUndo: () -> Boolean,
+    /** A rating or flag key (P, X, U, 0–5; SPEC §7.8); null where the photo can't be rated. */
+    val onCull: ((CullingCommand) -> Boolean)? = null,
 )
 
 /**
  * The viewer's keys (SPEC §6.6): left and right page (swapped in right-to-left layouts), Escape closes, F favourites,
- * Delete deletes, I shows the info, Ctrl+Z undoes the delete.
+ * Delete deletes, I shows the info, Ctrl+Z undoes the delete or the rating; P, X, U and 0–5 rate and flag (SPEC §7.8).
  */
+@Suppress("CyclomaticComplexMethod") // one branch per key
 @Composable
 fun ViewerKeys(actions: ViewerKeyActions) {
     val resources = LocalResources.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val title = stringResource(R.string.viewer_keys_title)
-    val group = remember(title, resources) { ViewerKey.MAP.group(title) { resources.getString(it.label()) } }
+    val rates = actions.onCull != null
+    val group = remember(title, resources, rates) {
+        val viewer = ViewerKey.MAP.group(title) { resources.getString(it.label()) }
+        if (rates) viewer.copy(shortcuts = viewer.shortcuts + cullingShortcuts(resources).shortcuts) else viewer
+    }
     KeyShortcuts(group) { press ->
+        val cull = actions.onCull
+        val command = if (cull != null) CullingKeys.command(press) else null
+        if (cull != null && command != null) return@KeyShortcuts cull(command)
         when (ViewerKey.MAP.command(press)) {
             ViewerKey.LEFT -> if (rtl) actions.onNext() else actions.onPrevious()
             ViewerKey.RIGHT -> if (rtl) actions.onPrevious() else actions.onNext()

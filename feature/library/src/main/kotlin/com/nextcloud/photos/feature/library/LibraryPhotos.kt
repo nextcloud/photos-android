@@ -34,10 +34,16 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.nextcloud.photos.core.data.media.OriginalUris
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.CullingCommand
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.TimelineEntry
+import com.nextcloud.photos.core.ui.CullingFeedbackOverlay
+import com.nextcloud.photos.core.ui.CullingKeys
+import com.nextcloud.photos.core.ui.CullingSubmenu
 import com.nextcloud.photos.core.ui.KeyPress
 import com.nextcloud.photos.core.ui.KeyShortcuts
+import com.nextcloud.photos.core.ui.cullingDescription
+import com.nextcloud.photos.core.ui.cullingShortcuts
 import com.nextcloud.photos.feature.library.grid.GridCursor
 import com.nextcloud.photos.feature.library.grid.GridMove
 import com.nextcloud.photos.feature.library.grid.GridPointer
@@ -62,6 +68,7 @@ private data class PhotoMenuRequest(val photo: GridItem.Photo, val x: Float, val
  * shortcuts, the context menu on a right click, and photos dragged out to other apps. [highlight] (FS-3, "Show in
  * folder") is scrolled to and gets the cursor once it is in the grid, once.
  */
+@Suppress("CyclomaticComplexMethod") // keys, pointer, menus, ratings and the zoom levels meet here
 @Composable
 internal fun LibraryPhotos(
     state: LibraryUiState,
@@ -101,14 +108,21 @@ internal fun LibraryPhotos(
         rtl = LocalLayoutDirection.current == LayoutDirection.Rtl,
     )
     val title = stringResource(R.string.library_keys_title)
-    val group = remember(title, resources) {
-        LibraryKey.MAP.group(title) { key -> key.label()?.let(resources::getString) }
+    val rates = selection.culling?.state?.available == true && !state.picking
+    val group = remember(title, resources, rates) {
+        val library = LibraryKey.MAP.group(title) { key -> key.label()?.let(resources::getString) }
+        if (rates) library.copy(shortcuts = library.shortcuts + cullingShortcuts(resources).shortcuts) else library
     }
     KeyShortcuts(group, onZoom = navigator::step, onKey = commands::onKey)
 
     // Startup ends when the photos show (SPEC §13: cold start to the cached timeline, time to full display).
     ReportDrawn()
     val lazyTiles = LocalLazyGridTiles.current
+    val marks = selection.culling?.state?.takeIf { it.available }?.marks.orEmpty()
+    val describeTile = { photo: GridItem.Photo ->
+        val text = describe(photo, resources, dates)
+        marks[photo.entry.fileId]?.let { text + ", " + cullingDescription(resources, it) } ?: text
+    }
     val grid = @Composable { zoom: GridZoom ->
         Box(Modifier.fillMaxSize()) {
             if (lazyTiles != null) {
@@ -131,7 +145,7 @@ internal fun LibraryPhotos(
                 images = images,
                 onColumnsChange = onColumns,
                 onPhotoClick = { onOpenPhoto(it.entry.fileId) },
-                describe = { photo -> describe(photo, resources, dates) },
+                describe = describeTile,
                 modifier = Modifier.fillMaxSize(),
                 selection = state.selection,
                 onSelectionChange = selection.onChange,
@@ -157,9 +171,13 @@ internal fun LibraryPhotos(
                     )
                 },
                 alwaysSelecting = state.picking,
+                marks = marks,
             )
             menu?.let { request ->
                 PhotoMenu(request, state, onOpenPhoto, selection, requestDelete, onDismiss = { menu = null })
+            }
+            selection.culling?.let { culling ->
+                CullingFeedbackOverlay(culling.state.feedback, culling.onFeedbackDone, Modifier.fillMaxSize())
             }
         }
     }
@@ -191,6 +209,7 @@ internal class LibraryCommands(
     private val inGrid get() = state.zoom == LibraryZoomLevel.ALL
 
     fun onKey(press: KeyPress): Boolean {
+        cullingCommand(press)?.let { return cull(it) }
         val key = LibraryKey.MAP.command(press) ?: return false
         val move = key.move(rtl)
         return if (move != null) moveCursor(move, extend = press.shift) else command(key)
@@ -209,15 +228,56 @@ internal class LibraryCommands(
 
     private fun command(key: LibraryKey): Boolean = when (key) {
         LibraryKey.ZOOM_IN -> navigator.step(1)
+
         LibraryKey.ZOOM_OUT -> navigator.step(-1)
-        LibraryKey.UNDO -> state.deleted != null && done(selection.onUndoDelete)
+
+        LibraryKey.UNDO -> if (state.deleted != null) {
+            done(selection.onUndoDelete)
+        } else {
+            selection.culling?.onUndo?.invoke() == true
+        }
+
         LibraryKey.SELECT_ALL -> inGrid && done { selection.onChange(state.photoIds()) }
+
         LibraryKey.ESCAPE -> escape()
+
         LibraryKey.FAVORITE -> onTargets(selection.onFavorite)
+
         LibraryKey.DELETE -> onTargets(requestDelete)
+
         LibraryKey.OPEN -> open()
+
         LibraryKey.PREVIEW -> visibleCursor()?.let { onOpenPhoto(it) } != null
+
         else -> false
+    }
+
+    /** A rating or flag key, where the grid rates (own server photos, not while picking for an album). */
+    private fun cullingCommand(press: KeyPress): CullingCommand? {
+        val culling = selection.culling?.takeIf { it.state.available && !state.picking && inGrid } ?: return null
+        return CullingKeys.command(press).takeIf { culling.state.available }
+    }
+
+    /**
+     * Rates or flags the selection, else the photo under the cursor (stacks with all their copies, as iOS); with
+     * auto-advance the cursor, or a selection of one, moves on to the next photo.
+     */
+    private fun cull(command: CullingCommand): Boolean {
+        val culling = selection.culling ?: return false
+        val photos = state.items.filterIsInstance<GridItem.Photo>()
+        val chosen = if (state.selection.isNotEmpty()) state.selection else setOfNotNull(visibleCursor())
+        val targets = photos.filter { it.entry.fileId in chosen }
+        if (!targets.rateable()) return false
+        culling.onApply(command, targets.flatMap { it.entry.allFileIds })
+        if (culling.state.autoAdvance) targets.singleOrNull()?.let { advance(it.entry.fileId) }
+        return true
+    }
+
+    /** Auto-advance: the cursor, and a selection of one, move on to the photo after [from]. */
+    private fun advance(from: Long) {
+        val next = GridCursor.move(state.items, state.columns, from, GridMove.FORWARD)?.takeIf { it != from } ?: return
+        if (state.selection.isNotEmpty()) selection.onChange(setOf(next))
+        onCursor(next)
     }
 
     private fun firstPhotoId() = state.items.firstNotNullOfOrNull { (it as? GridItem.Photo)?.entry?.fileId }
@@ -266,6 +326,7 @@ internal fun LibraryUiState.photoIds(): Set<Long> =
  * The context menu of a photo (SPEC §6.6). Its actions apply to the selection when the photo is part of it, else to
  * the photo alone.
  */
+@Suppress("CyclomaticComplexMethod") // each entry shows only where it applies, as in the selection bar
 @Composable
 private fun PhotoMenu(
     request: PhotoMenuRequest,
@@ -290,8 +351,17 @@ private fun PhotoMenu(
     }
     // Device photos (SPEC §7.18.7) can be opened and backed up; the server's actions are not theirs.
     val deviceOnly = targets.all { it.entry.isOnDevice }
+    var submenu by remember { mutableStateOf<CullingSubmenu?>(null) }
     Box(Modifier.offset { IntOffset(request.x.roundToInt(), request.y.roundToInt()) }) {
         DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
+            // Flag and Rating (SPEC §7.8): their submenu in the menu's place.
+            if (submenu != null) {
+                CullingMenuSection(selection.culling, targets, submenu, { submenu = it }) { command ->
+                    onDismiss()
+                    selection.culling?.onApply?.invoke(command, targets.flatMap { it.entry.allFileIds })
+                }
+                return@DropdownMenu
+            }
             DropdownMenuItem(text = { Text(stringResource(R.string.library_menu_open)) }, onClick = {
                 onDismiss()
                 onOpenPhoto(id)
@@ -360,6 +430,7 @@ private fun PhotoMenu(
                     useAsCover(id)
                 })
             }
+            CullingMenuSection(selection.culling, targets, null, { submenu = it }) {}
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.library_delete)) },
                 onClick = { onTargets(requestDelete) },
