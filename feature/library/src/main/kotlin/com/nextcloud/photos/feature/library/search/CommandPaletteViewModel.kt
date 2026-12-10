@@ -44,6 +44,18 @@ data class CommandPaletteUiState(
     val query: String = "",
     /** Best first; the first one runs on Return. */
     val items: List<CommandPalette.Item> = emptyList(),
+    /** How many photos the commands on the selection act on ("3 selected" beside the field); 0 without. */
+    val selected: Int = 0,
+)
+
+/**
+ * The selection of the grid or viewer on top when the palette opened (SPEC §7.7): how many photos, the commands that
+ * grid or viewer offers for it, and the own albums a typed "add to Summer" can add it to (empty: it can't).
+ */
+data class PaletteSelectionState(
+    val count: Int = 0,
+    val commands: Set<CommandPalette.SelectionCommand> = emptySet(),
+    val albums: List<Pair<Long, String>> = emptyList(),
 )
 
 /**
@@ -66,6 +78,7 @@ class CommandPaletteViewModel @Inject constructor(
     private val account = accounts.currentAccount
     private val query = MutableStateFlow("")
     private val fixed = MutableStateFlow<List<CommandPalette.Item>>(emptyList())
+    private val selection = MutableStateFlow(PaletteSelectionState())
     private val locale: Locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
     private val keywords = SearchKeywords.of(context)
 
@@ -87,9 +100,16 @@ class CommandPaletteViewModel @Inject constructor(
         if (account == null) flowOf(emptyList()) else recentStore.recents(account.id)
     }
 
+    private val given: Flow<Pair<List<CommandPalette.Item>, PaletteSelectionState>> =
+        combine(fixed, selection) { fixed, selection -> fixed + selectionItems(selection) to selection }
+
     val state: StateFlow<CommandPaletteUiState> =
-        combine(query, fixed, catalog, recents, vocabulary) { text, fixed, catalog, recents, vocabulary ->
-            CommandPaletteUiState(text, items(text, fixed + catalog, recents, vocabulary))
+        combine(query, given, catalog, recents, vocabulary) { text, (fixed, selection), catalog, recents, vocabulary ->
+            CommandPaletteUiState(
+                text,
+                items(text, fixed + catalog, recents, vocabulary, selection),
+                selected = selection.count,
+            )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), CommandPaletteUiState())
 
     fun setQuery(value: String) {
@@ -99,6 +119,11 @@ class CommandPaletteViewModel @Inject constructor(
     /** The app's places and commands, in the user's language (they depend on what the server offers). */
     fun setFixed(items: List<CommandPalette.Item>) {
         fixed.value = items
+    }
+
+    /** The selection the commands act on; a count of 0 leaves them out. */
+    fun setSelection(value: PaletteSelectionState) {
+        selection.value = value
     }
 
     /**
@@ -122,13 +147,22 @@ class CommandPaletteViewModel @Inject constructor(
         items: List<CommandPalette.Item>,
         recents: List<String>,
         vocabulary: SearchVocabulary,
+        selection: PaletteSelectionState,
     ): List<CommandPalette.Item> {
         val understood = if (text.isBlank()) {
             emptyList()
         } else {
             NaturalSearch.interpret(text, vocabulary.copy(keywords = keywords), DatePhrases.Context(today(), locale))
         }
-        val ranked = CommandPalette.rank(text, items, recents, understood) { chips ->
+        val extra = intentItems(text, selection)
+        val ranked = CommandPalette.rank(
+            text,
+            items,
+            recents,
+            understood,
+            hasSelection = selection.count > 0,
+            extra = extra,
+        ) { chips ->
             CommandPalette.searchItem(chips, chips.joinToString(" · ") { label(it) })
         }
         if (text.isBlank()) return ranked
@@ -141,6 +175,42 @@ class CommandPaletteViewModel @Inject constructor(
         )
         return ranked.take(CommandPalette.LIMIT - 1) + words
     }
+
+    /** The commands the grid or viewer offers for its selection, with "3 selected" under each. */
+    private fun selectionItems(selection: PaletteSelectionState): List<CommandPalette.Item> {
+        if (selection.count == 0) return emptyList()
+        val subtitle = selectedText(selection.count)
+        return selection.commands.sortedBy { it.ordinal }.map { command ->
+            CommandPalette.Item(
+                id = PaletteSelectionCommands.id(command),
+                title = context.getString(PaletteSelectionCommands.title(command)),
+                kind = CommandPalette.Kind.COMMAND,
+                action = CommandPalette.Action.OnSelection(command),
+                subtitle = subtitle,
+                keywords = PaletteSelectionCommands.keywords(command),
+            )
+        }
+    }
+
+    /** "add to Summer": the best matching own albums as "Add to “Summer”" for the selection. */
+    private fun intentItems(text: String, selection: PaletteSelectionState): List<CommandPalette.Item> {
+        if (selection.count == 0 || selection.albums.isEmpty()) return emptyList()
+        val intent = CommandPalette.intent(text) as? CommandPalette.Intent.AddToAlbum ?: return emptyList()
+        val subtitle = selectedText(selection.count)
+        return CommandPalette.albumTargets(intent.name, selection.albums) { id, title ->
+            CommandPalette.Item(
+                id = "addto:$id",
+                title = context.getString(R.string.palette_add_to_named_album, title),
+                kind = CommandPalette.Kind.COMMAND,
+                action = CommandPalette.Action.AddToAlbum(id, title),
+                subtitle = subtitle,
+                keywords = listOf("add to $title"),
+            )
+        }
+    }
+
+    private fun selectedText(count: Int): String =
+        context.resources.getQuantityString(R.plurals.library_selected, count, count)
 
     private fun catalogItems(
         vocabulary: SearchVocabulary,

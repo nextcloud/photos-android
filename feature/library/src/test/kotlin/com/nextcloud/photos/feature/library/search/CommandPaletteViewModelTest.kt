@@ -124,4 +124,54 @@ class CommandPaletteViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun commandsOnTheSelectionComeWithASelectionOnly() = runTest {
+        val viewModel = viewModel()
+        viewModel.setFixed(listOf(library))
+        val selection = PaletteSelectionState(
+            count = 3,
+            commands = setOf(CommandPalette.SelectionCommand.DELETE, CommandPalette.SelectionCommand.FAVORITE),
+        )
+        viewModel.state.test {
+            assertEquals(listOf(library), awaitUntil { it.items.isNotEmpty() }.items)
+            viewModel.setSelection(selection)
+            // Nothing typed: the selection's commands (in the menu's order), then the places of the app.
+            val start = awaitUntil { it.selected == 3 }
+            assertEquals(listOf("selection:favorite", "selection:delete", library.id), start.items.map { it.id })
+            assertEquals("Add to favourites", start.items.first().title)
+            assertEquals("3 selected", start.items.first().subtitle)
+            viewModel.setQuery("trash")
+            assertEquals(
+                CommandPalette.Action.OnSelection(CommandPalette.SelectionCommand.DELETE),
+                awaitUntil { it.query == "trash" }.items.first().action,
+            )
+            viewModel.setSelection(PaletteSelectionState())
+            val without = awaitUntil { it.selected == 0 }
+            assertEquals(emptyList<CommandPalette.Item>(), without.items.filter { it.action.needsSelection })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun addToAnAlbumByItsName() = runTest {
+        val viewModel = viewModel()
+        viewModel.setFixed(listOf(library))
+        viewModel.setSelection(
+            PaletteSelectionState(
+                count = 1,
+                commands = setOf(CommandPalette.SelectionCommand.ADD_TO_ALBUM),
+                albums = listOf(7L to "Summer", 8L to "Winter"),
+            ),
+        )
+        viewModel.state.test {
+            viewModel.setQuery("add to sumer")
+            val typed = awaitUntil { it.query == "add to sumer" && it.items.isNotEmpty() }
+            val first = typed.items.first()
+            assertEquals(CommandPalette.Action.AddToAlbum(7, "Summer"), first.action)
+            assertEquals("Add to “Summer”", first.title)
+            assertEquals(1, typed.items.count { it.action is CommandPalette.Action.AddToAlbum })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }

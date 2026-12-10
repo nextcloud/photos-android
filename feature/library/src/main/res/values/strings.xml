@@ -182,6 +182,13 @@
     <string name="palette_kind_place">Place</string>
     <string name="palette_kind_tag">Tag</string>
     <string name="palette_kind_year">Year</string>
+    <!-- Command palette: commands on the selected photos (or the photo shown in the viewer). -->
+    <string name="palette_add_to_album">Add to album…</string>
+    <string name="palette_add_to_named_album">Add to “%1$s”</string>
+    <string name="palette_open_photo">Open</string>
+    <string name="palette_info">Info</string>
+    <string name="palette_edit">Edit…</string>
+    <string name="palette_share">Share…</string>
     <string name="search_saved_smart_album">Saved as smart album “%1$s”</string>
     <string name="smart_albums_title">Smart albums</string>
     <string name="smart_albums_empty_title">No smart albums yet</string>

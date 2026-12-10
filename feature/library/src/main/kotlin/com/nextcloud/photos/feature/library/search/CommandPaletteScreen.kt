@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -57,7 +58,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -74,6 +77,7 @@ import com.nextcloud.photos.feature.library.R
  * first. Up and Down move the highlight, Return runs it, Escape or a tap outside closes.
  *
  * @param fixed the app's places and commands, in the user's language
+ * @param selection the selection of the grid or viewer on top, which its commands act on
  * @param icons the symbol of a fixed entry; null for the one of its kind
  * @param onAction where the chosen entry leads; a search has already been handed to the Search tab
  */
@@ -82,10 +86,12 @@ fun CommandPaletteDialog(
     fixed: List<CommandPalette.Item>,
     onAction: (CommandPalette.Action) -> Unit,
     onDismiss: () -> Unit,
+    selection: PaletteSelectionState = PaletteSelectionState(),
     icons: (CommandPalette.Item) -> ImageVector? = { null },
     viewModel: CommandPaletteViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(fixed) { viewModel.setFixed(fixed) }
+    LaunchedEffect(selection) { viewModel.setSelection(selection) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         CommandPaletteContent(
@@ -143,6 +149,12 @@ fun CommandPaletteContent(
                     singleLine = true,
                     placeholder = { Text(stringResource(R.string.palette_hint)) },
                     leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                    // What the commands act on (as iOS); each command says it too, for TalkBack.
+                    trailingIcon = if (state.selected > 0) {
+                        { SelectedChip(state.selected) }
+                    } else {
+                        null
+                    },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { state.items.getOrNull(highlighted)?.let(onChoose) }),
                     colors = TextFieldDefaults.colors(
@@ -182,11 +194,29 @@ fun CommandPaletteContent(
                 HorizontalDivider()
                 LazyColumn(state = list) {
                     itemsIndexed(state.items, key = { _, item -> item.id }) { index, item ->
-                        PaletteRow(item, icons(item) ?: item.kind.icon, index == highlighted) { onChoose(item) }
+                        val icon = icons(item) ?: PaletteSelectionCommands.icon(item) ?: item.kind.icon
+                        PaletteRow(item, icon, index == highlighted) { onChoose(item) }
                     }
                 }
             }
         }
+    }
+}
+
+/** "3 selected" at the end of the field. */
+@Composable
+private fun SelectedChip(count: Int) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        modifier = Modifier.padding(end = 12.dp).clearAndSetSemantics {},
+    ) {
+        Text(
+            pluralStringResource(R.plurals.library_selected, count, count),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+        )
     }
 }
 

@@ -81,4 +81,57 @@ class CommandPaletteScreenshotTest {
     @Test
     @Config(qualifiers = "w1280dp-h800dp-mdpi")
     fun wideWindow() = capture(state)
+
+    private fun onSelection(command: CommandPalette.SelectionCommand, title: String) = CommandPalette.Item(
+        "selection:${command.name.lowercase()}",
+        title,
+        CommandPalette.Kind.COMMAND,
+        CommandPalette.Action.OnSelection(command),
+        subtitle = "3 selected",
+    )
+
+    /** Nothing typed while 3 photos are selected: the commands on them, then the places of the app. */
+    private val selection = CommandPaletteUiState(
+        selected = 3,
+        items = listOf(
+            onSelection(CommandPalette.SelectionCommand.FAVORITE, "Add to favourites"),
+            onSelection(CommandPalette.SelectionCommand.ADD_TO_ALBUM, "Add to album…"),
+            onSelection(CommandPalette.SelectionCommand.ADJUST_DATE, "Adjust date and time…"),
+            onSelection(CommandPalette.SelectionCommand.SHARE, "Share…"),
+            onSelection(CommandPalette.SelectionCommand.ARCHIVE, "Archive"),
+            onSelection(CommandPalette.SelectionCommand.DELETE, "Delete"),
+            CommandPalette.Item(
+                "go:library",
+                "Library",
+                CommandPalette.Kind.DESTINATION,
+                CommandPalette.Action.Go("LIBRARY"),
+            ),
+        ),
+    )
+
+    /** "add to sum": the matching album as an entry for the selection. */
+    private val addTo = CommandPaletteUiState(
+        query = "add to sum",
+        selected = 3,
+        items = listOf(
+            CommandPalette.Item(
+                "addto:7",
+                "Add to “Summer”",
+                CommandPalette.Kind.COMMAND,
+                CommandPalette.Action.AddToAlbum(7, "Summer"),
+                subtitle = "3 selected",
+            ),
+            onSelection(CommandPalette.SelectionCommand.ADD_TO_ALBUM, "Add to album…"),
+        ),
+    )
+
+    @Test
+    fun withSelection() = capture(selection)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun withSelectionDark() = capture(selection, darkTheme = true)
+
+    @Test
+    fun addToAlbumByName() = capture(addTo)
 }
