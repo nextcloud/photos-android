@@ -56,6 +56,9 @@ class MediaActions internal constructor(
 
     fun openWith(fileId: Long) = viewModel.openWith(fileId)
 
+    /** "Use as…": wallpaper, contact photo (VW-7A). */
+    fun useAs(fileId: Long) = viewModel.useAs(fileId)
+
     fun makeOffline(fileIds: List<Long>) = viewModel.makeOffline(fileIds)
 
     fun removeOffline(fileIds: List<Long>) = viewModel.removeOffline(fileIds)
@@ -92,6 +95,25 @@ fun openWithIntent(context: Context, request: OpenRequest, title: String): Inten
         if (excluded.isNotEmpty()) putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, excluded.toTypedArray())
     }
 }
+
+/**
+ * The intent for "Use as" (VW-7A): `ACTION_ATTACH_DATA` of the original with read access, in a chooser (the system's
+ * wallpaper picker, contacts, launchers). Null when no app takes it.
+ */
+fun useAsIntent(context: Context, request: OpenRequest, title: String): Intent? {
+    val attach = Intent(Intent.ACTION_ATTACH_DATA)
+        .setDataAndType(request.uri, request.mimeType)
+        .putExtra(EXTRA_MIME_TYPE, request.mimeType)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    attach.clipData = ClipData.newRawUri(null, request.uri)
+    @Suppress("DEPRECATION") // the flags overload needs API 33
+    val handlers = context.packageManager.queryIntentActivities(attach, PackageManager.MATCH_DEFAULT_ONLY)
+    if (handlers.none { it.activityInfo.packageName != context.packageName }) return null
+    return Intent.createChooser(attach, title)
+}
+
+/** What the system gallery adds for "Use as" (some wallpaper pickers read it). */
+private const val EXTRA_MIME_TYPE = "mimeType"
 
 /**
  * Share sheet and "Save to device" with a progress dialog while originals download.
@@ -149,6 +171,13 @@ private fun MediaHandOffs(state: MediaActionsState, viewModel: MediaActionsViewM
     LaunchedEffect(state.share) {
         val request = state.share ?: return@LaunchedEffect
         context.startActivity(Intent.createChooser(shareIntent(request), shareTitle))
+        viewModel.consumed()
+    }
+    val useTitle = stringResource(R.string.media_use_as)
+    LaunchedEffect(state.use) {
+        val request = state.use ?: return@LaunchedEffect
+        val intent = useAsIntent(context, request, useTitle)
+        if (intent == null) onMessage(noAppText) else context.startActivity(intent)
         viewModel.consumed()
     }
     LaunchedEffect(state.open) {

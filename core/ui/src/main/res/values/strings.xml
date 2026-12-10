@@ -20,6 +20,8 @@
         <item quantity="other">%d items saved to Pictures/Nextcloud Photos</item>
     </plurals>
     <string name="media_open_with">Open with…</string>
+    <!-- Hands the photo to the system: wallpaper, contact photo (as the system gallery's "Use as"). -->
+    <string name="media_use_as">Use as…</string>
     <plurals name="media_exported">
         <item quantity="one">%d item exported</item>
         <item quantity="other">%d items exported</item>

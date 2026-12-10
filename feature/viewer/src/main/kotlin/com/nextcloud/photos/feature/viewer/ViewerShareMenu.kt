@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.nextcloud.photos.core.model.MediaItem
+import com.nextcloud.photos.core.model.MediaKind
 
 /**
  * "Share via Nextcloud" (SH-7), "Share as link" (SH-4) and "Open with" (SPEC §7.24) in the viewer's menu, where they
@@ -43,6 +44,16 @@ internal fun ShareMenuItems(item: MediaItem, files: ViewerFileActions, onDone: (
             onClick = {
                 onDone()
                 openWith(item)
+            },
+        )
+    }
+    // Wallpaper, contact photo (VW-7A): photos only.
+    files.onUseAs?.takeIf { item.kind == MediaKind.IMAGE }?.let { useAs ->
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.viewer_use_as)) },
+            onClick = {
+                onDone()
+                useAs(item)
             },
         )
     }
