@@ -71,10 +71,11 @@ fun MemoryCard(memory: Memory, onClick: () -> Unit) {
     }
 }
 
-/** A photo or video of a shelf; videos say how long they are, favourites have a heart. */
+/** A photo or video of a shelf or grid ([fill]s its cell); videos say how long they are, favourites have a heart. */
 @Composable
-fun PhotoCard(photo: TimelineEntry, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.width(PHOTO_WIDTH.dp).aspectRatio(WIDE)) {
+fun PhotoCard(photo: TimelineEntry, fill: Boolean = false, onClick: () -> Unit) {
+    val size = if (fill) Modifier.fillMaxWidth() else Modifier.width(PHOTO_WIDTH.dp)
+    Card(onClick = onClick, modifier = size.aspectRatio(WIDE)) {
         Box(Modifier.fillMaxSize()) {
             LocalTvImages.current.Preview(
                 photo.fileId,

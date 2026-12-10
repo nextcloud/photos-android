@@ -56,6 +56,11 @@
         <item quantity="other">%d photos</item>
     </plurals>
 
+    <!-- Grids and the viewer (SPEC §9) -->
+    <string name="tv_grid_empty">No photos here yet.</string>
+    <!-- Where the photo is among the grid's: "3 of 48" -->
+    <string name="tv_viewer_position">%1$d of %2$d</string>
+
     <!-- Settings -->
     <string name="tv_sync_now">Sync now</string>
     <string name="tv_sync_running">Syncing…</string>

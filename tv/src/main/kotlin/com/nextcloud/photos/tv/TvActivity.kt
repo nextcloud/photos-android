@@ -21,9 +21,6 @@ import coil3.ImageLoader
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.network.CertificateTrust
-import com.nextcloud.photos.tv.home.TvHomeActions
-import com.nextcloud.photos.tv.home.TvHomeScreen
-import com.nextcloud.photos.tv.home.TvHomeViewModel
 import com.nextcloud.photos.tv.images.LocalTvImages
 import com.nextcloud.photos.tv.images.accountImages
 import com.nextcloud.photos.tv.login.TvLoginActions
@@ -62,11 +59,7 @@ class TvActivity : ComponentActivity() {
     @Composable
     private fun SignedIn(account: Account) {
         val images = remember(account.id, account.serverUrl) { accountImages(account, imageLoader) }
-        CompositionLocalProvider(LocalTvImages provides images) {
-            val home: TvHomeViewModel = hiltViewModel()
-            val state by home.state.collectAsStateWithLifecycle()
-            TvHomeScreen(state, TvHomeActions(onSyncNow = home::syncNow, onLogOut = home::logOut))
-        }
+        CompositionLocalProvider(LocalTvImages provides images) { TvNavigation(account) }
     }
 }
 
