@@ -9,6 +9,7 @@ package com.nextcloud.photos.feature.discover.cleanup
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
+import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.cleanup.CleanupRepository
 import com.nextcloud.photos.core.data.cleanup.DuplicateSet
 import com.nextcloud.photos.core.data.cleanup.SimilarCounts
@@ -89,10 +90,22 @@ data class SimilarStatus(val counts: SimilarCounts? = null, val running: Similar
     val complete: Boolean get() = counts?.complete == true
 }
 
-/** A delete waiting for the user's confirmation; [albums] are own albums only a deleted copy is in. */
-data class CleanUpDelete(val items: List<MediaItem>, val albums: List<String> = emptyList()) {
+/**
+ * A delete waiting for the user's confirmation; [albums] are own albums only a deleted copy is in. [keep] is set when
+ * the kept copy can go into those albums first (the user's own file, as iOS `DuplicateAlbumNote.canKeepMemberships`);
+ * [keptShared] when it can't because it is shared with the user.
+ */
+data class CleanUpDelete(
+    val items: List<MediaItem>,
+    val albums: List<String> = emptyList(),
+    val keep: KeepInAlbums? = null,
+    val keptShared: Boolean = false,
+) {
     val bytes: Long get() = items.sumOf { it.size }
 }
+
+/** "Keep in albums": [keptId] goes into [albumIds] before the copies are deleted (SPEC §7.15). */
+data class KeepInAlbums(val keptId: Long, val albumIds: List<Long>)
 
 /** A delete that was sent to the outbox, for the snackbar with Undo. */
 data class CleanUpDeleted(val count: Int, val pending: PendingDelete)
@@ -110,6 +123,8 @@ data class CleanUpActions(
     val onClearSelection: () -> Unit = {},
     val onDeleteSelection: (CleanUpSection) -> Unit = {},
     val onConfirmDelete: () -> Unit = {},
+    /** Duplicates: the kept copy goes into the albums the deleted copies leave, then they are deleted. */
+    val onConfirmDeleteKeepingAlbums: () -> Unit = {},
     val onDismissConfirm: () -> Unit = {},
     val onUndo: () -> Unit = {},
     val onDeletedShown: () -> Unit = {},
@@ -173,6 +188,7 @@ class CleanUpViewModel @Inject constructor(
     private val repository: CleanupRepository,
     private val outbox: Outbox,
     private val similarScheduler: SimilarScheduler,
+    private val albums: AlbumRepository,
 ) : ViewModel() {
     private val account = accounts.currentAccount
     private val chosen = MutableStateFlow<Map<String, Long>>(emptyMap())
@@ -242,8 +258,13 @@ class CleanUpViewModel @Inject constructor(
         if (items.isEmpty()) return
         viewModelScope.launch {
             val current = account.first() ?: return@launch
-            val albums = repository.albumsLosing(current.id, items.map { it.fileId }, review.keptId)
-            local.update { it.copy(confirm = CleanUpDelete(items, albums)) }
+            val losing = repository.albumsLosing(current.id, items.map { it.fileId }, review.keptId)
+            // Only the user's own files can be in their albums (AL-4).
+            val kept = review.copies.find { it.fileId == review.keptId }
+            val own = kept != null && kept.isInOwnFiles && kept.mountType.isNullOrEmpty()
+            val keep = KeepInAlbums(review.keptId, losing.map { it.id }).takeIf { own && losing.isNotEmpty() }
+            val confirm = CleanUpDelete(items, losing.map { it.name }, keep, keptShared = !own && losing.isNotEmpty())
+            local.update { it.copy(confirm = confirm) }
         }
     }
 
@@ -288,12 +309,18 @@ class CleanUpViewModel @Inject constructor(
         local.update { it.copy(confirm = null) }
     }
 
-    /** Moves the confirmed files to the server's trash bin, through the outbox, with Undo. */
-    fun confirmDelete() {
+    /**
+     * Moves the confirmed files to the server's trash bin, through the outbox, with Undo. With [keepInAlbums] the kept
+     * duplicate first goes into the albums the deleted copies leave (queued before the deletes, as iOS).
+     */
+    fun confirmDelete(keepInAlbums: Boolean = false) {
         val request = local.value.confirm ?: return
         local.update { it.copy(confirm = null, selection = emptySet()) }
         viewModelScope.launch {
             val current = account.first() ?: return@launch
+            request.keep?.takeIf { keepInAlbums }?.let { keep ->
+                keep.albumIds.forEach { albums.add(current.id, it, listOf(keep.keptId)) }
+            }
             val pending = outbox.delete(current.id, request.items.map { it.fileId })
             local.update { it.copy(deleted = CleanUpDeleted(request.items.size, pending)) }
         }

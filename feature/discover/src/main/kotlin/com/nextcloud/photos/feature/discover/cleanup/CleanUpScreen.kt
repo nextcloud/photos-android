@@ -86,7 +86,8 @@ fun CleanUpRoute(
         onToggleAll = viewModel::toggleAll,
         onClearSelection = viewModel::clearSelection,
         onDeleteSelection = viewModel::askDeleteSelection,
-        onConfirmDelete = viewModel::confirmDelete,
+        onConfirmDelete = { viewModel.confirmDelete() },
+        onConfirmDeleteKeepingAlbums = { viewModel.confirmDelete(keepInAlbums = true) },
         onDismissConfirm = viewModel::dismissConfirm,
         onUndo = viewModel::undoDelete,
         onDeletedShown = viewModel::deletedShown,
@@ -248,9 +249,16 @@ internal fun DeleteConfirmation(state: CleanUpUiState, actions: CleanUpActions, 
                     if (request.albums.isNotEmpty()) {
                         Text(stringResource(R.string.cleanup_delete_albums, request.albums.joinToString(", ")))
                     }
+                    if (request.keptShared) Text(stringResource(R.string.cleanup_delete_kept_shared))
                 }
             },
             confirmButton = {
+                // "Keep in albums" first: the photo stays in the albums (as iOS).
+                if (request.keep != null) {
+                    TextButton(onClick = actions.onConfirmDeleteKeepingAlbums) {
+                        Text(stringResource(R.string.cleanup_delete_keep_albums))
+                    }
+                }
                 TextButton(onClick = actions.onConfirmDelete) { Text(stringResource(R.string.cleanup_delete)) }
             },
             dismissButton = {

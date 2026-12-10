@@ -410,6 +410,22 @@ class AlbumRepository @Inject constructor(
     }
 
     /**
+     * An edited copy saved next to [originalFileId] (SPEC §7.16, as iOS `PhotoEditSaving.saveCopy`) goes into the
+     * user's own albums the original is in, as far as the device knows their content; where a smart filter pulled the
+     * original in, the copy is not added. Returns how many albums it went into.
+     */
+    suspend fun addCopy(account: AccountId, originalFileId: Long, copy: UploadedMedia): Int {
+        val db = databases.get(account)
+        val albumIds = db.albumItemDao().itemsOfFiles(listOf(originalFileId))
+            .filter { it.origin != ORIGIN_FILTERS }
+            .map { it.albumId }
+            .distinct()
+            .filter { id -> db.albumDao().get(id)?.let { it.owner == null && !it.deleted } == true }
+        albumIds.forEach { addUploaded(account, it, copy) }
+        return albumIds.size
+    }
+
+    /**
      * Removes photos from the album (AL-5), not from the server; sent after the Undo window. Photos a smart filter
      * pulled in cannot be removed and stay; in an album shared with the user only their own photos go (SH-3).
      */

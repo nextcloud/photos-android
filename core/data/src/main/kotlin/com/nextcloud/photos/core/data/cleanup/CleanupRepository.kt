@@ -22,6 +22,9 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** An own album the deleted duplicates leave (SPEC §7.15); the kept copy can be added to it instead. */
+data class LosingAlbum(val id: Long, val name: String)
+
 /** A set of identical copies with the copy suggested to keep (SPEC §7.15). */
 data class DuplicateSet(val group: Duplicates.Group, val suggested: Duplicates.Keeper) {
     val id: String get() = group.id
@@ -95,7 +98,7 @@ class CleanupRepository @Inject constructor(private val databases: LibraryDataba
      * The user's own albums (as far as the device knows their content) that hold one of [deleting] but not [keptId]:
      * after the delete the photo is gone from them (as iOS `DuplicateAlbumNote`). Sorted by name.
      */
-    suspend fun albumsLosing(account: AccountId, deleting: List<Long>, keptId: Long): List<String> {
+    suspend fun albumsLosing(account: AccountId, deleting: List<Long>, keptId: Long): List<LosingAlbum> {
         val db = databases.get(account)
         // Photos a smart filter put into an album come back by themselves; only those added by hand are lost.
         val items = db.albumItemDao().itemsOfFiles(deleting + keptId).filter { it.origin != FILTERS_ORIGIN }
@@ -103,8 +106,8 @@ class CleanupRepository @Inject constructor(private val databases: LibraryDataba
         val losing = items.filter { it.fileId != keptId && it.albumId !in keptIn }.map { it.albumId }.toSet()
         return losing.mapNotNull { db.albumDao().get(it) }
             .filter { it.owner == null && !it.deleted }
-            .map { it.name }
-            .sortedWith(String.CASE_INSENSITIVE_ORDER)
+            .map { LosingAlbum(it.id, it.name) }
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
     }
 
     private companion object {

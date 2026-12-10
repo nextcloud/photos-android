@@ -10,8 +10,10 @@ import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.nextcloud.photos.core.data.accounts.NewAccount
 import com.nextcloud.photos.core.data.accounts.OwnCredentials
+import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.cleanup.CleanupRepository
 import com.nextcloud.photos.core.data.cleanup.DuplicateSet
+import com.nextcloud.photos.core.data.cleanup.LosingAlbum
 import com.nextcloud.photos.core.data.cleanup.SimilarCounts
 import com.nextcloud.photos.core.data.cleanup.SimilarProgress
 import com.nextcloud.photos.core.data.cleanup.SimilarScheduler
@@ -22,9 +24,11 @@ import com.nextcloud.photos.core.domain.cleanup.Cleanup
 import com.nextcloud.photos.core.domain.cleanup.Duplicates
 import com.nextcloud.photos.core.domain.cleanup.SimilarShots
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.AlbumAddResult
 import com.nextcloud.photos.core.testing.FakeAccountRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +53,7 @@ class CleanUpViewModelTest {
     private val accounts = FakeAccountRepository()
     private val repository = mockk<CleanupRepository>()
     private val outbox = mockk<Outbox>()
+    private val albums = mockk<AlbumRepository>()
     private val a = item(1, "/Photos/a.jpg", size = 300)
     private val copy = item(2, "/Backup/a.jpg", size = 300)
     private val shot = item(3, "/Photos/Screenshot_1.png", size = 50)
@@ -108,7 +113,8 @@ class CleanUpViewModelTest {
         every { repository.candidates(any()) } returns found
         every { repository.similarShots(any()) } returns series
         every { repository.similarCounts(any()) } returns counts
-        coEvery { repository.albumsLosing(any(), any(), any()) } returns listOf("Trip")
+        coEvery { repository.albumsLosing(any(), any(), any()) } returns listOf(LosingAlbum(TRIP, "Trip"))
+        coEvery { albums.add(any(), any(), any()) } returns AlbumAddResult(added = 1, notOwn = 0)
         coEvery { outbox.delete(any(), any()) } returns PendingDelete(account.id, listOf(PENDING))
         coEvery { outbox.undo(any<PendingDelete>()) } returns 1
     }
@@ -129,7 +135,7 @@ class CleanUpViewModelTest {
 
     @Test
     fun totalsCountEachFileOnce() = runTest {
-        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler)
+        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler, albums)
         viewModel.state.test {
             val state = awaitUntil { it.loaded }
             // The copy (300) is a duplicate and in no category here; the screenshot and the video once each.
@@ -144,7 +150,7 @@ class CleanUpViewModelTest {
 
     @Test
     fun keepingAnotherCopyDeletesTheSuggestedOneAfterConfirmation() = runTest {
-        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler)
+        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler, albums)
         viewModel.state.test {
             awaitUntil { it.loaded }
             viewModel.keep("k", 1)
@@ -154,6 +160,7 @@ class CleanUpViewModelTest {
             val asking = awaitUntil { it.confirm != null }
             assertEquals(listOf(2L), asking.confirm!!.items.map { it.fileId })
             assertEquals(listOf("Trip"), asking.confirm!!.albums)
+            assertEquals(KeepInAlbums(1, listOf(TRIP)), asking.confirm!!.keep)
             viewModel.confirmDelete()
             val deleted = awaitUntil { it.deleted != null }
             assertNull(deleted.confirm)
@@ -166,8 +173,44 @@ class CleanUpViewModelTest {
     }
 
     @Test
+    fun keepInAlbumsAddsTheKeptCopyBeforeTheDelete() = runTest {
+        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler, albums)
+        viewModel.state.test {
+            awaitUntil { it.loaded }
+            viewModel.askDeleteCopies("k")
+            awaitUntil { it.confirm != null }
+            viewModel.confirmDelete(keepInAlbums = true)
+            awaitUntil { it.deleted != null }
+            coVerifyOrder {
+                albums.add(any(), TRIP, listOf(2L))
+                outbox.delete(any(), listOf(1L))
+            }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun aSharedKeptCopyCannotKeepTheAlbums() = runTest {
+        sets.value = listOf(
+            DuplicateSet(
+                Duplicates.Group("k", listOf(copy.copy(path = "dav:/photos/bob/albums/x/a.jpg"), a)),
+                Duplicates.Keeper(2, Duplicates.KeepReason.OLDEST),
+            ),
+        )
+        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler, albums)
+        viewModel.state.test {
+            awaitUntil { it.loaded }
+            viewModel.askDeleteCopies("k")
+            val confirm = awaitUntil { it.confirm != null }.confirm!!
+            assertNull(confirm.keep)
+            assertTrue(confirm.keptShared)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun selectAllAndDeleteASection() = runTest {
-        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler)
+        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler, albums)
         viewModel.state.test {
             awaitUntil { it.loaded }
             viewModel.toggleAll(CleanUpSection.SCREENSHOTS)
@@ -193,7 +236,7 @@ class CleanUpViewModelTest {
     /** The best shot is kept; keeping another shot deletes the best one with all its files, after confirmation. */
     @Test
     fun keepingAnotherShotDeletesTheBestShotWithItsCopies() = runTest {
-        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler)
+        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler, albums)
         viewModel.state.test {
             val state = awaitUntil { it.loaded }
             val review = state.similar!!.single()
@@ -218,7 +261,7 @@ class CleanUpViewModelTest {
 
     @Test
     fun compareNowAndItsProgress() = runTest {
-        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler)
+        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler, albums)
         viewModel.state.test {
             awaitUntil { it.loaded }
             viewModel.compareNow()
@@ -234,7 +277,7 @@ class CleanUpViewModelTest {
     /** A file that is gone from the index (deleted elsewhere) leaves the selection. */
     @Test
     fun selectionFollowsTheIndex() = runTest {
-        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler)
+        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler, albums)
         viewModel.state.test {
             awaitUntil { it.loaded }
             viewModel.toggle(3)
@@ -247,5 +290,6 @@ class CleanUpViewModelTest {
 
     private companion object {
         const val PENDING = 7L
+        const val TRIP = 11L
     }
 }
