@@ -5,7 +5,8 @@
   ~ SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
   ~ SPDX-License-Identifier: AGPL-3.0-or-later
   -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- Backup runs (SPEC §7.18.5): a foreground service with a progress notification, a Live Update on Android 16 -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
@@ -14,6 +15,11 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application>
+        <!-- WorkManager's foreground service runs the backup runs (BackupRunWorker: FOREGROUND_SERVICE_TYPE_DATA_SYNC) -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
         <receiver
             android:name="com.nextcloud.photos.core.backup.BackupActionReceiver"
             android:exported="false" />

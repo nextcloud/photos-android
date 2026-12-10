@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -63,7 +64,6 @@ import com.nextcloud.photos.core.domain.editing.EditPreset
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.editing.EditMasks
 import com.nextcloud.photos.core.model.MediaItem
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -386,7 +386,10 @@ private fun CropPanel(edits: PhotoEdits, source: Bitmap?, actions: EditorActions
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
         )
         Text(
-            stringResource(R.string.editor_degrees, String.format(Locale.getDefault(), "%.1f", edits.straighten)),
+            stringResource(
+                R.string.editor_degrees,
+                String.format(LocalConfiguration.current.locales[0], "%.1f", edits.straighten),
+            ),
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.widthIn(min = 48.dp),
         )

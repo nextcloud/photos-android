@@ -49,6 +49,7 @@ import com.nextcloud.photos.core.domain.editing.CropRect
 import com.nextcloud.photos.core.domain.editing.EditGeometry
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.domain.editing.SpatialEffects
+import com.nextcloud.photos.core.editing.AGSL_MIN_API
 import com.nextcloud.photos.core.editing.AgslColor
 import com.nextcloud.photos.core.editing.AgslColor.update
 import com.nextcloud.photos.core.editing.AgslMask
@@ -156,7 +157,7 @@ private fun LookedPicture(
     scale: Float,
     modifier: Modifier,
 ) {
-    if (Build.VERSION.SDK_INT >= AgslColor.MIN_API) {
+    if (Build.VERSION.SDK_INT >= AGSL_MIN_API) {
         ShaderPicture(picture, edits, masks, vignetteAt, scale, modifier)
     } else {
         val proxy = remember(picture) {

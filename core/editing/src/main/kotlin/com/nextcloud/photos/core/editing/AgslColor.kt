@@ -11,6 +11,7 @@ import android.graphics.BitmapShader
 import android.graphics.RenderEffect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
+import android.os.Build
 import androidx.annotation.RequiresApi
 import com.nextcloud.photos.core.domain.editing.ColorAdjust
 import com.nextcloud.photos.core.domain.editing.ColorBand
@@ -20,6 +21,12 @@ import com.nextcloud.photos.core.domain.editing.ToneCurves
 import kotlin.math.roundToInt
 
 /**
+ * The first Android version with AGSL (`RuntimeShader`), Android 13. Outside the shader objects, so version checks can
+ * read it without lint taking that for a use of an API 33 class (NewApi).
+ */
+const val AGSL_MIN_API = Build.VERSION_CODES.TIRAMISU
+
+/**
  * The colours on the GPU (SPEC §7.16: AGSL `RuntimeShader`, Android 13+): the same arithmetic as [ColorLook.apply],
  * step by step (adjustments, curves, colour mixer, filter), on the picture given as the child shader `image` (sRGB
  * values, premultiplied). The curves are a lookup table bitmap (`tables`: row 0 the photo's curves, row 1 the
@@ -27,7 +34,7 @@ import kotlin.math.roundToInt
  */
 @RequiresApi(AgslColor.MIN_API)
 object AgslColor {
-    const val MIN_API = 33
+    const val MIN_API = AGSL_MIN_API
 
     /** The name of the picture in the shaders, for `RenderEffect.createRuntimeShaderEffect` and `setInputShader`. */
     const val INPUT = "image"

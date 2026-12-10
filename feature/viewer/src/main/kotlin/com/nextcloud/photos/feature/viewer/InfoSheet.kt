@@ -51,6 +51,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -229,7 +230,11 @@ private fun FileRows(item: MediaItem, context: android.content.Context, edits: I
     // Others' photos in a shared album are not in the user's folders (SH-3).
     if (item.isInOwnFiles) InfoRow(R.string.info_folder, item.path.substringBeforeLast('/').ifEmpty { "/" })
     if (item.width != null && item.height != null) {
-        val megapixels = String.format(Locale.getDefault(), "%.1f", item.width!! * item.height!! / MEGA)
+        val megapixels = String.format(
+            LocalConfiguration.current.locales[0],
+            "%.1f",
+            item.width!! * item.height!! / MEGA,
+        )
         InfoRow(
             R.string.info_resolution,
             stringResource(R.string.info_dimensions, item.width!!, item.height!!, megapixels),
