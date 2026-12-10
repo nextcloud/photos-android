@@ -66,8 +66,9 @@ enum class Adjustment(val key: String, val neutral: Double, val min: Double, val
 
 /**
  * The edit of one photo as far as this app knows it (SPEC §7.16, as iOS `PhotoEdits`): geometry, the adjustments of
- * [Adjustment], the filter, curves, colour mixer and masks. What else a recipe holds (auto-enhance, RAW and Live
- * settings of the iOS app, keys of a newer version) stays in [EditRecipe]'s JSON and is written back unchanged.
+ * [Adjustment], the filter, curves, colour mixer, masks and removed objects. What else a recipe holds (auto-enhance,
+ * RAW and Live settings of the iOS app, keys of a newer version) stays in [EditRecipe]'s JSON and is written back
+ * unchanged.
  */
 data class PhotoEdits(
     /** Quarter turns clockwise, 0…3. */
@@ -91,6 +92,11 @@ data class PhotoEdits(
     val colorMixer: ColorMixer = ColorMixer(),
     /** Adjustments of parts of the photo, in their order (version 2, at most [MaskAdjustment.MAXIMUM]). */
     val masks: List<MaskAdjustment> = emptyList(),
+    /**
+     * Objects removed with the Erase tool, in order (version 2, EDIT-FORMAT §4.9): they belong to this photo, so they
+     * are not part of its look ([withoutGeometry]) and a preset or Paste Edits keeps them ([withLookOf]).
+     */
+    val retouch: List<RetouchStroke> = emptyList(),
 ) {
     operator fun get(adjustment: Adjustment): Double = adjustments[adjustment] ?: adjustment.neutral
 
@@ -155,9 +161,13 @@ data class PhotoEdits(
         curves = ToneCurves(),
         colorMixer = ColorMixer(),
         masks = emptyList(),
+        retouch = emptyList(),
     )
 
-    /** This edit's geometry with the look of [look] (a preset, Paste Edits): crop, turns and mirror stay. */
+    /**
+     * This edit's geometry with the look of [look] (a preset, Paste Edits): crop, turns, mirror and removed objects
+     * stay.
+     */
     fun withLookOf(look: PhotoEdits): PhotoEdits = look.withoutGeometry().copy(
         rotation = rotation,
         straighten = straighten,
@@ -165,7 +175,11 @@ data class PhotoEdits(
         aspect = aspect,
         crop = crop,
         aspectLocked = aspectLocked,
+        retouch = retouch,
     )
+
+    /** Crop, turns, straighten and mirror back to the original; the look and the removed objects stay. */
+    fun withoutGeometryChanges(): PhotoEdits = withoutGeometry().copy(retouch = retouch)
 
     companion object {
         const val QUARTER_TURNS = 4

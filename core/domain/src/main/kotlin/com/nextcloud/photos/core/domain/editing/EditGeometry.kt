@@ -38,6 +38,19 @@ data class Affine(
     fun mapX(x: Double, y: Double) = a * x + b * y + c
     fun mapY(x: Double, y: Double) = d * x + e * y + f
 
+    /** The transform back (the plans of [EditGeometry] can always be inverted). */
+    fun inverted(): Affine {
+        val det = a * e - b * d
+        return Affine(
+            a = e / det,
+            b = -b / det,
+            c = (b * f - e * c) / det,
+            d = -d / det,
+            e = a / det,
+            f = (d * c - a * f) / det,
+        )
+    }
+
     companion object {
         fun translate(x: Double, y: Double) = Affine(c = x, f = y)
 
