@@ -31,6 +31,9 @@ enum class LibraryKey {
     SELECT_ALL,
     DELETE,
     FAVORITE,
+
+    /** C: the 2–4 selected photos side by side (SPEC §7.8). */
+    COMPARE,
     ZOOM_IN,
     ZOOM_OUT,
     UNDO,
@@ -63,6 +66,7 @@ enum class LibraryKey {
                 KeyBinding(ESCAPE, KeyEvent.KEYCODE_ESCAPE),
                 KeyBinding(SELECT_ALL, KeyEvent.KEYCODE_A, ctrl = true),
                 KeyBinding(FAVORITE, KeyEvent.KEYCODE_F),
+                KeyBinding(COMPARE, KeyEvent.KEYCODE_C),
                 KeyBinding(DELETE, KeyEvent.KEYCODE_FORWARD_DEL),
                 KeyBinding(DELETE, KeyEvent.KEYCODE_DEL, listed = false),
                 KeyBinding(UNDO, KeyEvent.KEYCODE_Z, ctrl = true),
@@ -84,6 +88,7 @@ internal fun LibraryKey.label(): Int? = when (this) {
     LibraryKey.ESCAPE -> R.string.library_selection_cancel
     LibraryKey.SELECT_ALL -> R.string.library_key_select_all
     LibraryKey.FAVORITE -> R.string.library_key_favorite
+    LibraryKey.COMPARE -> R.string.library_compare
     LibraryKey.DELETE -> R.string.library_delete
     LibraryKey.UNDO -> R.string.library_undo
     LibraryKey.ZOOM_IN -> R.string.library_key_zoom_in

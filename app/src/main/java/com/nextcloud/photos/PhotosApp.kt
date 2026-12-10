@@ -68,8 +68,10 @@ import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.MetadataEditMode
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.ui.CloseInBackground
+import com.nextcloud.photos.core.ui.CompareLauncher
 import com.nextcloud.photos.core.ui.HiddenInRecents
 import com.nextcloud.photos.core.ui.KeyShortcuts
+import com.nextcloud.photos.core.ui.LocalCompareLauncher
 import com.nextcloud.photos.core.ui.LocalCovered
 import com.nextcloud.photos.core.ui.LocalMetadataEditLauncher
 import com.nextcloud.photos.core.ui.LocalPaletteSelections
@@ -140,6 +142,7 @@ import com.nextcloud.photos.navigation.BackupFolderRoute
 import com.nextcloud.photos.navigation.BackupScreenRoute
 import com.nextcloud.photos.navigation.BackupSettingsRoute
 import com.nextcloud.photos.navigation.BackupSetupRoute
+import com.nextcloud.photos.navigation.CompareRoute
 import com.nextcloud.photos.navigation.DeepLinkViewModel
 import com.nextcloud.photos.navigation.DevicePhotoRoute
 import com.nextcloud.photos.navigation.EditorRoute
@@ -195,6 +198,7 @@ import com.nextcloud.photos.feature.settings.StorageRoute as StorageScreenRoute
 import com.nextcloud.photos.feature.settings.TimelineFoldersRoute as TimelineFoldersScreenRoute
 import com.nextcloud.photos.feature.upload.UploadsRoute as UploadsScreenRoute
 import com.nextcloud.photos.feature.viewer.ViewerRoute as ViewerScreenRoute
+import com.nextcloud.photos.feature.viewer.compare.CompareRoute as CompareScreenRoute
 
 /**
  * Root of the UI: sign-in while there is no account, otherwise the navigation graph (SPEC §4.1, §6.1).
@@ -313,6 +317,8 @@ private fun SignedInApp(
     var editMetadata by remember { mutableStateOf<MetadataEditRequest?>(null) }
     val metadataLauncher =
         remember { MetadataEditLauncher { ids, mode -> editMetadata = MetadataEditRequest(ids, mode) } }
+    // "Compare" for 2–4 photos (SPEC §7.8), over the grid.
+    val compareLauncher = remember(backStack) { CompareLauncher { ids -> backStack.add(CompareRoute(ids)) } }
     // "Share via Nextcloud" (SH-7) only where the server has the Sharing app's API (Nextcloud 36+).
     val onShareViaNextcloud: ((Long) -> Unit)? = if (state.features?.sharingApi == true) {
         { fileId -> backStack.add(ShareViaNextcloudRoute(fileId)) }
@@ -401,6 +407,7 @@ private fun SignedInApp(
         LocalTileLocators provides remember { TileLocators() },
         LocalLazyGridTiles provides lazyGridTiles,
         LocalMetadataEditLauncher provides metadataLauncher,
+        LocalCompareLauncher provides compareLauncher,
     ) {
         UploadDropTarget(Modifier.fillMaxSize(), viewModel = uploads) {
             NavDisplay(
@@ -647,6 +654,13 @@ private fun SignedInApp(
                     }
                     entry<DevicePhotoRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
                         DevicePhotoRoute(mediaStoreId = route.mediaStoreId, onClose = { backStack.removeLastOrNull() })
+                    }
+                    entry<CompareRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
+                        CompareScreenRoute(
+                            fileIds = route.fileIds,
+                            image = viewerImage,
+                            onClose = { backStack.removeLastOrNull() },
+                        )
                     }
                     entry<EditorRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
                         EditorScreenRoute(
@@ -984,7 +998,7 @@ private fun photoRoute(fileId: Long, album: Long?, folder: String? = null): Rout
 /** Screens drawn over the one they were opened from (SPEC §6.2). */
 private fun isOverlay(key: NavKey?): Boolean =
     key is ViewerRoute || key is ShareViaNextcloudRoute || key is DevicePhotoRoute || key is SlideshowRoute ||
-        key is EditorRoute
+        key is EditorRoute || key is CompareRoute
 
 /** The backup screen from a backup notification or the Quick Settings tiles' long press (SPEC §7.18.6). */
 private fun MutableList<NavKey>.openBackupScreen(backup: BackupEntry) {

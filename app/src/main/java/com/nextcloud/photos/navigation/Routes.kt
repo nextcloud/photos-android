@@ -133,6 +133,10 @@ data class MapRoute(val latitude: Double? = null, val longitude: Double? = null)
 @Serializable
 data class MapPhotosRoute(val selection: String) : Route
 
+/** 2–4 photos side by side (SPEC §7.8), over the grid or the viewer. */
+@Serializable
+data class CompareRoute(val fileIds: List<Long>) : Route
+
 /** The photo editor (SPEC §7.16), over the viewer. */
 @Serializable
 data class EditorRoute(val fileId: Long) : Route

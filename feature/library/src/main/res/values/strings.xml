@@ -288,4 +288,6 @@
     <string name="trash_tile_video">Video</string>
     <string name="archive_unlock_reason">Show archived photos</string>
     <string name="archive_locked">Archive is locked</string>
+    <!-- 2–4 selected photos side by side (SPEC §7.8). -->
+    <string name="library_compare">Compare</string>
 </resources>

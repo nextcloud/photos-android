@@ -226,6 +226,7 @@ internal class LibraryCommands(
         return true
     }
 
+    @Suppress("CyclomaticComplexMethod") // one branch per key
     private fun command(key: LibraryKey): Boolean = when (key) {
         LibraryKey.ZOOM_IN -> navigator.step(1)
 
@@ -242,6 +243,8 @@ internal class LibraryCommands(
         LibraryKey.ESCAPE -> escape()
 
         LibraryKey.FAVORITE -> onTargets(selection.onFavorite)
+
+        LibraryKey.COMPARE -> compare()
 
         LibraryKey.DELETE -> onTargets(requestDelete)
 
@@ -278,6 +281,14 @@ internal class LibraryCommands(
         val next = GridCursor.move(state.items, state.columns, from, GridMove.FORWARD)?.takeIf { it != from } ?: return
         if (state.selection.isNotEmpty()) selection.onChange(setOf(next))
         onCursor(next)
+    }
+
+    /** C: compares the 2–4 selected photos (SPEC §7.8). */
+    private fun compare(): Boolean {
+        val selected = state.items.filterIsInstance<GridItem.Photo>().filter { it.entry.fileId in state.selection }
+        val (open, ids) = compareTargets(state, selection, selected) ?: return false
+        open(ids)
+        return true
     }
 
     private fun firstPhotoId() = state.items.firstNotNullOfOrNull { (it as? GridItem.Photo)?.entry?.fileId }
@@ -428,6 +439,12 @@ private fun PhotoMenu(
                 DropdownMenuItem(text = { Text(stringResource(R.string.library_use_as_cover)) }, onClick = {
                     onDismiss()
                     useAsCover(id)
+                })
+            }
+            compareTargets(state, selection, targets)?.let { (compare, ids) ->
+                DropdownMenuItem(text = { Text(stringResource(R.string.library_compare)) }, onClick = {
+                    onDismiss()
+                    compare(ids)
                 })
             }
             CullingMenuSection(selection.culling, targets, null, { submenu = it }) {}

@@ -98,6 +98,7 @@ import com.nextcloud.photos.core.ui.CullingSubmenu
 import com.nextcloud.photos.core.ui.CullingViewModel
 import com.nextcloud.photos.core.ui.FailureBanner
 import com.nextcloud.photos.core.ui.FailureMessage
+import com.nextcloud.photos.core.ui.LocalCompareLauncher
 import com.nextcloud.photos.core.ui.LocalMetadataEditLauncher
 import com.nextcloud.photos.core.ui.OfflineBanner
 import com.nextcloud.photos.core.ui.OfflineMessage
@@ -294,6 +295,7 @@ fun LibraryRoute(
             onUndoArchive = viewModel::undoArchive,
             onArchivedDismissed = viewModel::dismissArchived,
             fileIds = viewModel::selectedFileIds,
+            onCompare = LocalCompareLauncher.current?.let { launcher -> launcher::open },
             culling = GridCulling(
                 state = cullingState,
                 onApply = culling::apply,
@@ -420,6 +422,8 @@ data class SelectionActions(
     val fileIds: () -> List<Long> = { emptyList() },
     /** Ratings and flags (SPEC §7.8); null where the grid offers none. */
     val culling: GridCulling? = null,
+    /** "Compare" for 2–4 photos (SPEC §7.8), by the tiles' file ids; null where it is not offered. */
+    val onCompare: ((fileIds: List<Long>) -> Unit)? = null,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -724,6 +728,7 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions, reque
  * Save, in an album "Add to album" and "Use as album cover" (AL-7), available offline (SPEC §7.19) and export (§7.24):
  * the selection bar's overflow, so the bar keeps room for the count (360 dp).
  */
+@Suppress("CyclomaticComplexMethod") // each entry shows only where it applies
 private fun overflowEntries(
     state: LibraryUiState,
     actions: SelectionActions,
@@ -744,6 +749,9 @@ private fun overflowEntries(
         add(R.string.library_share_via_nextcloud to { shareViaNextcloud(single) })
     }
     if (useAsCover != null && single != null) add(R.string.library_use_as_cover to { useAsCover(single) })
+    compareTargets(state, actions, selectedPhotos)?.let { (compare, ids) ->
+        add(R.string.library_compare to { compare(ids) })
+    }
     addAll(tagEntries(state, actions, selectedPhotos))
     addAll(personEntries(actions))
     addAll(metadataEntries(actions, selectedPhotos))

@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.model.CullingCommand
 import com.nextcloud.photos.core.model.CullingMark
+import com.nextcloud.photos.core.ui.CompareLauncher
 import com.nextcloud.photos.core.ui.CullingMenuEntries
 import com.nextcloud.photos.core.ui.CullingSubmenu
 import com.nextcloud.photos.core.ui.CullingSubmenuItems
@@ -33,6 +34,20 @@ class GridCulling(
     /** The mark of one photo, for the menus' checks; null for several photos with different marks. */
     fun commonMark(photos: List<GridItem.Photo>): CullingMark? =
         photos.map { state.mark(it.entry.fileId) }.distinct().singleOrNull()
+}
+
+/**
+ * "Compare" (SPEC §7.8): 2–4 server photos, by their tiles' file ids (a stack by the copy its tile shows); null when
+ * the selection is not that.
+ */
+internal fun compareTargets(
+    state: LibraryUiState,
+    actions: SelectionActions,
+    photos: List<GridItem.Photo>,
+): Pair<(List<Long>) -> Unit, List<Long>>? {
+    val compare = actions.onCompare ?: return null
+    if (state.picking || photos.size !in CompareLauncher.COUNT || photos.any { it.entry.isOnDevice }) return null
+    return compare to photos.map { it.entry.fileId }
 }
 
 /** Photos that can be rated here: server photos of the user's own files (others' shares are read-only, SH-3). */
