@@ -197,6 +197,11 @@ dependencies {
         add("${flavor}Implementation", libs.mlkit.text.recognition)
     }
 
+    // The Wear OS app's digest over the Wearable Data Layer (SPEC §10) in the gplay and qa builds only
+    for (flavor in listOf("gplay", "qa")) {
+        add("${flavor}Implementation", libs.play.services.wearable)
+    }
+
     testImplementation(projects.core.testing)
 
     // End-to-end tests on an emulator against scripts/test-server.sh (.github/workflows/emulator.yml)

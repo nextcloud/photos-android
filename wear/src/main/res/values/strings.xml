@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  - SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  - SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+<resources>
+    <string name="app_name">Nextcloud Photos</string>
+    <string name="photo_of_the_day">Photo of the day</string>
+    <string name="on_this_day">On this day</string>
+    <string name="favorites">Favourites</string>
+    <plurals name="years_ago">
+        <item quantity="one">%d year ago</item>
+        <item quantity="other">%d years ago</item>
+    </plurals>
+    <!-- Where the photo is, in the full-screen pager: "3 of 12" -->
+    <string name="photo_position">%1$d of %2$d</string>
+    <string name="locked">Locked</string>
+    <string name="locked_message">App lock is on. Your photos are not shown on the watch.</string>
+    <string name="signed_out_message">Log in to Nextcloud Photos on your phone.</string>
+    <string name="no_digest_message">Open Nextcloud Photos on your phone to see your photos here.</string>
+    <string name="empty_message">No photos for today yet.</string>
+    <string name="tile_description">Your photo of the day</string>
+    <string name="complication_name">Photo of the day</string>
+    <!-- Content description of a photo: when it was taken -->
+    <string name="photo_description">Photo, %1$s</string>
+</resources>

@@ -101,4 +101,10 @@
     <string name="palette_upload">Upload photos…</string>
     <string name="palette_new_album">New album…</string>
     <string name="palette_sync_now">Sync now</string>
+    <!-- The heading of the photos the Wear OS app gets from this day in earlier years (SPEC §10) -->
+    <string name="watch_on_this_day">On this day</string>
+    <plurals name="watch_years_ago">
+        <item quantity="one">%d year ago</item>
+        <item quantity="other">%d years ago</item>
+    </plurals>
 </resources>
