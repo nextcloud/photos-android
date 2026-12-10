@@ -26,7 +26,7 @@ import org.junit.runner.RunWith
 
 /**
  * Memories end to end (ME-2, ME-4): eight copies of a sample photo make a trip, which shows in Collections › Memories,
- * opens with its photos and plays as a slideshow.
+ * opens with its photos and plays as a film (SPEC §8).
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -54,7 +54,7 @@ class MemoriesTest {
     }
 
     @Test
-    fun aTripOpensAndPlaysAsASlideshow() {
+    fun aTripOpensAndPlaysAsAFilm() {
         signedIn().use {
             compose.waitUntilAtLeastOneExists(hasText("Collections"), TIMEOUT)
             compose.onNode(hasText("Collections")).performClick()
@@ -67,11 +67,11 @@ class MemoriesTest {
             compose.waitUntilAtLeastOneExists(card, TIMEOUT)
             compose.onAllNodes(card)[0].performClick()
             compose.waitUntilAtLeastOneExists(hasContentDescription("Play slideshow"), TIMEOUT)
-            // The slideshow never stands still (cross-fades, the slow zoom, the next photo): Compose is never idle
+            // The film never stands still (its clock, cross-fades, camera moves): Compose is never idle
             // while it shows, so its clock is driven by hand; frozen, the controls it opens with stay.
             compose.mainClock.autoAdvance = false
             compose.onNode(hasContentDescription("Play slideshow")).performClick()
-            val close = hasContentDescription("Close slideshow")
+            val close = hasContentDescription("Close film")
             advanceUntil { compose.onAllNodes(close).fetchSemanticsNodes().isNotEmpty() }
             compose.onNode(close).performClick()
             advanceUntil { compose.onAllNodes(close).fetchSemanticsNodes().isEmpty() }

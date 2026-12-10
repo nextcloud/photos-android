@@ -104,6 +104,7 @@ import com.nextcloud.photos.feature.upload.UploadDropTarget
 import com.nextcloud.photos.feature.upload.UploadEvents
 import com.nextcloud.photos.feature.upload.UploadSheetHost
 import com.nextcloud.photos.feature.upload.UploadViewModel
+import com.nextcloud.photos.feature.viewer.film.MemoryFilmRoute
 import com.nextcloud.photos.feature.viewer.slideshow.MemorySlideshowRoute
 import com.nextcloud.photos.home.AlbumAdding
 import com.nextcloud.photos.home.CollectionDetail
@@ -122,6 +123,7 @@ import com.nextcloud.photos.images.deviceThumbnail
 import com.nextcloud.photos.images.locationMap
 import com.nextcloud.photos.images.rememberAlbumCovers
 import com.nextcloud.photos.images.rememberEditorImages
+import com.nextcloud.photos.images.rememberFilmImages
 import com.nextcloud.photos.images.rememberFolderImages
 import com.nextcloud.photos.images.rememberLazyGridTiles
 import com.nextcloud.photos.images.rememberMemoryCovers
@@ -296,6 +298,7 @@ private fun SignedInApp(
     val memoryCovers = rememberMemoryCovers(state.current, imageLoader)
     val placeCovers = rememberPlaceCovers(state.current, imageLoader)
     val personCovers = rememberPersonCovers(state.current, imageLoader)
+    val filmImages = rememberFilmImages(state.current, imageLoader)
     // "Add to album" for a selection or the viewer's photo (AL-4); the sheet shows over everything.
     var addToAlbum by remember { mutableStateOf<List<Long>?>(null) }
     val onAddToAlbum: ((List<Long>) -> Unit)? = if (state.features?.photosDav == true) ({ addToAlbum = it }) else null
@@ -612,12 +615,22 @@ private fun SignedInApp(
                         )
                     }
                     entry<SlideshowRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
-                        MemorySlideshowRoute(
-                            memoryId = route.memoryId,
-                            showOnTv = route.tv,
-                            image = viewerImage,
-                            onClose = { backStack.removeLastOrNull() },
-                        )
+                        if (route.tv) {
+                            // "Show on TV" keeps the slideshow, whose slides follow on the TV (SPEC §7.12).
+                            MemorySlideshowRoute(
+                                memoryId = route.memoryId,
+                                showOnTv = true,
+                                image = viewerImage,
+                                onClose = { backStack.removeLastOrNull() },
+                            )
+                        } else {
+                            // Every memory plays as a film (SPEC §8, as iOS §15.1).
+                            MemoryFilmRoute(
+                                memoryId = route.memoryId,
+                                pictures = filmImages,
+                                onClose = { backStack.removeLastOrNull() },
+                            )
+                        }
                     }
                     entry<DevicePhotoRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
                         DevicePhotoRoute(mediaStoreId = route.mediaStoreId, onClose = { backStack.removeLastOrNull() })
