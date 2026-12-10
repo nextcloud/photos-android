@@ -75,6 +75,8 @@ class LibraryBackupLookupService @Inject constructor(
         lastModified = lastModified,
         originalDateTime = originalDateTime,
         checksums = checksums.orEmpty(),
+        width = width,
+        height = height,
     )
 
     private companion object {
