@@ -61,6 +61,7 @@ data class EditRecipe(
         root[GEOMETRY] = geometryJson((source[GEOMETRY] as? JsonObject) ?: EMPTY)
         root[ADJUSTMENTS] = adjustmentsJson((source[ADJUSTMENTS] as? JsonObject) ?: EMPTY)
         writeLook(root)
+        writeRetouch(root)
         root[VERSION] = JsonPrimitive(versionOf(root))
         return JsonObject(root.toSortedMap())
     }
@@ -178,6 +179,25 @@ data class EditRecipe(
     }
 
     /**
+     * The removed objects (EDIT-FORMAT §4.9): as they were read when they are unchanged (so a kind of stroke a newer
+     * app knows stays), else written anew in their order; no `retouch` without strokes (as iOS).
+     */
+    private fun writeRetouch(root: MutableMap<String, JsonElement>) {
+        val strokes = edits.retouch
+        if (strokes == RetouchStroke.strokesOf(source[RETOUCH]) && (strokes.isNotEmpty() || hasUnknownStrokes())) {
+            return
+        }
+        root.remove(RETOUCH)
+        if (strokes.isEmpty()) return
+        val old = (source[RETOUCH] as? JsonObject) ?: EMPTY
+        root[RETOUCH] = JsonObject((old + (STROKES to JsonArray(strokes.map { it.toJson() }))).toSortedMap())
+    }
+
+    /** The stored `retouch` has strokes this version does not know (a newer app's): kept until something changes. */
+    private fun hasUnknownStrokes(): Boolean =
+        ((source[RETOUCH] as? JsonObject)?.get(STROKES) as? JsonArray).orEmpty().any { RetouchStroke.of(it) == null }
+
+    /**
      * The look of this edit (docs/EDIT-FORMAT.md §5, as iOS `EditRecipe.look`): colour, tone, curves, colour mixer,
      * masks, noise reduction, filter and RAW settings, without the geometry, the Live Photo effect, removed objects and
      * the original's description. What a preset keeps and Copy Edits copies.
@@ -253,6 +273,8 @@ data class EditRecipe(
         private const val CURVES = "curves"
         private const val COLOR_MIXER = "colorMixer"
         private const val MASKS = "masks"
+        private const val RETOUCH = "retouch"
+        private const val STROKES = "strokes"
         private const val TARGET = "target"
         private const val INVERTED = "inverted"
         private const val RAW = "raw"
@@ -348,6 +370,7 @@ data class EditRecipe(
             (root[CURVES] as? JsonObject)?.let { edits = edits.copy(curves = readCurves(it)) }
             (root[COLOR_MIXER] as? JsonObject)?.let { edits = edits.copy(colorMixer = readMixer(it)) }
             edits = edits.copy(masks = readMasks(root[MASKS]))
+            edits = edits.copy(retouch = RetouchStroke.strokesOf(root[RETOUCH]))
             return edits
         }
 

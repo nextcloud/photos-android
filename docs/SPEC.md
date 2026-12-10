@@ -432,8 +432,9 @@ As iOS §7.16, §16.3 and §21.6, **non-destructive with edit recipes in exactly
   must match the iOS reference images within a tolerance (golden tests with the photos-apple example recipes, ΔE < 2).
 - Copy and paste edits between photos, undo history while editing, "Revert to original", and "Apply edits to the file"
   (writes the rendered result as a new file version and keeps the original as a Nextcloud version).
-- **Erase** (gplay, M6): tap or brush over a distraction. Inpainting is done on the device. The result is stored in the
-  recipe as in iOS §21.5 (the inpainted patch as a file the recipe names).
+- **Erase** (M6): tap or brush over a distraction, as iOS §21.5. Inpainting is done on the device with iOS's basic fill
+  (push–pull diffusion, no model) on every build; picking an object by a tap uses ML Kit subject segmentation (gplay).
+  The removals are stored in the recipe as iOS does (`retouch.strokes`, EDIT-FORMAT §4.9), never as pixels.
 - Metadata editing: date and time (with time zone), location (map picker), and batch changes for several photos (as iOS §16.4.2).
 - RAW (DNG): shown via the server preview; edit using the embedded or server preview, as iOS §16.3.2 allows.
 

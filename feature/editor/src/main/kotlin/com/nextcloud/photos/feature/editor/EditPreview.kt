@@ -78,6 +78,24 @@ private val TOUCH_SLOP = 28.dp
 private val HANDLE_LENGTH = 18.dp
 
 /**
+ * [source] with the objects removed with the Erase tool filled in (EDIT-FORMAT §4.1 step 2, before everything else),
+ * off the main thread; the picture shown before stays until they are (the Erase tool fills a stroke before it adds it,
+ * so this finds it ready). Null while there is no picture.
+ */
+@Composable
+internal fun rememberRetouched(source: Bitmap?, edits: PhotoEdits): Bitmap? {
+    val retouch = edits.retouch
+    val retouched by produceState(source, source, retouch) {
+        value = if (source == null || retouch.isEmpty()) {
+            source
+        } else {
+            withContext(Dispatchers.Default) { RecipeRenderer.renderRetouch(source, edits) }
+        }
+    }
+    return retouched
+}
+
+/**
  * The picture being edited, rendered live (SPEC §7.16): the geometry on the CPU (a canvas transform), the look
  * (noise reduction, colours, sharpness, vignette) with the AGSL shaders as render effects of the layer on Android 13+
  * (no bitmap per slider step), on the CPU on a smaller copy before. With [cropping] the picture is shown without its

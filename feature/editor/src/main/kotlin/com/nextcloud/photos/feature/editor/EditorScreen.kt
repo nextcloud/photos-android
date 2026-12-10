@@ -140,8 +140,9 @@ fun EditorContent(state: EditorUiState, source: SourceState, actions: EditorActi
     // Leaving with changes that are not saved asks first (Cancel and Back), as the system Photos apps do.
     val close = { if (state.changed) confirmDiscard = true else actions.onCancel() }
     BackHandler(enabled = state.changed) { confirmDiscard = true }
-    val bitmap = (source as? SourceState.Loaded)?.bitmap
-    // What each mask covers, found on the picture before any edit (it does not change while sliders move).
+    // The picture with the removed objects filled in: what every other edit and the masks start from.
+    val bitmap = rememberRetouched((source as? SourceState.Loaded)?.bitmap, state.edits)
+    // What each mask covers, found on the picture before any other edit (it does not change while sliders move).
     val maskLookups = rememberMaskLookups(bitmap, state.edits.masks)
     Scaffold(
         modifier = modifier,
@@ -168,7 +169,7 @@ fun EditorContent(state: EditorUiState, source: SourceState, actions: EditorActi
                     SourceState.Failed -> Text(stringResource(R.string.editor_load_failed))
 
                     is SourceState.Loaded -> EditPreview(
-                        source = source.bitmap,
+                        source = bitmap ?: source.bitmap,
                         edits = state.edits,
                         cropping = state.tool == EditorTool.CROP,
                         maskLookups = maskLookups,

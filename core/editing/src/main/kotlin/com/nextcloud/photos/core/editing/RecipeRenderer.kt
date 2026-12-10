@@ -27,6 +27,7 @@ import com.nextcloud.photos.core.domain.editing.Adjustment
 import com.nextcloud.photos.core.domain.editing.ColorLook
 import com.nextcloud.photos.core.domain.editing.EditGeometry
 import com.nextcloud.photos.core.domain.editing.GeometryPlan
+import com.nextcloud.photos.core.domain.editing.Inpainting
 import com.nextcloud.photos.core.domain.editing.MaskAdjustment
 import com.nextcloud.photos.core.domain.editing.MaskBlend
 import com.nextcloud.photos.core.domain.editing.MaskField
@@ -36,9 +37,9 @@ import com.nextcloud.photos.core.logging.PhotosLog
 import kotlin.math.roundToInt
 
 /**
- * Renders the edit of a photo on a picture of it (SPEC §7.16, docs/EDIT-FORMAT.md §4.1): noise reduction, the colours
- * (adjustments, curves, colour mixer), the masks, the filter, sharpness and vignette, then the geometry. The picture
- * can be any size (a grid preview, the viewer's, the original): the recipe fits all of them.
+ * Renders the edit of a photo on a picture of it (SPEC §7.16, docs/EDIT-FORMAT.md §4.1): removed objects, noise
+ * reduction, the colours (adjustments, curves, colour mixer), the masks, the filter, sharpness and vignette, then the
+ * geometry. The picture can be any size (a grid preview, the viewer's, the original): the recipe fits all of them.
  *
  * Each step is an AGSL shader on Android 13 and later ([AgslColor], [AgslMask], [AgslSpatial]), and the same
  * arithmetic on the CPU before ([ColorLook.apply], [MaskBlend], [SpatialEffects]); the golden tests compare both.
@@ -67,22 +68,25 @@ object RecipeRenderer {
     }
 
     /**
-     * Everything but the geometry (EDIT-FORMAT §4.1 steps 2a–8): the picture keeps its size. [vignetteAt] is where the
+     * Everything but the geometry (EDIT-FORMAT §4.1 steps 2–8): the picture keeps its size. [vignetteAt] is where the
      * vignette is centred, when [source] is not the whole picture (the editor's, turned and cropped). [masks] gives
-     * what each mask covers (null: nothing); by default the masks are found on [source].
+     * what each mask covers (null: nothing); by default the masks are found on [source] with the objects removed.
      */
     fun renderLook(
         source: Bitmap,
         edits: PhotoEdits,
         useShader: Boolean = gpuAvailable,
         vignetteAt: SpatialEffects.Vignette? = null,
-        masks: (MaskAdjustment) -> MaskField? = { EditMasks.field(it, source) },
+        masks: ((MaskAdjustment) -> MaskField?)? = null,
     ): Bitmap {
         var image = source
         fun step(next: Bitmap) {
             if (image !== source && image !== next) image.recycle()
             image = next
         }
+        step(renderRetouch(image, edits))
+        val retouched = image
+        val maskOf = masks ?: { mask: MaskAdjustment -> EditMasks.field(mask, retouched) }
         step(renderDenoise(image, edits, useShader))
         val look = ColorLook.of(edits)
         val masked = edits.normalized.masks
@@ -91,7 +95,7 @@ object RecipeRenderer {
         } else {
             // The masks come between the colour mixer and the filter (EDIT-FORMAT §4.1 steps 6–8).
             step(renderColor(image, look.withoutFilter, useShader))
-            masked.forEach { mask -> masks(mask)?.let { step(renderMask(image, mask, it, useShader)) } }
+            masked.forEach { mask -> maskOf(mask)?.let { step(renderMask(image, mask, it, useShader)) } }
             step(renderColor(image, look.filterOnly, useShader))
         }
         step(
@@ -103,6 +107,18 @@ object RecipeRenderer {
             ),
         )
         return image
+    }
+
+    /**
+     * The objects removed with the Erase tool filled in (EDIT-FORMAT §4.9, before colour, on the photo's own pixels;
+     * [Inpainting], on the CPU); [source] when there are none.
+     */
+    fun renderRetouch(source: Bitmap, edits: PhotoEdits): Bitmap {
+        if (edits.retouch.isEmpty()) return source
+        val input = software(source)
+        val pixels = pixelsOf(input)
+        val filled = Inpainting.apply(pixels, input.width, input.height, edits.retouch)
+        return if (filled === pixels) source else bitmapOf(filled, input)
     }
 
     /** Colour, then luminance noise reduction (EDIT-FORMAT §4.3); [source] when there is none. */

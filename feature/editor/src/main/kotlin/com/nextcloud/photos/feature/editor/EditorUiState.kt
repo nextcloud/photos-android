@@ -206,7 +206,7 @@ data class EditorUiState(
     fun withCrop(crop: CropRect) = copy(edits = edits.copy(crop = crop.takeUnless { it.isFull }))
 
     /** Crop, turns, straighten and mirror back to the original. */
-    fun resetGeometry() = copy(edits = edits.withoutGeometry())
+    fun resetGeometry() = copy(edits = edits.withoutGeometryChanges())
 
     /**
      * The recipe to store: the one the photo had (so what this app does not know stays) with this edit, made at
