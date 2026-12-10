@@ -28,12 +28,35 @@
         <activity
             android:name=".TvActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:screenOrientation="landscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <!-- The channel's cards (SPEC §9): nc-photos-tv://memories/<id>[/play] -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="nc-photos-tv" />
+            </intent-filter>
         </activity>
+
+        <!-- The channel's covers for the launcher, read-only -->
+        <provider
+            android:name=".channel.TvChannelArtProvider"
+            android:authorities="${applicationId}.channelart"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+
+        <!-- Sent after install: the app starts and publishes its channel -->
+        <receiver
+            android:name=".channel.TvChannelReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.tv.action.INITIALIZE_PROGRAMS" />
+            </intent-filter>
+        </receiver>
 
         <!-- The screensaver: the family slideshow (SPEC §9) -->
         <service

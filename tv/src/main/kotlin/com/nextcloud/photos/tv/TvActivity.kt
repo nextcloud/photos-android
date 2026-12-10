@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.tv
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,6 +22,7 @@ import coil3.ImageLoader
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.network.CertificateTrust
+import com.nextcloud.photos.tv.channel.TvLink
 import com.nextcloud.photos.tv.images.LocalTvImages
 import com.nextcloud.photos.tv.images.accountImages
 import com.nextcloud.photos.tv.login.TvLoginActions
@@ -29,6 +31,7 @@ import com.nextcloud.photos.tv.login.TvLoginViewModel
 import com.nextcloud.photos.tv.ui.TvTheme
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -41,8 +44,12 @@ class TvActivity : ComponentActivity() {
     @Inject
     lateinit var imageLoader: ImageLoader
 
+    /** A link from the home screen's channel, until it is opened. */
+    private val link = MutableStateFlow<TvLink?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) link.value = TvLink.parse(intent?.dataString)
         setContent {
             TvTheme {
                 val root: TvRootViewModel = hiltViewModel()
@@ -59,7 +66,15 @@ class TvActivity : ComponentActivity() {
     @Composable
     private fun SignedIn(account: Account) {
         val images = remember(account.id, account.serverUrl) { accountImages(account, imageLoader) }
-        CompositionLocalProvider(LocalTvImages provides images) { TvNavigation(account) }
+        val pending by link.collectAsStateWithLifecycle()
+        CompositionLocalProvider(LocalTvImages provides images) {
+            TvNavigation(account, pending, onLinkOpened = { link.value = null })
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        TvLink.parse(intent.dataString)?.let { link.value = it }
     }
 }
 
