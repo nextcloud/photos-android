@@ -52,7 +52,7 @@ import java.time.format.FormatStyle
 /**
  * The TV's viewer (SPEC §9, as iOS TV-4): the photo whole on black; left and right for the previous and next, the
  * centre button or down shows date, place, caption, file name and "n of m", up hides it; a video shows a play symbol
- * and the centre button plays it.
+ * and the centre button plays it; Play/Pause starts a slideshow from the photo.
  */
 @Composable
 fun TvViewer(
@@ -60,6 +60,7 @@ fun TvViewer(
     startFileId: Long,
     details: suspend (Long) -> MediaItem?,
     onPlayVideo: (TimelineEntry) -> Unit,
+    onPlaySlideshow: (Long) -> Unit = {},
 ) {
     if (photos.isEmpty()) return
     var index by rememberSaveable(startFileId) {
@@ -88,7 +89,9 @@ fun TvViewer(
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter ->
                         if (current.kind == MediaKind.VIDEO) onPlayVideo(current) else showsInfo = !showsInfo
 
-                    Key.MediaPlay, Key.MediaPlayPause -> if (current.kind == MediaKind.VIDEO) onPlayVideo(current)
+                    // Play/Pause plays a video, or a slideshow from this photo (TV-5).
+                    Key.MediaPlay, Key.MediaPlayPause ->
+                        if (current.kind == MediaKind.VIDEO) onPlayVideo(current) else onPlaySlideshow(current.fileId)
 
                     else -> return@onKeyEvent false
                 }

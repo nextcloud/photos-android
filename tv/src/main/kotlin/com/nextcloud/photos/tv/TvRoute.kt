@@ -19,4 +19,10 @@ sealed interface TvRoute {
 
     /** A video full screen. */
     class Video(val video: TvVideo) : TvRoute
+
+    /** A slideshow of [target]'s photos, from [fileId] or the first (TV-5). */
+    data class Slideshow(val target: TvTarget, val fileId: Long? = null) : TvRoute
+
+    /** The family slideshow of the chosen album (TV-6). */
+    data object Family : TvRoute
 }
