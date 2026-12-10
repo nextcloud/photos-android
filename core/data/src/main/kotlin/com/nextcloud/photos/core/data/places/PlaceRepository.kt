@@ -12,6 +12,8 @@ import com.nextcloud.photos.core.data.library.LibraryDatabases
 import com.nextcloud.photos.core.database.library.PlaceEntity
 import com.nextcloud.photos.core.database.library.PlaceRow
 import com.nextcloud.photos.core.domain.map.MapPoint
+import com.nextcloud.photos.core.domain.places.GeoCoordinate
+import com.nextcloud.photos.core.domain.places.LocatedItem
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.Place
@@ -35,6 +37,9 @@ enum class PlaceSource {
 }
 
 data class PlaceList(val places: List<Place>, val source: PlaceSource)
+
+/** Geotagged photos of the index and the ETags of their previews. */
+data class LocatedPhotos(val items: List<LocatedItem>, val etags: Map<Long, String>)
 
 /**
  * The places and the map's photos (SPEC §7.8 MP-1, MP-2). The list is the server's places list where the server has
@@ -81,6 +86,29 @@ class PlaceRepository @Inject constructor(
     fun mapPoints(account: AccountId): Flow<List<MapPoint>> = databases.get(account).placeDao().observeMapPoints()
         .distinctUntilChanged()
         .map { rows -> rows.map { MapPoint(it.fileId, it.latitude, it.longitude, it.captureTime, it.etag) } }
+        .flowOn(Dispatchers.Default)
+
+    /**
+     * Every geotagged photo with its place, country and favourite ("Then and now" and travel, iOS §15.6), and the
+     * ETags of their previews.
+     */
+    fun located(account: AccountId): Flow<LocatedPhotos> = databases.get(account).placeDao().observeLocated()
+        .distinctUntilChanged()
+        .map { rows ->
+            LocatedPhotos(
+                items = rows.map {
+                    LocatedItem(
+                        it.fileId,
+                        it.captureTime,
+                        GeoCoordinate(it.latitude, it.longitude),
+                        it.place,
+                        it.placeCountry,
+                        it.favorite,
+                    )
+                },
+                etags = rows.associate { it.fileId to it.etag },
+            )
+        }
         .flowOn(Dispatchers.Default)
 
     private fun PlaceRow.toPlace() = Place(

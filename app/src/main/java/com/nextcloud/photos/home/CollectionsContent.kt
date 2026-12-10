@@ -34,6 +34,8 @@ import com.nextcloud.photos.feature.discover.places.MapActions
 import com.nextcloud.photos.feature.discover.places.PhotoMapSurface
 import com.nextcloud.photos.feature.discover.places.PlaceCovers
 import com.nextcloud.photos.feature.discover.places.PlacesHomeRoute
+import com.nextcloud.photos.feature.discover.places.ThenAndNowActions
+import com.nextcloud.photos.feature.discover.places.ThenAndNowRoute
 import com.nextcloud.photos.feature.discover.tags.TagsRoute
 import com.nextcloud.photos.feature.library.ArchiveRoute
 import com.nextcloud.photos.feature.library.LibraryRoute
@@ -187,6 +189,21 @@ fun CollectionDetail(
                     onOpenArea = { onOpen(OpenCollection.MapPhotos(MapSelection.OfArea(it))) },
                 ),
                 onOpenPlace = { onOpen(OpenCollection.MapPhotos(MapSelection.OfPlace(it.name))) },
+                onBack = onBack,
+                onOpenThenAndNow = { onOpen(OpenCollection.ThenAndNow(it)) },
+            )
+        }
+
+        // "Then and now" (SPEC §7.8, as iOS §15.6): a spot opens on top; a year's photo opens in the viewer.
+        is OpenCollection.ThenAndNow -> if (places != null) {
+            ThenAndNowRoute(
+                spotId = open.spot,
+                covers = places.covers,
+                actions = ThenAndNowActions(
+                    onOpenSpot = { onOpen(OpenCollection.ThenAndNow(it)) },
+                    onOpenPhoto = { fileId, area -> places.onOpenPhoto(fileId, MapSelection.OfArea(area)) },
+                    onOpenArea = { onOpen(OpenCollection.MapPhotos(MapSelection.OfArea(it))) },
+                ),
                 onBack = onBack,
             )
         }

@@ -377,4 +377,15 @@
     <string name="year_review_favorites_unit">photos you loved</string>
     <!-- The last card's title, for example "Best of 2025" -->
     <string name="year_review_best_of">Best of %1$s</string>
+    <!-- Places: spots photographed in several years (as iOS "Then and now") -->
+    <string name="then_and_now_title">Then and now</string>
+    <string name="then_and_now_see_all">See all</string>
+    <!-- Then and now: the name of a spot without a place name from the server -->
+    <string name="then_and_now_this_place">This place</string>
+    <string name="then_and_now_empty_title">No places from different years yet</string>
+    <string name="then_and_now_empty_message">Places you photographed in two or more years appear here.</string>
+    <string name="then_and_now_play">Play time-lapse</string>
+    <string name="then_and_now_all_photos">All photos from here</string>
+    <!-- Then and now: closes the time-lapse -->
+    <string name="then_and_now_close">Close</string>
 </resources>
