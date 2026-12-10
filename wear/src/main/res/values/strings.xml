@@ -21,6 +21,13 @@
     <string name="empty_message">No photos for today yet.</string>
     <string name="tile_description">Your photo of the day</string>
     <string name="complication_name">Photo of the day</string>
+    <!-- The complication's short label when the photo is not of this day in earlier years -->
+    <string name="complication_short_name">Photos</string>
+    <!-- Short form for small complications: "3 yrs" -->
+    <plurals name="years_ago_short">
+        <item quantity="one">%d yr</item>
+        <item quantity="other">%d yrs</item>
+    </plurals>
     <!-- Content description of a photo: when it was taken -->
     <string name="photo_description">Photo, %1$s</string>
 </resources>
