@@ -51,6 +51,8 @@ data class MediaActionsState(
     val exported: Int? = null,
     /** An original to hand to another app ("Open with"), once. */
     val open: OpenRequest? = null,
+    /** An original to hand to "Use as" (wallpaper, contact photo; VW-7A), once. */
+    val use: OpenRequest? = null,
     val failed: Boolean = false,
     /** Sharing to other apps is allowed: not turned off by the device's management (`disableExternalSharing`). */
     val shareAllowed: Boolean = true,
@@ -126,6 +128,21 @@ class MediaActionsViewModel @Inject constructor(
         }
     }
 
+    /**
+     * "Use as" (VW-7A, as the system gallery): downloads the original with progress, then offers it as wallpaper,
+     * contact photo or whatever other apps take (`ACTION_ATTACH_DATA`).
+     */
+    fun useAs(fileId: Long) {
+        if (!_state.value.shareAllowed) return
+        run(listOf(fileId)) { items, _ ->
+            val item = items.single()
+            val account = accounts.currentAccount.first() ?: return@run
+            _state.update {
+                it.copy(use = OpenRequest(OriginalUris.of(context, account.id, item.fileId), item.mimeType))
+            }
+        }
+    }
+
     /** "Make available offline" (SPEC §7.19): downloaded in the background, within the Wi-Fi setting. */
     fun makeOffline(fileIds: List<Long>) {
         if (fileIds.isEmpty()) return
@@ -152,7 +169,7 @@ class MediaActionsViewModel @Inject constructor(
     }
 
     fun consumed() = _state.update {
-        it.copy(share = null, saved = null, offline = null, exported = null, open = null, failed = false)
+        it.copy(share = null, saved = null, offline = null, exported = null, open = null, use = null, failed = false)
     }
 
     private fun run(

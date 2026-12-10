@@ -19,6 +19,7 @@
     <string name="viewer_export">Export to folder…</string>
     <string name="viewer_show_in_folder">Show in folder</string>
     <string name="viewer_open_with">Open with…</string>
+    <string name="viewer_use_as">Use as…</string>
     <!-- SH-4: an album with this photo and a public link -->
     <string name="viewer_share_link">Share as link</string>
     <string name="viewer_upload">Upload to Nextcloud</string>

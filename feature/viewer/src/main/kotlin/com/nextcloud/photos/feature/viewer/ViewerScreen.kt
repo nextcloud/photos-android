@@ -215,6 +215,8 @@ private fun ViewerContent(
         onSave = { item -> media.save(listOf(item.fileId)) },
         onExport = { item -> media.export(listOf(item.fileId)) },
         onOpenWith = { item: MediaItem -> media.openWith(item.fileId) }.takeIf { media.canShare },
+        // "Use as" (VW-7A) hands the original to another app, like "Open with".
+        onUseAs = { item: MediaItem -> media.useAs(item.fileId) }.takeIf { media.canShare },
         onShareViaNextcloud = onShareViaNextcloud?.let { share ->
             { item: MediaItem -> share(item.fileId) }
         },
@@ -537,6 +539,8 @@ internal class ViewerFileActions(
     val onEdit: ((MediaItem) -> Unit)? = null,
     /** Flag and Rating (SPEC §7.8); null where the server keeps no ratings. */
     val culling: ViewerCulling? = null,
+    /** "Use as…" (VW-7A): wallpaper, contact photo; null where sharing to other apps is turned off. */
+    val onUseAs: ((MediaItem) -> Unit)? = null,
 )
 
 /** Close, favourite, info and delete over the photo (VW-3). */

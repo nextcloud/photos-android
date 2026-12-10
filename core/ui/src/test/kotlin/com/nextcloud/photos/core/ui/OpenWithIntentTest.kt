@@ -68,4 +68,32 @@ class OpenWithIntentTest {
         installViewer(own)
         assertNull(openWithIntent(context, request, "Open with"))
     }
+
+    /** "Use as" (VW-7A): the original goes to the system's wallpaper picker or contacts with read access. */
+    @Test
+    fun useAsAttachesTheOriginal() {
+        val wallpaper = ComponentName("com.android.wallpaper", "com.android.wallpaper.SetWallpaper")
+        val packages = shadowOf(context.packageManager)
+        packages.addActivityIfNotPresent(wallpaper)
+        packages.addIntentFilterForActivity(
+            wallpaper,
+            IntentFilter(Intent.ACTION_ATTACH_DATA).apply {
+                addCategory(Intent.CATEGORY_DEFAULT)
+                addDataType("image/*")
+            },
+        )
+
+        val chooser = useAsIntent(context, request, "Use as")!!
+
+        val attach = IntentCompat.getParcelableExtra(chooser, Intent.EXTRA_INTENT, Intent::class.java)!!
+        assertEquals(Intent.ACTION_ATTACH_DATA, attach.action)
+        assertEquals(request.uri, attach.data)
+        assertEquals("image/jpeg", attach.getStringExtra("mimeType"))
+        assertTrue(attach.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+    }
+
+    @Test
+    fun withoutAnAppToTakeItThereIsNoUseAs() {
+        assertNull(useAsIntent(context, request, "Use as"))
+    }
 }
