@@ -150,4 +150,23 @@
     <string name="film_export_save">Save to device</string>
     <string name="film_export_cancel">Cancel</string>
     <string name="film_export_close">Done</string>
+    <!-- Compare: 2–4 photos side by side (SPEC §7.8). -->
+    <plurals name="compare_title">
+        <item quantity="one">Compare %d photo</item>
+        <item quantity="other">Compare %d photos</item>
+    </plurals>
+    <string name="compare_close">Close</string>
+    <string name="compare_actual" formatted="false">Zoom to 100 %</string>
+    <string name="compare_fit">Zoom to fit</string>
+    <string name="compare_keep">Keep this one</string>
+    <plurals name="compare_keep_title">
+        <item quantity="one">Keep this photo and reject the other %d?</item>
+        <item quantity="other">Keep this photo and reject the other %d?</item>
+    </plurals>
+    <string name="compare_keep_message">The photo gets the Pick flag, the others the Rejected flag. Nothing is deleted.</string>
+    <string name="compare_keep_confirm">Keep and reject others</string>
+    <string name="compare_cancel">Cancel</string>
+    <string name="compare_undo">Undo rating</string>
+    <string name="compare_keys_title">Compare</string>
+    <string name="compare_pane">Photo %1$d of %2$d</string>
 </resources>
