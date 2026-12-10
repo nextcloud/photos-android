@@ -51,6 +51,8 @@ class FakeSettingsRepository(initial: AppSettings = AppSettings()) : SettingsRep
 
     override suspend fun setShowMemories(enabled: Boolean) = settings.update { it.copy(showMemories = enabled) }
 
+    override suspend fun setRecognizeContent(enabled: Boolean) = settings.update { it.copy(recognizeContent = enabled) }
+
     override suspend fun setSlideshowMusic(name: String?) = settings.update { it.copy(slideshowMusic = name) }
 
     override suspend fun setAppLock(enabled: Boolean) = settings.update { it.copy(appLock = enabled) }

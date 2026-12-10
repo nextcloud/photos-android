@@ -97,6 +97,32 @@ class SettingsScreenshotTest {
         onExportDiagnostics = {},
     )
 
+    /** "Recognize what's in photos" on (SR-7, Google Play build): the Search section with how far it got. */
+    @Test
+    @Config(qualifiers = "w411dp-h1500dp-xxhdpi")
+    fun recognizeContent() = capture { RecognizeContentSettings() }
+
+    @Test
+    @Config(qualifiers = "w411dp-h1500dp-night-xxhdpi")
+    fun recognizeContentDark() = capture(darkTheme = true) { RecognizeContentSettings() }
+
+    @Composable
+    private fun RecognizeContentSettings() = SettingsScreen(
+        state = SettingsUiState(
+            settings = AppSettings(recognizeContent = true),
+            accounts = listOf(own),
+            current = own,
+            labeling = LabelingUiState(enabled = true, labeled = 1234, total = 5678),
+        ),
+        onBack = {},
+        onOpenAccounts = {},
+        onOpenServerInfo = {},
+        onOpenAbout = {},
+        onThemeSelected = {},
+        onColorsSelected = {},
+        onExportDiagnostics = {},
+    )
+
     /** Settings › Notifications (SPEC §7.21): off, the server's On this day, push per account (Google Play build). */
     @Test
     fun notifications() = capture {

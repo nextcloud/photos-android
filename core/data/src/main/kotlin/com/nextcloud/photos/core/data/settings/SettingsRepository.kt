@@ -62,6 +62,8 @@ interface SettingsRepository {
     suspend fun setAppLockTimeout(timeout: AppLockTimeout)
 
     suspend fun setAppLockHideInRecents(enabled: Boolean)
+
+    suspend fun setRecognizeContent(enabled: Boolean)
 }
 
 /** "settings" preferences: the one file Android backup may keep (data_extraction_rules.xml). */
@@ -89,6 +91,7 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
             appLock = preferences[APP_LOCK] ?: false,
             appLockTimeout = preferences[APP_LOCK_TIMEOUT].toEnum(AppLockTimeout.IMMEDIATELY),
             appLockHideInRecents = preferences[APP_LOCK_HIDE_IN_RECENTS] ?: true,
+            recognizeContent = preferences[RECOGNIZE_CONTENT] ?: false,
         )
     }
 
@@ -132,6 +135,10 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
         context.settingsStore.edit { it[ALBUM_PHOTOS_SORT_ORDER] = order.name }
     }
 
+    override suspend fun setRecognizeContent(enabled: Boolean) {
+        context.settingsStore.edit { it[RECOGNIZE_CONTENT] = enabled }
+    }
+
     override suspend fun setShowMemories(enabled: Boolean) {
         context.settingsStore.edit { it[SHOW_MEMORIES] = enabled }
     }
@@ -167,6 +174,7 @@ class DataStoreSettingsRepository @Inject constructor(@param:ApplicationContext 
         val ALBUMS_SORT_ORDER = stringPreferencesKey("albums_sort_order")
         val ALBUM_PHOTOS_SORT_ORDER = stringPreferencesKey("album_photos_sort_order")
         val SHOW_MEMORIES = booleanPreferencesKey("show_memories")
+        val RECOGNIZE_CONTENT = booleanPreferencesKey("recognize_content")
         val SLIDESHOW_MUSIC = stringPreferencesKey("slideshow_music")
         val APP_LOCK = booleanPreferencesKey("app_lock")
         val APP_LOCK_TIMEOUT = stringPreferencesKey("app_lock_timeout")

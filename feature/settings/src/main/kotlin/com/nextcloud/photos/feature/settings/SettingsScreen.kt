@@ -9,6 +9,8 @@ package com.nextcloud.photos.feature.settings
 import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -21,6 +23,7 @@ import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.HighQuality
+import androidx.compose.material.icons.outlined.ImageSearch
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Lock
@@ -43,9 +46,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.designsystem.ThemePreviews
 import com.nextcloud.photos.core.model.AppLockTimeout
@@ -53,6 +58,7 @@ import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.ColorMode
 import com.nextcloud.photos.core.model.LoadOriginals
 import com.nextcloud.photos.core.model.ThemeMode
+import java.text.NumberFormat
 
 /** The main settings list (SPEC §7.25); sections are added per milestone. */
 @Composable
@@ -73,6 +79,7 @@ fun SettingsScreen(
     onOpenStorage: () -> Unit = {},
     onOpenBackup: (() -> Unit)? = null,
     onOpenNotifications: () -> Unit = {},
+    onRecognizeContent: (Boolean) -> Unit = {},
     appLock: AppLockActions = AppLockActions(),
 ) {
     var themeDialog by rememberSaveable { mutableStateOf(false) }
@@ -185,6 +192,10 @@ fun SettingsScreen(
                     modifier = Modifier.clickable { colorsDialog = true },
                 )
             }
+        }
+        state.labeling?.let { labeling ->
+            sectionHeader(R.string.settings_section_search)
+            labelingItems(labeling, onRecognizeContent)
         }
         sectionHeader(R.string.settings_section_privacy)
         appLockItems(state.settings, appLock, onTimeout = { timeoutDialog = true }) { noScreenLockDialog = true }
@@ -315,6 +326,44 @@ internal fun <T> ChoiceDialog(
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
     )
+}
+
+/**
+ * "Recognize what's in photos" (SR-7, as iOS Settings › Search): the switch with what it does, and while it is on,
+ * how many photos of the account were looked at.
+ */
+private fun LazyListScope.labelingItems(labeling: LabelingUiState, onRecognizeContent: (Boolean) -> Unit) {
+    item {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.settings_recognize_content)) },
+            supportingContent = { Text(stringResource(R.string.settings_recognize_content_summary)) },
+            leadingContent = { Icon(Icons.Outlined.ImageSearch, contentDescription = null) },
+            trailingContent = { Switch(checked = labeling.enabled, onCheckedChange = null) },
+            modifier = Modifier.toggleable(
+                value = labeling.enabled,
+                role = Role.Switch,
+                onValueChange = onRecognizeContent,
+            ),
+        )
+    }
+    if (labeling.enabled && labeling.total > 0) {
+        item {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_recognize_content_progress)) },
+                supportingContent = {
+                    val format = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0])
+                    Text(
+                        stringResource(
+                            R.string.settings_recognize_content_progress_value,
+                            format.format(labeling.labeled),
+                            format.format(labeling.total),
+                        ),
+                    )
+                },
+                leadingContent = { Spacer(Modifier.size(24.dp)) },
+            )
+        }
+    }
 }
 
 /** App lock, and while it is on, when it locks and whether recent apps show the app. */

@@ -29,6 +29,11 @@
     <string name="timeline_folders_no_subfolders">No folders here</string>
     <string name="settings_section_appearance">Appearance</string>
     <string name="settings_section_privacy">Privacy</string>
+    <string name="settings_section_search">Search</string>
+    <string name="settings_recognize_content">Recognize what\'s in photos</string>
+    <string name="settings_recognize_content_summary">Things like “dog” or “beach” and the text in photos are recognized in the previews that are already downloaded, only while charging and not in use, so that search finds them. What is recognized stays in this app and is never uploaded. Labels are English words. Turning this off deletes them.</string>
+    <string name="settings_recognize_content_progress">Photos looked at</string>
+    <string name="settings_recognize_content_progress_value">%1$s of %2$s</string>
     <!-- App lock (SPEC §7.25) -->
     <string name="settings_app_lock">App lock</string>
     <string name="settings_app_lock_summary">Ask for your fingerprint, face or screen lock to open the app</string>

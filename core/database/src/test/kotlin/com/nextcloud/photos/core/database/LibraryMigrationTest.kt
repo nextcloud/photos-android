@@ -15,6 +15,8 @@ import com.nextcloud.photos.core.database.library.AlbumEntity
 import com.nextcloud.photos.core.database.library.BackupLedgerEntity
 import com.nextcloud.photos.core.database.library.BackupQueueSize
 import com.nextcloud.photos.core.database.library.BackupStateCount
+import com.nextcloud.photos.core.database.library.ContentLabelCounts
+import com.nextcloud.photos.core.database.library.ContentLabelEntity
 import com.nextcloud.photos.core.database.library.FolderEntity
 import com.nextcloud.photos.core.database.library.FolderItemEntity
 import com.nextcloud.photos.core.database.library.LibraryDatabase
@@ -456,6 +458,62 @@ class LibraryMigrationTest {
             database.close()
         }
     }
+
+    /**
+     * 14 → 15 adds ml_label and its full-text index (on-device labels and text, SR-7): the index stays, nothing is
+     * recognised yet; labels are found by their words and go with their file.
+     */
+    @Test
+    fun version14To15KeepsTheIndexAndAddsContentLabels() = runTest {
+        helper.createDatabase(NAME, 14).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO media (file_id, path, name, mime_type, kind, size, etag, modified_time, upload_time,
+                    capture_time, width, height, latitude, longitude, place, place_country, favorite, permissions,
+                    mount_type, owner_id, has_preview, blur_hash, live_photo_peer, is_live_photo_video, caption,
+                    source_root, sync_generation)
+                VALUES (1, '/Photos/a.jpg', 'a.jpg', 'image/jpeg', 'IMAGE', 10, 'e1', 100, NULL, 100, 400, 300,
+                    NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 1, NULL, NULL, 0, NULL, '/Photos', 1)
+                """.trimIndent(),
+            )
+        }
+        // Room migrates while opening (not the helper): its onPostMigrate installs the full-text index's triggers, and
+        // it validates the schema.
+
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val database = Room.databaseBuilder(context, LibraryDatabase::class.java, NAME).build()
+        try {
+            val labels = database.contentLabelDao()
+            assertEquals(listOf(1L), labels.todo().map { it.fileId })
+            assertEquals(ContentLabelCounts(total = 1, labeled = 0), labels.observeCounts().first())
+            // Rows of files no longer in the index are not stored.
+            labels.store(
+                listOf(
+                    ContentLabelEntity(1, "e1", "dog beach", "HOTEL DEL MAR", 5),
+                    ContentLabelEntity(2, "e2", "cat", "", 5),
+                ),
+            )
+            assertEquals(emptyList<Long>(), labels.todo().map { it.fileId })
+            assertEquals(ContentLabelCounts(total = 1, labeled = 1), labels.observeCounts().first())
+            assertEquals(listOf(1L), matches(database, "beac*"))
+            assertEquals(listOf(1L), matches(database, "hotel*"))
+            assertEquals(emptyList<Long>(), matches(database, "cat*"))
+            // A new version of the file is looked at again; a removed file takes its labels with it.
+            database.mediaDao().get(1)!!.let { database.mediaDao().upsert(listOf(it.copy(etag = "e2"))) }
+            assertEquals(listOf(1L), labels.todo().map { it.fileId })
+            database.mediaDao().delete(listOf(1))
+            assertEquals(null, labels.get(1))
+            assertEquals(emptyList<Long>(), matches(database, "beac*"))
+        } finally {
+            database.close()
+        }
+    }
+
+    private fun matches(database: LibraryDatabase, word: String): List<Long> =
+        database.openHelper.readableDatabase.query(
+            "SELECT rowid FROM ml_label_fts WHERE ml_label_fts MATCH ?",
+            arrayOf(word),
+        ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) } }
 
     private fun folderItem(fileId: Long) = FolderItemEntity(
         folder = "/Photos",

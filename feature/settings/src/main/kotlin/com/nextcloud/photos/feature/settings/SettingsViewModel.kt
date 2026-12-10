@@ -12,6 +12,7 @@ import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.applock.AppLock
 import com.nextcloud.photos.core.data.diagnostics.DiagnosticsExporter
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
+import com.nextcloud.photos.core.data.labels.ContentLabeling
 import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Account
@@ -23,12 +24,14 @@ import com.nextcloud.photos.core.model.LoadOriginals
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.model.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -44,7 +47,12 @@ data class SettingsUiState(
     val exporting: Boolean = false,
     /** A finished diagnostics export, until it was shared. */
     val export: File? = null,
+    /** "Recognize what's in photos" (SR-7); null where the build cannot recognise (F-Droid). */
+    val labeling: LabelingUiState? = null,
 )
+
+/** The switch of the on-device recognition and, while it is on, how far it got in the current account. */
+data class LabelingUiState(val enabled: Boolean, val labeled: Int = 0, val total: Int = 0)
 
 /** Settings, accounts, server information and diagnostics (SPEC §7.25, §4.5). */
 @HiltViewModel
@@ -53,6 +61,7 @@ class SettingsViewModel @Inject constructor(
     private val accounts: AccountRepository,
     private val features: ServerFeaturesRepository,
     private val diagnostics: DiagnosticsExporter,
+    private val contentLabeling: ContentLabeling,
     /** App lock (SPEC §7.25): its prompt tells it while it runs. */
     val appLock: AppLock,
 ) : ViewModel() {
@@ -63,14 +72,32 @@ class SettingsViewModel @Inject constructor(
         if (account == null) flowOf(null) else features.observe(account.id)
     }
 
+    private val labeling: Flow<LabelingUiState?> = if (!contentLabeling.isAvailable) {
+        flowOf(null)
+    } else {
+        combine(contentLabeling.enabled, accounts.currentAccount) { enabled, account -> enabled to account }
+            .flatMapLatest { (enabled, account) ->
+                if (!enabled || account == null) {
+                    flowOf(LabelingUiState(enabled))
+                } else {
+                    contentLabeling.progress(account.id).map { LabelingUiState(true, it.labeled, it.total) }
+                }
+            }
+    }
+
     val state: StateFlow<SettingsUiState> = combine(
-        local,
-        settingsRepository.settings,
-        accounts.accounts,
-        accounts.currentAccount,
-        currentFeatures,
-    ) { local, settings, all, current, serverFeatures ->
-        local.copy(settings = settings, accounts = all, current = current, features = serverFeatures)
+        combine(
+            local,
+            settingsRepository.settings,
+            accounts.accounts,
+            accounts.currentAccount,
+            currentFeatures,
+        ) { local, settings, all, current, serverFeatures ->
+            local.copy(settings = settings, accounts = all, current = current, features = serverFeatures)
+        },
+        labeling,
+    ) { state, labeling ->
+        state.copy(labeling = labeling)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
 
     fun setTheme(theme: ThemeMode) {
@@ -84,6 +111,11 @@ class SettingsViewModel @Inject constructor(
     /** "Show memories" at the top of the Library (TL-3). */
     fun setShowMemories(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setShowMemories(enabled) }
+    }
+
+    /** "Recognize what's in photos" (SR-7); off deletes what was recognised. */
+    fun setRecognizeContent(enabled: Boolean) {
+        viewModelScope.launch { contentLabeling.setEnabled(enabled) }
     }
 
     fun setStackSimilar(enabled: Boolean) {

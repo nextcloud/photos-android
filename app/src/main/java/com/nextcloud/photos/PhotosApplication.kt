@@ -16,6 +16,7 @@ import coil3.SingletonImageLoader
 import com.nextcloud.photos.core.backup.BackupCoordinator
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.applock.AppLock
+import com.nextcloud.photos.core.data.labels.ContentLabeling
 import com.nextcloud.photos.core.data.library.LibrarySyncWorker
 import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.editing.EditMasks
@@ -76,6 +77,9 @@ class PhotosApplication :
     @Inject
     lateinit var maskSegmenter: MaskSegmenter
 
+    @Inject
+    lateinit var contentLabeling: ContentLabeling
+
     /** Coil's app-wide loader is the one with the Nextcloud components (android-common). */
     override fun newImageLoader(context: PlatformContext): ImageLoader = imageLoader.get()
 
@@ -105,6 +109,9 @@ class PhotosApplication :
         // Launcher shortcuts and the system's search (SPEC §7.23), hidden while app lock is on.
         @OptIn(DelicateCoroutinesApi::class)
         systemSurfaces.start(GlobalScope)
+        // On-device labels and text for search (SR-7): runs while charging and idle, only after the user turned it on.
+        @OptIn(DelicateCoroutinesApi::class)
+        contentLabeling.start(GlobalScope)
         // Notification channels and push registration of every account (SPEC §7.21).
         @OptIn(DelicateCoroutinesApi::class)
         push.start(GlobalScope)

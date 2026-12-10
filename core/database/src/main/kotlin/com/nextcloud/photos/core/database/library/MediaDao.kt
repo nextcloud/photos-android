@@ -233,7 +233,9 @@ interface MediaDao {
     suspend fun search(query: String, limit: Int): List<MediaEntity>
 
     /** A search built at run time (one condition per word, SPEC §7.7), see `LibraryRepository.search`. */
-    @RawQuery(observedEntities = [MediaEntity::class, TagMemberEntity::class, TagEntity::class])
+    @RawQuery(
+        observedEntities = [MediaEntity::class, TagMemberEntity::class, TagEntity::class, ContentLabelEntity::class],
+    )
     suspend fun search(query: SupportSQLiteQuery): List<MediaEntity>
 
     /** Upserts a page, except rows of files with queued operations (server wins for everything else, iOS §5.4.5). */
