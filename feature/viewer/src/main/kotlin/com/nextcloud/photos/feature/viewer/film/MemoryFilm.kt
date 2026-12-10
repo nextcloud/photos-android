@@ -7,6 +7,7 @@
 package com.nextcloud.photos.feature.viewer.film
 
 import android.content.Context
+import android.content.Intent
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -53,6 +54,7 @@ import com.nextcloud.photos.core.domain.films.FilmLayer
 import com.nextcloud.photos.core.domain.films.FilmPlan
 import com.nextcloud.photos.core.domain.memories.MemorySlideshow
 import com.nextcloud.photos.core.model.FilmChoice
+import com.nextcloud.photos.core.model.FilmSoundtrack
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.ui.memories.memoryDateLine
 import com.nextcloud.photos.core.ui.memories.memoryTitle
@@ -75,6 +77,7 @@ fun MemoryFilmRoute(
     viewModel: FilmViewModel = hiltViewModel<FilmViewModel, FilmViewModel.Factory>(key = "film-$memoryId") {
         it.create(memoryId)
     },
+    exportViewModel: FilmExportViewModel = hiltViewModel(key = "film-export-$memoryId"),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     if (state.loaded && state.memory == null) {
@@ -101,6 +104,7 @@ fun MemoryFilmRoute(
             }
         }
     }
+    val exportState by exportViewModel.state.collectAsStateWithLifecycle()
     MemoryFilm(
         state = state,
         pictures = pictures,
@@ -109,7 +113,38 @@ fun MemoryFilmRoute(
         modifier = modifier,
         video = video,
         musicPlayer = FilmMusicPlayer { file, playing, time, volume -> FilmMusicPlayback(file, playing, time, volume) },
+        onExport = { texts -> exportViewModel.start(state, pictures, texts) },
+        exporting = exportState != FilmExportState.Idle,
     )
+    val context = LocalContext.current
+    val share = stringResource(R.string.film_export_share)
+    FilmExportDialog(
+        state = exportState,
+        details = exportDetails(state),
+        onShare = {
+            (exportState as? FilmExportState.Done)?.let { done ->
+                val send = Intent(Intent.ACTION_SEND)
+                    .setType(VIDEO_MP4)
+                    .putExtra(Intent.EXTRA_STREAM, exportViewModel.shareUri(done.file))
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                context.startActivity(Intent.createChooser(send, share))
+            }
+        },
+        onSave = exportViewModel::save,
+        onClose = exportViewModel::close,
+    )
+}
+
+/** "1080p · Super 8 · Super 8 music": what the video is made of (as iOS, the export says which style and music). */
+@Composable
+private fun exportDetails(state: FilmUiState): String {
+    val style = styleTitle(state.choice.style)
+    val music = when {
+        state.music == null -> stringResource(R.string.film_no_music)
+        state.choice.soundtrack == FilmSoundtrack.MINE -> state.ownMusic?.title.orEmpty()
+        else -> stringResource(R.string.film_style_music, style)
+    }
+    return stringResource(R.string.film_export_details, style, music)
 }
 
 /**
@@ -136,6 +171,8 @@ fun MemoryFilm(
     initialPlaying: Boolean? = null,
     /** Where the pictures are prepared (blur, faces); the main thread in tests, so they are ready when idle. */
     preparing: CoroutineDispatcher = Dispatchers.Default,
+    onExport: ((FilmTexts) -> Unit)? = null,
+    exporting: Boolean = false,
 ) {
     val plan = state.plan
     val context = LocalContext.current
@@ -158,12 +195,15 @@ fun MemoryFilm(
     FilmClock(plan, playing, { time }, onTick = { time = minOf(duration, time + it) }, onEnd = { playing = false })
     KeepScreenOn()
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { playing = false }
+    // The film waits while its video is made.
+    LaunchedEffect(exporting) { if (exporting) playing = false }
     LaunchedEffect(controls, playing) {
         if (controls && playing) {
             kotlinx.coroutines.delay(MemorySlideshow.CONTROLS_HIDE_MS)
             controls = false
         }
     }
+    val texts = filmTexts(state)
     val actions = FilmActions(
         onPlayPause = {
             if (ended) time = 0.0
@@ -179,6 +219,7 @@ fun MemoryFilm(
             playing = true
         },
         onChoose = { choice -> onChoose(choice, plan?.let { currentShot(it, time) }?.let { plan.shots[it].fileId }) },
+        onExport = onExport?.let { export -> { export(texts) } },
     )
     FilmKeys(actions)
     val music = state.music
@@ -200,7 +241,6 @@ fun MemoryFilm(
         if (plan == null) {
             CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
         } else {
-            val texts = filmTexts(state)
             FilmFrame(
                 state = state,
                 plan = plan,
@@ -437,6 +477,7 @@ private fun touchExploration(context: Context): Boolean =
         true
 
 private const val NANOS = 1e9
+private const val VIDEO_MP4 = "video/mp4"
 private const val MUSIC_FADE_IN = 2.0
 private const val LOAD_AHEAD = 8.0
 

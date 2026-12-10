@@ -1,0 +1,157 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.viewer.film
+
+import android.content.Context
+import android.net.Uri
+import androidx.core.content.FileProvider
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.nextcloud.photos.core.data.media.DeviceExport
+import com.nextcloud.photos.core.logging.PhotosLog
+import com.nextcloud.photos.core.model.MediaItem
+import com.nextcloud.photos.core.model.MediaKind
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+import javax.inject.Inject
+
+/** Where a film's video export is. */
+sealed interface FilmExportState {
+    data object Idle : FilmExportState
+
+    /** Rendering; [progress] 0…1. */
+    data class Running(val progress: Float) : FilmExportState
+
+    /** Done: the video can be shared or saved; [saved] once it is in the device's Movies. */
+    data class Done(val file: File, val saved: Boolean = false) : FilmExportState
+
+    data object Failed : FilmExportState
+}
+
+/**
+ * "Export video…" of a memory film (SPEC §8, as iOS §15.1 MF-2): renders it ([FilmExporter]) into a folder of its own
+ * in the cache, then offers Share… and Save to device. The folder is removed when the export closes, fails or is
+ * cancelled; leftovers older than an hour are removed at the next export.
+ */
+@HiltViewModel
+class FilmExportViewModel @Inject constructor(
+    @param:ApplicationContext private val context: Context,
+    private val device: DeviceExport,
+) : ViewModel() {
+    private val mutableState = MutableStateFlow<FilmExportState>(FilmExportState.Idle)
+    val state: StateFlow<FilmExportState> = mutableState.asStateFlow()
+    private var job: Job? = null
+    private var folder: File? = null
+
+    fun start(film: FilmUiState, pictures: FilmPictures, texts: FilmTexts) {
+        val plan = film.plan ?: return
+        job?.cancel()
+        mutableState.value = FilmExportState.Running(0f)
+        job = viewModelScope.launch {
+            val root = File(context.cacheDir, FOLDER)
+            withContext(Dispatchers.IO) { removeLeftovers(root) }
+            val target = File(root, UUID.randomUUID().toString()).also { folder = it }
+            val output = File(target, fileName(texts.title))
+            try {
+                withContext(Dispatchers.IO) { target.mkdirs() }
+                FilmExporter(context, pictures).export(plan, film.items, texts, film.music, output) { progress ->
+                    if (mutableState.value is FilmExportState.Running) {
+                        mutableState.value = FilmExportState.Running(progress)
+                    }
+                }
+                mutableState.value = FilmExportState.Done(output)
+            } catch (e: CancellationException) {
+                clean()
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                // Transformer reports codec and muxer failures as ExportException, pictures as I/O errors.
+                PhotosLog.w(TAG, "The film could not be exported", e)
+                clean()
+                mutableState.value = FilmExportState.Failed
+            }
+        }
+    }
+
+    /** The video for the share sheet. */
+    fun shareUri(file: File): Uri = FileProvider.getUriForFile(context, context.packageName + PROVIDER_SUFFIX, file)
+
+    /** Copies the video to Movies/Nextcloud Photos. */
+    fun save() {
+        val done = mutableState.value as? FilmExportState.Done ?: return
+        viewModelScope.launch {
+            val item = MediaItem(
+                fileId = 0, path = "", name = done.file.name, mimeType = MP4, kind = MediaKind.VIDEO,
+                size = done.file.length(), etag = "", modifiedTime = 0, uploadTime = null,
+                captureTime = System.currentTimeMillis() / MILLIS, width = FilmExporter.WIDTH,
+                height = FilmExporter.HEIGHT, latitude = null, longitude = null, place = null, placeCountry = null,
+                favorite = false, permissions = null, mountType = null, ownerId = null, hasPreview = false,
+                blurHash = null, livePhotoPeer = null, isLivePhotoVideo = false, caption = null,
+            )
+            val saved = try {
+                device.save(item, done.file)
+                true
+            } catch (e: IOException) {
+                PhotosLog.w(TAG, "The film could not be saved", e)
+                false
+            }
+            if (mutableState.value ==
+                done
+            ) {
+                mutableState.value = if (saved) done.copy(saved = true) else FilmExportState.Failed
+            }
+        }
+    }
+
+    /** Cancels a running export, or closes a finished one; its files are removed. */
+    fun close() {
+        job?.cancel()
+        job = null
+        clean()
+        mutableState.value = FilmExportState.Idle
+    }
+
+    override fun onCleared() {
+        clean()
+    }
+
+    private fun clean() {
+        val target = folder ?: return
+        folder = null
+        target.deleteRecursively()
+    }
+
+    private fun removeLeftovers(root: File) {
+        val old = System.currentTimeMillis() - LEFTOVER_MS
+        root.listFiles()?.filter { it.lastModified() < old }?.forEach { it.deleteRecursively() }
+    }
+
+    private companion object {
+        const val TAG = "FilmExport"
+        const val FOLDER = "films"
+        const val PROVIDER_SUFFIX = ".files"
+        const val MP4 = "video/mp4"
+        const val MILLIS = 1_000L
+        const val LEFTOVER_MS = 3_600_000L
+        const val NAME_LIMIT = 80
+        private val UNSAFE = Regex("[\\\\/:*?\"<>|\\p{Cntrl}]")
+
+        /** The memory's title as a file name ("Lisbon & Porto.mp4"). */
+        fun fileName(title: String): String =
+            (title.replace(UNSAFE, " ").trim().take(NAME_LIMIT).ifBlank { "Memory" }) + ".mp4"
+    }
+}

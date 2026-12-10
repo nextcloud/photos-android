@@ -12,4 +12,6 @@
     <cache-path name="originals" path="accounts/" />
     <!-- Originals kept offline, shared from there (SPEC §7.19): files/accounts/<id>/offline -->
     <files-path name="offline" path="accounts/" />
+    <!-- Memory films exported as videos (SPEC §8): cache/films/<export>/ -->
+    <cache-path name="films" path="films/" />
 </paths>
