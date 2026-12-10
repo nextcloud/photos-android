@@ -26,8 +26,10 @@ class TvChannelArtProvider : ContentProvider() {
         if (mode != "r") throw FileNotFoundException("Read-only")
         val name = uri.lastPathSegment?.takeIf { uri.pathSegments.size == 1 && TvChannelPlan.isValidCoverName(it) }
             ?: throw FileNotFoundException(uri.toString())
-        val file = File(File(requireNotNull(context).filesDir, FOLDER), name)
-        if (!file.isFile) throw FileNotFoundException(uri.toString())
+        // The file is looked up among the channel's own files, never made from the request's path.
+        val file = File(requireNotNull(context).filesDir, FOLDER).listFiles()
+            ?.firstOrNull { it.isFile && it.name == name }
+            ?: throw FileNotFoundException(uri.toString())
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
