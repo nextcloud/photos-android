@@ -24,6 +24,8 @@ import androidx.room.PrimaryKey
  * @param attempt name attempt for collisions (1 = the original name, 2 = "name (2)", …)
  * @param albumId the album (its id in the account's library database) the file is added to once uploaded (AL-4, a
  *   drop onto an album, SPEC §7.24); null for a plain upload
+ * @param importActions what a library import does once the file is on the server (SPEC §7.18.9: favourite, caption
+ *   as a comment, position, albums), as JSON; null for other uploads
  */
 @Entity(tableName = "uploads", indices = [Index("account_id"), Index("state")])
 data class UploadEntity(
@@ -48,6 +50,7 @@ data class UploadEntity(
     @ColumnInfo(name = "created_at") val createdAt: Long,
     @ColumnInfo(name = "finished_at") val finishedAt: Long? = null,
     @ColumnInfo(name = "album_id") val albumId: Long? = null,
+    @ColumnInfo(name = "import_actions") val importActions: String? = null,
 )
 
 /** The upload folder last chosen for an account (SPEC §7.17: default the Photos upload folder, then remembered). */

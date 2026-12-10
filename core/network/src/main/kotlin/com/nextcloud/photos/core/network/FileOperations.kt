@@ -12,6 +12,7 @@ import com.nextcloud.android.lib.resources.files.MoveRemoteOperation
 import com.nextcloud.android.lib.resources.files.SetFavoriteRemoteOperation
 import com.nextcloud.android.lib.resources.files.upload.PutFileRemoteOperation
 import com.nextcloud.android.lib.resources.photos.SetPhotoMetadataRemoteOperation
+import com.owncloud.android.lib.resources.comments.CommentFileRemoteOperation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -61,6 +62,9 @@ interface FileOperations {
         ifMatch: String,
         modifiedAt: Long?,
     ): String?
+
+    /** Adds [message] as a comment of the user to the file [fileId] (the comments app; captions of imports). */
+    suspend fun comment(credentials: ClientCredentials, fileId: Long, message: String)
 }
 
 @Singleton
@@ -127,6 +131,15 @@ class LibraryFileOperations @Inject constructor(
                 .execute(clients.nextcloudClient(credentials))
             if (!result.isSuccess) throw result.toNetworkException()
             result.resultData?.etag
+        }
+    }
+
+    override suspend fun comment(credentials: ClientCredentials, fileId: Long, message: String) {
+        certificates.retrying {
+            withContext(Dispatchers.IO) {
+                val result = CommentFileRemoteOperation(message, fileId).execute(clients.nextcloudClient(credentials))
+                if (!result.isSuccess) throw result.toNetworkException()
+            }
         }
     }
 

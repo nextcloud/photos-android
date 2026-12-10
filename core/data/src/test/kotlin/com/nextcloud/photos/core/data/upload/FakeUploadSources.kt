@@ -46,6 +46,8 @@ class FakeUploadSources : UploadSources {
         }
     }
 
+    override fun newStagingFile(): java.io.File = java.io.File.createTempFile("staged", null)
+
     override fun release(uri: String, staged: Boolean) {
         released += uri
         if (staged) files.remove(uri)

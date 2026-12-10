@@ -17,6 +17,7 @@ import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import androidx.core.net.toFile
 import androidx.core.net.toUri
+import com.nextcloud.photos.core.domain.libraryimport.ZipReader
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.network.upload.UploadContent
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -24,6 +25,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.UUID
@@ -51,6 +53,9 @@ interface UploadSources {
 
     fun content(uri: String, length: Long): UploadContent
 
+    /** A new, empty file in the staging folder (an import's copy with the export's details written into it). */
+    fun newStagingFile(): File = File.createTempFile("staged", null)
+
     /** Gives up what [persist] or [stage] kept, once the upload is finished. */
     fun release(uri: String, staged: Boolean)
 }
@@ -63,6 +68,10 @@ class ContentResolverUploadSources @Inject constructor(@param:ApplicationContext
     private val staging: File get() = File(context.filesDir, STAGING).apply { mkdirs() }
 
     override fun describe(uri: String): SourceInfo? = runCatching {
+        ZipEntryUris.decode(uri)?.let { (_, entry) ->
+            val name = entry.path.substringAfterLast('/')
+            return@runCatching SourceInfo(name, mimeOf(name, null), entry.size, 0)
+        }
         val parsed = uri.toUri()
         if (parsed.scheme == ContentResolver.SCHEME_FILE) {
             val file = parsed.toFile()
@@ -80,14 +89,14 @@ class ContentResolverUploadSources @Inject constructor(@param:ApplicationContext
         }
     }.onFailure { PhotosLog.w(TAG, "Cannot read a shared file", it) }.getOrNull()
 
-    override fun persist(uri: String): Boolean = runCatching {
+    override fun persist(uri: String): Boolean = ZipEntryUris.isZipEntry(uri) || runCatching {
         resolver.takePersistableUriPermission(uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }.isSuccess
 
     override suspend fun stage(uri: String): String = withContext(Dispatchers.IO) {
         val target = File(staging, UUID.randomUUID().toString())
         try {
-            (resolver.openInputStream(uri.toUri()) ?: throw IOException("No content")).use { input ->
+            openAt(uri.toUri(), 0).use { input ->
                 target.outputStream().use { input.copyTo(it) }
             }
         } catch (e: IOException) {
@@ -100,6 +109,8 @@ class ContentResolverUploadSources @Inject constructor(@param:ApplicationContext
         Uri.fromFile(target).toString()
     }
 
+    override fun newStagingFile(): File = File(staging, UUID.randomUUID().toString()).apply { createNewFile() }
+
     override fun content(uri: String, length: Long): UploadContent = object : UploadContent {
         override val length: Long = length
 
@@ -107,6 +118,8 @@ class ContentResolverUploadSources @Inject constructor(@param:ApplicationContext
     }
 
     override fun release(uri: String, staged: Boolean) {
+        // A ZIP part stays readable for the other files of the import.
+        if (ZipEntryUris.isZipEntry(uri)) return
         val parsed = uri.toUri()
         if (staged) {
             if (parsed.scheme == ContentResolver.SCHEME_FILE) parsed.toFile().takeIf { it.isStaged() }?.delete()
@@ -117,6 +130,26 @@ class ContentResolverUploadSources @Inject constructor(@param:ApplicationContext
 
     /** Opens the file at [offset]: seeks where the provider allows it, else skips. */
     private fun openAt(uri: Uri, offset: Long): InputStream = readable {
+        val zipEntry = ZipEntryUris.decode(uri.toString())
+        if (zipEntry != null) {
+            // A file inside a ZIP part (library imports, SPEC §7.18.9): read from the part, the part closed with it.
+            val source = DocumentSource(resolver, zipEntry.first)
+            val stream = try {
+                ZipReader.open(source, zipEntry.second)
+            } catch (e: IOException) {
+                source.close()
+                throw e
+            }
+            return@readable object : FilterInputStream(stream) {
+                override fun close() {
+                    try {
+                        super.close()
+                    } finally {
+                        source.close()
+                    }
+                }
+            }.apply { skipFully(offset) }
+        }
         if (uri.scheme == ContentResolver.SCHEME_FILE) {
             FileInputStream(uri.toFile()).apply { channel.position(offset) }
         } else {

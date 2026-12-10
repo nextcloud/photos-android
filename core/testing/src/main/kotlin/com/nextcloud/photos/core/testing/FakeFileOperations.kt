@@ -18,6 +18,7 @@ class FakeFileOperations : FileOperations {
     val moves = mutableListOf<Pair<String, String>>()
     val metadata = mutableListOf<MetadataCall>()
     val replaced = mutableListOf<Replaced>()
+    val comments = mutableListOf<Pair<Long, String>>()
     var failure: NetworkException? = null
 
     /** The ETag [replace] answers. */
@@ -72,5 +73,10 @@ class FakeFileOperations : FileOperations {
         failure?.let { throw it }
         replaced += Replaced(path, file.readBytes(), ifMatch, modifiedAt)
         return nextEtag
+    }
+
+    override suspend fun comment(credentials: ClientCredentials, fileId: Long, message: String) {
+        failure?.let { throw it }
+        comments += fileId to message
     }
 }

@@ -45,8 +45,21 @@ data class UploadedMedia(
     val name: String get() = path.substringAfterLast('/')
 }
 
-/** A file of a card import (SPEC §7.18.9): where it is, the folder it goes to, its capture time (epoch seconds). */
-data class ImportFile(val uri: String, val folder: String, val capturedAt: Long?)
+/**
+ * A file of an import (SPEC §7.18.9): where it is, the folder it goes to, its capture time (epoch seconds).
+ *
+ * @param name the name on the server when it is not the source's own (a file inside a ZIP part, a staged copy)
+ * @param staged the source is the app's own copy in the staging folder, deleted after the upload
+ * @param actions what is done once it is on the server (library imports), see [ImportActions]
+ */
+data class ImportFile(
+    val uri: String,
+    val folder: String,
+    val capturedAt: Long?,
+    val name: String? = null,
+    val staged: Boolean = false,
+    val actions: ImportActions? = null,
+)
 
 /** Adds uploaded files to the album they were meant for (AL-4). */
 fun interface UploadAlbums {
@@ -130,9 +143,17 @@ class UploadQueue @Inject constructor(
         val now = clock.millis()
         val rows = files.mapNotNull { file ->
             runCatching {
-                val row =
-                    entity(account, file.uri, UploadNames.normalizeFolder(file.folder), false, now, granted = true)
-                file.capturedAt?.let { row.copy(modifiedAt = it) } ?: row
+                val row = entity(
+                    account,
+                    file.uri,
+                    UploadNames.normalizeFolder(file.folder),
+                    false,
+                    now,
+                    granted = true,
+                    staged = file.staged,
+                ).copy(importActions = file.actions?.encode())
+                val named = file.name?.let { row.copy(name = UploadNames.sanitize(it)) } ?: row
+                file.capturedAt?.let { named.copy(modifiedAt = it) } ?: named
             }.onFailure { PhotosLog.w(TAG, "Not importing a file that cannot be read", it) }.getOrNull()
         }
         if (rows.isNotEmpty()) {
@@ -150,11 +171,12 @@ class UploadQueue @Inject constructor(
         copy: Boolean,
         now: Long,
         granted: Boolean = false,
+        staged: Boolean = false,
     ): UploadEntity {
         val info = sources.describe(uri) ?: throw SourceUnreadableException("No metadata")
         // Without a known size (some providers), the copy tells it.
-        val keep = !copy && info.size >= 0 && (granted || sources.persist(uri))
-        val source = if (keep) uri else sources.stage(uri)
+        val keep = !staged && !copy && info.size >= 0 && (granted || sources.persist(uri))
+        val source = if (keep || staged) uri else sources.stage(uri)
         val size = if (keep || info.size >= 0) info.size else sources.describe(source)?.size ?: 0
         return UploadEntity(
             accountId = account.value,

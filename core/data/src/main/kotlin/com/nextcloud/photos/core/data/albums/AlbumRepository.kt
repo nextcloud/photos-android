@@ -15,7 +15,7 @@ import com.nextcloud.photos.core.data.outbox.OutboxScheduler
 import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.outbox.operation
 import com.nextcloud.photos.core.data.outbox.outboxEntity
-import com.nextcloud.photos.core.data.upload.UploadAlbums
+import com.nextcloud.photos.core.data.upload.ImportAlbums
 import com.nextcloud.photos.core.data.upload.UploadedMedia
 import com.nextcloud.photos.core.database.library.AlbumDao
 import com.nextcloud.photos.core.database.library.AlbumEntity
@@ -57,7 +57,7 @@ class AlbumRepository @Inject constructor(
     private val scheduler: OutboxScheduler,
     private val clock: Clock,
     private val covers: AlbumCoverStore,
-) : UploadAlbums {
+) : ImportAlbums {
     private val refreshedAt = ConcurrentHashMap<AccountId, Long>()
 
     /** Counts album changes queued here, so a refresh knows when one happened while it read the listing. */
@@ -266,6 +266,16 @@ class AlbumRepository @Inject constructor(
         }
         scheduler.schedule(delayMillis = 0)
         return id
+    }
+
+    /**
+     * The user's own album named [name], created when there is none:
+     * an import's albums are merged with those of the same name (SPEC §7.18.9, as iOS).
+     */
+    override suspend fun ownAlbumNamed(account: AccountId, name: String): Long {
+        val existing = databases.get(account).albumDao().all()
+            .firstOrNull { it.owner == null && it.name == name }
+        return existing?.id ?: create(account, name)
     }
 
     suspend fun rename(account: AccountId, albumId: Long, name: String) {
