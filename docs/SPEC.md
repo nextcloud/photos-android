@@ -522,6 +522,13 @@ or `createDeleteRequest`, both with the system confirmation. Nothing is ever del
 As iOS §15.7: Google Takeout (zip with JSON sidecars), Apple iCloud Photos export, Facebook and Instagram downloads. Dates,
 albums and favourites are kept, and photos already on the Nextcloud are skipped. Files are opened with SAF.
 
+**Import from camera or card** (as iOS §15.2, which has it on the Mac and iPad): Upload › "Import from camera or card"
+opens the system's folder picker, which shows SD cards and USB drives and cameras over USB (Android's MTP/PTP documents
+provider), so no USB host code of its own is needed. The shots newest first (RAW + JPEG of a shot as one), "New items
+only" (a per-account ledger, then the backup's server search by time: same size and time, same name, or whole hours
+apart), a destination pattern (`/Photos/{yyyy}/{yyyy-MM-dd}` by default, iOS's parts and suggestions), and the files go
+through the manual upload queue (read in place, capture time as `X-OC-MTime`).
+
 ### 7.19 Offline — M2
 
 As iOS §7.19: the whole index can be browsed offline and writes are queued. "Make available offline" works for an album,

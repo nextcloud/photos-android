@@ -14,6 +14,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.androidx.exifinterface)
+    implementation(libs.coil.compose)
     testImplementation(projects.core.database)
     testImplementation(libs.androidx.room.runtime)
     testImplementation(libs.mockk)

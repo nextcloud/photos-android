@@ -9,6 +9,53 @@
     <string name="upload">Upload</string>
     <string name="upload_from_photos">Photos and videos</string>
     <string name="upload_from_files">Browse files</string>
+    <!-- Upload menu: imports the photos of a camera, memory card or USB drive -->
+    <string name="upload_from_card">Import from camera or card</string>
+    <!-- Card import: title while the card's name is not known -->
+    <string name="card_import_title">Import</string>
+    <!-- Card import: title; %s is the card's or camera's name -->
+    <string name="card_import_title_from">Import from %s</string>
+    <!-- Card import: closes the sheet without importing -->
+    <string name="card_import_close">Close</string>
+    <!-- Card import: chooses all shots -->
+    <string name="card_import_select_all">Select All</string>
+    <!-- Card import: leaves out all shots -->
+    <string name="card_import_select_none">Deselect All</string>
+    <!-- Card import: while the card is read; %d files found so far -->
+    <plurals name="card_import_reading">
+        <item quantity="one">Reading the card… %d photo or video found</item>
+        <item quantity="other">Reading the card… %d photos and videos found</item>
+    </plurals>
+    <!-- Card import: the card could not be read -->
+    <string name="card_import_failed">The card can’t be read. Connect it again and choose it once more.</string>
+    <!-- Card import: the chosen folder has no photos or videos -->
+    <string name="card_import_empty">No photos or videos here.</string>
+    <!-- Card import: everything on the card is on the server already -->
+    <string name="card_import_nothing_new">Everything on this card is already in your Nextcloud.</string>
+    <!-- Card import option: leaves out what is already on the server -->
+    <string name="card_import_new_only">New items only</string>
+    <!-- Card import: the folder pattern the files go into, e.g. "Folders: /Photos/{yyyy}/{yyyy-MM-dd}" -->
+    <string name="card_import_folders">Folders: %s</string>
+    <!-- Card import, accessibility: a shot; %s is its file name -->
+    <string name="card_import_shot">%s</string>
+    <!-- Card import, accessibility: a shot with a RAW and a JPEG file; %s is the JPEG's name -->
+    <string name="card_import_shot_raw">%s, RAW and JPEG</string>
+    <!-- Card import: badge of a shot with a RAW and a JPEG file -->
+    <string name="card_import_raw_jpeg">RAW+JPEG</string>
+    <!-- Card import: badge of a RAW file -->
+    <string name="card_import_raw">RAW</string>
+    <!-- Card import: how many files are chosen of all, e.g. "12 of 40 files" -->
+    <plurals name="card_import_count">
+        <item quantity="one">%1$d of %2$d file</item>
+        <item quantity="other">%1$d of %2$d files</item>
+    </plurals>
+    <!-- Card import: starts the import -->
+    <string name="card_import_import">Import</string>
+    <!-- Card import: the files were added to the uploads -->
+    <plurals name="card_import_queued">
+        <item quantity="one">%d file is being imported</item>
+        <item quantity="other">%d files are being imported</item>
+    </plurals>
     <plurals name="upload_sheet_title">
         <item quantity="one">Upload %d item</item>
         <item quantity="other">Upload %d items</item>

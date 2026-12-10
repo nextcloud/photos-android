@@ -45,6 +45,9 @@ data class UploadedMedia(
     val name: String get() = path.substringAfterLast('/')
 }
 
+/** A file of a card import (SPEC §7.18.9): where it is, the folder it goes to, its capture time (epoch seconds). */
+data class ImportFile(val uri: String, val folder: String, val capturedAt: Long?)
+
 /** Adds uploaded files to the album they were meant for (AL-4). */
 fun interface UploadAlbums {
     suspend fun addUploaded(account: AccountId, albumId: Long, file: UploadedMedia)
@@ -117,16 +120,40 @@ class UploadQueue @Inject constructor(
         return rows.size
     }
 
+    /**
+     * Adds the files of a card import (SPEC §7.18.9) to the queue, each into its own folder, and starts the worker.
+     * They are read where they are: the app keeps access to the card's folder (a persisted document tree), so the
+     * files need no grant of their own and are not copied. The capture time is sent as the file's time. Returns how
+     * many files were added.
+     */
+    suspend fun enqueueImport(account: AccountId, files: List<ImportFile>): Int {
+        val now = clock.millis()
+        val rows = files.mapNotNull { file ->
+            runCatching {
+                val row =
+                    entity(account, file.uri, UploadNames.normalizeFolder(file.folder), false, now, granted = true)
+                file.capturedAt?.let { row.copy(modifiedAt = it) } ?: row
+            }.onFailure { PhotosLog.w(TAG, "Not importing a file that cannot be read", it) }.getOrNull()
+        }
+        if (rows.isNotEmpty()) {
+            dao.insert(rows)
+            scheduler.schedule()
+        }
+        return rows.size
+    }
+
+    @Suppress("LongParameterList")
     private suspend fun entity(
         account: AccountId,
         uri: String,
         folder: String,
         copy: Boolean,
         now: Long,
+        granted: Boolean = false,
     ): UploadEntity {
         val info = sources.describe(uri) ?: throw SourceUnreadableException("No metadata")
         // Without a known size (some providers), the copy tells it.
-        val keep = !copy && info.size >= 0 && sources.persist(uri)
+        val keep = !copy && info.size >= 0 && (granted || sources.persist(uri))
         val source = if (keep) uri else sources.stage(uri)
         val size = if (keep || info.size >= 0) info.size else sources.describe(source)?.size ?: 0
         return UploadEntity(
