@@ -11,7 +11,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 # Two runs, so lint and the Robolectric tests do not hold memory at the same time: the runners have killed the Gradle
-# daemon (and cancelled the job) when both ran together. The tests run with two workers for the same reason.
+# daemon (and cancelled the job) when both ran together. The tests run one module at a time for the same reason: the
+# Robolectric test JVMs of two modules at once were too much.
 ./gradlew --console=plain --no-configuration-cache \
     spotlessCheck \
     detekt \
@@ -19,7 +20,7 @@ cd "$(dirname "$0")/../.."
     lintGplayDebug \
     lintDebug
 
-./gradlew --console=plain --no-configuration-cache --max-workers=2 \
+./gradlew --console=plain --no-configuration-cache --max-workers=1 \
     verifyRoborazziGenericDebug \
     verifyRoborazziDebug \
     testDebugUnitTest \
