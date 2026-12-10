@@ -19,12 +19,14 @@ import com.nextcloud.photos.core.domain.search.CommandPalette.SelectionCommand
  *
  * @param fileIds the selection's own files that can go into an album, for a typed "add to Summer"
  * @param onDone ends the selection once a command ran (as the selection bar does); nothing in the viewer
+ * @param rate gives the selection this many stars (a typed "rate 4", SPEC §7.8); null where it can't be rated
  */
 class PaletteSelection(
     val count: Int,
     val commands: Map<SelectionCommand, () -> Unit>,
     val fileIds: () -> List<Long> = { emptyList() },
     val onDone: () -> Unit = {},
+    val rate: ((Int) -> Unit)? = null,
 )
 
 /**

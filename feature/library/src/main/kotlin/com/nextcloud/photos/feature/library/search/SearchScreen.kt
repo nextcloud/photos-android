@@ -42,6 +42,7 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.AlertDialog
@@ -90,8 +91,10 @@ import com.nextcloud.photos.core.designsystem.StateAction
 import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.domain.search.SearchDates
 import com.nextcloud.photos.core.domain.search.SearchVocabulary
+import com.nextcloud.photos.core.model.CullingTags
 import com.nextcloud.photos.core.model.SearchFilter
 import com.nextcloud.photos.core.ui.OfflineBanner
+import com.nextcloud.photos.core.ui.ratingChipLabel
 import com.nextcloud.photos.feature.library.R
 import com.nextcloud.photos.feature.library.describe
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
@@ -528,6 +531,13 @@ private fun ChipChanges(
 
         is SearchFilter.Text -> ChangeItem(stringResource(R.string.search_chip_change_words), Icons.Outlined.Edit, edit)
 
+        // Another rating: 1–5 stars or more (as iOS).
+        is SearchFilter.Rating -> Alternatives(
+            R.string.search_chip_other_rating,
+            (1..CullingTags.MAX_RATING).filter { it != chip.stars }.map { SearchFilter.Rating(it) },
+            choose,
+        )
+
         SearchFilter.Favorites -> return
     }
     HorizontalDivider()
@@ -573,6 +583,7 @@ internal fun chipLabel(chip: SearchFilter): String = when (chip) {
     SearchFilter.Favorites -> stringResource(R.string.search_chip_favorites)
     SearchFilter.Videos -> stringResource(R.string.search_chip_videos)
     SearchFilter.Photos -> stringResource(R.string.search_chip_photos)
+    is SearchFilter.Rating -> ratingChipLabel(LocalResources.current, chip.stars)
 }
 
 private val SearchFilter.icon: ImageVector
@@ -586,6 +597,7 @@ private val SearchFilter.icon: ImageVector
         SearchFilter.Favorites -> Icons.Outlined.FavoriteBorder
         SearchFilter.Videos -> Icons.Outlined.Videocam
         SearchFilter.Photos -> Icons.Outlined.Image
+        is SearchFilter.Rating -> Icons.Outlined.StarOutline
     }
 
 private val SearchFilter.kind: Int
@@ -597,6 +609,7 @@ private val SearchFilter.kind: Int
         is SearchFilter.Album -> R.string.search_kind_album
         is SearchFilter.DateRange -> R.string.search_kind_date
         SearchFilter.Favorites, SearchFilter.Videos, SearchFilter.Photos -> R.string.search_kind_type
+        is SearchFilter.Rating -> R.string.search_kind_rating
     }
 
 private const val SEARCH_COLUMNS = 4

@@ -8,14 +8,17 @@ package com.nextcloud.photos.core.data.library
 
 import androidx.sqlite.db.SimpleSQLiteQuery
 import com.nextcloud.photos.core.database.library.ARCHIVE_ROOT
+import com.nextcloud.photos.core.model.CullingFilter
+import com.nextcloud.photos.core.model.CullingFlag
 import com.nextcloud.photos.core.model.SmartAlbum
 import com.nextcloud.photos.core.model.SmartCondition
 import com.nextcloud.photos.core.model.SmartRule
 
 /**
  * The SQL of a smart album's rule (SR-5, as iOS `SmartRuleEvaluator`) over the timeline's files (not the archive), in
- * the album's order and up to its limit. Names compare case-insensitively; conditions this version cannot evaluate
- * (ratings, flags, camera details) match nothing, as on iOS.
+ * the album's order and up to its limit. Names compare case-insensitively; ratings and flags use the copied rating
+ * tags (SPEC §7.8); conditions this version cannot evaluate
+ * (camera details) match nothing.
  */
 internal object SmartRuleSql {
     private const val MILLIS = 1000.0
@@ -119,6 +122,17 @@ internal object SmartRuleSql {
             condition.text,
             args,
         )
+
+        is SmartCondition.Rating -> CullingSql.condition(CullingFilter.Rating(condition.min), args) ?: "1"
+
+        is SmartCondition.Flag -> CullingSql.condition(
+            when (condition.flag) {
+                CullingFlag.PICK -> CullingFilter.Picks
+                CullingFlag.REJECT -> CullingFilter.Rejected
+                CullingFlag.NONE -> CullingFilter.Unflagged
+            },
+            args,
+        ) ?: "1"
 
         is SmartCondition.Unsupported -> "0"
     }

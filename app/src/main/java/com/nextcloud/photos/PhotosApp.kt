@@ -838,6 +838,7 @@ private fun CommandPaletteHost(
                 count = selection?.count ?: 0,
                 commands = selection?.commands?.keys.orEmpty(),
                 albums = if (canAdd) ownAlbums.albums.map { it.id to it.name } else emptyList(),
+                canRate = selection?.rate != null,
             )
         }
         CommandPaletteDialog(
@@ -848,6 +849,10 @@ private fun CommandPaletteHost(
             onAction = { action ->
                 if (action is CommandPalette.Action.OnSelection) {
                     selection?.commands?.get(action.command)?.invoke()
+                    return@CommandPaletteDialog
+                }
+                if (action is CommandPalette.Action.Rate) {
+                    selection?.rate?.invoke(action.stars)
                     return@CommandPaletteDialog
                 }
                 if (action is CommandPalette.Action.AddToAlbum) {

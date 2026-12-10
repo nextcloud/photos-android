@@ -8,6 +8,8 @@ package com.nextcloud.photos.feature.viewer
 
 import com.nextcloud.photos.core.domain.search.CommandPalette.SelectionCommand
 import com.nextcloud.photos.core.model.ArchivePaths
+import com.nextcloud.photos.core.model.CullingCommand
+import com.nextcloud.photos.core.model.CullingFlag
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.MetadataEditMode
@@ -45,6 +47,11 @@ internal fun viewerPaletteSelection(
             put(SelectionCommand.SET_LOCATION) { metadata.open(viewModel.filesOf(leaderId), MetadataEditMode.PLACE) }
         }
         files.onEditTags?.takeIf { own }?.let { put(SelectionCommand.TAGS) { it(item) } }
+        files.culling?.takeIf { it.rates(item) }?.let { culling ->
+            put(SelectionCommand.PICK) { culling.onCommand(item, CullingCommand.Flag(CullingFlag.PICK)) }
+            put(SelectionCommand.REJECT) { culling.onCommand(item, CullingCommand.Flag(CullingFlag.REJECT)) }
+            put(SelectionCommand.UNFLAG) { culling.onCommand(item, CullingCommand.Flag(CullingFlag.NONE)) }
+        }
         files.onShare?.let { put(SelectionCommand.SHARE) { it(item) } }
         put(SelectionCommand.SAVE) { files.onSave(item) }
         put(SelectionCommand.EXPORT) { files.onExport(item) }
@@ -60,5 +67,8 @@ internal fun viewerPaletteSelection(
         count = 1,
         commands = commands,
         fileIds = { if (onAddToAlbum != null && ownFile) listOf(item.fileId) else emptyList() },
+        rate = files.culling?.takeIf { it.rates(item) }?.let { culling ->
+            { stars -> culling.onCommand(item, CullingCommand.Rate(stars)) }
+        },
     )
 }

@@ -68,7 +68,10 @@ object SearchSuggestions {
 
 /** Adding, changing and removing chips (SR-2, as iOS `SearchScreen.apply` and `SearchCommit`). */
 object SearchChips {
-    /** Adds [chips], replacing a date or media-kind chip already there; chips already there stay where they are. */
+    /**
+     * Adds [chips], replacing a date, media-kind or rating chip already there; chips already there stay where they
+     * are.
+     */
     fun add(active: List<SearchFilter>, vararg chips: SearchFilter): List<SearchFilter> {
         var result = active
         for (chip in chips) {
@@ -78,6 +81,8 @@ object SearchChips {
 
                 SearchFilter.Videos, SearchFilter.Photos ->
                     result.filterNot { it == SearchFilter.Videos || it == SearchFilter.Photos }
+
+                is SearchFilter.Rating -> result.filterNot { it is SearchFilter.Rating }
 
                 else -> result
             } + chip

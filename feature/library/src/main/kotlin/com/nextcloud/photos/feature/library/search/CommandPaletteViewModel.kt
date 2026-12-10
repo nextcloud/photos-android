@@ -22,6 +22,8 @@ import com.nextcloud.photos.core.domain.search.NaturalSearch
 import com.nextcloud.photos.core.domain.search.SearchDates
 import com.nextcloud.photos.core.domain.search.SearchVocabulary
 import com.nextcloud.photos.core.model.SearchFilter
+import com.nextcloud.photos.core.ui.cullingRatingTitle
+import com.nextcloud.photos.core.ui.ratingChipLabel
 import com.nextcloud.photos.feature.library.R
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -56,6 +58,8 @@ data class PaletteSelectionState(
     val count: Int = 0,
     val commands: Set<CommandPalette.SelectionCommand> = emptySet(),
     val albums: List<Pair<Long, String>> = emptyList(),
+    /** The selection can be rated (SPEC §7.8): a typed "rate 4" or "★★★" offers the rating. */
+    val canRate: Boolean = false,
 )
 
 /**
@@ -192,12 +196,41 @@ class CommandPaletteViewModel @Inject constructor(
         }
     }
 
-    /** "add to Summer": the best matching own albums as "Add to “Summer”" for the selection. */
+    /**
+     * What the typed words ask of the selection: "add to Summer" (the best matching own albums as "Add to “Summer”"),
+     * "rate 4" or "★★★★" (the rating, SPEC §7.8).
+     */
     private fun intentItems(text: String, selection: PaletteSelectionState): List<CommandPalette.Item> {
-        if (selection.count == 0 || selection.albums.isEmpty()) return emptyList()
-        val intent = CommandPalette.intent(text) as? CommandPalette.Intent.AddToAlbum ?: return emptyList()
+        if (selection.count == 0) return emptyList()
+        return when (val intent = CommandPalette.intent(text)) {
+            is CommandPalette.Intent.Rate -> rateItems(text, intent.stars, selection)
+            is CommandPalette.Intent.AddToAlbum -> albumItems(intent.name, selection)
+            null -> emptyList()
+        }
+    }
+
+    /** "rate 4", "★★★★": "4 stars" for the selection, where it can be rated. */
+    private fun rateItems(text: String, stars: Int, selection: PaletteSelectionState): List<CommandPalette.Item> =
+        if (!selection.canRate) {
+            emptyList()
+        } else {
+            listOf(
+                CommandPalette.Item(
+                    id = "rate:$stars",
+                    title = cullingRatingTitle(context.resources, stars),
+                    kind = CommandPalette.Kind.COMMAND,
+                    action = CommandPalette.Action.Rate(stars),
+                    subtitle = selectedText(selection.count),
+                    keywords = listOf(text),
+                ),
+            )
+        }
+
+    /** "add to Summer": the best matching own albums. */
+    private fun albumItems(name: String, selection: PaletteSelectionState): List<CommandPalette.Item> {
+        if (selection.albums.isEmpty()) return emptyList()
         val subtitle = selectedText(selection.count)
-        return CommandPalette.albumTargets(intent.name, selection.albums) { id, title ->
+        return CommandPalette.albumTargets(name, selection.albums) { id, title ->
             CommandPalette.Item(
                 id = "addto:$id",
                 title = context.getString(R.string.palette_add_to_named_album, title),
@@ -263,6 +296,7 @@ class CommandPaletteViewModel @Inject constructor(
         SearchFilter.Favorites -> context.getString(R.string.search_chip_favorites)
         SearchFilter.Videos -> context.getString(R.string.search_chip_videos)
         SearchFilter.Photos -> context.getString(R.string.search_chip_photos)
+        is SearchFilter.Rating -> ratingChipLabel(context.resources, chip.stars)
     }
 
     private fun today() = LocalDate.now()

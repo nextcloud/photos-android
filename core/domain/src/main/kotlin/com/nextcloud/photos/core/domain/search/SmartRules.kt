@@ -54,5 +54,7 @@ object SmartRules {
         SearchFilter.Videos -> SmartCondition.MediaType("video")
 
         SearchFilter.Photos -> SmartCondition.MediaType("photo")
+
+        is SearchFilter.Rating -> SmartCondition.Rating(filter.stars)
     }
 }

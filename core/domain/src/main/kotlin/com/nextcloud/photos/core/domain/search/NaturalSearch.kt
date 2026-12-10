@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.core.domain.search
 
+import com.nextcloud.photos.core.model.CullingTags
 import com.nextcloud.photos.core.model.SearchFilter
 
 /**
@@ -14,15 +15,15 @@ import com.nextcloud.photos.core.model.SearchFilter
  *
  * Read from left to right; at each word the longest of these wins:
  *  1. a date ([DatePhrases]),
- *  2. a media kind or favourites ("videos", "photos only", "no videos", "favourites"),
- *  3. a name the library knows: a person (also by first name when only one person has it, and "Anna's"), a place, a
+ *  2. a rating ("5 stars", "4+ stars", "★★★", "rated 3", "at least 4 stars", "three-star"; the last one counts),
+ *  3. a media kind or favourites ("videos", "photos only", "no videos", "favourites"),
+ *  4. a name the library knows: a person (also by first name when only one person has it, and "Anna's"), a place, a
  *     tag, an album (only next to the word "album"),
- *  4. a filler word ("of", "at", "the", "photos"…), which is dropped.
+ *  5. a filler word ("of", "at", "the", "photos"…), which is dropped.
  * The words that are left become one free-text chip, so plain text keeps working as before. A person comes first after
  * "with" or "of", a place after "in", "at" or "from".
  *
- * Unlike iOS there are no rating chips (the index has no ratings) and no "shows" chips (no on-device labels, SR-7):
- * such words stay in the free text.
+ * Unlike iOS there are no "shows" chips (no on-device labels, SR-7): such words stay in the free text.
  */
 object NaturalSearch {
     /** Words that only join the others. */
@@ -43,6 +44,12 @@ object NaturalSearch {
     private val albumWords = setOf("album", "albums")
     private val personPrepositions = setOf("with", "of", "featuring", "and")
     private val placePrepositions = setOf("in", "at", "from", "near", "around", "to")
+    private val starWords = setOf("star", "stars")
+    private val moreWords = setOf("more", "better", "up", "above")
+    private const val STAR_CHARS = "★*+"
+    private val RATINGS = 1..CullingTags.MAX_RATING
+    private const val RATED_STARS_WORDS = 3
+    private const val MORE_OFFSET = 3
 
     /**
      * The chips [query] stands for: dates, media kinds, favourites, people, places, tags, albums, and last the words
@@ -57,6 +64,7 @@ object NaturalSearch {
         val filters = mutableListOf<SearchFilter>()
         val leftover = mutableListOf<String>()
         fun add(filter: SearchFilter) {
+            if (filter is SearchFilter.Rating) filters.removeAll { it is SearchFilter.Rating }
             if (filters.none { it.key == filter.key }) filters += filter
         }
         var index = 0
@@ -105,6 +113,7 @@ object NaturalSearch {
         val date = DatePhrases.match(words, index, context)
         if (name != null && (date == null || wins(name.first, name.second, date, previous))) return name
         if (date != null) return date.filter to date.length
+        rating(words, index)?.let { (stars, length) -> return SearchFilter.Rating(stars) to length }
         media(words, index, local)?.let { return it }
         if (word in fillers || word.isEmpty() || local[word] == SearchFilter.Photos) return null to 1
         return null
@@ -122,6 +131,42 @@ object NaturalSearch {
             word == "no" && next in videoWords -> SearchFilter.Photos to 2
             else -> null
         }
+    }
+
+    /**
+     * A rating at [index] and how many words it took (as iOS `NaturalSearch.rating`): "5 stars", "5-star", "five star",
+     * "4+ stars", "★★★", "rated 3", "3 stars or more", "at least 4 stars".
+     */
+    @Suppress("ReturnCount", "CyclomaticComplexMethod") // the phrasings of iOS, in its order
+    fun rating(words: List<String>, index: Int): Pair<Int, Int>? {
+        val word = words[index]
+        if (word.isNotEmpty() && word.all { it in STAR_CHARS } && word.any { it != '+' }) {
+            val stars = word.count { it != '+' }
+            return if (stars in RATINGS) stars to 1 else null
+        }
+        if (word == "rated") {
+            val stars = words.getOrNull(index + 1)?.let(DatePhrases::number)?.takeIf { it in RATINGS } ?: return null
+            return stars to if (words.getOrNull(index + 2) in starWords) RATED_STARS_WORDS else 2
+        }
+        var start = index
+        var length = 0
+        if (word == "at" && words.getOrNull(index + 1) == "least" && index + 2 < words.size) {
+            start = index + 2
+            length = 2
+        }
+        val first = words.getOrNull(start) ?: return null
+        val compact = first.replace("-stars", "").replace("-star", "")
+        val digits = compact.removeSuffix("+")
+        val stars = DatePhrases.number(digits)?.takeIf { it in RATINGS && digits != "a" && digits != "an" }
+            ?: return null
+        if (first.endsWith("-star") || first.endsWith("-stars")) return stars to length + 1
+        if (words.getOrNull(start + 1) !in starWords + "★") return null
+        length += 2
+        // "3 stars or more", "3 stars or better", "3 stars and up".
+        if (words.getOrNull(start + 2) in setOf("or", "and") && words.getOrNull(start + MORE_OFFSET) in moreWords) {
+            length += 2
+        }
+        return stars to length
     }
 
     /**

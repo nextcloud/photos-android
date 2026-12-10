@@ -77,6 +77,26 @@ class ChipSearchTest {
         assertEquals(listOf(3L), ids(SearchFilter.Text("berl")))
     }
 
+    /** At least n stars (SPEC §7.8): the highest rating tag counts, names in any case. */
+    @Test
+    fun ratingChipsFindPhotosWithAtLeastThatManyStars() = runTest {
+        val db = databases.get(account)
+        db.tagDao().upsert(
+            listOf(
+                TagEntity(20, "★★★", true, true, true, null, 1, null),
+                TagEntity(21, "★★★★★", true, true, true, null, 1, null),
+                TagEntity(22, "★", true, true, true, null, 1, null),
+            ),
+        )
+        db.tagDao().addMembers(listOf(TagMemberEntity(20, 1), TagMemberEntity(21, 3), TagMemberEntity(22, 2)))
+        assertEquals(listOf(3L, 1L), ids(SearchFilter.Rating(3)))
+        assertEquals(listOf(3L), ids(SearchFilter.Rating(4)))
+        assertEquals(listOf(3L, 2L, 1L), ids(SearchFilter.Rating(1)))
+        assertEquals(listOf(3L), ids(SearchFilter.Rating(3), SearchFilter.Favorites))
+        // The rating tags are not suggested as tags.
+        assertEquals(listOf("Beach"), repository.searchVocabulary(account).first().tags.map { it.name })
+    }
+
     @Test
     fun andBetweenKindsOrWithinAKind() = runTest {
         assertEquals(listOf(1L), ids(SearchFilter.Place("Portugal"), SearchFilter.Tag(7, "Beach")))
