@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  - SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  - SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+<resources>
+    <string name="tv_app_name">Nextcloud Photos</string>
+    <string name="tv_cancel">Cancel</string>
+
+    <!-- Login (SPEC §9): only the server address is typed on the TV -->
+    <string name="tv_login_intro">Your photos from your Nextcloud on the TV. Type the address of your server; you log in on your phone.</string>
+    <string name="tv_login_address">Server address</string>
+    <string name="tv_login_continue">Continue</string>
+    <string name="tv_login_connecting">Connecting…</string>
+    <string name="tv_login_signing_in">Signing in…</string>
+    <string name="tv_login_scan_title">Log in with your phone</string>
+    <string name="tv_login_step_camera">1. Scan the code with your phone\'s camera or the Nextcloud Photos app</string>
+    <!-- %1$s: the server's host name -->
+    <string name="tv_login_step_allow">2. Log in to %1$s and allow access</string>
+    <string name="tv_login_step_done">3. Your photos appear here</string>
+    <string name="tv_login_qr_description">QR code of the login link</string>
+    <string name="tv_login_other_server">Use another server</string>
+    <string name="tv_login_unencrypted_title">Connect without encryption?</string>
+    <!-- %1$s: the server's host name -->
+    <string name="tv_login_unencrypted_message">%1$s does not use an encrypted connection. Others on the network could see your photos and your app password.</string>
+    <string name="tv_login_connect">Connect</string>
+    <string name="tv_login_error_unreachable">The server cannot be reached. Check the address and the network.</string>
+    <string name="tv_login_error_certificate">The server\'s certificate is not trusted.</string>
+    <string name="tv_login_error_not_nextcloud">This is not a Nextcloud server.</string>
+    <string name="tv_login_error_version">Nextcloud Photos needs Nextcloud 33 or later.</string>
+    <string name="tv_login_error_not_allowed">Your organisation allows only its own server.</string>
+    <string name="tv_login_error_expired">The login expired. Start again.</string>
+    <string name="tv_login_error_other">The login did not work. Try again.</string>
+    <string name="tv_certificate_title">Trust this certificate?</string>
+    <!-- %1$s: the certificate's subject, %2$s: its SHA-256 fingerprint -->
+    <string name="tv_certificate_message">The server\'s certificate is not trusted by the TV.\n\n%1$s\nSHA-256: %2$s</string>
+    <string name="tv_certificate_trust">Trust</string>
+
+    <!-- Home (SPEC §9) -->
+    <string name="tv_tab_home">Home</string>
+    <string name="tv_tab_albums">Albums</string>
+    <string name="tv_tab_settings">Settings</string>
+    <string name="tv_shelf_memories">Memories</string>
+    <string name="tv_shelf_favorites">Favourites</string>
+    <string name="tv_shelf_albums">Albums</string>
+    <string name="tv_shelf_shared_albums">Shared albums</string>
+    <string name="tv_shelf_recent">Recent</string>
+    <string name="tv_show_all">Show all</string>
+    <string name="tv_home_first_sync">Getting your photos…</string>
+    <string name="tv_home_first_sync_message">The first time, this can take a few minutes for a large library.</string>
+    <string name="tv_home_empty">No photos yet</string>
+    <string name="tv_home_empty_message">Photos you upload to your Nextcloud appear here.</string>
+    <string name="tv_albums_empty">No albums yet</string>
+    <plurals name="tv_album_count">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
+
+    <!-- Settings -->
+    <string name="tv_sync_now">Sync now</string>
+    <string name="tv_sync_running">Syncing…</string>
+    <string name="tv_sync_failed">The last sync did not work.</string>
+    <!-- %1$s: date and time -->
+    <string name="tv_sync_last">Last synced %1$s</string>
+    <string name="tv_sync_never">Not synced yet</string>
+    <string name="tv_log_out">Log out</string>
+    <string name="tv_log_out_title">Log out of this TV?</string>
+    <!-- %1$s: the server's address -->
+    <string name="tv_log_out_message">The TV\'s access to %1$s is revoked and everything the app keeps on the TV is removed.</string>
+</resources>
