@@ -120,4 +120,86 @@
     <string name="uploads_error_other">Upload failed</string>
     <string name="share_no_account">Log in to Nextcloud Photos to upload</string>
     <string name="share_nothing">Nothing to upload</string>
+    <!-- Upload menu: imports Google Photos, iCloud, Facebook and Instagram exports -->
+    <string name="upload_from_services">Import from other services</string>
+    <!-- Library import: the sheet's title -->
+    <string name="library_import_title">Import Library</string>
+    <!-- Library import: the start screen's heading -->
+    <string name="library_import_heading">Bring everything home</string>
+    <string name="library_import_intro">Download a copy of your photos from another service, then choose its ZIP files or the folder you unpacked them into. Photos already in your Nextcloud are not uploaded again.</string>
+    <!-- Service names; not translated where they are brands -->
+    <string name="library_import_source_google">Google Photos</string>
+    <string name="library_import_source_icloud">iCloud Photos</string>
+    <string name="library_import_source_meta">Facebook and Instagram</string>
+    <string name="library_import_source_facebook">Facebook</string>
+    <string name="library_import_source_instagram">Instagram</string>
+    <!-- Library import: photos that belong to no service's export -->
+    <string name="library_import_source_files">Other photos</string>
+    <string name="library_import_how_google">On takeout.google.com, choose only Google Photos and create the export. Download all of its ZIP files.</string>
+    <string name="library_import_how_icloud">On privacy.apple.com, choose “Request a copy of your data”, then iCloud Photos. Download every part.</string>
+    <string name="library_import_how_meta">In Facebook’s Accounts Center, choose “Download your information”, the format JSON and high media quality.</string>
+    <string name="library_import_choose_files">Choose export files</string>
+    <string name="library_import_choose_folder">Choose a folder</string>
+    <string name="library_import_failed">The chosen files can’t be read. Choose them once more.</string>
+    <!-- Library import: while the exports are read; %d files found so far -->
+    <plurals name="library_import_reading">
+        <item quantity="one">Reading the exports… %d file</item>
+        <item quantity="other">Reading the exports… %d files</item>
+    </plurals>
+    <!-- Library import: section with what the exports hold -->
+    <string name="library_import_found">Found</string>
+    <string name="library_import_photos_videos">Photos and videos</string>
+    <string name="library_import_album_count">Albums</string>
+    <string name="library_import_years">Years</string>
+    <string name="library_import_nothing">No photos or videos in the chosen files.</string>
+    <!-- Library import: section with what is not imported and why -->
+    <string name="library_import_left_out">Left out</string>
+    <string name="library_import_skip_deleted">Deleted in the service</string>
+    <string name="library_import_skip_messages">Photos in conversations</string>
+    <string name="library_import_skip_missing">Missing from the chosen files (a ZIP part is missing)</string>
+    <string name="library_import_skip_unsupported">Files Photos can’t show</string>
+    <string name="library_import_skip_unreadable">Unreadable index files</string>
+    <string name="library_import_skip_listed">Listed without their file (Advanced Data Protection)</string>
+    <!-- Library import: section with the destination folder and options -->
+    <string name="library_import_upload_to">Upload to</string>
+    <string name="library_import_folder_per_service">A folder per service</string>
+    <string name="library_import_folder_per_year">Sort into a folder per year</string>
+    <string name="library_import_albums">Create albums</string>
+    <string name="library_import_favorites">Keep favourites</string>
+    <string name="library_import_captions">Keep captions as comments</string>
+    <string name="library_import_metadata">Give photos back their date and place</string>
+    <string name="library_import_archive">Put hidden photos into the archive</string>
+    <string name="library_import_import">Import</string>
+    <string name="library_import_stop">Stop Import</string>
+    <!-- Library import: after an import, starts with other exports -->
+    <string name="library_import_again">Import More</string>
+    <string name="library_import_running">Bringing your photos home…</string>
+    <!-- Library import: %1$d of %2$d photos and videos handled -->
+    <string name="library_import_processed">%1$d of %2$d</string>
+    <!-- Library import: files handed to the upload queue -->
+    <string name="library_import_queued">Uploading</string>
+    <string name="library_import_already_there">Already on your Nextcloud</string>
+    <string name="library_import_failed_files">Could not be uploaded</string>
+    <string name="library_import_background">You can close this window; the import goes on while the app is open, and the uploads go on in the background.</string>
+    <string name="library_import_welcome_home">Welcome home</string>
+    <!-- Library import: %d photos and videos imported or already there -->
+    <plurals name="library_import_home_count">
+        <item quantity="one">%d photo or video</item>
+        <item quantity="other">%d photos and videos</item>
+    </plurals>
+    <string name="library_import_nothing_lost">Nothing lost</string>
+    <plurals name="library_import_not_imported">
+        <item quantity="one">%d not imported — see below</item>
+        <item quantity="other">%d not imported — see below</item>
+    </plurals>
+    <string name="library_import_copies_once">Copies imported once</string>
+    <string name="library_import_favorites_kept">Favourites</string>
+    <string name="library_import_captions_kept">Captions kept</string>
+    <string name="library_import_dates_back">Dates and places given back</string>
+    <string name="library_import_archived">Hidden, now in the archive</string>
+    <string name="library_import_stopped">Import stopped. It continues where it stopped when you import the same files again.</string>
+    <string name="library_import_stopped_offline">Import stopped: the server can’t be reached. Import the same files again to continue.</string>
+    <string name="library_import_stopped_login">Import stopped: log in again, then import the same files to continue.</string>
+    <string name="library_import_stopped_space">Import stopped: there is not enough free space on this device.</string>
+    <string name="library_import_stopped_other">Import stopped: a file can’t be read. Import the same files again to continue.</string>
 </resources>

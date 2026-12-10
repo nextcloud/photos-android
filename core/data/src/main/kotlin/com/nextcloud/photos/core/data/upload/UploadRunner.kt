@@ -53,6 +53,7 @@ class UploadRunner @Inject constructor(
     private val cancellations: UploadCancellations,
     private val refresher: UploadedFilesRefresher,
     private val albums: UploadAlbums,
+    private val imports: UploadImportActions,
     private val clock: Clock,
 ) {
     /** Runs until the queue is empty; true when some files wait for a retry. */
@@ -172,6 +173,7 @@ class UploadRunner @Inject constructor(
                     ),
                 )
                 row.albumId?.let { addToAlbum(row, it, outcome) }
+                ImportActions.decode(row.importActions)?.let { afterImport(row, it, outcome) }
                 Result.DONE
             }
 
@@ -219,6 +221,14 @@ class UploadRunner @Inject constructor(
         )
         runCatching { albums.addUploaded(AccountId(row.accountId), albumId, file) }
             .onFailure { PhotosLog.w(TAG, "Adding an upload to its album failed", it) }
+    }
+
+    /** A file of a library import gets the export's favourite, caption, position and albums (SPEC §7.18.9). */
+    private suspend fun afterImport(row: UploadEntity, actions: ImportActions, outcome: UploadOutcome.Done) {
+        val fileId = outcome.fileId ?: return PhotosLog.w(TAG, "Uploaded file has no id; import details left out")
+        val file = UploadedMedia(fileId, outcome.remotePath, row.mimeType, row.size, row.modifiedAt, outcome.etag)
+        runCatching { imports.afterUpload(AccountId(row.accountId), actions, file) }
+            .onFailure { PhotosLog.w(TAG, "Applying an import's details failed", it) }
     }
 
     private suspend fun refresh(account: Account) {

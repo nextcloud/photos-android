@@ -69,7 +69,11 @@ data class ZipEntry(
  * often tens of gigabytes, split into 2–50 GB parts), as iOS `ZipReader`. Stored and deflated entries, ZIP64; no
  * encryption.
  */
-class ZipReader(val source: RandomAccessSource) : Closeable {
+class ZipReader(
+    val source: RandomAccessSource,
+    /** Where the part is (a document URI), so its files can be read from it later; null for a temporary copy. */
+    val document: String? = null,
+) : Closeable {
     val entries: List<ZipEntry> = readCentralDirectory(source)
 
     /** The entry's content in memory (sidecars, album metadata). Refuses entries above [limit]. */

@@ -47,8 +47,8 @@ data class ExportFile(
 
 /** What the user picked (SPEC §7.18.9, opened with the system's file picker). */
 sealed interface ExportPick {
-    /** A ZIP part. */
-    data class Zip(val source: RandomAccessSource) : ExportPick
+    /** A ZIP part, at [document] (a document URI) when it stays readable there. */
+    data class Zip(val source: RandomAccessSource, val document: String? = null) : ExportPick
 
     /** An unpacked folder: its files with their paths below it; ZIP parts in it are opened with [openZip]. */
     class Folder(val name: String, val files: List<Listed>, val openZip: (Listed) -> RandomAccessSource) : ExportPick
@@ -139,13 +139,13 @@ class ExportFiles(
             val builder = Builder()
             for (pick in picks) {
                 when (pick) {
-                    is ExportPick.Zip -> builder.addZip(ZipReader(pick.source))
+                    is ExportPick.Zip -> builder.addZip(ZipReader(pick.source, pick.document))
 
                     is ExportPick.Single -> builder.files += ExportFile(pick.name, pick.size, location = pick.location)
 
                     is ExportPick.Folder -> for (listed in pick.files) {
                         if (listed.relativePath.lowercase(Locale.ROOT).endsWith(".zip")) {
-                            builder.addZip(ZipReader(pick.openZip(listed)))
+                            builder.addZip(ZipReader(pick.openZip(listed), listed.location))
                         } else {
                             val path = relativePath(pick.name + "/" + listed.relativePath)
                             builder.files += ExportFile(path, listed.size, location = listed.location)

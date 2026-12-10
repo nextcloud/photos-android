@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -60,6 +61,7 @@ fun UploadActions(
     onOpenUploads: () -> Unit,
     viewModel: UploadViewModel = hiltViewModel(),
     cardImport: CardImportViewModel = hiltViewModel(),
+    libraryImport: LibraryImportViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -82,9 +84,11 @@ fun UploadActions(
         },
         onFiles = { pickFiles.launch(arrayOf(IMAGES, VIDEOS)) },
         onCard = { pickCard.launch(null) },
+        onServices = libraryImport::show,
     )
     UploadSheetHost(viewModel)
     CardImportHost(cardImport)
+    LibraryImportHost(libraryImport)
 }
 
 /** The upload sheet of [viewModel] while it is open (SPEC §7.17). */
@@ -193,6 +197,7 @@ fun UploadMenuButton(
     onFiles: () -> Unit,
     modifier: Modifier = Modifier,
     onCard: (() -> Unit)? = null,
+    onServices: (() -> Unit)? = null,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box(modifier) {
@@ -223,6 +228,16 @@ fun UploadMenuButton(
                     onClick = {
                         open = false
                         card()
+                    },
+                )
+            }
+            onServices?.let { services ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.upload_from_services)) },
+                    leadingIcon = { Icon(Icons.Outlined.Download, contentDescription = null) },
+                    onClick = {
+                        open = false
+                        services()
                     },
                 )
             }

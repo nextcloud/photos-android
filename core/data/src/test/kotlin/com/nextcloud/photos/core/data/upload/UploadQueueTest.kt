@@ -49,6 +49,7 @@ class UploadQueueTest {
     private val cancellations = UploadCancellations()
     private val refreshed = mutableListOf<AccountId>()
     private val addedToAlbums = mutableListOf<Triple<AccountId, Long, UploadedMedia>>()
+    private val imported = mutableListOf<Pair<ImportActions, UploadedMedia>>()
     private var scheduled = 0
     private val clock = Clock.fixed(Instant.parse("2026-12-05T10:00:00Z"), ZoneOffset.UTC)
     private lateinit var database: UploadsDatabase
@@ -81,6 +82,7 @@ class UploadQueueTest {
             cancellations,
             { refreshed += it.id },
             { accountId, album, file -> addedToAlbums += Triple(accountId, album, file) },
+            { _, actions, file -> imported += actions to file },
             clock,
         )
         account =
@@ -132,6 +134,26 @@ class UploadQueueTest {
         assertEquals("a.jpg", file.name)
         assertEquals("image/jpeg", file.mimeType)
         assertTrue(file.fileId > 0)
+    }
+
+    /** A library import's file goes in under its own name and gets the export's details once uploaded (§7.18.9). */
+    @Test
+    fun importedFilesGetTheirDetailsOnceUploaded() = runTest {
+        sources.add("file:///staging/0b1c", SIZE)
+        val actions = ImportActions(favorite = true, caption = "Lake", albumIds = listOf(ALBUM))
+        val file =
+            ImportFile("file:///staging/0b1c", "/Photos/Facebook/2023", 1_693_560_000, "412_n.jpg", true, actions)
+        assertEquals(1, queue.enqueueImport(account.id, listOf(file)))
+        val row = database.uploadDao().withStates(listOf("QUEUED")).single()
+        assertTrue("the app's copy is removed after the upload", row.staged)
+        assertEquals(1_693_560_000L, row.modifiedAt)
+
+        runner.run()
+
+        val (done, uploaded) = imported.single()
+        assertEquals(actions, done)
+        assertEquals("/Photos/Facebook/2023/412_n.jpg", uploaded.path)
+        assertTrue(addedToAlbums.isEmpty())
     }
 
     @Test

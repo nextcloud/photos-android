@@ -16,10 +16,10 @@ import androidx.room.RoomDatabase
  */
 @Database(
     entities = [UploadEntity::class, UploadDestinationEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    // 2: uploads into an album (album_id)
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    // 2: uploads into an album (album_id); 3: what a library import does after the upload (import_actions)
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class UploadsDatabase : RoomDatabase() {
     abstract fun uploadDao(): UploadDao
