@@ -11,15 +11,18 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.designsystem.PhotosTheme
@@ -34,6 +37,9 @@ import com.nextcloud.photos.core.domain.editing.EditPreset
 import com.nextcloud.photos.core.domain.editing.MaskTarget
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.domain.editing.PhotoFilter
+import com.nextcloud.photos.core.domain.editing.RetouchPoint
+import com.nextcloud.photos.core.domain.editing.RetouchStroke
+import com.nextcloud.photos.core.editing.RecipeRenderer
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import org.junit.Assert.assertEquals
@@ -190,6 +196,47 @@ class EditorScreenshotTest {
         )
         show(state)
         compose.onRoot().captureRoboImage()
+    }
+
+    /** The Erase tool with a removal: the brush, Restore All, the offered people and the hint. */
+    @Test
+    fun erase() {
+        val stroke = RetouchStroke.brush(0.08, listOf(RetouchPoint(0.3, 0.4), RetouchPoint(0.45, 0.45)))
+        val edits = PhotoEdits(retouch = listOf(stroke))
+        // Filled once before, as the tool does before it adds a stroke.
+        RecipeRenderer.renderRetouch(picture(), edits)
+        val state = EditorUiState(
+            loaded = true,
+            tool = EditorTool.ERASE,
+            edits = edits,
+            erase = EraseState(suggestions = listOf(stroke, stroke), lookedForSuggestions = true),
+        )
+        show(state)
+        settle()
+        compose.onRoot().captureRoboImage()
+    }
+
+    /** Without object picking (F-Droid), a tap erases a dot of the brush's size. */
+    @Test
+    fun aTapErasesADot() {
+        var state = EditorUiState(loaded = true, tool = EditorTool.ERASE)
+        show(state, EditorActions(onChange = { state = it(state) }))
+        compose.onNodeWithText("Brush over what you want to erase.").assertExists()
+        compose.onNodeWithTag(ERASE_CANVAS_TAG).performTouchInput { click(center) }
+        compose.waitUntil(MASK_WAIT) { state.edits.retouch.isNotEmpty() }
+        val dot = state.edits.retouch.single() as RetouchStroke.Brush
+        assertEquals(EraseTool.DEFAULT_BRUSH, dot.radius, 0.0)
+        assertEquals(1, dot.points.size)
+        assertEquals(0.5, dot.points[0].x, 0.02)
+    }
+
+    /** Lets the pictures made off the main thread arrive. */
+    private fun settle() {
+        repeat(SETTLE_ROUNDS) {
+            compose.waitForIdle()
+            Thread.sleep(SETTLE_MILLIS)
+        }
+        compose.waitForIdle()
     }
 
     /** The Masks tool: the chosen mask (the sky) tinted on the picture, its Invert, sliders and Delete. */
@@ -355,6 +402,8 @@ class EditorScreenshotTest {
     private companion object {
         const val THUMBNAIL_WAIT = 10_000L
         const val MASK_WAIT = 10_000L
+        const val SETTLE_ROUNDS = 10
+        const val SETTLE_MILLIS = 50L
         const val PICTURE_WIDTH = 320
         const val PICTURE_HEIGHT = 240
     }

@@ -100,7 +100,8 @@ internal fun rememberRetouched(source: Bitmap?, edits: PhotoEdits): Bitmap? {
  * (noise reduction, colours, sharpness, vignette) with the AGSL shaders as render effects of the layer on Android 13+
  * (no bitmap per slider step), on the CPU on a smaller copy before. With [cropping] the picture is shown without its
  * crop, under a frame that is dragged. The masks of [maskLookups] (found on [source]) are turned and cropped with the
- * picture; [highlightedMask] is tinted over it (the Masks tool, as iOS).
+ * picture; [highlightedMask] is tinted over it (the Masks tool, as iOS). [overlay] lies over the picture as shown (the
+ * Erase tool's brush).
  */
 @Composable
 internal fun EditPreview(
@@ -111,6 +112,7 @@ internal fun EditPreview(
     modifier: Modifier = Modifier,
     maskLookups: Map<MaskKey, EditMasks.Lookup> = emptyMap(),
     highlightedMask: MaskKey? = null,
+    overlay: (@Composable () -> Unit)? = null,
 ) {
     val geometry = remember(source, edits.rotation, edits.straighten, edits.flipped, cropping) {
         RecipeRenderer.renderGeometry(source, edits.withoutAdjustments(), crop = false)
@@ -150,6 +152,7 @@ internal fun EditPreview(
                     modifier = Modifier.size(width, height).testTag(MASK_TINT_TAG),
                 )
             }
+            overlay?.invoke()
             if (cropping) {
                 CropFrame(
                     crop = cropArea ?: CropRect.FULL,
