@@ -141,7 +141,9 @@ fun EditorContent(state: EditorUiState, source: SourceState, actions: EditorActi
     val close = { if (state.changed) confirmDiscard = true else actions.onCancel() }
     BackHandler(enabled = state.changed) { confirmDiscard = true }
     // The picture with the removed objects filled in: what every other edit and the masks start from.
-    val bitmap = rememberRetouched((source as? SourceState.Loaded)?.bitmap, state.edits)
+    val base = (source as? SourceState.Loaded)?.bitmap
+    val bitmap = rememberRetouched(base, state.edits)
+    val eraser = rememberEraseController(base, state, actions.onChange)
     // What each mask covers, found on the picture before any other edit (it does not change while sliders move).
     val maskLookups = rememberMaskLookups(bitmap, state.edits.masks)
     Scaffold(
@@ -176,12 +178,15 @@ fun EditorContent(state: EditorUiState, source: SourceState, actions: EditorActi
                         highlightedMask = state.mask?.key?.takeIf { state.tool == EditorTool.MASKS },
                         onCrop = { crop -> actions.onChange { it.withCrop(crop) } },
                         modifier = Modifier.fillMaxSize(),
+                        overlay = eraser?.takeIf { state.tool == EditorTool.ERASE }?.let { controller ->
+                            { EraseCanvas(state, source.bitmap, controller, Modifier.fillMaxSize()) }
+                        },
                     )
                 }
             }
             Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    ToolPanel(state, bitmap, maskLookups, actions)
+                    ToolPanel(state, bitmap, maskLookups, eraser, actions)
                     ToolBar(state.tool) { tool -> actions.onChange { it.withTool(tool) } }
                 }
             }
@@ -275,11 +280,13 @@ private fun ToolPanel(
     state: EditorUiState,
     bitmap: Bitmap?,
     maskLookups: Map<MaskKey, EditMasks.Lookup>,
+    eraser: EraseController?,
     actions: EditorActions,
 ) {
     when (state.tool) {
         EditorTool.ADJUST -> AdjustPanel(state.edits, state.adjustment, actions)
         EditorTool.CROP -> CropPanel(state.edits, bitmap, actions)
+        EditorTool.ERASE -> ErasePanel(state, eraser, actions)
         EditorTool.PRESETS -> PresetsPanel(state, bitmap, actions)
         EditorTool.FILTERS -> FiltersPanel(state.edits, bitmap, actions)
         EditorTool.CURVES -> CurvesPanel(state.edits.curves, state.curveChannel, actions)

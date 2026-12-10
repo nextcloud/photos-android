@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.AutoFixNormal
 import androidx.compose.material.icons.filled.Crop
 import androidx.compose.material.icons.filled.FilterVintage
 import androidx.compose.material.icons.filled.Layers
@@ -157,6 +158,7 @@ private val EditorTool.icon: ImageVector
     get() = when (this) {
         EditorTool.ADJUST -> Icons.Default.Tune
         EditorTool.CROP -> Icons.Default.Crop
+        EditorTool.ERASE -> Icons.Default.AutoFixNormal
         EditorTool.PRESETS -> Icons.Default.AutoAwesome
         EditorTool.FILTERS -> Icons.Default.FilterVintage
         EditorTool.CURVES -> Icons.Default.ShowChart
@@ -168,6 +170,7 @@ internal val EditorTool.title: Int
     get() = when (this) {
         EditorTool.ADJUST -> R.string.editor_tool_adjust
         EditorTool.CROP -> R.string.editor_tool_crop
+        EditorTool.ERASE -> R.string.editor_tool_erase
         EditorTool.PRESETS -> R.string.editor_tool_presets
         EditorTool.FILTERS -> R.string.editor_tool_filters
         EditorTool.CURVES -> R.string.editor_tool_curves

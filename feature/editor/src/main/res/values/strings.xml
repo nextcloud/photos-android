@@ -76,6 +76,27 @@
     <string name="editor_tool_filters">Filters</string>
     <!-- Editor tool: tone curves -->
     <string name="editor_tool_curves">Curves</string>
+    <!-- Editor tool: removes objects and people from the photo (tap or brush over them) -->
+    <string name="editor_tool_erase">Erase</string>
+    <!-- Accessibility: the picture being edited -->
+    <string name="editor_edited_photo">Edited photo</string>
+    <!-- Erase tool: how to use it -->
+    <string name="editor_erase_hint">Tap an object to erase it, or brush over it.</string>
+    <!-- Erase tool: how to use it on a device that cannot pick objects by a tap -->
+    <string name="editor_erase_hint_brush">Brush over what you want to erase.</string>
+    <!-- Erase tool: a tap found no object; the user can paint over it instead -->
+    <string name="editor_erase_nothing_found">Nothing to pick here. Brush over what you want to erase.</string>
+    <!-- Erase tool: how wide the brush is -->
+    <string name="editor_erase_brush_size">Brush Size</string>
+    <!-- Erase tool: brings back everything that was erased -->
+    <string name="editor_erase_restore_all">Restore All</string>
+    <!-- Erase tool: the fill blends in the surroundings, so large objects leave a soft patch -->
+    <string name="editor_erase_works_best">Works best on spots and small things.</string>
+    <!-- Erase tool: removes the people found behind the subject -->
+    <plurals name="editor_erase_background_people">
+        <item quantity="one">Erase %d Person in the Background</item>
+        <item quantity="other">Erase %d People in the Background</item>
+    </plurals>
     <!-- Editor tool: hue, saturation and luminance per colour -->
     <string name="editor_tool_color">Color</string>
     <!-- Editor tool: adjustments of the subject, the background, the sky or the people -->

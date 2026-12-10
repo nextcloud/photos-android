@@ -29,11 +29,51 @@ interface MaskSegmenter {
     /** The mask of [target] on [picture] (its size or smaller, same aspect). */
     fun segment(target: MaskTarget, picture: Bitmap): Segmentation
 
+    /** [objects] finds anything on this device (the Erase tool picks objects by a tap). */
+    val picksObjects: Boolean get() = false
+
+    /**
+     * The objects of [picture] one by one (people, pets, things in front), each as a mask of [picture]'s size, for
+     * the Erase tool (as iOS's foreground and person instances); empty when there is none or this device cannot look.
+     */
+    fun objects(picture: Bitmap): List<PictureObject> = emptyList()
+
     /** No segmentation (F-Droid): the sky is still found, by [SkyMask]. */
     object None : MaskSegmenter {
         override val targets: Set<MaskTarget> = emptySet()
 
         override fun segment(target: MaskTarget, picture: Bitmap): Segmentation = Segmentation.Unavailable
+    }
+}
+
+/**
+ * One object of a picture ([MaskSegmenter.objects]): [mask] is [width] × [height] coverage (0 … 255, rows from the
+ * top), [person] when it is a person.
+ */
+class PictureObject(val mask: ByteArray, val width: Int, val height: Int, val person: Boolean) {
+    /** The share of the picture it covers at least half. */
+    val share: Double get() = mask.count { (it.toInt() and BYTE) >= HALF }.toDouble() / maxOf(1, width * height)
+
+    /** How much of the [radius] pixels around ([x], [y]) (pixels of the picture) it covers at least half. */
+    fun coverage(x: Int, y: Int, radius: Int): Int {
+        var count = 0
+        for (dy in -radius..radius) {
+            for (dx in -radius..radius) {
+                val px = x + dx
+                val py = y + dy
+                if (px in 0 until width && py in 0 until height &&
+                    (mask[py * width + px].toInt() and BYTE) >= HALF
+                ) {
+                    count++
+                }
+            }
+        }
+        return count
+    }
+
+    private companion object {
+        const val BYTE = 0xFF
+        const val HALF = 128
     }
 }
 

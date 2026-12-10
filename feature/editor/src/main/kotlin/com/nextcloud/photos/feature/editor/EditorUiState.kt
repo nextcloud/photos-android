@@ -21,6 +21,7 @@ import com.nextcloud.photos.core.domain.editing.MaskAdjustment
 import com.nextcloud.photos.core.domain.editing.MaskTarget
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.domain.editing.PhotoFilter
+import com.nextcloud.photos.core.domain.editing.RetouchStroke
 import com.nextcloud.photos.core.domain.editing.ToneCurve
 import com.nextcloud.photos.core.model.MediaItem
 import java.time.Instant
@@ -32,7 +33,18 @@ enum class FileQuestion { OVERWRITE, APPLY_TO_FILE, RESTORE }
 enum class EditorWork { SAVING, RESTORING }
 
 /** The editor's tools, in the order of iOS's tool bar (as far as this app has them). */
-enum class EditorTool { ADJUST, CROP, PRESETS, FILTERS, CURVES, COLOR, MASKS }
+enum class EditorTool { ADJUST, CROP, ERASE, PRESETS, FILTERS, CURVES, COLOR, MASKS }
+
+/**
+ * The Erase tool's own state (as iOS `RemoveToolModel`): a removal is being filled in ([working]), a tap found nothing
+ * to pick, and the people in the background found when the tool opened.
+ */
+data class EraseState(
+    val working: Boolean = false,
+    val nothingToPick: Boolean = false,
+    val suggestions: List<RetouchStroke> = emptyList(),
+    val lookedForSuggestions: Boolean = false,
+)
 
 /**
  * The editor of one photo (SPEC §7.16, as iOS `EditorView`): the edit as it is being made, and the recipe it started
@@ -46,6 +58,7 @@ enum class EditorTool { ADJUST, CROP, PRESETS, FILTERS, CURVES, COLOR, MASKS }
  * @param userPresets the user's own presets, newest first (shared with the iOS app)
  * @param selectedMask the mask shown and changed in the Masks tool (an index of the edit's masks)
  * @param maskTargets the kinds of masks this device finds (no subject or people without ML Kit)
+ * @param brushSize the Erase tool's brush: half its width as a fraction of the photo's shorter side
  */
 @Suppress("TooManyFunctions") // one change per control of the editor
 data class EditorUiState(
@@ -63,6 +76,8 @@ data class EditorUiState(
     val selectedMask: Int? = null,
     val maskAdjustment: Adjustment = Adjustment.EXPOSURE,
     val maskTargets: Set<MaskTarget> = MaskTarget.entries.toSet(),
+    val brushSize: Double = EraseTool.DEFAULT_BRUSH,
+    val erase: EraseState = EraseState(),
     /** "Apply Edits to the File" is on: Done writes the edit into the file (as iOS, off by default). */
     val applyToFile: Boolean = false,
     /** Why the file cannot be replaced by the edited picture (null: it can; then Overwrite Original is offered). */
@@ -164,6 +179,32 @@ data class EditorUiState(
             ),
         )
     }
+
+    fun withBrushSize(size: Double) =
+        copy(brushSize = size.coerceIn(EraseTool.BRUSH_SIZES.start, EraseTool.BRUSH_SIZES.endInclusive))
+
+    /** A removal is being filled in: the picture waits (a spinner), the hint comes back. */
+    fun erasing() = copy(erase = erase.copy(working = true, nothingToPick = false))
+
+    /** [strokes] were filled in and are added to the edit (one change). */
+    fun erased(strokes: List<RetouchStroke>) = copy(
+        edits = edits.copy(retouch = edits.retouch + strokes),
+        erase = erase.copy(
+            working = false,
+            nothingToPick = false,
+            suggestions = erase.suggestions.filter { it !in strokes },
+        ),
+    )
+
+    /** A tap found no object: "Nothing to pick here. Brush over what you want to erase." */
+    fun nothingToPick() = copy(erase = erase.copy(working = false, nothingToPick = true))
+
+    /** The people in the background to offer (found once when the tool opens). */
+    fun withSuggestions(strokes: List<RetouchStroke>) =
+        copy(erase = erase.copy(suggestions = strokes, lookedForSuggestions = true))
+
+    /** Brings back everything that was erased ("Restore All", as iOS). */
+    fun restoreAll() = copy(edits = edits.copy(retouch = emptyList()), erase = erase.copy(nothingToPick = false))
 
     fun withCurveChannel(channel: CurveChannel) = copy(curveChannel = channel)
 
