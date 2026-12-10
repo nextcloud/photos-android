@@ -110,8 +110,8 @@ class CleanupRepositoryTest {
         db.albumItemDao().upsertItems(
             listOf(copy.toAlbumItem(trip), copy.toAlbumItem(both), kept.toAlbumItem(both), copy.toAlbumItem(theirs)),
         )
-        assertEquals(listOf("Trip"), repository.albumsLosing(account.id, listOf(2), keptId = 1))
-        assertEquals(emptyList<String>(), repository.albumsLosing(account.id, listOf(1), keptId = 2))
+        assertEquals(listOf(LosingAlbum(trip, "Trip")), repository.albumsLosing(account.id, listOf(2), keptId = 1))
+        assertEquals(emptyList<LosingAlbum>(), repository.albumsLosing(account.id, listOf(1), keptId = 2))
     }
 
     private companion object {

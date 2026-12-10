@@ -157,7 +157,19 @@ class CleanUpScreenshotTest {
 
     @Test
     fun duplicatesConfirm() = capture {
-        val confirm = CleanUpDelete(listOf(sets[0].group.items[1]), albums = listOf("Summer 2024", "Family"))
+        val confirm = CleanUpDelete(
+            listOf(sets[0].group.items[1]),
+            albums = listOf("Summer 2024", "Family"),
+            keep = KeepInAlbums(sets[0].group.items[0].fileId, listOf(1L, 2L)),
+        )
+        DuplicatesScreen(full.copy(confirm = confirm), images, CleanUpActions(), onBack = {})
+    }
+
+    /** The kept copy is shared with the user: it can't go into the albums instead. */
+    @Test
+    @Config(qualifiers = "+night")
+    fun duplicatesConfirmSharedDark() = capture(darkTheme = true) {
+        val confirm = CleanUpDelete(listOf(sets[0].group.items[1]), albums = listOf("Family"), keptShared = true)
         DuplicatesScreen(full.copy(confirm = confirm), images, CleanUpActions(), onBack = {})
     }
 

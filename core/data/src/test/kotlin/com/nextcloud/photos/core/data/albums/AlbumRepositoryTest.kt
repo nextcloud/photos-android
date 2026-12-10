@@ -237,6 +237,27 @@ class AlbumRepositoryTest {
     }
 
     @Test
+    fun anEditedCopyGoesIntoTheOwnAlbumsOfTheOriginal() = runTest {
+        server.albums["Lisbon"] = mutableListOf(albumFile(1))
+        server.albums["Porto"] = mutableListOf(albumFile(2))
+        // Pulled in by a smart filter: the copy is not added there.
+        server.albums["Filtered"] = mutableListOf(albumFile(1).copy(origin = "filters"))
+        server.files = server.files + ("/Photos/IMG_1 (edited).jpg" to albumFile(41, "/Photos/IMG_1 (edited).jpg"))
+        albums.refresh(account)
+        list().forEach { albums.refreshContent(account, it.id) }
+        val copy = UploadedMedia(41, "/Photos/IMG_1 (edited).jpg", "image/jpeg", 1000, 1_700_000_000, "e41")
+
+        assertEquals(1, albums.addCopy(account.id, 1, copy))
+
+        val lisbon = list().single { it.name == "Lisbon" }.id
+        assertEquals(setOf(1L, 41L), library.albumTimeline(account.id, lisbon).first().map { it.fileId }.toSet())
+        outbox.run(account)
+        assertEquals(listOf("add Lisbon /Photos/IMG_1 (edited).jpg"), server.calls.filter { it.startsWith("add") })
+        // A photo in no album: nothing to add.
+        assertEquals(0, albums.addCopy(account.id, 3, copy.copy(fileId = 42)))
+    }
+
+    @Test
     fun anUploadForAnAlbumThatIsGoneIsNotAdded() = runTest {
         albums.addUploaded(account.id, 99, UploadedMedia(40, "/Photos/new.jpg", "image/jpeg", 1000, 0, null))
         outbox.run(account)

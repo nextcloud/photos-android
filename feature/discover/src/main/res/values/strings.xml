@@ -284,6 +284,9 @@
     <string name="cleanup_delete_message">They move to Recently deleted on your Nextcloud and are removed from all your devices. %1$s is freed when the trash bin is emptied.</string>
     <!-- %1$s: album names, separated by commas -->
     <string name="cleanup_delete_albums">The deleted copies are also in albums the kept copy is not in: %1$s. They leave these albums.</string>
+    <!-- Clean up › Duplicates: adds the kept copy to the albums the deleted copies are in, then deletes them. -->
+    <string name="cleanup_delete_keep_albums">Keep in albums and delete</string>
+    <string name="cleanup_delete_kept_shared">The kept copy is shared with you, so it can\'t be added to the albums instead.</string>
     <plurals name="cleanup_deleted">
         <item quantity="one">%d item moved to Recently deleted</item>
         <item quantity="other">%d items moved to Recently deleted</item>

@@ -8,11 +8,13 @@ package com.nextcloud.photos.feature.editor
 
 import android.content.Context
 import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
+import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.editing.EditLibrary
 import com.nextcloud.photos.core.data.editing.KeptOriginals
 import com.nextcloud.photos.core.data.library.LibrarySync
 import com.nextcloud.photos.core.data.library.SyncReason
 import com.nextcloud.photos.core.data.media.Originals
+import com.nextcloud.photos.core.data.upload.UploadedMedia
 import com.nextcloud.photos.core.domain.editing.EditedFiles
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.editing.EditedFile
@@ -24,6 +26,7 @@ import com.nextcloud.photos.core.network.FileOperations
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.upload.UploadContent
 import com.nextcloud.photos.core.network.upload.UploadService
+import com.nextcloud.photos.core.network.upload.UploadedFile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +69,7 @@ class EditedFileSaver @Inject constructor(
     private val kept: KeptOriginals,
     private val edits: EditLibrary,
     private val sync: LibrarySync,
+    private val albums: AlbumRepository,
 ) {
     /** Why [item] cannot be replaced by an edited version, or null when it can. */
     fun overwriteProblem(item: MediaItem): SaveProblem? = when {
@@ -91,7 +95,10 @@ class EditedFileSaver @Inject constructor(
         }
     }
 
-    /** Uploads [edits] rendered on [item] as `<name> (edited).jpg` in the same folder (another number when taken). */
+    /**
+     * Uploads [edits] rendered on [item] as `<name> (edited).jpg` in the same folder (another number when taken), and
+     * puts it into the user's own albums [item] is in (as iOS).
+     */
     suspend fun saveCopy(account: Account, item: MediaItem, edits: PhotoEdits): SaveProblem? =
         attempt(account, "copy") { client, dir ->
             val rendered = render(account, item, edits, File(dir, EditedFiles.copyName(item.name)))
@@ -99,7 +106,8 @@ class EditedFileSaver @Inject constructor(
             for (attempt in 1..MAX_NAME_ATTEMPTS) {
                 val path = "$folder/${EditedFiles.copyName(item.name, attempt)}"
                 try {
-                    uploads.put(client, path, rendered.content(), item.captureTime, item.captureTime) {}
+                    val uploaded = uploads.put(client, path, rendered.content(), item.captureTime, item.captureTime) {}
+                    addToAlbums(account, item, path, rendered, uploaded)
                     sync.sync(account, SyncReason.SYNC_NOW)
                     return@attempt null
                 } catch (e: NetworkException) {
@@ -109,6 +117,29 @@ class EditedFileSaver @Inject constructor(
             }
             SaveProblem.FAILED
         }
+
+    /** The copy goes into the albums of [item]; the copy is saved either way. */
+    private suspend fun addToAlbums(
+        account: Account,
+        item: MediaItem,
+        path: String,
+        file: File,
+        uploaded: UploadedFile,
+    ) {
+        val fileId = uploaded.fileId
+        if (fileId == null) {
+            PhotosLog.w(TAG, "Saved copy has no id; not added to albums")
+            return
+        }
+        val copy = UploadedMedia(fileId, path, JPEG, file.length(), item.captureTime, uploaded.etag)
+        try {
+            albums.addCopy(account.id, item.fileId, copy)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            PhotosLog.w(TAG, "Adding the saved copy to albums failed", e)
+        }
+    }
 
     /** The file of [item] has an original this app (or the iOS app) kept. */
     suspend fun hasKeptOriginal(account: Account, item: MediaItem): Boolean {
