@@ -16,6 +16,7 @@ package com.nextcloud.photos.core.model
  *   (local time taken as UTC by Nextcloud), else the modification time; null until the server's metadata is generated
  * @param checksums `oc:checksums` as the server lists them ("SHA256:…", "MD5:…"); only clients that send `OC-Checksum`
  *   leave any
+ * @param width pixel size as the server read it (`nc:metadata-photos-size`), when known
  */
 data class ServerMediaFile(
     val fileId: Long,
@@ -26,6 +27,8 @@ data class ServerMediaFile(
     val lastModified: Long? = null,
     val originalDateTime: Long? = null,
     val checksums: List<String> = emptyList(),
+    val width: Int? = null,
+    val height: Int? = null,
 ) {
     val name: String get() = path.substringAfterLast('/')
 
