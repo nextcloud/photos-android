@@ -21,6 +21,10 @@ data object HomeRoute : Route
 @Serializable
 data object SettingsRoute : Route
 
+/** Settings › Set up a TV: scan the TV app's login code and allow it in the browser (SPEC §9). */
+@Serializable
+data object TvSetupRoute : Route
+
 @Serializable
 data object AccountsRoute : Route
 

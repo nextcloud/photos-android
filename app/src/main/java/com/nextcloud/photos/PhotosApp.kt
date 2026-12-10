@@ -163,6 +163,7 @@ import com.nextcloud.photos.navigation.ShareViaNextcloudRoute
 import com.nextcloud.photos.navigation.SlideshowRoute
 import com.nextcloud.photos.navigation.StorageRoute
 import com.nextcloud.photos.navigation.TimelineFoldersRoute
+import com.nextcloud.photos.navigation.TvSetupRoute
 import com.nextcloud.photos.navigation.UploadsRoute
 import com.nextcloud.photos.navigation.ViewerRoute
 import com.nextcloud.photos.navigation.YearInReviewRoute
@@ -184,6 +185,7 @@ import com.nextcloud.photos.feature.discover.memories.MemoriesRoute as DiscoverM
 import com.nextcloud.photos.feature.discover.memories.YearInReviewRoute as YearInReviewScreenRoute
 import com.nextcloud.photos.feature.editor.EditorRoute as EditorScreenRoute
 import com.nextcloud.photos.feature.login.LoginRoute as LoginScreen
+import com.nextcloud.photos.feature.login.tv.TvSetupRoute as TvSetupScreen
 import com.nextcloud.photos.feature.settings.AboutRoute as AboutScreenRoute
 import com.nextcloud.photos.feature.settings.AccountsRoute as AccountsScreenRoute
 import com.nextcloud.photos.feature.settings.NotificationsRoute as NotificationsScreenRoute
@@ -672,7 +674,11 @@ private fun SignedInApp(
                             onOpenStorage = { openSettingsDetail(StorageRoute) },
                             onOpenBackup = { openSettingsDetail(BackupSettingsRoute) },
                             onOpenNotifications = { openSettingsDetail(NotificationsRoute) },
+                            onSetUpTv = { backStack.add(TvSetupRoute) },
                         )
+                    }
+                    entry<TvSetupRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) {
+                        TvSetupScreen(onClose = { backStack.removeLastOrNull() })
                     }
                     entry<BackupSetupRoute> {
                         BackupSetupScreenRoute(onFinished = { backStack.remove(BackupSetupRoute) })

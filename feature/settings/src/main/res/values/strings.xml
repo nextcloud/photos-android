@@ -171,4 +171,7 @@
     <string name="notifications_account_no_web_push">The server has no web push (Nextcloud 34 or later, turned on by the administrator)</string>
     <string name="notifications_account_files_app">Signed in through the Files app: its notifications come from the Files app</string>
     <string name="notifications_account_failed">Could not register. The app tries again later.</string>
+    <!-- Settings › Set up a TV (SPEC §9) -->
+    <string name="settings_set_up_tv">Set up a TV</string>
+    <string name="settings_set_up_tv_summary">Scan the code Nextcloud Photos shows on your TV</string>
 </resources>

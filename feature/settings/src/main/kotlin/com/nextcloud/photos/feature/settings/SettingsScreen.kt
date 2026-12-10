@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -81,6 +82,7 @@ fun SettingsScreen(
     onOpenNotifications: () -> Unit = {},
     onRecognizeContent: (Boolean) -> Unit = {},
     appLock: AppLockActions = AppLockActions(),
+    onSetUpTv: (() -> Unit)? = null,
 ) {
     var themeDialog by rememberSaveable { mutableStateOf(false) }
     var timeoutDialog by rememberSaveable { mutableStateOf(false) }
@@ -104,6 +106,17 @@ fun SettingsScreen(
                 leadingContent = { Icon(Icons.Outlined.AccountCircle, contentDescription = null) },
                 modifier = Modifier.clickable(onClick = onOpenAccounts),
             )
+        }
+        // Signs in the TV app with the TV's own access (SPEC §9).
+        if (onSetUpTv != null && state.current != null) {
+            item {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_set_up_tv)) },
+                    supportingContent = { Text(stringResource(R.string.settings_set_up_tv_summary)) },
+                    leadingContent = { Icon(Icons.Outlined.Tv, contentDescription = null) },
+                    modifier = Modifier.clickable(onClick = onSetUpTv),
+                )
+            }
         }
         sectionHeader(R.string.settings_section_library)
         item {
