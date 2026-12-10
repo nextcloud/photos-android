@@ -6,10 +6,12 @@
  */
 package com.nextcloud.photos.wear
 
+import android.content.ComponentName
 import android.content.Context
 import android.net.Uri
 import android.util.Log
 import androidx.wear.tiles.TileService
+import androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester
 import com.google.android.gms.tasks.Tasks
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
@@ -19,6 +21,7 @@ import com.google.android.gms.wearable.PutDataRequest
 import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
 import com.nextcloud.photos.core.model.WatchDigest
+import com.nextcloud.photos.wear.complication.PhotoComplicationService
 import com.nextcloud.photos.wear.tile.PhotoTileService
 
 /**
@@ -54,9 +57,12 @@ class DigestSync(private val context: Context, private val store: DigestStore = 
     companion object {
         private const val TAG = "WatchDigest"
 
-        /** The tile shows the new photo of the day. */
+        /** The tile and the complication show the new photo of the day. */
         fun refreshSurfaces(context: Context) {
             TileService.getUpdater(context).requestUpdate(PhotoTileService::class.java)
+            ComplicationDataSourceUpdateRequester
+                .create(context, ComponentName(context, PhotoComplicationService::class.java))
+                .requestUpdateAll()
         }
     }
 }
