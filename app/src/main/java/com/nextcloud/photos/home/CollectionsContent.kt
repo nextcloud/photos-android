@@ -31,11 +31,13 @@ import com.nextcloud.photos.feature.discover.memories.MemoriesRoute
 import com.nextcloud.photos.feature.discover.memories.MemoryCovers
 import com.nextcloud.photos.feature.discover.people.PersonCovers
 import com.nextcloud.photos.feature.discover.places.MapActions
+import com.nextcloud.photos.feature.discover.places.MapLibreTravelMap
 import com.nextcloud.photos.feature.discover.places.PhotoMapSurface
 import com.nextcloud.photos.feature.discover.places.PlaceCovers
 import com.nextcloud.photos.feature.discover.places.PlacesHomeRoute
 import com.nextcloud.photos.feature.discover.places.ThenAndNowActions
 import com.nextcloud.photos.feature.discover.places.ThenAndNowRoute
+import com.nextcloud.photos.feature.discover.places.TravelRoute
 import com.nextcloud.photos.feature.discover.tags.TagsRoute
 import com.nextcloud.photos.feature.library.ArchiveRoute
 import com.nextcloud.photos.feature.library.LibraryRoute
@@ -191,6 +193,19 @@ fun CollectionDetail(
                 onOpenPlace = { onOpen(OpenCollection.MapPhotos(MapSelection.OfPlace(it.name))) },
                 onBack = onBack,
                 onOpenThenAndNow = { onOpen(OpenCollection.ThenAndNow(it)) },
+                onOpenTravel = { onOpen(OpenCollection.Travel()) },
+            )
+        }
+
+        // The travel map (SPEC §7.8, as iOS §15.6): a place's or a trip's photos open as the area grid on top.
+        is OpenCollection.Travel -> if (places != null) {
+            TravelRoute(
+                surface = MapLibreTravelMap,
+                covers = places.covers,
+                countries = open.countries,
+                onOpenArea = { onOpen(OpenCollection.MapPhotos(MapSelection.OfArea(it))) },
+                onOpenCountries = { onOpen(OpenCollection.Travel(countries = true)) },
+                onBack = onBack,
             )
         }
 

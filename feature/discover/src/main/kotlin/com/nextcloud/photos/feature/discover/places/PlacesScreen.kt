@@ -87,11 +87,14 @@ fun PlacesHomeRoute(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onOpenThenAndNow: ((spotId: String?) -> Unit)? = null,
+    onOpenTravel: (() -> Unit)? = null,
     viewModel: PlacesViewModel = hiltViewModel(),
     thenAndNow: ThenAndNowViewModel = hiltViewModel(),
+    travel: TravelViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val spots by thenAndNow.state.collectAsStateWithLifecycle()
+    val trips by travel.state.collectAsStateWithLifecycle()
     var chosen by rememberSaveable { mutableStateOf(PlacesMode.MAP) }
     val mode = if (state.serverPlaces || !state.isEmpty) chosen else PlacesMode.MAP
     val switcher = state.serverPlaces || !state.isEmpty
@@ -116,9 +119,16 @@ fun PlacesHomeRoute(
             modifier = modifier,
             title = title,
             onBack = onBack,
-            header = onOpenThenAndNow?.let { open ->
+            header = if (onOpenThenAndNow == null && onOpenTravel == null) {
+                null
+            } else {
                 {
-                    ThenAndNowRow(spots, covers, onOpenSpot = { open(it) }, onSeeAll = { open(null) })
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        onOpenTravel?.let { TravelCard(trips, onOpen = it, modifier = Modifier.padding(top = 8.dp)) }
+                        onOpenThenAndNow?.let { open ->
+                            ThenAndNowRow(spots, covers, onOpenSpot = { open(it) }, onSeeAll = { open(null) })
+                        }
+                    }
                 }
             },
         )

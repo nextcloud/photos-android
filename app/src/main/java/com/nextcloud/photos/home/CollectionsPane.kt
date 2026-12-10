@@ -89,6 +89,10 @@ data class SmartAlbumKey(val id: String) : NavKey
 @Serializable
 data class MapPhotosKey(val selection: String) : NavKey
 
+/** The travel map, or its countries. */
+@Serializable
+data class TravelKey(val countries: Boolean = false) : NavKey
+
 /** "Then and now": all spots, or one spot by its id. */
 @Serializable
 data class ThenAndNowKey(val spot: String? = null) : NavKey
@@ -141,6 +145,9 @@ sealed interface OpenCollection {
     /** "Then and now" (SPEC §7.8, as iOS §15.6): all spots, or one spot by its id, opened from Places. */
     data class ThenAndNow(val spot: String? = null) : OpenCollection
 
+    /** The travel map (SPEC §7.8, as iOS §15.6 TG-2), or its countries (TG-3), opened from Places. */
+    data class Travel(val countries: Boolean = false) : OpenCollection
+
     /** The people Recognize found (PE-2). */
     data object People : OpenCollection
 
@@ -170,6 +177,7 @@ private fun OpenCollection.key(): NavKey = when (this) {
     OpenCollection.Places -> PlacesKey
     is OpenCollection.MapPhotos -> MapPhotosKey(selection.encode())
     is OpenCollection.ThenAndNow -> ThenAndNowKey(spot)
+    is OpenCollection.Travel -> TravelKey(countries)
     OpenCollection.People -> PeopleKey
     is OpenCollection.Person -> PersonKey(id)
     OpenCollection.SmartAlbums -> SmartAlbumsKey
@@ -192,6 +200,7 @@ private fun NavKey.opened(): OpenCollection? = when (this) {
     PlacesKey -> OpenCollection.Places
     is MapPhotosKey -> MapSelection.decode(selection)?.let(OpenCollection::MapPhotos)
     is ThenAndNowKey -> OpenCollection.ThenAndNow(spot)
+    is TravelKey -> OpenCollection.Travel(countries)
     PeopleKey -> OpenCollection.People
     is PersonKey -> OpenCollection.Person(id)
     SmartAlbumsKey -> OpenCollection.SmartAlbums
