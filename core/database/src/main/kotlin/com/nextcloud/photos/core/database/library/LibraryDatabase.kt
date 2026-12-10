@@ -106,6 +106,8 @@ abstract class LibraryDatabase : RoomDatabase() {
 
     abstract fun contentLabelDao(): ContentLabelDao
 
+    abstract fun yearReviewDao(): YearReviewDao
+
     companion object {
         const val FILE_NAME = "library.db"
     }

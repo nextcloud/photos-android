@@ -1,0 +1,178 @@
+/*
+ * Nextcloud Photos - Android Client
+ *
+ * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+ * SPDX-License-Identifier: AGPL-3.0-or-later
+ */
+package com.nextcloud.photos.feature.discover.memories
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.domain.films.GeoPoint
+import com.nextcloud.photos.core.domain.films.YearInReview
+import com.nextcloud.photos.core.domain.films.YearReviewItem
+import com.nextcloud.photos.feature.discover.places.PlaceCovers
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDateTime
+import java.time.ZoneOffset
+
+/** The year in review (SPEC §8): its cards on a phone, light and dark, and "Play film". */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w411dp-h891dp-xxhdpi")
+class YearInReviewScreenshotTest {
+    @get:Rule
+    val compose = createComposeRule()
+
+    private val colors = listOf(Color(0xFF3E6D8E), Color(0xFFC9803B), Color(0xFF5B8C5A), Color(0xFF8E3E6D))
+
+    private val photos = PlaceCovers { fileId, _, _, modifier ->
+        val color = colors[(fileId % colors.size).toInt()]
+        Box(modifier.background(Brush.verticalGradient(listOf(color, color.copy(alpha = 0.5f)))))
+    }
+
+    private val lisbon = GeoPoint(38.72, -9.14)
+    private val porto = GeoPoint(41.15, -8.61)
+
+    private fun item(
+        id: Long,
+        at: LocalDateTime,
+        favorite: Boolean = false,
+        place: String? = null,
+        people: List<String> = emptyList(),
+        labels: Set<String> = emptySet(),
+    ) = YearReviewItem(
+        fileId = id,
+        time = at.toInstant(ZoneOffset.UTC).toEpochMilli(),
+        day = at.toLocalDate(),
+        isFavorite = favorite,
+        location = when (place) {
+            "Lisbon" -> lisbon
+            "Porto" -> porto
+            else -> null
+        },
+        place = place,
+        people = people,
+        labels = labels,
+    )
+
+    private val review = YearInReview.of(
+        2025,
+        (0 until 14).map {
+            item(
+                it.toLong(),
+                LocalDateTime.of(2025, 7, 14, 8, it),
+                favorite = it % 5 == 0,
+                place = "Lisbon",
+                people = listOf("Ada"),
+            )
+        } +
+            (1..6).map {
+                item(
+                    100L + it,
+                    LocalDateTime.of(2025, 3, it, 12, 0),
+                    place = "Porto",
+                    people = listOf("Grace"),
+                    labels = setOf("dog"),
+                )
+            } +
+            (1..12).map {
+                item(
+                    200L + it,
+                    LocalDateTime.of(2025, it, 20, 12, 0),
+                    labels = if (it ==
+                        1
+                    ) {
+                        setOf("snow")
+                    } else {
+                        emptySet()
+                    },
+                )
+            },
+    )
+
+    private val etags = (0L..300L).associateWith { "e$it" }
+
+    private fun show(page: Int, darkTheme: Boolean = false, onPlay: () -> Unit = {}) {
+        compose.setContent {
+            PhotosTheme(darkTheme = darkTheme) {
+                YearInReviewScreen(
+                    year = 2025,
+                    state = YearInReviewUiState(review, etags, loaded = true),
+                    photos = photos,
+                    onBack = {},
+                    onPlayFilm = onPlay,
+                    initialPage = page,
+                )
+            }
+        }
+    }
+
+    private fun page(card: YearInReview.Card) = review.cards.indexOf(card)
+
+    @Test
+    fun intro() {
+        show(0)
+        compose.onRoot().captureRoboImage()
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun introDark() {
+        show(0, darkTheme = true)
+        compose.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun busiestDay() {
+        show(page(YearInReview.Card.BUSIEST_DAY))
+        compose.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun topMonth() {
+        show(page(YearInReview.Card.TOP_MONTH))
+        compose.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun travel() {
+        show(page(YearInReview.Card.TRAVEL))
+        compose.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun people() {
+        show(page(YearInReview.Card.PEOPLE))
+        compose.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun bestOf() {
+        show(page(YearInReview.Card.BEST_OF))
+        compose.onRoot().captureRoboImage()
+    }
+
+    @Test
+    fun playsTheYearsFilm() {
+        var played = 0
+        show(0) { played++ }
+        compose.onNodeWithContentDescription("Play film").performClick()
+        assertEquals(1, played)
+    }
+}

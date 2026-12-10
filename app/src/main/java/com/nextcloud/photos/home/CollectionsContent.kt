@@ -231,6 +231,7 @@ fun CollectionDetail(
             onOpen = { onOpen(OpenCollection.Memory(it.id)) },
             onPlay = { memory -> memoryActions?.onPlay?.invoke(memory) },
             onBack = onBack,
+            onOpenYear = memoryActions?.onOpenYear,
         )
 
         is OpenCollection.Memory -> if (memoryActions != null) {
@@ -338,6 +339,8 @@ class MemoryDetailActions(
     val onAddToAlbum: ((List<Long>) -> Unit)? = null,
     val onShareViaNextcloud: ((Long) -> Unit)? = null,
     val onSelectionShareLink: ((List<Long>) -> Unit)? = null,
+    /** A year's review (SPEC §8): its cards, from the Memories screen. */
+    val onOpenYear: ((Int) -> Unit)? = null,
 )
 
 /** What a tag's grid offers besides its photos (the app's sheets and screens). */

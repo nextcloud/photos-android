@@ -100,10 +100,14 @@ class MemoriesRepository @Inject constructor(
             memory.copy(coverEtag = cover?.etag.orEmpty(), coverBlurHash = cover?.blurHash)
         }
         val snapshot = Memories.compute(candidates, today, zone)
+        val recapYear = (snapshot.recap?.kind as? MemoryKind.YearRecap)?.year
+        val pastYears = candidates.groupingBy { it.day(zone).year }.eachCount()
+            .filter { (year, count) -> year != recapYear && count >= Memories.RECAP_MINIMUM }.keys.sortedDescending()
         return MemoriesSnapshot(
             onThisDay = snapshot.onThisDay.map(withCover),
             recap = snapshot.recap?.let(withCover),
             trips = snapshot.trips.map(withCover),
+            pastRecaps = pastYears.mapNotNull { Memories.yearRecap(candidates, zone, it)?.let(withCover) },
         )
     }
 

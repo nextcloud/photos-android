@@ -165,6 +165,7 @@ import com.nextcloud.photos.navigation.StorageRoute
 import com.nextcloud.photos.navigation.TimelineFoldersRoute
 import com.nextcloud.photos.navigation.UploadsRoute
 import com.nextcloud.photos.navigation.ViewerRoute
+import com.nextcloud.photos.navigation.YearInReviewRoute
 import com.nextcloud.photos.navigation.coveredByOverlayDecorator
 import com.nextcloud.photos.navigation.openDetail
 import com.nextcloud.photos.navigation.openPalette
@@ -180,6 +181,7 @@ import com.nextcloud.photos.feature.backup.BackupSetupRoute as BackupSetupScreen
 import com.nextcloud.photos.feature.backup.FreeUpRoute as FreeUpScreenRoute
 import com.nextcloud.photos.feature.backup.NotBackedUpRoute as NotBackedUpScreenRoute
 import com.nextcloud.photos.feature.discover.memories.MemoriesRoute as DiscoverMemoriesRoute
+import com.nextcloud.photos.feature.discover.memories.YearInReviewRoute as YearInReviewScreenRoute
 import com.nextcloud.photos.feature.editor.EditorRoute as EditorScreenRoute
 import com.nextcloud.photos.feature.login.LoginRoute as LoginScreen
 import com.nextcloud.photos.feature.settings.AboutRoute as AboutScreenRoute
@@ -602,6 +604,15 @@ private fun SignedInApp(
                             onOpen = { backStack.add(MemoryRoute(it.id)) },
                             onPlay = memoryActions.onPlay,
                             onBack = { backStack.removeLastOrNull() },
+                            onOpenYear = memoryActions.onOpenYear,
+                        )
+                    }
+                    entry<YearInReviewRoute> { route ->
+                        YearInReviewScreenRoute(
+                            year = route.year,
+                            photos = placeCovers,
+                            onBack = { backStack.removeLastOrNull() },
+                            onPlayFilm = { backStack.add(SlideshowRoute(it)) },
                         )
                     }
                     entry<MemoryRoute> { route ->
@@ -1011,6 +1022,7 @@ private fun memoryActions(
     onAddToAlbum = onAddToAlbum,
     onShareViaNextcloud = onShareViaNextcloud,
     onSelectionShareLink = onShareLink,
+    onOpenYear = { open(YearInReviewRoute(it)) },
 )
 
 /** "Share as link" (SH-4) of [fileIds]; [name] is the album's name ("Shared on <date>" without). */
