@@ -22,6 +22,7 @@ import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.SdCard
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -55,7 +56,11 @@ import com.nextcloud.photos.core.model.UploadSummary
  * Upload menu (photo picker, or the system file picker for files the picker does not show).
  */
 @Composable
-fun UploadActions(onOpenUploads: () -> Unit, viewModel: UploadViewModel = hiltViewModel()) {
+fun UploadActions(
+    onOpenUploads: () -> Unit,
+    viewModel: UploadViewModel = hiltViewModel(),
+    cardImport: CardImportViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val resolver = context.contentResolver
@@ -64,6 +69,10 @@ fun UploadActions(onOpenUploads: () -> Unit, viewModel: UploadViewModel = hiltVi
     }
     val pickMedia = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(), open)
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments(), open)
+    // A camera (MTP/PTP), memory card or USB drive: the system's folder picker shows them (SPEC §7.18.9).
+    val pickCard = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        tree?.let { cardImport.open(it.toString()) }
+    }
     UploadEvents(viewModel)
 
     TransfersIndicator(state.summary, onClick = onOpenUploads)
@@ -72,8 +81,10 @@ fun UploadActions(onOpenUploads: () -> Unit, viewModel: UploadViewModel = hiltVi
             pickMedia.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
         },
         onFiles = { pickFiles.launch(arrayOf(IMAGES, VIDEOS)) },
+        onCard = { pickCard.launch(null) },
     )
     UploadSheetHost(viewModel)
+    CardImportHost(cardImport)
 }
 
 /** The upload sheet of [viewModel] while it is open (SPEC §7.17). */
@@ -177,7 +188,12 @@ fun UploadEvents(viewModel: UploadViewModel, onEvent: (UploadEvent) -> Unit = {}
 }
 
 @Composable
-fun UploadMenuButton(onPhotos: () -> Unit, onFiles: () -> Unit, modifier: Modifier = Modifier) {
+fun UploadMenuButton(
+    onPhotos: () -> Unit,
+    onFiles: () -> Unit,
+    modifier: Modifier = Modifier,
+    onCard: (() -> Unit)? = null,
+) {
     var open by rememberSaveable { mutableStateOf(false) }
     Box(modifier) {
         IconButton(onClick = { open = true }) {
@@ -200,6 +216,16 @@ fun UploadMenuButton(onPhotos: () -> Unit, onFiles: () -> Unit, modifier: Modifi
                     onFiles()
                 },
             )
+            onCard?.let { card ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.upload_from_card)) },
+                    leadingIcon = { Icon(Icons.Outlined.SdCard, contentDescription = null) },
+                    onClick = {
+                        open = false
+                        card()
+                    },
+                )
+            }
         }
     }
 }
