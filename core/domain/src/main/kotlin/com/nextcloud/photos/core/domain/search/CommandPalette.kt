@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.core.domain.search
 
+import com.nextcloud.photos.core.model.CullingTags
 import com.nextcloud.photos.core.model.SearchFilter
 
 /**
@@ -18,7 +19,7 @@ object CommandPalette {
     sealed interface Action {
         /** Whether it acts on the selection of the grid or the viewer's photo. */
         val needsSelection: Boolean
-            get() = this is OnSelection || this is AddToAlbum
+            get() = this is OnSelection || this is AddToAlbum || this is Rate
 
         /** A place of the app, by the app's name for it. */
         data class Go(val destination: String) : Action
@@ -44,6 +45,9 @@ object CommandPalette {
 
         /** Adds the selection to this album (a typed "add to Summer", [intent]). */
         data class AddToAlbum(val id: Long, val title: String) : Action
+
+        /** Gives the selection this many stars, 0 clears the rating (a typed "rate 4", "★★★★", [intent]). */
+        data class Rate(val stars: Int) : Action
     }
 
     /**
@@ -60,6 +64,9 @@ object CommandPalette {
         ADJUST_DATE,
         SET_LOCATION,
         TAGS,
+        PICK,
+        REJECT,
+        UNFLAG,
         SHARE,
         SAVE,
         EXPORT,
@@ -68,10 +75,13 @@ object CommandPalette {
         DELETE,
     }
 
-    /** What typed words ask of the selection (as iOS `CommandPalette.Intent`; ratings are not kept on Android). */
+    /** What typed words ask of the selection (as iOS `CommandPalette.Intent`). */
     sealed interface Intent {
         /** "add to Summer", "add to album Road trip", "put in summer": the album's name as typed (folded). */
         data class AddToAlbum(val name: String) : Intent
+
+        /** "rate 4", "4 stars", "★★★★": the selection's rating (SPEC §7.8); 0 clears it. */
+        data class Rate(val stars: Int) : Intent
     }
 
     /** What kind of thing an entry is; the list says it at the end of the row, and equal scores sort by it. */
@@ -180,9 +190,14 @@ object CommandPalette {
 
     /**
      * What [query] asks of the selection, if anything (as iOS `CommandPalette.intent`): "add to Summer", "add to album
-     * Road trip", "add Summer", "put in / move to / copy into summer".
+     * Road trip", "add Summer", "put in / move to / copy into summer"; "rate 4", "4 stars", "★★★★".
      */
+    @Suppress("ReturnCount") // as iOS: stars, then an album, then a rating in words
     fun intent(query: String): Intent? {
+        val typed = query.trim()
+        if (typed.isNotEmpty() && typed.length <= CullingTags.MAX_RATING && typed.all { it == '★' }) {
+            return Intent.Rate(typed.length)
+        }
         val words = FuzzyMatch.words(query)
         val first = words.firstOrNull() ?: return null
         val second = words.getOrNull(1)
@@ -193,7 +208,17 @@ object CommandPalette {
             else -> emptyList()
         }
         val album = if (rest.firstOrNull() == "album") rest.drop(1) else rest
-        return if (album.isEmpty()) null else Intent.AddToAlbum(album.joinToString(" "))
+        return if (album.isNotEmpty()) Intent.AddToAlbum(album.joinToString(" ")) else rating(words)
+    }
+
+    /** "rate 4", "4 stars" (0–5). */
+    private fun rating(words: List<String>): Intent.Rate? {
+        val stars = when {
+            words.firstOrNull() == "rate" -> words.getOrNull(1)?.toIntOrNull()
+            words.size == 2 && words[1] in STAR_WORDS -> words[0].toIntOrNull()
+            else -> null
+        }
+        return stars?.takeIf { it in 0..CullingTags.MAX_RATING }?.let(Intent::Rate)
     }
 
     /** The albums whose title matches [name], best first, at most [ALBUM_TARGETS], made into entries by [make]. */
@@ -206,6 +231,7 @@ object CommandPalette {
     }
 
     private val INTO = setOf("to", "into")
+    private val STAR_WORDS = setOf("star", "stars")
     private val MOVES = setOf("put", "move", "copy")
     private val PLACES = setOf("in", "into", "to")
 

@@ -89,6 +89,13 @@ sealed interface SearchFilter {
         override val key: String get() = "photos"
     }
 
+    /** Rated at least this many stars (1–5; the rating tags of SPEC §7.8, as iOS `.rating(atLeast:)`). */
+    @Serializable
+    @SerialName("rating")
+    data class Rating(val stars: Int) : SearchFilter {
+        override val key: String get() = "rating:$stars"
+    }
+
     /** Narrows by what the photos are, not by typed words. */
     val structured: Boolean get() = this !is Text
 

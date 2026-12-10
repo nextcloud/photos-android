@@ -99,9 +99,16 @@ sealed interface SmartCondition {
     /** The text is in the file name, place, country, caption or folder. */
     data class Text(val text: String) : SmartCondition
 
-    /** A condition this version cannot evaluate (rating, camera, a newer one), kept as written. Never matches. */
+    /** At least this many stars (the rating tags of SPEC §7.8). */
+    data class Rating(val min: Int) : SmartCondition
+
+    /** Picked, rejected or neither (`pick`, `reject`, `none`, as iOS `CullingFlag`). */
+    data class Flag(val flag: CullingFlag) : SmartCondition
+
+    /** A condition this version cannot evaluate (camera, a newer one), kept as written. Never matches. */
     data class Unsupported(val json: JsonElement) : SmartCondition
 
+    @Suppress("CyclomaticComplexMethod") // one branch per kind of condition
     fun toJson(): JsonElement = when (this) {
         is Person -> typed("person") { put(VALUE, name) }
 
@@ -130,6 +137,10 @@ sealed interface SmartCondition {
 
         is Text -> typed("text") { put(VALUE, text) }
 
+        is Rating -> typed("rating") { put(MIN, min) }
+
+        is Flag -> typed("flag") { put(VALUE, flag.name.lowercase()) }
+
         is Unsupported -> json
     }
 
@@ -137,6 +148,7 @@ sealed interface SmartCondition {
         private const val TYPE = "type"
         private const val VALUE = "value"
         private const val DAYS = "days"
+        private const val MIN = "min"
 
         private fun typed(type: String, fill: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit) =
             buildJsonObject {
@@ -149,6 +161,7 @@ sealed interface SmartCondition {
             val type = (json[TYPE] as? JsonPrimitive)?.takeIf { it.isString }?.content
             val value = (json[VALUE] as? JsonPrimitive)?.takeIf { it.isString }?.content
             val days = (json[DAYS] as? JsonPrimitive)?.intOrNull
+            val min = (json[MIN] as? JsonPrimitive)?.intOrNull
             val start = (json["start"] as? JsonPrimitive)?.doubleOrNull
             val end = (json["end"] as? JsonPrimitive)?.doubleOrNull
             return when {
@@ -156,6 +169,7 @@ sealed interface SmartCondition {
                 type == "dateRange" && start != null && end != null -> DateRange(start, end)
                 type == "withinLastDays" && days != null -> WithinLastDays(days)
                 type == "olderThanDays" && days != null -> OlderThanDays(days)
+                type == "rating" && min != null -> Rating(min)
                 value == null -> null
                 type == "person" -> Person(value)
                 type == "place" -> Place(value)
@@ -165,6 +179,7 @@ sealed interface SmartCondition {
                 type == "folder" -> Folder(value)
                 type == "name" -> Name(value)
                 type == "text" -> Text(value)
+                type == "flag" -> CullingFlag.entries.firstOrNull { it.name.lowercase() == value }?.let(::Flag)
                 else -> null
             } ?: Unsupported(json)
         }

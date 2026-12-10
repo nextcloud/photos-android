@@ -111,4 +111,6 @@
     <string name="culling_cannot_create">Your server only lets administrators create tags. Ask your administrator to create these collaborative tags: %s.</string>
     <string name="culling_failed">The rating couldn\'t be saved. Try again.</string>
     <string name="culling_ok">OK</string>
+    <!-- A search filter chip: photos rated with at least this many stars, e.g. ★★★ or more. -->
+    <string name="culling_rating_or_more">%s or more</string>
 </resources>

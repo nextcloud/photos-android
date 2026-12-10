@@ -20,6 +20,7 @@ import com.nextcloud.photos.core.domain.timeline.Capture
 import com.nextcloud.photos.core.domain.timeline.CaptureTime
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
+import com.nextcloud.photos.core.model.CullingTags
 import com.nextcloud.photos.core.model.MapArea
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
@@ -274,7 +275,10 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
             if (album.newestFirst) CaptureTime.inTimelineOrder(entries, zone) else entries
         }
 
-    /** The places, named people, tags and albums the search suggests (SR-1). */
+    /**
+     * The places, named people, tags and albums the search suggests (SR-1). The rating and flag tags (SPEC §7.8) are
+     * left out, as on iOS: ratings have their own chip.
+     */
     fun searchVocabulary(account: AccountId): Flow<SearchVocabulary> {
         val dao = databases.get(account).searchDao()
         return combine(dao.observePlaces(), dao.observePeople(), dao.observeTags(), dao.observeAlbums()) {
@@ -286,7 +290,7 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
             SearchVocabulary(
                 places = places.distinct(),
                 people = people.filterNot { People.isUnnamed(it.name) }.map { SearchFilter.Person(it.id, it.name) },
-                tags = tags.map { SearchFilter.Tag(it.id, it.name) },
+                tags = tags.filter { CullingTags.meaning(it.name) == null }.map { SearchFilter.Tag(it.id, it.name) },
                 albums = albums.map { SearchFilter.Album(it.id, it.name) },
             )
         }

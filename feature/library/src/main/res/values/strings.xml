@@ -137,6 +137,7 @@
     <string name="search_kind_album">Album</string>
     <string name="search_kind_date">Date</string>
     <string name="search_kind_type">Type</string>
+    <string name="search_kind_rating">Rating</string>
     <string name="search_kind_text">Words</string>
     <string name="search_chip_favorites">Favourites</string>
     <string name="search_chip_videos">Videos</string>
@@ -153,6 +154,7 @@
     <string name="search_chip_other_person">Other person</string>
     <string name="search_chip_other_place">Other place</string>
     <string name="search_chip_other_tag">Other tag</string>
+    <string name="search_chip_other_rating">Other rating</string>
     <string name="search_chip_other_album">Other album</string>
     <string name="search_chip_photos_instead">Photos instead</string>
     <string name="search_chip_videos_instead">Videos instead</string>

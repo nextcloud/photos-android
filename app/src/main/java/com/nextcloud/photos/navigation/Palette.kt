@@ -205,8 +205,9 @@ fun MutableList<NavKey>.openPalette(
 
         is CommandPalette.Action.Go -> go(PaletteDestination.valueOf(action.destination), onTab, collection)
 
-        is CommandPalette.Action.Command, is CommandPalette.Action.OnSelection, is CommandPalette.Action.AddToAlbum ->
-            Unit
+        is CommandPalette.Action.Command, is CommandPalette.Action.OnSelection, is CommandPalette.Action.AddToAlbum,
+        is CommandPalette.Action.Rate,
+        -> Unit
     }
 }
 

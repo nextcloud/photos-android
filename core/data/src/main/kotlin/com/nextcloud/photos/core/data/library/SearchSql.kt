@@ -8,6 +8,7 @@ package com.nextcloud.photos.core.data.library
 
 import androidx.sqlite.db.SimpleSQLiteQuery
 import com.nextcloud.photos.core.database.library.ARCHIVE_ROOT
+import com.nextcloud.photos.core.model.CullingFilter
 import com.nextcloud.photos.core.model.SearchFilter
 import java.time.ZoneId
 
@@ -109,5 +110,7 @@ internal object SearchSql {
         SearchFilter.Videos -> "media.kind = 'VIDEO'"
 
         SearchFilter.Photos -> "media.kind = 'IMAGE'"
+
+        is SearchFilter.Rating -> CullingSql.condition(CullingFilter.Rating(filter.stars), args)
     }
 }

@@ -41,8 +41,14 @@ class RecentSearchesTest {
     fun storedSearchesWithUnknownChipsAreLeftOut() {
         val stored = SearchFilter.encodeSearches(listOf(lisbon, listOf(SearchFilter.Favorites)))
         assertEquals(listOf(lisbon, listOf(SearchFilter.Favorites)), SearchFilter.decodeSearches(stored))
-        val newer = """[[{"type":"rating","stars":4},{"type":"favorites"}],[{"type":"videos"}]]"""
+        val newer = """[[{"type":"camera","name":"X100V"},{"type":"favorites"}],[{"type":"videos"}]]"""
         assertEquals(listOf(listOf(SearchFilter.Videos)), SearchFilter.decodeSearches(newer))
+        // Ratings (SPEC §7.8) are kept.
+        val rated = """[[{"type":"rating","stars":4},{"type":"favorites"}]]"""
+        assertEquals(
+            listOf(listOf(SearchFilter.Rating(4), SearchFilter.Favorites)),
+            SearchFilter.decodeSearches(rated),
+        )
         assertEquals(emptyList<List<SearchFilter>>(), SearchFilter.decodeSearches("not json"))
     }
 }

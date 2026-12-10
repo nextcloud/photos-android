@@ -78,6 +78,19 @@ class NaturalSearchTest {
         assertEquals(listOf(SearchDates.month(2020, java.time.Month.JANUARY)), read("jan 2020"))
     }
 
+    /** As iOS `NaturalSearchTests.ratingsAndMediaKinds` (without the labels of SR-7, which stay words here). */
+    @Test
+    fun ratings() {
+        assertEquals(listOf(SearchFilter.Rating(5)), read("5 stars"))
+        assertEquals(listOf(SearchFilter.Rating(4), SearchFilter.Text("beach")), read("4+ stars beach"))
+        assertEquals(listOf(SearchFilter.Rating(3)), read("★★★"))
+        assertEquals(listOf(SearchFilter.Rating(2)), read("rated 2"))
+        assertEquals(listOf(SearchFilter.Rating(3)), read("at least 3 stars"))
+        assertEquals(listOf(SearchFilter.Rating(3), SearchFilter.Text("snow")), read("three-star snow"))
+        assertEquals(listOf(SearchFilter.Rating(4)), read("2 stars or more 4 stars"))
+        assertEquals(listOf(SearchFilter.Favorites, SearchFilter.Rating(4)), read("favourites 4 stars or better"))
+    }
+
     @Test
     fun mediaKinds() {
         assertEquals(listOf(SearchFilter.Photos), read("photos only"))

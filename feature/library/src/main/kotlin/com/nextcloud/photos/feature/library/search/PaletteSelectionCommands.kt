@@ -21,11 +21,15 @@ import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.nextcloud.photos.core.domain.search.CommandPalette
 import com.nextcloud.photos.core.domain.search.CommandPalette.SelectionCommand
+import com.nextcloud.photos.core.model.CullingFlag
+import com.nextcloud.photos.core.ui.cullingFlagIcon
 import com.nextcloud.photos.feature.library.R
+import com.nextcloud.photos.core.ui.R as CoreUiR
 
 /**
  * How the palette shows the commands on the selection (SPEC §7.7, as iOS `PaletteCommands`): the wording of the
@@ -45,6 +49,9 @@ internal object PaletteSelectionCommands {
         SelectionCommand.ADJUST_DATE -> R.string.library_adjust_date
         SelectionCommand.SET_LOCATION -> R.string.library_set_location
         SelectionCommand.TAGS -> R.string.library_tags
+        SelectionCommand.PICK -> CoreUiR.string.culling_pick
+        SelectionCommand.REJECT -> CoreUiR.string.culling_reject
+        SelectionCommand.UNFLAG -> CoreUiR.string.culling_unflag
         SelectionCommand.SHARE -> R.string.palette_share
         SelectionCommand.SAVE -> R.string.library_save
         SelectionCommand.EXPORT -> R.string.library_export
@@ -63,6 +70,9 @@ internal object PaletteSelectionCommands {
         SelectionCommand.ADJUST_DATE -> listOf("time", "edit date")
         SelectionCommand.SET_LOCATION -> listOf("place", "geotag", "edit location")
         SelectionCommand.TAGS -> listOf("labels", "keywords")
+        SelectionCommand.PICK -> listOf("pick", "flag")
+        SelectionCommand.REJECT -> listOf("reject")
+        SelectionCommand.UNFLAG -> listOf("unflag")
         SelectionCommand.SHARE -> listOf("send")
         SelectionCommand.SAVE -> listOf("download")
         SelectionCommand.EXPORT -> listOf("save", "download", "copy")
@@ -82,6 +92,9 @@ internal object PaletteSelectionCommands {
         SelectionCommand.ADJUST_DATE -> Icons.Outlined.EditCalendar
         SelectionCommand.SET_LOCATION -> Icons.Outlined.Place
         SelectionCommand.TAGS -> Icons.AutoMirrored.Outlined.Label
+        SelectionCommand.PICK -> cullingFlagIcon(CullingFlag.PICK)
+        SelectionCommand.REJECT -> cullingFlagIcon(CullingFlag.REJECT)
+        SelectionCommand.UNFLAG -> cullingFlagIcon(CullingFlag.NONE)
         SelectionCommand.SHARE -> Icons.Outlined.Share
         SelectionCommand.SAVE -> Icons.Outlined.Download
         SelectionCommand.EXPORT -> Icons.Outlined.DriveFileMove
@@ -94,6 +107,7 @@ internal object PaletteSelectionCommands {
     fun icon(item: CommandPalette.Item): ImageVector? = when (val action = item.action) {
         is CommandPalette.Action.OnSelection -> icon(action.command)
         is CommandPalette.Action.AddToAlbum -> Icons.Outlined.LibraryAdd
+        is CommandPalette.Action.Rate -> Icons.Outlined.StarOutline
         else -> null
     }
 }

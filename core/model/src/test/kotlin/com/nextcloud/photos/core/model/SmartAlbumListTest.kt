@@ -9,8 +9,10 @@ package com.nextcloud.photos.core.model
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -64,6 +66,30 @@ class SmartAlbumListTest {
         assertEquals(SmartRule.Not(SmartRule.Condition(SmartCondition.MediaType("video"))), rule.rules[2])
         assertTrue((rule.rules[3] as SmartRule.Condition).condition is SmartCondition.Unsupported)
         assertTrue(list.albums.last().deleted)
+    }
+
+    /** Ratings and flags as iOS writes them (`SmartCondition.rating(atLeast:)`, `.flag(CullingFlag)`). */
+    @Test
+    fun ratingAndFlagConditionsAsIos() {
+        val rating = buildJsonObject {
+            put("type", "rating")
+            put("min", 4)
+        }
+        val flag = buildJsonObject {
+            put("type", "flag")
+            put("value", "reject")
+        }
+        assertEquals(SmartCondition.Rating(4), SmartCondition.fromJson(rating))
+        assertEquals(SmartCondition.Flag(CullingFlag.REJECT), SmartCondition.fromJson(flag))
+        assertEquals(rating, SmartCondition.Rating(4).toJson())
+        assertEquals(flag, SmartCondition.Flag(CullingFlag.REJECT).toJson())
+        assertEquals(
+            SmartCondition.Flag(CullingFlag.NONE).toJson(),
+            buildJsonObject {
+                put("type", "flag")
+                put("value", "none")
+            },
+        )
     }
 
     @Test

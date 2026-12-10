@@ -82,6 +82,12 @@ fun cullingRatingTitle(resources: Resources, stars: Int): String = if (stars == 
     resources.getQuantityString(R.plurals.culling_stars, stars, stars)
 }
 
+/** A search chip of photos rated at least [stars]: "★★★ or more", "★★★★★" (as iOS `SearchFilter.rating` label). */
+fun ratingChipLabel(resources: Resources, stars: Int): String {
+    val name = CullingTags.ratingName(stars)
+    return if (stars >= CullingTags.MAX_RATING) name else resources.getString(R.string.culling_rating_or_more, name)
+}
+
 /** For TalkBack and the tiles: "3 stars, Picked"; "Not rated" for none (as iOS `CullingWording.description`). */
 fun cullingDescription(resources: Resources, mark: CullingMark): String {
     val parts = buildList {

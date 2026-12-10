@@ -14,6 +14,7 @@ import com.nextcloud.photos.core.database.library.TagMemberEntity
 import com.nextcloud.photos.core.domain.search.SearchDates
 import com.nextcloud.photos.core.domain.search.SmartRules
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.CullingFlag
 import com.nextcloud.photos.core.model.SearchFilter
 import com.nextcloud.photos.core.model.SmartAlbum
 import com.nextcloud.photos.core.model.SmartAlbumList
@@ -104,6 +105,27 @@ class SmartAlbumTimelineTest {
         assertEquals(listOf(3L), ids(c(SmartCondition.WithinLastDays(60))))
         assertEquals(listOf(2L, 1L), ids(c(SmartCondition.OlderThanDays(60))))
         assertEquals(emptyList<Long>(), ids(c(SmartCondition.Unsupported(kotlinx.serialization.json.JsonNull))))
+    }
+
+    /** Ratings and flags (SPEC §7.8): the rating tags; Pick wins over Rejected, as on iOS. */
+    @Test
+    fun ratingAndFlagConditions() = runTest {
+        val db = databases.get(account)
+        db.tagDao().upsert(
+            listOf(
+                TagEntity(30, "★★★★", true, true, true, null, 1, null),
+                TagEntity(31, "Pick", true, true, true, null, 1, null),
+                TagEntity(32, "Rejected", true, true, true, null, 1, null),
+            ),
+        )
+        db.tagDao().addMembers(
+            listOf(TagMemberEntity(30, 1), TagMemberEntity(31, 1), TagMemberEntity(32, 1), TagMemberEntity(32, 2)),
+        )
+        assertEquals(listOf(1L), ids(c(SmartCondition.Rating(4))))
+        assertEquals(emptyList<Long>(), ids(c(SmartCondition.Rating(5))))
+        assertEquals(listOf(1L), ids(c(SmartCondition.Flag(CullingFlag.PICK))))
+        assertEquals(listOf(2L), ids(c(SmartCondition.Flag(CullingFlag.REJECT))))
+        assertEquals(listOf(3L), ids(c(SmartCondition.Flag(CullingFlag.NONE))))
     }
 
     @Test
