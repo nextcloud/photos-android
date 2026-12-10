@@ -27,6 +27,7 @@ import com.nextcloud.photos.feature.albums.AlbumMenu
 import com.nextcloud.photos.feature.albums.AlbumsViewModel
 import com.nextcloud.photos.feature.discover.cleanup.CleanUpRoute
 import com.nextcloud.photos.feature.discover.folders.FolderImages
+import com.nextcloud.photos.feature.discover.insights.InsightsRoute
 import com.nextcloud.photos.feature.discover.memories.MemoriesRoute
 import com.nextcloud.photos.feature.discover.memories.MemoryCovers
 import com.nextcloud.photos.feature.discover.people.PersonCovers
@@ -141,8 +142,27 @@ fun CollectionDetail(
     personCovers: PersonCovers = PersonCovers.None,
     onOpenPersonPhoto: (fileId: Long, personId: Long) -> Unit = { _, _ -> },
     onOpenSmartAlbumPhoto: (fileId: Long, smartAlbumId: String) -> Unit = { _, _ -> },
+    onOpenInsightsPhoto: (fileId: Long, filter: String) -> Unit = { _, _ -> },
 ) {
     when (open) {
+        // Insights (SPEC §7.8); a bar's photos open on top of it, in the library's grid.
+        OpenCollection.Insights -> InsightsRoute(
+            onOpen = { filter, title -> onOpen(OpenCollection.InsightsPhotos(filter.encode(), title)) },
+            onBack = onBack,
+        )
+
+        is OpenCollection.InsightsPhotos -> InsightsPhotosDetail(
+            filter = open.filter,
+            title = open.title,
+            images = images,
+            onOpenPhoto = { onOpenInsightsPhoto(it, open.filter) },
+            onBack = onBack,
+            onLogIn = onLogIn,
+            onAddToAlbum = onAddToAlbum,
+            onShareViaNextcloud = onShareViaNextcloud,
+            onShareLink = onShareLink,
+        )
+
         OpenCollection.SmartAlbums -> SmartAlbumsRoute(
             onOpen = { onOpen(OpenCollection.SmartAlbum(it.id)) },
             onBack = onBack,

@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderShared
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.SavedSearch
@@ -226,6 +227,15 @@ fun CollectionsScreen(
                         icon = CleanUpIcon,
                         selected = selected == OpenCollection.CleanUp || selected is OpenCollection.CleanUpPart,
                         onClick = { onOpen(OpenCollection.CleanUp) },
+                    )
+                }
+                // Insights (SPEC §7.8) from the index's camera data: every server.
+                item(key = "insights", span = fullWidth) {
+                    CollectionRow(
+                        label = R.string.collections_insights,
+                        icon = Icons.Outlined.Insights,
+                        selected = selected == OpenCollection.Insights || selected is OpenCollection.InsightsPhotos,
+                        onClick = { onOpen(OpenCollection.Insights) },
                     )
                 }
                 item(key = "archive", span = fullWidth) {

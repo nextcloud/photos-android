@@ -85,6 +85,13 @@ data object SmartAlbumsKey : NavKey
 @Serializable
 data class SmartAlbumKey(val id: String) : NavKey
 
+@Serializable
+data object InsightsKey : NavKey
+
+/** A bar of Insights' photos (`InsightsFilter.encode`) and its title. */
+@Serializable
+data class InsightsPhotosKey(val filter: String, val title: String) : NavKey
+
 /** A place's or a map area's photos (`MapSelection.encode`). */
 @Serializable
 data class MapPhotosKey(val selection: String) : NavKey
@@ -159,6 +166,12 @@ sealed interface OpenCollection {
 
     /** A smart album's photos (SR-5), by its id. */
     data class SmartAlbum(val id: String) : OpenCollection
+
+    /** Insights (SPEC §7.8): cameras, lenses and settings. */
+    data object Insights : OpenCollection
+
+    /** The photos of a bar of Insights, as `InsightsFilter.encode` gives it, with the bar's title. */
+    data class InsightsPhotos(val filter: String, val title: String) : OpenCollection
 }
 
 @Suppress("CyclomaticComplexMethod") // one branch per kind of collection
@@ -182,6 +195,8 @@ private fun OpenCollection.key(): NavKey = when (this) {
     is OpenCollection.Person -> PersonKey(id)
     OpenCollection.SmartAlbums -> SmartAlbumsKey
     is OpenCollection.SmartAlbum -> SmartAlbumKey(id)
+    OpenCollection.Insights -> InsightsKey
+    is OpenCollection.InsightsPhotos -> InsightsPhotosKey(filter, title)
 }
 
 @Suppress("CyclomaticComplexMethod") // one branch per kind of collection
@@ -205,6 +220,8 @@ private fun NavKey.opened(): OpenCollection? = when (this) {
     is PersonKey -> OpenCollection.Person(id)
     SmartAlbumsKey -> OpenCollection.SmartAlbums
     is SmartAlbumKey -> OpenCollection.SmartAlbum(id)
+    InsightsKey -> OpenCollection.Insights
+    is InsightsPhotosKey -> OpenCollection.InsightsPhotos(filter, title)
     else -> null
 }
 
@@ -338,6 +355,12 @@ fun CollectionsPane(
             }
             entry<SmartAlbumKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
                 detail(OpenCollection.SmartAlbum(key.id), { back() }, within)
+            }
+            entry<InsightsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                detail(OpenCollection.Insights, { back() }, within)
+            }
+            entry<InsightsPhotosKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
+                detail(OpenCollection.InsightsPhotos(key.filter, key.title), { back() }, within)
             }
         },
     )

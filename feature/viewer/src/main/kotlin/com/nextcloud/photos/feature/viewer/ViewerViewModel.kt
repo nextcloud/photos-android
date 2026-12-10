@@ -24,6 +24,7 @@ import com.nextcloud.photos.core.data.outbox.PendingArchive
 import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.search.SmartAlbumStore
 import com.nextcloud.photos.core.data.settings.SettingsRepository
+import com.nextcloud.photos.core.domain.insights.InsightsFilter
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.ArchivePaths
 import com.nextcloud.photos.core.model.MapSelection
@@ -91,6 +92,8 @@ data class ViewerStart(
     val search: String? = null,
     /** A smart album's photos (SR-5), by its id. */
     val smartAlbum: String? = null,
+    /** The photos of a bar of Insights (SPEC §7.8), as `InsightsFilter.encode` gives it. */
+    val insights: String? = null,
 )
 
 /** A file kept offline (SPEC §7.19): its copy on the device, and whether the user made it available offline. */
@@ -187,6 +190,9 @@ class ViewerViewModel @AssistedInject constructor(
                 start.search != null -> library.searchTimeline(account.id, SearchFilter.decode(start.search).orEmpty())
 
                 // A smart album's photos, as its grid (SR-5).
+                start.insights != null -> InsightsFilter.decode(start.insights)
+                    ?.let { library.insightsTimeline(account.id, it) } ?: flowOf(emptyList())
+
                 start.smartAlbum != null -> flow {
                     val album = smartAlbums.album(account.id, start.smartAlbum)
                     if (album == null) emit(emptyList()) else emitAll(library.smartAlbumTimeline(account.id, album))

@@ -150,6 +150,7 @@ fun LibraryRoute(
     person: Long? = null,
     personSelection: PersonSelection? = null,
     smartAlbum: String? = null,
+    insights: String? = null,
     viewModel: LibraryViewModel = hiltViewModel(),
     culling: CullingViewModel = hiltViewModel(),
 ) {
@@ -176,6 +177,8 @@ fun LibraryRoute(
     LaunchedEffect(person) { person?.let(viewModel::setPerson) }
     // A smart album (SR-5): the photos its rule finds; title, menu and empty state come with [folderSlots].
     LaunchedEffect(smartAlbum) { smartAlbum?.let(viewModel::setSmartAlbum) }
+    // A bar of Insights (SPEC §7.8): its photos; title and empty state come with [folderSlots].
+    LaunchedEffect(insights) { insights?.let(viewModel::setInsights) }
     // Tiles on screen get their video duration and motion photo badge (SPEC §6.4).
     val tiles = remember(images, viewModel) { images.alsoOnBind(viewModel.tileProbes::shown) }
     LibraryScreen(
@@ -190,7 +193,8 @@ fun LibraryRoute(
         actions = when {
             album != null -> albumActions
 
-            folder != null || memory != null || mapSelection != null || person != null || smartAlbum != null ->
+            folder != null || memory != null || mapSelection != null || person != null || smartAlbum != null ||
+                insights != null ->
                 folderSlots.actions
 
             else -> actions
@@ -620,7 +624,7 @@ private fun LibraryTopBar(
                 } else if (state.folderSource != null) {
                     Text(folderTitle.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     FolderLine(state)
-                } else if (state.memoryId != null || state.mapSelection != null || state.smartAlbumId != null) {
+                } else if (state.titledBySlots) {
                     Text(folderTitle.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 } else if (state.tagId != null) {
                     Text(state.tag?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)

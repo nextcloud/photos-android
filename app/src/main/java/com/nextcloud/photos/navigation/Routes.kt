@@ -96,6 +96,8 @@ data class ViewerRoute(
     val search: String? = null,
     /** A smart album's photos it pages through (SR-5), by its id. */
     val smartAlbum: String? = null,
+    /** The photos of a bar of Insights it pages through (SPEC §7.8), as `InsightsFilter.encode` gives them. */
+    val insights: String? = null,
 ) : Route
 
 /** All memories, from "All memories" in the Library's strip (SPEC §7.12). */

@@ -137,9 +137,12 @@ fun ViewerRoute(
     onShowInFolder: ((location: FolderLocation, fileId: Long) -> Unit)? = null,
     search: String? = null,
     smartAlbum: String? = null,
+    insights: String? = null,
     onEdit: ((fileId: Long) -> Unit)? = null,
     viewModel: ViewerViewModel = hiltViewModel<ViewerViewModel, ViewerViewModel.Factory> {
-        it.create(ViewerStart(fileId, albumId, folder, archive, memory, tag, map, person, search, smartAlbum))
+        it.create(
+            ViewerStart(fileId, albumId, folder, archive, memory, tag, map, person, search, smartAlbum, insights),
+        )
     },
     culling: CullingViewModel = hiltViewModel(),
 ) {
