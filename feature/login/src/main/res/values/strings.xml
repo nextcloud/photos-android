@@ -33,4 +33,17 @@
     <string name="qr_scanner_close">Close</string>
     <string name="qr_scanner_permission">Nextcloud Photos needs the camera to scan the QR code.</string>
     <string name="qr_scanner_grant">Allow camera</string>
+    <!-- Settings › Set up a TV (SPEC §9): the phone signs in the Nextcloud Photos TV app -->
+    <!-- %1$s: the TV's name, e.g. "Living room TV" -->
+    <string name="tv_setup_confirm_title">Sign in %1$s?</string>
+    <string name="tv_setup_confirm_title_unnamed">Sign in this TV?</string>
+    <!-- %1$s: the account's name, %2$s: the server's address -->
+    <string name="tv_setup_confirm_message">The TV gets its own access to the photos of %1$s on %2$s, which you allow on your server\'s page in the browser. No password is sent to the TV.</string>
+    <string name="tv_setup_continue">Continue</string>
+    <string name="tv_setup_cancel">Cancel</string>
+    <string name="tv_setup_scan_again">Scan again</string>
+    <string name="tv_setup_done">Done</string>
+    <string name="tv_setup_not_a_tv">This is not the login code of Nextcloud Photos on a TV.</string>
+    <string name="tv_setup_other_server">The TV logs in to a server none of your accounts is on. Scan the code with the phone\'s camera instead and log in there.</string>
+    <string name="tv_setup_opened">Allow access in the browser. Your photos then appear on the TV.</string>
 </resources>
