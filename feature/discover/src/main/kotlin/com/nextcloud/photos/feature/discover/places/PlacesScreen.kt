@@ -86,9 +86,12 @@ fun PlacesHomeRoute(
     onOpenPlace: (Place) -> Unit,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onOpenThenAndNow: ((spotId: String?) -> Unit)? = null,
     viewModel: PlacesViewModel = hiltViewModel(),
+    thenAndNow: ThenAndNowViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val spots by thenAndNow.state.collectAsStateWithLifecycle()
     var chosen by rememberSaveable { mutableStateOf(PlacesMode.MAP) }
     val mode = if (state.serverPlaces || !state.isEmpty) chosen else PlacesMode.MAP
     val switcher = state.serverPlaces || !state.isEmpty
@@ -113,6 +116,11 @@ fun PlacesHomeRoute(
             modifier = modifier,
             title = title,
             onBack = onBack,
+            header = onOpenThenAndNow?.let { open ->
+                {
+                    ThenAndNowRow(spots, covers, onOpenSpot = { open(it) }, onSeeAll = { open(null) })
+                }
+            },
         )
     }
 }
@@ -161,6 +169,7 @@ fun PlacesScreen(
     title: @Composable () -> Unit = { Text(stringResource(R.string.places_title)) },
     onBack: (() -> Unit)? = null,
     selected: String? = null,
+    header: (@Composable () -> Unit)? = null,
 ) {
     Scaffold(
         modifier = modifier,
@@ -200,6 +209,9 @@ fun PlacesScreen(
             ) {
                 if (!state.online) {
                     item(key = "offline", span = { GridItemSpan(maxLineSpan) }) { OfflineBanner() }
+                }
+                header?.let { content ->
+                    item(key = "header", span = { GridItemSpan(maxLineSpan) }) { content() }
                 }
                 state.groups.forEach { group -> section(group, grouped, covers, onOpen, selected) }
             }

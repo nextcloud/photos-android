@@ -89,6 +89,10 @@ data class SmartAlbumKey(val id: String) : NavKey
 @Serializable
 data class MapPhotosKey(val selection: String) : NavKey
 
+/** "Then and now": all spots, or one spot by its id. */
+@Serializable
+data class ThenAndNowKey(val spot: String? = null) : NavKey
+
 /** What the Collections list opens next to it or instead of it. */
 sealed interface OpenCollection {
     /** Favourites, Photos or Videos. */
@@ -134,6 +138,9 @@ sealed interface OpenCollection {
     /** A place's photos or those of an area of the map (MP-1, MP-2), opened from Places. */
     data class MapPhotos(val selection: MapSelection) : OpenCollection
 
+    /** "Then and now" (SPEC §7.8, as iOS §15.6): all spots, or one spot by its id, opened from Places. */
+    data class ThenAndNow(val spot: String? = null) : OpenCollection
+
     /** The people Recognize found (PE-2). */
     data object People : OpenCollection
 
@@ -162,6 +169,7 @@ private fun OpenCollection.key(): NavKey = when (this) {
     is OpenCollection.Tag -> TagKey(id)
     OpenCollection.Places -> PlacesKey
     is OpenCollection.MapPhotos -> MapPhotosKey(selection.encode())
+    is OpenCollection.ThenAndNow -> ThenAndNowKey(spot)
     OpenCollection.People -> PeopleKey
     is OpenCollection.Person -> PersonKey(id)
     OpenCollection.SmartAlbums -> SmartAlbumsKey
@@ -183,6 +191,7 @@ private fun NavKey.opened(): OpenCollection? = when (this) {
     is TagKey -> OpenCollection.Tag(id)
     PlacesKey -> OpenCollection.Places
     is MapPhotosKey -> MapSelection.decode(selection)?.let(OpenCollection::MapPhotos)
+    is ThenAndNowKey -> OpenCollection.ThenAndNow(spot)
     PeopleKey -> OpenCollection.People
     is PersonKey -> OpenCollection.Person(id)
     SmartAlbumsKey -> OpenCollection.SmartAlbums

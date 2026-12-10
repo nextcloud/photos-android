@@ -49,6 +49,18 @@ data class MapPointRow(
     val etag: String,
 )
 
+/** A geotagged photo as "Then and now" and travel need it (SPEC §7.8, as iOS `LocatedItem`). */
+data class LocatedRow(
+    @ColumnInfo(name = "file_id") val fileId: Long,
+    val latitude: Double,
+    val longitude: Double,
+    @ColumnInfo(name = "capture_time") val captureTime: Long,
+    val place: String?,
+    @ColumnInfo(name = "place_country") val placeCountry: String?,
+    val favorite: Boolean,
+    val etag: String,
+)
+
 @Dao
 interface PlaceDao {
     /** The server's places with their covers' ETag and BlurHash where the index has the cover. */
@@ -108,6 +120,16 @@ interface PlaceDao {
         """,
     )
     fun observeMapPoints(): Flow<List<MapPointRow>>
+
+    /** The map's photos with place, country and favourite ("Then and now", iOS §15.6); still images and videos. */
+    @Query(
+        """
+        SELECT file_id, latitude, longitude, capture_time, place, place_country, favorite, etag FROM media
+        WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND NOT (latitude = 0 AND longitude = 0)
+          AND is_live_photo_video = 0 AND source_root != '$ARCHIVE_ROOT'
+        """,
+    )
+    fun observeLocated(): Flow<List<LocatedRow>>
 
     /** A place's photos in the timeline's order (MP-2); the index has the same place names as the server. */
     @Query(
