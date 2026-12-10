@@ -338,4 +338,40 @@
     <string name="cleanup_best_looking">looking at the camera</string>
     <string name="cleanup_best_well_exposed">well exposed</string>
     <string name="cleanup_best_composed">best composed</string>
+    <!-- Year in review (SPEC §8, as iOS §15.1 MF-3). Title of the screen and heading of every card, for example "2025 in review" -->
+    <string name="year_review_title">%1$s in review</string>
+    <string name="year_review_play_film">Play film</string>
+    <string name="year_review_empty">No photos to show</string>
+    <!-- TalkBack: the page dots, for example "Card 2 of 7" -->
+    <string name="year_review_page">Card %1$d of %2$d</string>
+    <!-- First card: under the big year number -->
+    <string name="year_review_intro">Your year in photos</string>
+    <plurals name="year_review_photos">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
+    <plurals name="year_review_videos">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
+    <string name="year_review_busiest_day">Your busiest day</string>
+    <string name="year_review_busiest_unit">photos in one day</string>
+    <string name="year_review_top_month">Your top month</string>
+    <string name="year_review_streak">Your longest streak</string>
+    <string name="year_review_streak_unit">days in a row with photos</string>
+    <string name="year_review_travel">On the move</string>
+    <string name="year_review_places">places</string>
+    <string name="year_review_countries">countries</string>
+    <!-- Year in review: kilometres between the places, as the crow flies -->
+    <string name="year_review_kilometres">km travelled</string>
+    <string name="year_review_people">Your people</string>
+    <string name="year_review_pets">Pet of the year</string>
+    <string name="year_review_pet_dog">photos with a dog</string>
+    <string name="year_review_pet_cat">photos with a cat</string>
+    <string name="year_review_first_snow">First snow</string>
+    <string name="year_review_first_beach">First beach day</string>
+    <string name="year_review_favorites">Favorites</string>
+    <string name="year_review_favorites_unit">photos you loved</string>
+    <!-- The last card's title, for example "Best of 2025" -->
+    <string name="year_review_best_of">Best of %1$s</string>
 </resources>

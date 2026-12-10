@@ -37,7 +37,14 @@ data class MemoriesSnapshot(
     val onThisDay: List<Memory> = emptyList(),
     val recap: Memory? = null,
     val trips: List<Memory> = emptyList(),
+    /** The recaps of the other years with enough photos, newest first: each year's review plays its film (§8). */
+    val pastRecaps: List<Memory> = emptyList(),
 ) {
+    /** Years with a year in review (enough photos), newest first. */
+    val reviewYears: List<Int>
+        get() = (listOfNotNull(recap) + pastRecaps).mapNotNull { (it.kind as? MemoryKind.YearRecap)?.year }
+            .sortedDescending()
+
     /** All memories, in the order of the strip: On this day (nearest year first), the year in review, trips. */
     val all: List<Memory> get() = onThisDay + listOfNotNull(recap) + trips
 
@@ -46,7 +53,7 @@ data class MemoriesSnapshot(
     /** The cards at the top of the Library (TL-3): the strip is a way in, the Memories screen has them all. */
     val strip: List<Memory> get() = all.take(Memories.STRIP_LIMIT)
 
-    fun find(id: String): Memory? = all.firstOrNull { it.id == id }
+    fun find(id: String): Memory? = all.firstOrNull { it.id == id } ?: pastRecaps.firstOrNull { it.id == id }
 }
 
 /**

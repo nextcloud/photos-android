@@ -11,10 +11,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
@@ -26,6 +28,8 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Slideshow
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -89,6 +93,7 @@ fun MemoriesRoute(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     selectedId: String? = null,
+    onOpenYear: ((Int) -> Unit)? = null,
     viewModel: MemoriesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -99,6 +104,7 @@ fun MemoriesRoute(
         modifier = modifier,
         onBack = onBack,
         selectedId = selectedId,
+        onOpenYear = onOpenYear,
     )
 }
 
@@ -115,6 +121,7 @@ fun MemoriesScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     selectedId: String? = null,
+    onOpenYear: ((Int) -> Unit)? = null,
 ) {
     Scaffold(
         modifier = modifier,
@@ -150,7 +157,36 @@ fun MemoriesScreen(
         ) {
             section(R.string.memories_on_this_day, snapshot.onThisDay, covers, actions, selectedId)
             section(R.string.memories_year_in_review, listOfNotNull(snapshot.recap), covers, actions, selectedId)
+            if (onOpenYear != null) reviewYears(snapshot.reviewYears, snapshot.recap == null, onOpenYear)
             section(R.string.memories_trips, snapshot.trips, covers, actions, selectedId)
+        }
+    }
+}
+
+/** A year in review for every year with enough photos (as iOS: "Year in review", one per year ≥ 30 photos). */
+private fun LazyGridScope.reviewYears(years: List<Int>, withHeader: Boolean, onOpenYear: (Int) -> Unit) {
+    if (years.isEmpty()) return
+    if (withHeader) {
+        item(key = "header-review", span = { GridItemSpan(maxLineSpan) }) {
+            Text(
+                stringResource(R.string.memories_year_in_review),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 16.dp).semantics { heading() },
+            )
+        }
+    }
+    item(key = "review-years", span = { GridItemSpan(maxLineSpan) }) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (year in years) {
+                val label = stringResource(R.string.year_review_title, year.toString())
+                AssistChip(
+                    onClick = { onOpenYear(year) },
+                    label = { Text(label) },
+                    leadingIcon = {
+                        Icon(Icons.Outlined.AutoAwesome, null, Modifier.size(AssistChipDefaults.IconSize))
+                    },
+                )
+            }
         }
     }
 }
