@@ -262,12 +262,15 @@ data class CaptureTodo(@ColumnInfo(name = "file_id") val fileId: Long, val etag:
 /** Capture times and offsets from the EXIF (TL-2). */
 @Dao
 interface MediaCaptureDao {
-    /** Photos whose current version's EXIF was not read yet, newest first (videos have none). */
+    /**
+     * Photos whose current version's EXIF was not read yet, or read before Insights kept the camera data, newest
+     * first (videos have none).
+     */
     @Query(
         """
         SELECT m.file_id, m.etag FROM media m
             LEFT JOIN media_capture c ON c.file_id = m.file_id AND c.etag = m.etag
-        WHERE c.file_id IS NULL AND m.kind = 'IMAGE' AND m.is_live_photo_video = 0
+        WHERE (c.file_id IS NULL OR c.facts = 0) AND m.kind = 'IMAGE' AND m.is_live_photo_video = 0
         ORDER BY m.capture_time DESC
         """,
     )
@@ -275,6 +278,30 @@ interface MediaCaptureDao {
 
     @Query("SELECT * FROM media_capture WHERE file_id IN (:fileIds)")
     suspend fun captures(fileIds: List<Long>): List<MediaCaptureEntity>
+
+    /**
+     * The library's photos whose camera data was read, for Insights (SPEC §7.8): no videos, nothing archived; again
+     * whenever a photo is read or changes.
+     */
+    @Query(
+        """
+        SELECT m.file_id, m.capture_time, c.local_time, c.capture_offset, c.camera, c.lens, c.focal_length,
+            c.focal_length_35, c.aperture, c.iso, c.exposure
+        FROM media m JOIN media_capture c ON c.file_id = m.file_id AND c.etag = m.etag
+        WHERE c.facts = 1 AND m.kind = 'IMAGE' AND m.is_live_photo_video = 0 AND m.source_root != '$ARCHIVE_ROOT'
+        """,
+    )
+    fun observeInsights(): Flow<List<InsightsCaptureRow>>
+
+    /** How many of those photos still wait for their camera data to be read. */
+    @Query(
+        """
+        SELECT COUNT(*) FROM media m LEFT JOIN media_capture c ON c.file_id = m.file_id AND c.etag = m.etag
+        WHERE (c.file_id IS NULL OR c.facts = 0) AND m.kind = 'IMAGE' AND m.is_live_photo_video = 0
+            AND m.source_root != '$ARCHIVE_ROOT'
+        """,
+    )
+    fun observeInsightsUnread(): Flow<Int>
 
     @Upsert
     suspend fun upsert(captures: List<MediaCaptureEntity>)

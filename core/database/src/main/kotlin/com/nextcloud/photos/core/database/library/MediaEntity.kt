@@ -7,6 +7,7 @@
 package com.nextcloud.photos.core.database.library
 
 import androidx.room.ColumnInfo
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Fts4
@@ -152,4 +153,30 @@ data class MediaCaptureEntity(
     val etag: String,
     @ColumnInfo(name = "local_time") val localTime: Long?,
     @ColumnInfo(name = "capture_offset") val captureOffset: Int?,
+    /** The camera data of Insights (SPEC §7.8, as iOS `photoExif`); null in rows read before it ([facts] false). */
+    @Embedded val camera: CaptureCamera? = null,
+    /** Whether [camera] was read with this row; rows from before Insights are read again once. */
+    @ColumnInfo(defaultValue = "0") val facts: Boolean = false,
+)
+
+/** A photo of the library with its camera data, for Insights (SPEC §7.8). */
+data class InsightsCaptureRow(
+    @ColumnInfo(name = "file_id") val fileId: Long,
+    @ColumnInfo(name = "capture_time") val captureTime: Long,
+    @ColumnInfo(name = "local_time") val localTime: Long?,
+    @ColumnInfo(name = "capture_offset") val captureOffset: Int?,
+    @Embedded val camera: CaptureCamera?,
+)
+
+/** What Insights keeps of a photo's EXIF (as iOS `ExifFacts`, without the hour, which comes from the local time). */
+data class CaptureCamera(
+    @ColumnInfo(name = "camera") val camera: String?,
+    @ColumnInfo(name = "lens") val lens: String?,
+    /** Millimetres. */
+    @ColumnInfo(name = "focal_length") val focalLength: Double?,
+    @ColumnInfo(name = "focal_length_35") val focalLength35: Double?,
+    @ColumnInfo(name = "aperture") val aperture: Double?,
+    @ColumnInfo(name = "iso") val iso: Int?,
+    /** Seconds. */
+    @ColumnInfo(name = "exposure") val exposure: Double?,
 )

@@ -40,7 +40,7 @@ import androidx.room.TypeConverters
         ContentLabelEntity::class,
         ContentLabelFtsEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = true,
     // 2: media_probe (video durations, motion photos); 3: media_capture (capture time zones, TL-2);
     // 4: album, album_item, outbox.album_id (AL-1, AL-2); 5: offline_pin, offline_file (available offline, §7.19);
@@ -69,6 +69,7 @@ import androidx.room.TypeConverters
         AutoMigration(from = 12, to = 13),
         AutoMigration(from = 13, to = 14),
         AutoMigration(from = 14, to = 15),
+        AutoMigration(from = 15, to = 16),
     ],
 )
 @TypeConverters(LibraryConverters::class)

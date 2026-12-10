@@ -31,6 +31,7 @@ import com.nextcloud.photos.core.data.search.SmartAlbumStore
 import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.data.tags.TagRepository
 import com.nextcloud.photos.core.domain.backup.DeviceTimeline
+import com.nextcloud.photos.core.domain.insights.InsightsFilter
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.domain.timeline.Grouping
 import com.nextcloud.photos.core.domain.timeline.TimelineSections
@@ -118,11 +119,17 @@ data class LibraryUiState(
     val mapSelection: MapSelection? = null,
     /** The id of the smart album shown, when this is its photos (SR-5). */
     val smartAlbumId: String? = null,
+    /** The bar of Insights shown, when this is its photos (SPEC §7.8), as `InsightsFilter.encode` gives it. */
+    val insights: String? = null,
 ) {
     /** A folder's, a memory's, the map's or a person's photos: the app gives the title, actions and empty state. */
     val slotted: Boolean
         get() = folderSource != null || memoryId != null || mapSelection != null || personId != null ||
-            smartAlbumId != null
+            smartAlbumId != null || insights != null
+
+    /** A memory's, the map's, a smart album's or a bar of Insights' photos: the app gives the title alone. */
+    val titledBySlots: Boolean
+        get() = memoryId != null || mapSelection != null || smartAlbumId != null || insights != null
 
     val photoCount: Int get() = items.count { it is GridItem.Photo }
 
@@ -255,6 +262,7 @@ class LibraryViewModel @Inject constructor(
     )
     private val memoryId = MutableStateFlow<String?>(savedState[KEY_MEMORY])
     private val smartAlbumId = MutableStateFlow<String?>(savedState[KEY_SMART])
+    private val insights = MutableStateFlow<String?>(savedState[KEY_INSIGHTS])
     private val mapSelection = MutableStateFlow(savedState.get<String>(KEY_MAP)?.let(MapSelection::decode))
     private val columns = MutableStateFlow(savedState[KEY_COLUMNS] ?: LibraryUiState.DEFAULT_COLUMNS)
     private val account = accounts.currentAccount
@@ -304,6 +312,7 @@ class LibraryViewModel @Inject constructor(
         .combine(mapSelection) { query, map -> query.copy(map = map) }
         .combine(personId) { query, person -> query.copy(person = person) }
         .combine(smartAlbumId) { query, smart -> query.copy(smartAlbum = smart) }
+        .combine(insights) { query, insights -> query.copy(insights = insights) }
         // Most column changes keep the grouping (days or months): the timeline stays as it is.
         .distinctUntilChanged()
         .flatMapLatest { query ->
@@ -337,6 +346,10 @@ class LibraryViewModel @Inject constructor(
                         val album = smartAlbums.album(account.id, query.smartAlbum)
                         if (album == null) emit(emptyList()) else emitAll(library.smartAlbumTimeline(account.id, album))
                     }
+
+                    // A bar of Insights (SPEC §7.8), from the camera data of the index.
+                    query.insights != null -> InsightsFilter.decode(query.insights)
+                        ?.let { library.insightsTimeline(account.id, it) } ?: flowOf(emptyList())
 
                     // The device's photos that are not backed up yet stand among the server's (SPEC §7.18.7).
                     else -> combine(
@@ -486,6 +499,8 @@ class LibraryViewModel @Inject constructor(
         state.copy(personId = person)
     }.combine(smartAlbumId) { state, smart ->
         state.copy(smartAlbumId = smart)
+    }.combine(insights) { state, insights ->
+        state.copy(insights = insights)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState())
 
     /** Tiles on screen whose header is read: video duration badge, motion photos (SPEC §6.4). */
@@ -554,6 +569,13 @@ class LibraryViewModel @Inject constructor(
         if (smartAlbumId.value == id) return
         savedState[KEY_SMART] = id
         smartAlbumId.value = id
+    }
+
+    /** Shows the photos of a bar of Insights instead of the timeline (SPEC §7.8), as `InsightsFilter.encode`. */
+    fun setInsights(filter: String) {
+        if (insights.value == filter) return
+        savedState[KEY_INSIGHTS] = filter
+        insights.value = filter
     }
 
     /** Shows the photos of a place or of an area of the map instead of the timeline (MP-1, MP-2). */
@@ -751,6 +773,7 @@ class LibraryViewModel @Inject constructor(
         val map: MapSelection? = null,
         val person: Long? = null,
         val smartAlbum: String? = null,
+        val insights: String? = null,
     )
 
     private data class ContentSource(
@@ -774,6 +797,7 @@ class LibraryViewModel @Inject constructor(
         const val KEY_MAP = "map"
         const val KEY_PERSON = "person"
         const val KEY_SMART = "smartAlbum"
+        const val KEY_INSIGHTS = "insights"
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }

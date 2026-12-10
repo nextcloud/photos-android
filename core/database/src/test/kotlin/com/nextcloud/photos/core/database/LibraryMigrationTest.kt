@@ -15,6 +15,7 @@ import com.nextcloud.photos.core.database.library.AlbumEntity
 import com.nextcloud.photos.core.database.library.BackupLedgerEntity
 import com.nextcloud.photos.core.database.library.BackupQueueSize
 import com.nextcloud.photos.core.database.library.BackupStateCount
+import com.nextcloud.photos.core.database.library.CaptureCamera
 import com.nextcloud.photos.core.database.library.ContentLabelCounts
 import com.nextcloud.photos.core.database.library.ContentLabelEntity
 import com.nextcloud.photos.core.database.library.FolderEntity
@@ -69,7 +70,10 @@ class LibraryMigrationTest {
             assertEquals(listOf(1L), database.mediaCaptureDao().unread().map { it.fileId })
 
             database.mediaCaptureDao().store(
-                listOf(MediaCaptureEntity(1, "e1", 1718407800, OFFSET), MediaCaptureEntity(2, "e2", null, null)),
+                listOf(
+                    MediaCaptureEntity(1, "e1", 1718407800, OFFSET, facts = true),
+                    MediaCaptureEntity(2, "e2", null, null, facts = true),
+                ),
             )
             val stored = database.mediaDao().observeTimeline(null, false).first().single()
             assertEquals(OFFSET, stored.captureOffset)
@@ -504,6 +508,42 @@ class LibraryMigrationTest {
             database.mediaDao().delete(listOf(1))
             assertEquals(null, labels.get(1))
             assertEquals(emptyList<Long>(), matches(database, "beac*"))
+        } finally {
+            database.close()
+        }
+    }
+
+    /** Insights (SPEC §7.8): the capture rows read before keep their offsets and are read once more for the camera. */
+    @Test
+    fun version15To16KeepsCapturesAndReadsTheCameraAgain() = runTest {
+        helper.createDatabase(NAME, 15).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO media (file_id, path, name, mime_type, kind, size, etag, modified_time, upload_time,
+                    capture_time, width, height, latitude, longitude, place, place_country, favorite, permissions,
+                    mount_type, owner_id, has_preview, blur_hash, live_photo_peer, is_live_photo_video, caption,
+                    source_root, sync_generation)
+                VALUES (1, '/Photos/a.jpg', 'a.jpg', 'image/jpeg', 'IMAGE', 10, 'e1', 100, NULL, 100, 400, 300,
+                    NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 1, NULL, NULL, 0, NULL, '/Photos', 1)
+                """.trimIndent(),
+            )
+            db.execSQL(
+                "INSERT INTO media_capture (file_id, etag, local_time, capture_offset) VALUES (1, 'e1', 90, 7200)",
+            )
+        }
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val database = Room.databaseBuilder(context, LibraryDatabase::class.java, NAME).build()
+        try {
+            val captures = database.mediaCaptureDao()
+            val kept = captures.captures(listOf(1)).single()
+            assertEquals(7200, kept.captureOffset)
+            assertEquals(null, kept.camera)
+            assertEquals(listOf(1L), captures.unread().map { it.fileId })
+            assertEquals(1, captures.observeInsightsUnread().first())
+            val camera = CaptureCamera("Nikon D700", null, 35.0, null, 2.0, 125, 0.001)
+            captures.store(listOf(kept.copy(camera = camera, facts = true)))
+            assertEquals(emptyList<Long>(), captures.unread().map { it.fileId })
+            assertEquals("Nikon D700", captures.observeInsights().first().single().camera?.camera)
         } finally {
             database.close()
         }

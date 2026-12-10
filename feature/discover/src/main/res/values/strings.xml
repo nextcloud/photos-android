@@ -419,4 +419,40 @@
         <item quantity="one">%1$s · %2$d photo</item>
         <item quantity="other">%1$s · %2$d photos</item>
     </plurals>
+    <!-- Insights (SPEC §7.8): cameras, lenses and settings of the library. -->
+    <string name="insights_title">Insights</string>
+    <string name="insights_empty_title">No camera data</string>
+    <string name="insights_empty_message">Your photos have no camera information, as is usual for screenshots and pictures saved from messages.</string>
+    <plurals name="insights_analysed">
+        <item quantity="one">%s photo with camera data</item>
+        <item quantity="other">%s photos with camera data</item>
+    </plurals>
+    <plurals name="insights_reviewed">
+        <item quantity="one">%s keeper</item>
+        <item quantity="other">%s keepers</item>
+    </plurals>
+    <plurals name="insights_reading">
+        <item quantity="one">Reading camera data: %1$s of %2$s photo</item>
+        <item quantity="other">Reading camera data: %1$s of %2$s photos</item>
+    </plurals>
+    <!-- A bar of a chart for TalkBack: "35 mm, 120 photos". -->
+    <plurals name="insights_bar">
+        <item quantity="one">%1$s, %2$s photo</item>
+        <item quantity="other">%1$s, %2$s photos</item>
+    </plurals>
+    <string name="insights_cameras">Cameras</string>
+    <string name="insights_lenses">Lenses</string>
+    <string name="insights_focal_lengths">Focal lengths</string>
+    <string name="insights_focal_note">35 mm equivalent where the camera records it (phones, compacts).</string>
+    <string name="insights_apertures">Apertures</string>
+    <string name="insights_iso">ISO</string>
+    <string name="insights_shutter_speeds">Shutter speeds</string>
+    <string name="insights_time_of_day">Time of day</string>
+    <string name="insights_keepers">Keeper rate by lens</string>
+    <string name="insights_keepers_none">Pick photos (P) or rate them with stars (1–5) to see which lens gives you the most keepers.</string>
+    <string name="insights_keepers_few">Keepers are photos you picked or gave three stars or more. A lens needs five photos or more for its rate.</string>
+    <string name="insights_keeper_line">%1$s of %2$s kept</string>
+    <string name="insights_keepers_of">Keepers: %s</string>
+    <string name="insights_show_all">Show all</string>
+    <string name="insights_show_less">Show less</string>
 </resources>

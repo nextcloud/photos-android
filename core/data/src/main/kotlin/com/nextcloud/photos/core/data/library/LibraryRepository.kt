@@ -14,6 +14,8 @@ import com.nextcloud.photos.core.data.tags.toMediaItem
 import com.nextcloud.photos.core.database.library.ARCHIVE_ROOT
 import com.nextcloud.photos.core.database.library.TimelineRow
 import com.nextcloud.photos.core.domain.albums.AlbumSorting
+import com.nextcloud.photos.core.domain.insights.InsightsFilter
+import com.nextcloud.photos.core.domain.insights.PhotoInsights
 import com.nextcloud.photos.core.domain.search.SearchVocabulary
 import com.nextcloud.photos.core.domain.stacks.Stacks
 import com.nextcloud.photos.core.domain.timeline.Capture
@@ -34,6 +36,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
@@ -273,6 +276,27 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
         .map { rows ->
             val entries = rows.map { it.toEntry(zone) }
             if (album.newestFirst) CaptureTime.inTimelineOrder(entries, zone) else entries
+        }
+
+    /** The photos of a bar of Insights (SPEC §7.8), newest first; an hour is checked on the camera's clock. */
+    fun insightsTimeline(
+        account: AccountId,
+        filter: InsightsFilter,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Flow<List<TimelineEntry>> = databases.get(account).searchDao()
+        .observeTimeline(InsightsSql.timeline(filter))
+        .distinctUntilChanged()
+        .map { rows ->
+            val kept = if (filter is InsightsFilter.Hour) {
+                rows.filter { row ->
+                    PhotoInsights.hour(row.localTime, row.captureTime, row.captureOffset) { time ->
+                        zone.rules.getOffset(Instant.ofEpochSecond(time)).totalSeconds
+                    } == filter.hour
+                }
+            } else {
+                rows
+            }
+            CaptureTime.inTimelineOrder(kept.map { it.toEntry(zone) }, zone)
         }
 
     /**
