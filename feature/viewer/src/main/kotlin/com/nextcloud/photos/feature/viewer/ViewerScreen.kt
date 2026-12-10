@@ -95,6 +95,7 @@ import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.OfflineQuality
 import com.nextcloud.photos.core.ui.LocalMetadataEditLauncher
 import com.nextcloud.photos.core.ui.OfflineBanner
+import com.nextcloud.photos.core.ui.ProvidePaletteSelection
 import com.nextcloud.photos.core.ui.rememberMediaActions
 import com.nextcloud.photos.feature.viewer.cast.CastButton
 import com.nextcloud.photos.feature.viewer.cast.CastControl
@@ -199,6 +200,46 @@ private fun ViewerContent(
     // Opens out of the tile and closes into the tile of the photo shown then (SPEC §6.2).
     val close = transitionClose(transition, currentId, current, scope, onClose)
     ViewerKeys(viewerKeyActions(state, pager, scope, current, currentId, viewModel, close))
+    val files = ViewerFileActions(
+        onShare = { item: MediaItem -> media.share(listOf(item.fileId)) }.takeIf { media.canShare },
+        onSave = { item -> media.save(listOf(item.fileId)) },
+        onExport = { item -> media.export(listOf(item.fileId)) },
+        onOpenWith = { item: MediaItem -> media.openWith(item.fileId) }.takeIf { media.canShare },
+        onShareViaNextcloud = onShareViaNextcloud?.let { share ->
+            { item: MediaItem -> share(item.fileId) }
+        },
+        // An album with this photo and a public link (SH-4); a link leaves the server like Share.
+        onShareLink = shareLinkAction(onShareLink, media.canShare),
+        // "Tags…" on all copies of a stack (TL-6).
+        onEditTags = onEditTags?.let { edit ->
+            { item: MediaItem -> edit(viewModel.filesOf(currentId ?: item.fileId)) }
+        },
+        // "Show in folder" (FS-3): the photo's folder, not the one the viewer pages through.
+        onShowInFolder = onShowInFolder?.let { show ->
+            { item: MediaItem ->
+                FolderLocation.of(item)?.takeIf { it.path != viewModel.folder }
+                    ?.let { location -> { show(location, item.fileId) } }
+            }
+        },
+        // The editor (SPEC §7.16) for the copy shown.
+        onEdit = onEdit?.let { edit -> { item: MediaItem -> edit(item.fileId) } },
+        onOffline = { item, keep ->
+            if (keep) {
+                media.makeOffline(
+                    listOf(item.fileId),
+                )
+            } else {
+                media.removeOffline(listOf(item.fileId))
+            }
+        },
+    )
+    // The command palette acts on the photo shown (SPEC §7.7).
+    val metadata = LocalMetadataEditLauncher.current
+    ProvidePaletteSelection {
+        current?.let { item ->
+            viewerPaletteSelection(item, currentId ?: item.fileId, viewModel, files, onAddToAlbum, metadata)
+        }
+    }
     // Swipe down to close (VW-1): the page follows the finger and fades the background.
     var dragY by remember { mutableFloatStateOf(0f) }
     var anyZoomed by remember { mutableStateOf(false) }
@@ -253,39 +294,7 @@ private fun ViewerContent(
                     leaderId = currentId,
                     onClose = close,
                     viewModel = viewModel,
-                    files = ViewerFileActions(
-                        onShare = { item: MediaItem -> media.share(listOf(item.fileId)) }.takeIf { media.canShare },
-                        onSave = { item -> media.save(listOf(item.fileId)) },
-                        onExport = { item -> media.export(listOf(item.fileId)) },
-                        onOpenWith = { item: MediaItem -> media.openWith(item.fileId) }.takeIf { media.canShare },
-                        onShareViaNextcloud = onShareViaNextcloud?.let { share ->
-                            { item: MediaItem -> share(item.fileId) }
-                        },
-                        // An album with this photo and a public link (SH-4); a link leaves the server like Share.
-                        onShareLink = shareLinkAction(onShareLink, media.canShare),
-                        // "Tags…" on all copies of a stack (TL-6).
-                        onEditTags = onEditTags?.let { edit ->
-                            { item: MediaItem -> edit(viewModel.filesOf(currentId ?: item.fileId)) }
-                        },
-                        // "Show in folder" (FS-3): the photo's folder, not the one the viewer pages through.
-                        onShowInFolder = onShowInFolder?.let { show ->
-                            { item: MediaItem ->
-                                FolderLocation.of(item)?.takeIf { it.path != viewModel.folder }
-                                    ?.let { location -> { show(location, item.fileId) } }
-                            }
-                        },
-                        // The editor (SPEC §7.16) for the copy shown.
-                        onEdit = onEdit?.let { edit -> { item: MediaItem -> edit(item.fileId) } },
-                        onOffline = { item, keep ->
-                            if (keep) {
-                                media.makeOffline(
-                                    listOf(item.fileId),
-                                )
-                            } else {
-                                media.removeOffline(listOf(item.fileId))
-                            }
-                        },
-                    ),
+                    files = files,
                     online = state.online,
                     onAddToAlbum = onAddToAlbum,
                     cast = cast,

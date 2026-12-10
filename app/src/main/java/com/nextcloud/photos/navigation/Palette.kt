@@ -175,7 +175,8 @@ val paletteKeys = KeyMap(listOf(KeyBinding(Unit, KeyEvent.KEYCODE_K, ctrl = true
 
 /**
  * Goes where a palette entry leads, from the Library's root as a link does ([openLink]): a tab, a collection, or a
- * screen over the app. Commands are the caller's; a search was handed to the Search tab already.
+ * screen over the app. Commands (also those on the selection) are the caller's; a search was handed to the Search tab
+ * already.
  */
 @Suppress("CyclomaticComplexMethod") // one branch per place of the app
 fun MutableList<NavKey>.openPalette(
@@ -183,7 +184,7 @@ fun MutableList<NavKey>.openPalette(
     onTab: (MainTab) -> Unit,
     onCollection: (OpenCollection) -> Unit,
 ) {
-    if (action is CommandPalette.Action.Command) return
+    if (action is CommandPalette.Action.Command || action.needsSelection) return
     while (size > 1) removeAt(lastIndex)
     val collection: (OpenCollection) -> Unit = {
         onTab(MainTab.COLLECTIONS)
@@ -191,13 +192,21 @@ fun MutableList<NavKey>.openPalette(
     }
     when (action) {
         is CommandPalette.Action.OpenAlbum -> collection(OpenCollection.Album(action.id))
+
         is CommandPalette.Action.OpenSmartAlbum -> collection(OpenCollection.SmartAlbum(action.id))
+
         is CommandPalette.Action.OpenPerson -> collection(OpenCollection.Person(action.id))
+
         is CommandPalette.Action.OpenPlace -> collection(OpenCollection.MapPhotos(MapSelection.OfPlace(action.name)))
+
         is CommandPalette.Action.OpenTag -> collection(OpenCollection.Tag(action.id))
+
         is CommandPalette.Action.Search -> onTab(MainTab.SEARCH)
+
         is CommandPalette.Action.Go -> go(PaletteDestination.valueOf(action.destination), onTab, collection)
-        is CommandPalette.Action.Command -> Unit
+
+        is CommandPalette.Action.Command, is CommandPalette.Action.OnSelection, is CommandPalette.Action.AddToAlbum ->
+            Unit
     }
 }
 

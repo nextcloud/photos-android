@@ -88,4 +88,70 @@ class CommandPaletteTest {
         assertEquals("e10", recents.first())
         assertEquals(listOf("e3", "e10"), CommandPalette.remembering("e3", recents).take(2))
     }
+
+    private val favorite = CommandPalette.Item(
+        "selection:favorite",
+        "Add to favourites",
+        CommandPalette.Kind.COMMAND,
+        CommandPalette.Action.OnSelection(CommandPalette.SelectionCommand.FAVORITE),
+        keywords = listOf("favorite", "heart"),
+    )
+    private val favorites = CommandPalette.Item(
+        "go:favorites",
+        "Favourites",
+        CommandPalette.Kind.DESTINATION,
+        CommandPalette.Action.Go("FAVORITES"),
+    )
+
+    @Test
+    fun selectionCommandsOnlyWithASelection() {
+        val all = items + favorite + favorites
+        assertEquals(listOf(favorites), CommandPalette.rank("fav", all, emptyList()))
+        // With a selection the command ranks above the place of the same name.
+        assertEquals(listOf(favorite, favorites), CommandPalette.rank("fav", all, emptyList(), hasSelection = true))
+        // Nothing typed: recent entries, then the selection's commands, then the places.
+        assertEquals(
+            listOf(anna, favorite, library, trash, favorites),
+            CommandPalette.rank("", all, listOf("person:1"), hasSelection = true),
+        )
+        assertEquals(listOf(library, trash, favorites), CommandPalette.rank("", all, emptyList()))
+    }
+
+    @Test
+    fun typedIntents() {
+        assertEquals(CommandPalette.Intent.AddToAlbum("summer"), CommandPalette.intent("add to Summer"))
+        assertEquals(CommandPalette.Intent.AddToAlbum("road trip"), CommandPalette.intent("add to album Road trip"))
+        assertEquals(CommandPalette.Intent.AddToAlbum("summer"), CommandPalette.intent("put in summer"))
+        assertEquals(CommandPalette.Intent.AddToAlbum("summer"), CommandPalette.intent("Add Summer"))
+        assertEquals(null, CommandPalette.intent("new album"))
+        assertEquals(null, CommandPalette.intent("add to"))
+        assertEquals(null, CommandPalette.intent(""))
+    }
+
+    @Test
+    fun albumTargetsAreTheBestMatchingAlbums() {
+        val albums = listOf(1L to "Summer", 2L to "Winter", 3L to "Summer camp")
+        val targets = CommandPalette.albumTargets("sumer", albums) { id, title ->
+            CommandPalette.Item(
+                "addto:$id",
+                "Add to $title",
+                CommandPalette.Kind.COMMAND,
+                CommandPalette.Action.AddToAlbum(id, title),
+            )
+        }
+        assertEquals(listOf("addto:1", "addto:3"), targets.map { it.id })
+        // The typed album entry is what was asked: first, above everything else that matches.
+        val ranked = CommandPalette.rank(
+            "add to sumer",
+            items + targets,
+            emptyList(),
+            hasSelection = true,
+            extra = targets,
+        )
+        assertEquals("addto:1", ranked.first().id)
+        assertEquals(
+            emptyList<CommandPalette.Item>(),
+            CommandPalette.rank("add to sumer", targets, emptyList(), extra = targets),
+        )
+    }
 }

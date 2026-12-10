@@ -72,8 +72,10 @@ import com.nextcloud.photos.core.ui.HiddenInRecents
 import com.nextcloud.photos.core.ui.KeyShortcuts
 import com.nextcloud.photos.core.ui.LocalCovered
 import com.nextcloud.photos.core.ui.LocalMetadataEditLauncher
+import com.nextcloud.photos.core.ui.LocalPaletteSelections
 import com.nextcloud.photos.core.ui.LocalTileLocators
 import com.nextcloud.photos.core.ui.MetadataEditLauncher
+import com.nextcloud.photos.core.ui.PaletteSelections
 import com.nextcloud.photos.core.ui.TileLocators
 import com.nextcloud.photos.demo.LocalComposeGrid
 import com.nextcloud.photos.feature.albums.AddToAlbumSheet
@@ -92,6 +94,7 @@ import com.nextcloud.photos.feature.library.AlbumPickerRoute
 import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.grid.LocalLazyGridTiles
 import com.nextcloud.photos.feature.library.search.CommandPaletteDialog
+import com.nextcloud.photos.feature.library.search.PaletteSelectionState
 import com.nextcloud.photos.feature.library.search.SearchRoute
 import com.nextcloud.photos.feature.organize.MetadataEditSheet
 import com.nextcloud.photos.feature.settings.LicensesScreen
@@ -384,7 +387,10 @@ private fun SignedInApp(
     val tabStates = rememberSaveableStateHolder()
     // Benchmark builds only: the Compose grid instead of the RecyclerView (SPEC §13).
     val lazyGridTiles = if (LocalComposeGrid.current) rememberLazyGridTiles(state.current, imageLoader) else null
+    // The grid or viewer on top tells the command palette its selection (SPEC §7.7).
+    val paletteSelections = remember { PaletteSelections() }
     CompositionLocalProvider(
+        LocalPaletteSelections provides paletteSelections,
         LocalTileLocators provides remember { TileLocators() },
         LocalLazyGridTiles provides lazyGridTiles,
         LocalMetadataEditLauncher provides metadataLauncher,
@@ -728,6 +734,7 @@ private fun SignedInApp(
             items = { resources -> paletteItems(state.features, backup.summary != null, resources) },
             uploads = uploads,
             albums = albums,
+            selections = paletteSelections,
         ) { action ->
             backStack.openPalette(action, onTab = { selectedTab = it }, onCollection = { collectionRequest = it })
         }
@@ -748,9 +755,10 @@ private fun SignedInApp(
 
 /**
  * The command palette over the app (SPEC §7.7): Ctrl+K opens it wherever the keyboard is; its commands Upload photos
- * (the photo picker, then the upload sheet) and New album (then the album opens) run here, everything else goes
- * through [onGo].
+ * (the photo picker, then the upload sheet) and New album (then the album opens) run here, commands on the selection
+ * go to the grid or viewer that was on top when it opened ([selections]), everything else goes through [onGo].
  */
+@Suppress("LongParameterList", "CyclomaticComplexMethod") // one branch per kind of command
 @Composable
 private fun CommandPaletteHost(
     open: Boolean,
@@ -758,6 +766,7 @@ private fun CommandPaletteHost(
     items: (Resources) -> List<CommandPalette.Item>,
     uploads: UploadViewModel,
     albums: AlbumsViewModel,
+    selections: PaletteSelections,
     onGo: (CommandPalette.Action) -> Unit,
 ) {
     val title = stringResource(R.string.palette_shortcuts)
@@ -773,14 +782,37 @@ private fun CommandPaletteHost(
         uploads.open(uris.map(Uri::toString), uris.map { resolver.getType(it) }, copy = false)
     }
     var newAlbum by rememberSaveable { mutableStateOf(false) }
+    // The selection of the grid or viewer on top when the palette opens (as iOS, which keeps the focused grid's).
+    val selection = remember(open) { if (open) selections.current() else null }
+    val ownAlbums by albums.state.collectAsStateWithLifecycle()
     if (open) {
         val resources = LocalResources.current
         val fixed = remember(resources, items) { items(resources) }
+        val canAdd = selection?.commands?.containsKey(CommandPalette.SelectionCommand.ADD_TO_ALBUM) == true
+        val selectionState = remember(selection, ownAlbums.albums, canAdd) {
+            PaletteSelectionState(
+                count = selection?.count ?: 0,
+                commands = selection?.commands?.keys.orEmpty(),
+                albums = if (canAdd) ownAlbums.albums.map { it.id to it.name } else emptyList(),
+            )
+        }
         CommandPaletteDialog(
             fixed = fixed,
+            selection = selectionState,
             icons = ::paletteIcon,
             onDismiss = { onOpen(false) },
             onAction = { action ->
+                if (action is CommandPalette.Action.OnSelection) {
+                    selection?.commands?.get(action.command)?.invoke()
+                    return@CommandPaletteDialog
+                }
+                if (action is CommandPalette.Action.AddToAlbum) {
+                    selection?.let {
+                        albums.add(action.id, it.fileIds())
+                        it.onDone()
+                    }
+                    return@CommandPaletteDialog
+                }
                 when ((action as? CommandPalette.Action.Command)?.command) {
                     PaletteCommand.UPLOAD.id -> pickMedia.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo),

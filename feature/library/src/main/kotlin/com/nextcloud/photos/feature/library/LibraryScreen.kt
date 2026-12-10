@@ -64,6 +64,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -97,6 +98,7 @@ import com.nextcloud.photos.core.ui.FailureMessage
 import com.nextcloud.photos.core.ui.LocalMetadataEditLauncher
 import com.nextcloud.photos.core.ui.OfflineBanner
 import com.nextcloud.photos.core.ui.OfflineMessage
+import com.nextcloud.photos.core.ui.ProvidePaletteSelection
 import com.nextcloud.photos.core.ui.rememberMediaActions
 import com.nextcloud.photos.feature.library.grid.GridZoom
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
@@ -286,6 +288,7 @@ fun LibraryRoute(
             onArchive = viewModel::archiveSelection,
             onUndoArchive = viewModel::undoArchive,
             onArchivedDismissed = viewModel::dismissArchived,
+            fileIds = viewModel::selectedFileIds,
         ),
         snackbar = snackbar,
     )
@@ -400,6 +403,8 @@ data class SelectionActions(
     val onArchive: (() -> Unit)? = null,
     val onUndoArchive: () -> Unit = {},
     val onArchivedDismissed: () -> Unit = {},
+    /** The selected photos' files, stacks with all their copies (a typed "add to Summer" in the palette, SPEC §7.7). */
+    val fileIds: () -> List<Long> = { emptyList() },
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -430,6 +435,9 @@ fun LibraryScreen(
     if (confirmDelete) DeleteStacksDialog(selection, onDismiss = { confirmDelete = false })
     // A delete that removes more than the selected photos (stacks) asks first (TL-6).
     val requestDelete = { if (selection.removesMore()) confirmDelete = true else selection.onDelete() }
+    // The command palette acts on the selection (SPEC §7.7).
+    val currentState by rememberUpdatedState(state)
+    ProvidePaletteSelection { paletteSelection(currentState, selection, requestDelete, onOpenPhoto) }
     var refreshRequested by rememberSaveable { mutableStateOf(false) }
     if (!state.sync.running) refreshRequested = false
     Scaffold(
