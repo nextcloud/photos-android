@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  - SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+  - SPDX-License-Identifier: AGPL-3.0-or-later
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@array/android_wear_capabilities">
+    <!-- The phone app sends its digest only when a watch has this capability (WatchDigest.CAPABILITY) -->
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>nextcloud_photos_watch</item>
+    </string-array>
+</resources>

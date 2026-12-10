@@ -26,6 +26,7 @@ import com.nextcloud.photos.core.notifications.PushCoordinator
 import com.nextcloud.photos.images.AccountCallFactories
 import com.nextcloud.photos.images.ResizableDiskCache
 import com.nextcloud.photos.shortcuts.SystemSurfaces
+import com.nextcloud.photos.watch.WatchUpdates
 import com.nextcloud.photos.widgets.WidgetUpdates
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -69,6 +70,9 @@ class PhotosApplication :
     lateinit var widgets: WidgetUpdates
 
     @Inject
+    lateinit var watch: WatchUpdates
+
+    @Inject
     lateinit var push: PushCoordinator
 
     @Inject
@@ -106,6 +110,9 @@ class PhotosApplication :
         // Home screen widgets (SPEC §7.22): their refresh, and drawn anew when app lock or the accounts change.
         @OptIn(DelicateCoroutinesApi::class)
         widgets.start(GlobalScope)
+        // The Wear OS app's digest (SPEC §10; gplay and qa only, nothing happens without a watch).
+        @OptIn(DelicateCoroutinesApi::class)
+        watch.start(GlobalScope)
         // Launcher shortcuts and the system's search (SPEC §7.23), hidden while app lock is on.
         @OptIn(DelicateCoroutinesApi::class)
         systemSurfaces.start(GlobalScope)
