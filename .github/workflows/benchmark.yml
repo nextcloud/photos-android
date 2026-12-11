@@ -142,7 +142,7 @@ jobs:
             adb shell settings put global hide_error_dialogs 1;
             adb shell wm size 540x1200;
             adb shell wm density 210;
-            ./gradlew --console=plain ${{ matrix.task }} ${{ env.SUPPRESS }} ${{ matrix.args }}
+            ./gradlew --console=plain -Dorg.gradle.jvmargs="-Xmx6g -XX:+UseParallelGC -Dfile.encoding=UTF-8" --max-workers=2 ${{ matrix.task }} ${{ env.SUPPRESS }} ${{ matrix.args }}
 
       - name: Performance budgets (SPEC §13, for information on the emulator)
         if: always() && matrix.name != 'baseline-profile'
