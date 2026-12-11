@@ -19,6 +19,9 @@ import com.nextcloud.photos.core.notifications.OnThisDayNotifications
 import com.nextcloud.photos.core.notifications.PushCoordinator
 import com.nextcloud.photos.core.notifications.PushRegistrations
 import com.nextcloud.photos.core.notifications.PushTransport
+import com.nextcloud.photos.core.notifications.daily.PhotoOfTheDayConfig
+import com.nextcloud.photos.core.notifications.daily.PhotoOfTheDayScheduler
+import com.nextcloud.photos.core.notifications.daily.PhotoOfTheDaySettings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -43,6 +46,10 @@ data class NotificationsUiState(
     val accounts: List<AccountPush> = emptyList(),
     /** The server's On this day notification for the account shown; null where the server does not send it. */
     val onThisDay: Boolean? = null,
+    /** The app's own photo of the day (SPEC §8, as iOS §15.8.4), on this device. */
+    val photoOfTheDay: PhotoOfTheDayConfig = PhotoOfTheDayConfig(),
+    /** Turning on the photo of the day was refused by the permission question. */
+    val photoOfTheDayDenied: Boolean = false,
 )
 
 /** Settings › Notifications (SPEC §7.21, §7.25). */
@@ -54,15 +61,18 @@ class NotificationsViewModel @Inject constructor(
     private val onThisDay: OnThisDayNotifications,
     private val notifications: AppNotifications,
     private val coordinator: PushCoordinator,
+    private val daily: PhotoOfTheDaySettings,
+    private val dailyScheduler: PhotoOfTheDayScheduler,
 ) : ViewModel() {
 
     private val allowed = MutableStateFlow(notifications.allowed())
+    private val dailyDenied = MutableStateFlow(false)
 
     private val onThisDayOfCurrent = accounts.currentAccount.flatMapLatest { account ->
         if (account == null) flowOf(null) else onThisDay.enabled(account.id)
     }
 
-    val state: StateFlow<NotificationsUiState> = combine(
+    private val pushState = combine(
         allowed,
         transport.availability,
         accounts.accounts,
@@ -79,6 +89,14 @@ class NotificationsViewModel @Inject constructor(
             },
             onThisDay = onThisDay,
         )
+    }
+
+    val state: StateFlow<NotificationsUiState> = combine(pushState, daily.config, dailyDenied) {
+            state,
+            config,
+            denied,
+        ->
+        state.copy(photoOfTheDay = config, photoOfTheDayDenied = denied)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), NotificationsUiState())
 
     /** Back from the system settings or the permission question. */
@@ -89,6 +107,25 @@ class NotificationsViewModel @Inject constructor(
     fun setOnThisDay(enabled: Boolean) {
         viewModelScope.launch {
             accounts.currentAccount.first()?.let { onThisDay.set(it, enabled) }
+        }
+    }
+
+    /**
+     * Turns the photo of the day on or off; [granted] is false when turning it on was refused by the permission
+     * question (as iOS, the switch then stays off and says why).
+     */
+    fun setPhotoOfTheDay(enabled: Boolean, granted: Boolean = true) {
+        dailyDenied.value = enabled && !granted
+        viewModelScope.launch {
+            daily.setEnabled(enabled && granted)
+            dailyScheduler.reschedule()
+        }
+    }
+
+    fun setPhotoOfTheDayTime(minutes: Int) {
+        viewModelScope.launch {
+            daily.setTime(minutes)
+            dailyScheduler.reschedule()
         }
     }
 

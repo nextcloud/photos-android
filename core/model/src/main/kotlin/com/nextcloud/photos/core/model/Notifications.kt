@@ -24,6 +24,9 @@ enum class NotificationChannelId(val id: String) {
 
     /** Backup progress and problems (SPEC §7.18.5). */
     BACKUP("backup"),
+
+    /** The photo of the day, a local notification of the app (SPEC §8, as iOS §15.8.4). */
+    PHOTO_OF_THE_DAY("photo_of_the_day"),
 }
 
 /**
