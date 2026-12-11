@@ -729,6 +729,7 @@ private fun SignedInApp(
                                 memoryId = route.memoryId,
                                 pictures = filmImages,
                                 onClose = { backStack.removeLastOrNull() },
+                                exportOnOpen = route.export,
                             )
                         }
                     }
@@ -1166,6 +1167,7 @@ private fun memoryActions(
     onPlay = { open(SlideshowRoute(it.id)) },
     // "Show on TV" with Chromecast (gplay, SPEC §7.12).
     onShowOnTv = { memory: Memory -> open(SlideshowRoute(memory.id, tv = true)) }.takeIf { tv },
+    onExportVideo = { memory: Memory -> open(SlideshowRoute(memory.id, export = true)) },
     canSaveAsAlbum = albums,
     onShareLink = onShareMemory.takeIf { onShareLink != null },
     onAddToAlbum = onAddToAlbum,

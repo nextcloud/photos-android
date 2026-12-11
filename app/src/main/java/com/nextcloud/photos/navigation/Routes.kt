@@ -120,9 +120,12 @@ data class MemoryRoute(val id: String) : Route
 @Serializable
 data class YearInReviewRoute(val year: Int) : Route
 
-/** A memory's slideshow (ME-4), over the screen it was started from; [tv]: "Show on TV" (Cast) opens its picker. */
+/**
+ * A memory's slideshow (ME-4), over the screen it was started from; [tv]: "Show on TV" (Cast) opens its picker;
+ * [export]: "Export video…" of the memory's menu, the film's export at once.
+ */
 @Serializable
-data class SlideshowRoute(val memoryId: String, val tv: Boolean = false) : Route
+data class SlideshowRoute(val memoryId: String, val tv: Boolean = false, val export: Boolean = false) : Route
 
 /**
  * "Share via Nextcloud" (SH-7): the android-common share screen for one file or folder (FS-1, its [name]), over the

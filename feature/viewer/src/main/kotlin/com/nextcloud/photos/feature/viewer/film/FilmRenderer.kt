@@ -82,6 +82,24 @@ class FilmRenderer(
         draw(canvas, picture.bitmap, crop, gradedPaint)
     }
 
+    /**
+     * A frame of a video clip (as iOS: videos are not moved), graded with the look; over the still's blurred fill when
+     * the clip does not fill the frame.
+     */
+    fun drawClip(canvas: Canvas, frame: Bitmap, still: FilmPicture?, seed: Int, opacity: Double) {
+        val aspect = frame.width.toDouble() / frame.height
+        val motion = KenBurns.motion(aspect, viewport, null, seed, true, style.zoom)
+        val alpha = alpha(opacity)
+        if (motion.fits && still != null) {
+            gradedPaint.alpha = alpha
+            draw(canvas, still.blurred, coverCrop(still.aspectRatio), gradedPaint)
+            shadePaint.color = Color.argb((alpha * FILL_SHADE).roundToInt(), 0, 0, 0)
+            canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), shadePaint)
+        }
+        gradedPaint.alpha = alpha
+        draw(canvas, frame, motion.crop(0.0), gradedPaint)
+    }
+
     /** The title card: the cover (moving slowly), darkened, the title and the date line in serif type. */
     fun drawTitle(canvas: Canvas, cover: FilmPicture?, texts: FilmTexts, progress: Double, opacity: Double) {
         if (cover != null) drawPicture(canvas, cover, 0, progress, opacity)
@@ -156,7 +174,14 @@ class FilmRenderer(
      * A whole frame of [plan] at [time] (the video export): black, the layers on screen with the gate's jitter, then
      * the look and the fades. [pictures] are the loaded pictures by shot index; a missing one stays black.
      */
-    fun drawFrame(canvas: Canvas, plan: FilmPlan, time: Double, pictures: Map<Int, FilmPicture>, texts: FilmTexts) {
+    fun drawFrame(
+        canvas: Canvas,
+        plan: FilmPlan,
+        time: Double,
+        pictures: Map<Int, FilmPicture>,
+        texts: FilmTexts,
+        clips: Map<Int, Bitmap> = emptyMap(),
+    ) {
         canvas.drawColor(Color.BLACK)
         canvas.save()
         val (x, y) = gate(time)
@@ -169,8 +194,13 @@ class FilmRenderer(
                 FilmContent.Title ->
                     drawTitle(canvas, plan.cover?.let(pictures::get), texts, layer.progress, layer.opacity)
 
-                is FilmContent.Shot -> pictures[content.index]?.let {
-                    drawPicture(canvas, it, segment.seed, layer.progress, layer.opacity)
+                is FilmContent.Shot -> {
+                    val clip = clips[content.index]
+                    val picture = pictures[content.index]
+                    when {
+                        clip != null -> drawClip(canvas, clip, picture, segment.seed, layer.opacity)
+                        picture != null -> drawPicture(canvas, picture, segment.seed, layer.progress, layer.opacity)
+                    }
                 }
 
                 is FilmContent.Flight -> drawFlight(canvas, content, texts, layer.progress, layer.opacity)
