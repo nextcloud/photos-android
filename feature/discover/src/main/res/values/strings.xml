@@ -385,6 +385,8 @@
     <string name="then_and_now_empty_title">No places from different years yet</string>
     <string name="then_and_now_empty_message">Places you photographed in two or more years appear here.</string>
     <string name="then_and_now_play">Play time-lapse</string>
+    <!-- Then and now: the time-lapse as a video to share or keep (as iOS) -->
+    <string name="then_and_now_export_video">Export video…</string>
     <string name="then_and_now_all_photos">All photos from here</string>
     <!-- Then and now: closes the time-lapse -->
     <string name="then_and_now_close">Close</string>

@@ -20,6 +20,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.biometric.compose)
+    // Videos drawn on a canvas (time-lapse, year in review): Media3 Transformer, no Play Services.
+    implementation(libs.androidx.media3.transformer)
+    implementation(libs.androidx.media3.effect)
     testImplementation(projects.core.testing)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)

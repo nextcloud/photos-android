@@ -6,13 +6,18 @@
  */
 package com.nextcloud.photos.feature.discover.places
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -106,9 +111,42 @@ class ThenAndNowScreenshotTest {
 
     @Test
     fun spot() {
-        content { ThenAndNowSpotScreen(state.spots[0], emptyMap(), covers, noActions, onBack = {}) }
+        var exports = 0
+        content {
+            ThenAndNowSpotScreen(
+                state.spots[0],
+                emptyMap(),
+                covers,
+                noActions,
+                onBack = {},
+                onExportVideo = { exports++ },
+            )
+        }
         compose.onRoot().captureRoboImage()
         compose.checkAccessibility()
+        compose.onNodeWithText("Export video…").performClick()
+        assertEquals(1, exports)
+    }
+
+    /** The time-lapse as a video (as iOS): landscape here, the year in the lower left, mid-fade into the next. */
+    @Test
+    fun timeLapseVideoFrame() {
+        val pictures = listOf(0xFF3E6D8E.toInt(), 0xFFC9803B.toInt(), 0xFF5B8C5A.toInt()).map { color ->
+            Bitmap.createBitmap(400, 300, Bitmap.Config.ARGB_8888)
+                .also { it.eraseColor(color) }
+        }
+        val video = TimeLapseVideo(listOf(2014, 2019, 2025), pictures)
+        assertEquals(1920 to 1080, video.width to video.height)
+        val tall = List(2) { Bitmap.createBitmap(30, 40, Bitmap.Config.ARGB_8888) }
+        val portrait = TimeLapseVideo(listOf(2020, 2021), tall)
+        assertEquals(1080 to 1920, portrait.width to portrait.height)
+        assertEquals("Lisbon 2014–2025", TimeLapseVideo.title(state.spots[0], "This place"))
+        val frame = Bitmap.createBitmap(480, 270, Bitmap.Config.ARGB_8888)
+        video.draw(Canvas(frame), video.plan.hold + video.plan.fade / 2)
+        content {
+            Image(frame.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize())
+        }
+        compose.onRoot().captureRoboImage()
     }
 
     @Test
