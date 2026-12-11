@@ -94,6 +94,8 @@ data class EditorUiState(
     val brushSize: Double = EraseTool.DEFAULT_BRUSH,
     val erase: EraseState = EraseState(),
     val history: EditHistory = EditHistory(),
+    /** The look Copy Edits took (here or in the grid): Paste Edits offers it. */
+    val copiedLook: EditRecipe? = null,
     /** "Apply Edits to the File" is on: Done writes the edit into the file (as iOS, off by default). */
     val applyToFile: Boolean = false,
     /** Why the file cannot be replaced by the edited picture (null: it can; then Overwrite Original is offered). */
@@ -118,7 +120,10 @@ data class EditorUiState(
         get() = BuiltInPreset.entries.filter { maskTargets.containsAll(it.segmentations) }.map { it.preset } +
             userPresets
 
-    /** The current look can be kept as a preset: it changes something besides the crop and turns. */
+    /**
+     * The current look can be kept as a preset or copied (Copy Edits): it changes something besides the crop, turns
+     * and removed objects.
+     */
     val canSavePreset: Boolean get() = recipe(Instant.EPOCH).hasLook
 
     /** There is an edit to revert: stored, of a newer format, or made now. */
@@ -196,9 +201,15 @@ data class EditorUiState(
     fun withFilter(filter: PhotoFilter) = copy(edits = edits.copy(filter = filter))
 
     /** The look of [preset] replaces this edit's: crop, turns and mirror stay (as iOS `apply(look:)`). */
-    fun withPreset(preset: EditPreset): EditorUiState {
-        val next = edits.withLookOf(preset.recipe.edits)
-        return copy(edits = next, look = preset.recipe.look, selectedMask = if (next.masks.isEmpty()) null else 0)
+    fun withPreset(preset: EditPreset): EditorUiState = withLook(preset.recipe)
+
+    /**
+     * The look of [recipe] (a preset, Paste Edits) replaces this edit's: crop, turns, mirror and removed objects stay
+     * (as iOS `apply(look:)`, one step to undo).
+     */
+    fun withLook(recipe: EditRecipe): EditorUiState {
+        val next = edits.withLookOf(recipe.edits)
+        return copy(edits = next, look = recipe.look, selectedMask = if (next.masks.isEmpty()) null else 0)
     }
 
     /** The mask chosen in the Masks tool, if any. */

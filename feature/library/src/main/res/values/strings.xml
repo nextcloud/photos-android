@@ -297,5 +297,11 @@
     <string name="archive_locked">Archive is locked</string>
     <!-- 2–4 selected photos side by side (SPEC §7.8). -->
     <string name="library_compare">Compare</string>
+    <string name="library_copy_edits">Copy Edits</string>
+    <string name="library_paste_edits">Paste Edits</string>
+    <plurals name="library_pasted_edits">
+        <item quantity="one">Pasted edits to %d photo</item>
+        <item quantity="other">Pasted edits to %d photos</item>
+    </plurals>
     <string name="library_create_collage">Create collage</string>
 </resources>

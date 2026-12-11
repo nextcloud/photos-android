@@ -15,6 +15,8 @@ import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.albums.AlbumSortOrders
 import com.nextcloud.photos.core.data.connectivity.NetworkMonitor
+import com.nextcloud.photos.core.data.editing.EditLooks
+import com.nextcloud.photos.core.data.editing.PastedEdits
 import com.nextcloud.photos.core.data.folders.FolderRepository
 import com.nextcloud.photos.core.data.library.ArchiveRepository
 import com.nextcloud.photos.core.data.library.LibraryRepository
@@ -46,6 +48,7 @@ import com.nextcloud.photos.core.model.FolderPaths
 import com.nextcloud.photos.core.model.FolderView
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.MapSelection
+import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.Tag
 import com.nextcloud.photos.core.model.TimelineFilter
@@ -111,6 +114,10 @@ data class LibraryUiState(
     val personId: Long? = null,
     /** The last archive or unarchive, while its Undo snackbar shows. */
     val archived: ArchivedNotice? = null,
+    /** The last Paste Edits on a selection, while its Undo snackbar shows (SPEC §7.16). */
+    val pasted: PastedEdits? = null,
+    /** Copy Edits took a look: Paste Edits is offered for a selection (SPEC §7.16, as iOS's grid menu). */
+    val canPasteEdits: Boolean = false,
     /** The id of the memory shown, when this is a memory's photos (SPEC §7.12 ME-4). */
     val memoryId: String? = null,
     /** That memory; null while loading and once it is gone (another day, its photos deleted). */
@@ -241,6 +248,7 @@ class LibraryViewModel @Inject constructor(
     private val tags: TagRepository,
     private val people: PeopleRepository,
     private val smartAlbums: SmartAlbumStore,
+    private val looks: EditLooks,
 ) : ViewModel() {
 
     private val online = network.online
@@ -248,6 +256,7 @@ class LibraryViewModel @Inject constructor(
     private val selection = MutableStateFlow<Set<Long>>(emptySet())
     private val deleted = MutableStateFlow<DeletedNotice?>(null)
     private val archived = MutableStateFlow<ArchivedNotice?>(null)
+    private val pasted = MutableStateFlow<PastedEdits?>(null)
     private val archive = MutableStateFlow(savedState[KEY_ARCHIVE] ?: false)
     private val tagId = MutableStateFlow<Long?>(savedState[KEY_TAG])
     private val personId = MutableStateFlow<Long?>(savedState[KEY_PERSON])
@@ -489,6 +498,8 @@ class LibraryViewModel @Inject constructor(
         state.copy(folder = folder)
     }.combine(combine(archive, archived, ::Pair)) { state, (archive, archived) ->
         state.copy(archive = archive, archived = archived)
+    }.combine(combine(pasted, looks.clipboard, ::Pair)) { state, (pasted, look) ->
+        state.copy(pasted = pasted, canPasteEdits = look != null)
     }.combine(memoryId.combine(memory, ::Pair)) { state, (id, memory) ->
         state.copy(memoryId = id, memory = memory)
     }.combine(combine(tagId, tag, ::Pair)) { state, (tagId, tag) ->
@@ -713,6 +724,45 @@ class LibraryViewModel @Inject constructor(
             val pending = archives.archive(account, ids, archive = !current.archive)
             if (pending.count > 0) archived.value = ArchivedNotice(pending)
         }
+    }
+
+    /** Copy Edits on one edited photo (as iOS's grid menu): its look, for Paste Edits on others. */
+    fun canCopyEdits(fileId: Long): Boolean {
+        val account = state.value.account ?: return false
+        return looks.canCopy(account.id, fileId)
+    }
+
+    fun copyEdits(fileId: Long) {
+        val account = state.value.account ?: return
+        looks.copy(account.id, fileId)
+        setSelection(emptySet())
+    }
+
+    /**
+     * Paste Edits on the selection (SPEC §7.16, as iOS `applyLook`): every photo gets the copied look and keeps its
+     * crop, turns and removed objects; stacks with all their copies, videos left out; with Undo.
+     */
+    fun pasteEditsOnSelection() {
+        val account = state.value.account ?: return
+        val look = looks.clipboard.value ?: return
+        val ids = selectedPhotos().filter { it.entry.kind == MediaKind.IMAGE }.flatMap { it.entry.allFileIds }
+        setSelection(emptySet())
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            val result = looks.paste(account, library.items(account.id, ids), look)
+            if (result.count > 0) pasted.value = result
+        }
+    }
+
+    fun undoPaste() {
+        val notice = pasted.value ?: return
+        val account = state.value.account ?: return
+        pasted.value = null
+        viewModelScope.launch { looks.undo(account, notice) }
+    }
+
+    fun dismissPasted() {
+        pasted.value = null
     }
 
     fun undoArchive() {

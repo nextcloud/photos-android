@@ -33,6 +33,32 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 /**
+ * Copy Edits and Paste Edits (as iOS's More menu): the look of this edit for other photos, and the look copied here
+ * or in the grid for this one.
+ */
+@Composable
+internal fun LookMenuItems(state: EditorUiState, actions: EditorActions, close: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.editor_copy_edits)) },
+        enabled = state.canSavePreset,
+        onClick = {
+            close()
+            actions.onCopyEdits()
+        },
+    )
+    if (state.copiedLook != null) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.editor_paste_edits)) },
+            onClick = {
+                close()
+                actions.onPasteEdits()
+            },
+        )
+    }
+    HorizontalDivider()
+}
+
+/**
  * The file entries of the editor's menu (as iOS's More menu): Save as Copy, Overwrite Original… (where the file can be
  * written back), the "Apply Edits to the File" option and Restore Original… (when an original was kept).
  */

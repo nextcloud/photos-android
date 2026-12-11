@@ -84,6 +84,8 @@ data class EditorActions(
     val onDragEnd: () -> Unit = {},
     val onUndo: () -> Unit = {},
     val onRedo: () -> Unit = {},
+    val onCopyEdits: () -> Unit = {},
+    val onPasteEdits: () -> Unit = {},
     val onDone: () -> Unit = {},
     val onCancel: () -> Unit = {},
     val onRevert: () -> Unit = {},
@@ -120,6 +122,8 @@ fun EditorRoute(
             onDragEnd = viewModel::endDrag,
             onUndo = viewModel::undo,
             onRedo = viewModel::redo,
+            onCopyEdits = viewModel::copyEdits,
+            onPasteEdits = viewModel::pasteEdits,
             onDone = viewModel::save,
             onCancel = onClose,
             onRevert = viewModel::revert,
@@ -271,6 +275,7 @@ private fun EditorTopBar(
                     Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.editor_more))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    LookMenuItems(state, actions) { menu = false }
                     FileMenuItems(state, actions, close = { menu = false }, onAsk = onAsk)
                     if (state.canRevert) {
                         HorizontalDivider()

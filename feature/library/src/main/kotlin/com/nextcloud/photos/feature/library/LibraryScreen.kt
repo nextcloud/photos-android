@@ -300,6 +300,11 @@ fun LibraryRoute(
             onArchive = viewModel::archiveSelection,
             onUndoArchive = viewModel::undoArchive,
             onArchivedDismissed = viewModel::dismissArchived,
+            onCopyEdits = viewModel::copyEdits,
+            canCopyEdits = viewModel::canCopyEdits,
+            onPasteEdits = viewModel::pasteEditsOnSelection,
+            onUndoPaste = viewModel::undoPaste,
+            onPastedDismissed = viewModel::dismissPasted,
             fileIds = viewModel::selectedFileIds,
             onCompare = LocalCompareLauncher.current?.let { launcher -> launcher::open },
             onCollage = LocalCollageLauncher.current?.let { launcher ->
@@ -431,6 +436,14 @@ data class SelectionActions(
     val fileIds: () -> List<Long> = { emptyList() },
     /** Ratings and flags (SPEC §7.8); null where the grid offers none. */
     val culling: GridCulling? = null,
+    /** "Copy Edits" on one edited photo (SPEC §7.16, as iOS's grid menu); null where it is not offered. */
+    val onCopyEdits: ((fileId: Long) -> Unit)? = null,
+    /** Whether a photo's edit has a look to copy. */
+    val canCopyEdits: (fileId: Long) -> Boolean = { false },
+    /** "Paste Edits" on the selection; offered once Copy Edits took a look. */
+    val onPasteEdits: (() -> Unit)? = null,
+    val onUndoPaste: () -> Unit = {},
+    val onPastedDismissed: () -> Unit = {},
     /** "Compare" for 2–4 photos (SPEC §7.8), by the tiles' file ids; null where it is not offered. */
     val onCompare: ((fileIds: List<Long>) -> Unit)? = null,
     /** "Create collage" for 1–12 photos (SPEC §8), by the tiles' file ids; null where it is not offered. */
@@ -766,6 +779,7 @@ private fun overflowEntries(
     collageTargets(state, actions, selectedPhotos)?.let { (collage, ids) ->
         add(R.string.library_create_collage to { collage(ids) })
     }
+    addAll(editLookEntries(state, actions, selectedPhotos))
     addAll(tagEntries(state, actions, selectedPhotos))
     addAll(personEntries(actions))
     addAll(metadataEntries(actions, selectedPhotos))

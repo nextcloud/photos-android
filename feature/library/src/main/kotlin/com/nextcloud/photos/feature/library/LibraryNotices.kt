@@ -14,7 +14,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 
-/** "Moved to Recently deleted", "Removed from the album" and "Archived" with Undo (SPEC §7.3, AL-5, §7.13). */
+/**
+ * "Moved to Recently deleted", "Removed from the album", "Archived" and "Pasted edits" with Undo (SPEC §7.3, AL-5,
+ * §7.13, §7.16).
+ */
 @Composable
 internal fun UndoSnackbars(state: LibraryUiState, selection: SelectionActions, snackbar: SnackbarHostState) {
     val deletedText = state.deleted?.let {
@@ -35,5 +38,11 @@ internal fun UndoSnackbars(state: LibraryUiState, selection: SelectionActions, s
         val text = archivedText ?: return@LaunchedEffect
         val result = snackbar.showSnackbar(text, actionLabel = undoText, duration = SnackbarDuration.Short)
         if (result == SnackbarResult.ActionPerformed) selection.onUndoArchive() else selection.onArchivedDismissed()
+    }
+    val pastedText = state.pasted?.let { pluralStringResource(R.plurals.library_pasted_edits, it.count, it.count) }
+    LaunchedEffect(state.pasted) {
+        val text = pastedText ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar(text, actionLabel = undoText, duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) selection.onUndoPaste() else selection.onPastedDismissed()
     }
 }

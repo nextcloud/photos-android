@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.editing.EditLibrary
+import com.nextcloud.photos.core.data.editing.EditLooks
 import com.nextcloud.photos.core.data.editing.EditPresetLibrary
 import com.nextcloud.photos.core.data.editing.StoredEdit
 import com.nextcloud.photos.core.data.library.LibraryRepository
@@ -42,6 +43,7 @@ class EditorViewModel @AssistedInject constructor(
     private val library: LibraryRepository,
     private val edits: EditLibrary,
     private val presets: EditPresetLibrary,
+    private val looks: EditLooks,
     private val saver: EditedFileSaver,
     private val settings: EditorSettings,
     private val clock: Clock,
@@ -56,6 +58,7 @@ class EditorViewModel @AssistedInject constructor(
     private var account: Account? = null
 
     init {
+        viewModelScope.launch { looks.clipboard.collect { look -> _state.update { it.copy(copiedLook = look) } } }
         viewModelScope.launch {
             val current = accounts.currentAccount.first()
             val item = current?.let { library.item(it.id, fileId).first() }
@@ -100,6 +103,15 @@ class EditorViewModel @AssistedInject constructor(
     fun endDrag() = _state.update { it.endDrag() }
 
     fun undo() = _state.update { it.undo() }
+
+    /** "Copy Edits": the look of this edit, for Paste Edits on other photos (one clipboard for the app). */
+    fun copyEdits() = looks.copy(_state.value.recipe(clock.instant()))
+
+    /** "Paste Edits": the copied look replaces this edit's; crop, turns and removed objects stay (one step). */
+    fun pasteEdits() {
+        val look = _state.value.copiedLook ?: return
+        update { it.withLook(look) }
+    }
 
     fun redo() = _state.update { it.redo() }
 
