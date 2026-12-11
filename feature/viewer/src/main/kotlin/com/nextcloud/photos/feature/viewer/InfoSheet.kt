@@ -7,6 +7,8 @@
 package com.nextcloud.photos.feature.viewer
 
 import android.text.format.Formatter
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,10 +28,12 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,14 +58,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nextcloud.photos.core.domain.exif.ExifFormat
 import com.nextcloud.photos.core.domain.exif.ExifParser
 import com.nextcloud.photos.core.domain.timeline.CaptureTime
+import com.nextcloud.photos.core.model.FaceBox
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.MetadataEditMode
 import com.nextcloud.photos.core.model.PhotoExif
+import com.nextcloud.photos.core.model.PhotoFace
 import com.nextcloud.photos.core.model.Tag
 import com.nextcloud.photos.core.model.Tags
 import java.time.Instant
@@ -74,7 +83,7 @@ import java.util.Locale
 /**
  * Info pane (SPEC §7.4) as a bottom sheet: date with the photo's time zone, camera details (camera, lens, focal length,
  * aperture, shutter, ISO, flash), name, folder, dimensions, size, type, place, location, caption and tags (TG-2). The
- * map, people and comments come with their milestones.
+ * people Recognize found in it (as iOS); comments come with their milestone.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,9 +93,10 @@ fun InfoSheet(
     onDismiss: () -> Unit,
     tags: InfoTags? = null,
     edits: InfoEdits? = null,
+    faces: List<PhotoFace> = emptyList(),
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        InfoContent(item, exif, tags = tags, edits = edits)
+        InfoContent(item, exif, tags = tags, edits = edits, faces = faces)
     }
 }
 
@@ -122,10 +132,11 @@ fun InfoPane(
     modifier: Modifier = Modifier,
     tags: InfoTags? = null,
     edits: InfoEdits? = null,
+    faces: List<PhotoFace> = emptyList(),
 ) {
     Surface(modifier.width(INFO_PANE_WIDTH).fillMaxHeight(), tonalElevation = 1.dp) {
         Box(Modifier.windowInsetsPadding(WindowInsets.systemBars.only(PANE_INSETS))) {
-            InfoContent(item, exif, Modifier.fillMaxSize(), tags, edits)
+            InfoContent(item, exif, Modifier.fillMaxSize(), tags, edits, faces)
             IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)) {
                 Icon(Icons.Default.Close, contentDescription = stringResource(R.string.viewer_close_info))
             }
@@ -141,6 +152,7 @@ fun InfoContent(
     modifier: Modifier = Modifier,
     tags: InfoTags? = null,
     edits: InfoEdits? = null,
+    faces: List<PhotoFace> = emptyList(),
 ) {
     val context = LocalContext.current
     val details = (exif as? ExifState.Loaded)?.exif ?: PhotoExif()
@@ -160,6 +172,7 @@ fun InfoContent(
         )
         CameraRows(details)
         FileRows(item, context, edits)
+        if (faces.isNotEmpty()) FaceRow(item, faces)
         tags?.let { TagRows(it) }
     }
 }
@@ -296,6 +309,62 @@ fun interface LocationMap {
     @Composable
     fun Map(latitude: Double, longitude: Double, modifier: Modifier)
 }
+
+/**
+ * A face cut from its photo, in a circle (the info pane's People): the app draws it with its image loader, as the
+ * People view's face covers.
+ */
+fun interface FaceImage {
+    @Composable
+    fun Face(item: MediaItem, box: FaceBox, modifier: Modifier)
+}
+
+/** The [FaceImage] of the info pane; none: a person glyph. */
+val LocalFaceImage = staticCompositionLocalOf<FaceImage?> { null }
+
+/** The people in the photo (as iOS `InfoPanel`): each face in a circle with the name, "Unnamed person" without. */
+@Composable
+private fun FaceRow(item: MediaItem, faces: List<PhotoFace>) {
+    val images = LocalFaceImage.current
+    ListItem(
+        overlineContent = { Text(stringResource(R.string.info_people)) },
+        headlineContent = {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp),
+            ) {
+                faces.forEach { face ->
+                    val label = face.name ?: stringResource(R.string.info_unnamed_person)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.width(FACE_WIDTH).clearAndSetSemantics { contentDescription = label },
+                    ) {
+                        Box(
+                            Modifier.size(FACE_SIZE).clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (images != null) {
+                                images.Face(item, face.box, Modifier.fillMaxSize())
+                            } else {
+                                Icon(Icons.Outlined.Person, contentDescription = null)
+                            }
+                        }
+                        Text(
+                            face.name.orEmpty(),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+        },
+    )
+}
+
+private val FACE_SIZE = 56.dp
+private val FACE_WIDTH = 72.dp
 
 /** The [LocationMap] of the viewer's info pane; none: the location as text only. */
 val LocalLocationMap = staticCompositionLocalOf<LocationMap?> { null }

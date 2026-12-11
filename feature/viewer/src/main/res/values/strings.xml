@@ -272,4 +272,8 @@
     <string name="sticker_pack_made">The stickers are in your sticker book.</string>
     <string name="sticker_pack_none">No photo of %s gave a good sticker. Stickers need a photo where the face is large enough.</string>
     <string name="sticker_pack_done">Done</string>
+    <!-- Info pane: heading of the people the Recognize app found in the photo -->
+    <string name="info_people">People</string>
+    <!-- Info pane: a face in the photo whose person has no name, or that belongs to nobody -->
+    <string name="info_unnamed_person">Unnamed person</string>
 </resources>

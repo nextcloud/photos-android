@@ -12,6 +12,7 @@ import com.nextcloud.android.lib.resources.recognize.GetRecognizeApiKeyRemoteOpe
 import com.nextcloud.android.lib.resources.recognize.GetRecognizeFacePhotosRemoteOperation
 import com.nextcloud.android.lib.resources.recognize.GetRecognizePeopleRemoteOperation
 import com.nextcloud.android.lib.resources.recognize.MoveRecognizeFaceRemoteOperation
+import com.nextcloud.android.lib.resources.recognize.ReadFileFaceDetectionsRemoteOperation
 import com.nextcloud.android.lib.resources.recognize.RecognizeFaceBox
 import com.nextcloud.android.lib.resources.recognize.RecognizeFacePhoto
 import com.nextcloud.android.lib.resources.recognize.RecognizePerson
@@ -51,6 +52,12 @@ data class RemotePerson(
 data class RemoteFace(val detectionId: Long, val childName: String, val photo: RemotePhoto, val box: FaceBox? = null)
 
 /**
+ * A face Recognize found in a photo (`nc:face-detections`): whose ([clusterId] null for nobody; [title] the name, or
+ * the cluster id while unnamed) and where.
+ */
+data class RemoteDetection(val clusterId: Long?, val title: String?, val box: FaceBox)
+
+/**
  * The Recognize app's people (SPEC §7.9 PE-1…PE-5, as iOS `PhotosAPI` Recognize part; photos-apple
  * `photos-server-api.md` §13). Every call gets the Recognize API key first (PE-1) and keeps it for 20 hours; a refused
  * key is fetched once more. When the server gives none that works, calls fail with a [NetworkException] with HTTP
@@ -75,6 +82,9 @@ interface PeopleService {
 
     /** Gives the face to the (existing) person [to]; from [from], or from the unassigned faces for null. */
     suspend fun moveFace(credentials: ClientCredentials, childName: String, from: String?, to: String)
+
+    /** The faces in the user's file [path] (the info pane, as iOS `faceDetections`); needs no API key. */
+    suspend fun detections(credentials: ClientCredentials, path: String): List<RemoteDetection>
 }
 
 /** The server gives no Recognize API key that works ("doesn't allow apps to access people yet", PE-1). */
@@ -126,6 +136,23 @@ class LibraryPeopleService @Inject constructor(
     override suspend fun moveFace(credentials: ClientCredentials, childName: String, from: String?, to: String) {
         call(credentials) { client, key -> MoveRecognizeFaceRemoteOperation(childName, from, to, key).execute(client) }
     }
+
+    override suspend fun detections(credentials: ClientCredentials, path: String): List<RemoteDetection> =
+        certificates.retrying {
+            withContext(Dispatchers.IO) {
+                @Suppress("DEPRECATION")
+                val client = clients.nextcloudClient(credentials)
+                val result = ReadFileFaceDetectionsRemoteOperation(path).execute(client)
+                if (!result.isSuccess) throw result.toNetworkException()
+                result.resultData.orEmpty().map { detection ->
+                    RemoteDetection(
+                        clusterId = detection.clusterId?.takeIf { it >= 0 },
+                        title = detection.title,
+                        box = detection.box.toBox(),
+                    )
+                }
+            }
+        }
 
     /**
      * Runs [operation] with the account's key; a 403 fetches the key again once. Status codes in [done] count as

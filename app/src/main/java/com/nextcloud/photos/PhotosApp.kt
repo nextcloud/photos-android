@@ -67,6 +67,7 @@ import com.nextcloud.photos.core.model.FolderLocation
 import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.MetadataEditMode
+import com.nextcloud.photos.core.model.PersonCover
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.ui.CloseInBackground
 import com.nextcloud.photos.core.ui.CollageLauncher
@@ -102,6 +103,7 @@ import com.nextcloud.photos.feature.discover.family.FamilySetupRoute
 import com.nextcloud.photos.feature.discover.memories.FamilySlots
 import com.nextcloud.photos.feature.discover.memories.MemoriesStripRoute
 import com.nextcloud.photos.feature.discover.memories.PromptSlots
+import com.nextcloud.photos.feature.discover.people.FaceCover
 import com.nextcloud.photos.feature.discover.places.MapActions
 import com.nextcloud.photos.feature.discover.places.MapLibrePhotoMap
 import com.nextcloud.photos.feature.discover.places.PhotoMapRoute
@@ -120,6 +122,8 @@ import com.nextcloud.photos.feature.upload.UploadDropTarget
 import com.nextcloud.photos.feature.upload.UploadEvents
 import com.nextcloud.photos.feature.upload.UploadSheetHost
 import com.nextcloud.photos.feature.upload.UploadViewModel
+import com.nextcloud.photos.feature.viewer.FaceImage
+import com.nextcloud.photos.feature.viewer.LocalFaceImage
 import com.nextcloud.photos.feature.viewer.film.MemoryFilmRoute
 import com.nextcloud.photos.feature.viewer.slideshow.MemorySlideshowRoute
 import com.nextcloud.photos.home.AlbumAdding
@@ -483,6 +487,12 @@ private fun SignedInApp(
         LocalPostcardLauncher provides postcardLauncher,
         LocalStickerLauncher provides stickerLauncher,
         LocalStickerPackLauncher provides stickerPackLauncher,
+        // The info pane's faces, cut as the People view's covers (as iOS).
+        LocalFaceImage provides remember(personCovers) {
+            FaceImage { item, box, modifier ->
+                FaceCover(PersonCover(item.fileId, item.etag, box, item.width, item.height), personCovers, modifier)
+            }
+        },
         LocalCollageLauncher provides collageLauncher,
         LocalWallpaperRotation provides hiltViewModel<WallpaperRotationViewModel>(),
     ) {

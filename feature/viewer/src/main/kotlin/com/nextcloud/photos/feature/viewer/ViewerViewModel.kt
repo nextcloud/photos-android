@@ -29,8 +29,10 @@ import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.ArchivePaths
 import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.MediaItem
+import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.MotionVideo
 import com.nextcloud.photos.core.model.PhotoExif
+import com.nextcloud.photos.core.model.PhotoFace
 import com.nextcloud.photos.core.model.SearchFilter
 import com.nextcloud.photos.core.model.Tag
 import com.nextcloud.photos.core.model.TimelineFilter
@@ -274,6 +276,22 @@ class ViewerViewModel @AssistedInject constructor(
         val account = account.first() ?: return
         val result = runCatching { media.tags.refreshTagsOf(account, item.fileId) }
         result.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
+    }
+
+    /**
+     * The faces Recognize found in [item] for the info pane's People (as iOS `InfoPanel`), where the server has
+     * Recognize; none for videos, offline or when the server fails.
+     */
+    suspend fun faces(item: MediaItem): List<PhotoFace> {
+        val account = account.first() ?: return emptyList()
+        if (item.kind != MediaKind.IMAGE ||
+            media.features.observeCurrent(account)?.recognize != true
+        ) {
+            return emptyList()
+        }
+        val result = runCatching { media.people.faces(account, item) }
+        result.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
+        return result.getOrDefault(emptyList())
     }
 
     /** All copies of the stack [leaderId] heads, or just it; "Tags…" acts on all of them (TL-6). */

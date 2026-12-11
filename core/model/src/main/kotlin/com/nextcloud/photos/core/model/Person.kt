@@ -33,6 +33,12 @@ data class Person(
 }
 
 /**
+ * A face in one photo (the info pane's People, as iOS `FaceDetection`): the person it belongs to ([personId], null for
+ * nobody), their [name] (null while unnamed or nobody's) and where it is.
+ */
+data class PhotoFace(val personId: Long?, val name: String?, val box: FaceBox)
+
+/**
  * The photo on a person's card, cropped to [box], the face (PE-2); [etag] is empty and [width] and [height] are null
  * while the photo is not known on the device.
  */
