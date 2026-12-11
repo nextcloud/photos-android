@@ -72,7 +72,7 @@ class NextcloudShareScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
-        // android-common's ShareTrailingIcon (the chevron of each share) has no label yet; fix it there.
+        // android-common's ShareTrailingIcon (the chevron of each share) has no label yet (android-common#1152).
         compose.checkAccessibility(accessibilityCheck(SpeakableTextPresentCheck::class.java))
     }
 
