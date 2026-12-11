@@ -39,6 +39,7 @@ import kotlinx.coroutines.sync.Mutex
 import java.time.Clock
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 
 /** Plans the birthday reminders again (bound in core/notifications): the birthdays or the setting changed. */
@@ -76,7 +77,8 @@ class ContactBirthdays internal constructor(
         credentials: AccountCredentialsProvider,
         service: ContactsService,
         people: PeopleRepository,
-        reminders: BirthdayReminders,
+        // A provider: the reminders read the birthdays from here.
+        reminders: Provider<BirthdayReminders>,
         clock: Clock,
     ) : this(
         context.birthdayStore,
@@ -85,7 +87,7 @@ class ContactBirthdays internal constructor(
         credentials,
         service,
         people,
-        reminders,
+        { reminders.get().reschedule() },
         clock,
         CoroutineScope(SupervisorJob() + Dispatchers.IO),
     )
