@@ -93,11 +93,13 @@ import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.MetadataEditMode
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.ui.CollageSource
 import com.nextcloud.photos.core.ui.CullingProblemDialog
 import com.nextcloud.photos.core.ui.CullingSubmenu
 import com.nextcloud.photos.core.ui.CullingViewModel
 import com.nextcloud.photos.core.ui.FailureBanner
 import com.nextcloud.photos.core.ui.FailureMessage
+import com.nextcloud.photos.core.ui.LocalCollageLauncher
 import com.nextcloud.photos.core.ui.LocalCompareLauncher
 import com.nextcloud.photos.core.ui.LocalMetadataEditLauncher
 import com.nextcloud.photos.core.ui.OfflineBanner
@@ -300,6 +302,9 @@ fun LibraryRoute(
             onArchivedDismissed = viewModel::dismissArchived,
             fileIds = viewModel::selectedFileIds,
             onCompare = LocalCompareLauncher.current?.let { launcher -> launcher::open },
+            onCollage = LocalCollageLauncher.current?.let { launcher ->
+                { ids -> launcher.open(CollageSource.Selection(ids)) }
+            },
             culling = GridCulling(
                 state = cullingState,
                 onApply = culling::apply,
@@ -428,6 +433,8 @@ data class SelectionActions(
     val culling: GridCulling? = null,
     /** "Compare" for 2–4 photos (SPEC §7.8), by the tiles' file ids; null where it is not offered. */
     val onCompare: ((fileIds: List<Long>) -> Unit)? = null,
+    /** "Create collage" for 1–12 photos (SPEC §8), by the tiles' file ids; null where it is not offered. */
+    val onCollage: ((fileIds: List<Long>) -> Unit)? = null,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -755,6 +762,9 @@ private fun overflowEntries(
     if (useAsCover != null && single != null) add(R.string.library_use_as_cover to { useAsCover(single) })
     compareTargets(state, actions, selectedPhotos)?.let { (compare, ids) ->
         add(R.string.library_compare to { compare(ids) })
+    }
+    collageTargets(state, actions, selectedPhotos)?.let { (collage, ids) ->
+        add(R.string.library_create_collage to { collage(ids) })
     }
     addAll(tagEntries(state, actions, selectedPhotos))
     addAll(personEntries(actions))

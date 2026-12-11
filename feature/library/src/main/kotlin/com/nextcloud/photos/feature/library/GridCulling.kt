@@ -10,6 +10,8 @@ import androidx.compose.runtime.Composable
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.model.CullingCommand
 import com.nextcloud.photos.core.model.CullingMark
+import com.nextcloud.photos.core.model.MediaKind
+import com.nextcloud.photos.core.ui.CollageLauncher
 import com.nextcloud.photos.core.ui.CompareLauncher
 import com.nextcloud.photos.core.ui.CullingMenuEntries
 import com.nextcloud.photos.core.ui.CullingSubmenu
@@ -48,6 +50,21 @@ internal fun compareTargets(
     val compare = actions.onCompare ?: return null
     if (state.picking || photos.size !in CompareLauncher.COUNT || photos.any { it.entry.isOnDevice }) return null
     return compare to photos.map { it.entry.fileId }
+}
+
+/**
+ * "Create collage" (SPEC §8, as iOS): 1–12 server photos in the order of the grid, videos left out; null when the
+ * selection has none.
+ */
+internal fun collageTargets(
+    state: LibraryUiState,
+    actions: SelectionActions,
+    photos: List<GridItem.Photo>,
+): Pair<(List<Long>) -> Unit, List<Long>>? {
+    val collage = actions.onCollage ?: return null
+    val images = photos.filter { it.entry.kind == MediaKind.IMAGE && !it.entry.isOnDevice }
+    if (state.picking || images.size !in CollageLauncher.COUNT) return null
+    return collage to images.map { it.entry.fileId }
 }
 
 /** Photos that can be rated here: server photos of the user's own files (others' shares are read-only, SH-3). */

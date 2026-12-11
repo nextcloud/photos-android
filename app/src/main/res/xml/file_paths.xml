@@ -14,4 +14,6 @@
     <files-path name="offline" path="accounts/" />
     <!-- Memory films exported as videos (SPEC §8): cache/films/<export>/ -->
     <cache-path name="films" path="films/" />
+    <!-- Collages for the share sheet and the upload (SPEC §8): cache/collages/ -->
+    <cache-path name="collages" path="collages/" />
 </paths>

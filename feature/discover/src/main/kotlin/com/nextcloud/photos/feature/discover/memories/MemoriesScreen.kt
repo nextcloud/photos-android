@@ -59,6 +59,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.model.Memory
+import com.nextcloud.photos.core.ui.CollageSource
+import com.nextcloud.photos.core.ui.LocalCollageLauncher
 import com.nextcloud.photos.core.ui.MediaActionsViewModel
 import com.nextcloud.photos.core.ui.memories.memoryAlbumTitle
 import com.nextcloud.photos.core.ui.memories.memoryTitle
@@ -308,7 +310,16 @@ fun MemoryActions(
                     show(memory)
                 })
             }
-            if (canSaveAsAlbum || shareLink != null || onShowOnTv != null) HorizontalDivider()
+            // A card of the memory: its best photos, title and dates (SPEC §8).
+            val collage = LocalCollageLauncher.current
+            collage?.let { launcher ->
+                DropdownMenuItem(text = { Text(stringResource(R.string.memories_create_card)) }, onClick = {
+                    menu = false
+                    launcher.open(CollageSource.Memory(memory.id))
+                })
+            }
+            val sharing = canSaveAsAlbum || shareLink != null || onShowOnTv != null
+            if (sharing || collage != null) HorizontalDivider()
             Text(
                 stringResource(R.string.memories_music),
                 style = MaterialTheme.typography.labelMedium,

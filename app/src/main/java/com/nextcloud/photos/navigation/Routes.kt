@@ -139,6 +139,14 @@ data class MapPhotosRoute(val selection: String) : Route
 @Serializable
 data class CompareRoute(val fileIds: List<Long>) : Route
 
+/** The collage editor (SPEC §8): selected photos, an album's ([albumId]) or a memory's ([memoryId]) as a card. */
+@Serializable
+data class CollageRoute(
+    val fileIds: List<Long> = emptyList(),
+    val albumId: Long? = null,
+    val memoryId: String? = null,
+) : Route
+
 /** The photo editor (SPEC §7.16), over the viewer. */
 @Serializable
 data class EditorRoute(val fileId: Long) : Route

@@ -127,4 +127,5 @@
     </plurals>
     <string name="albums_quick_share_manage">The album is in your albums: change its photos or turn off the link with Share album, or delete it.</string>
     <string name="albums_quick_share_close">Done</string>
+    <string name="albums_create_collage">Create collage</string>
 </resources>
