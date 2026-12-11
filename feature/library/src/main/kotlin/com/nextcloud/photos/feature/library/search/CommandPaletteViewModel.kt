@@ -297,6 +297,8 @@ class CommandPaletteViewModel @Inject constructor(
         SearchFilter.Videos -> context.getString(R.string.search_chip_videos)
         SearchFilter.Photos -> context.getString(R.string.search_chip_photos)
         is SearchFilter.Rating -> ratingChipLabel(context.resources, chip.stars)
+        is SearchFilter.Camera -> chip.name
+        is SearchFilter.Lens -> chip.name
     }
 
     private fun today() = LocalDate.now()

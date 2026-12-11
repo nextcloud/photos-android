@@ -115,4 +115,19 @@ class SearchScreenshotTest {
             suggestions = listOf(SearchFilter.Text("videos of anna in paris 2023")),
         ),
     )
+
+    /** Camera and lens chips (iOS SPEC §22.3): cameras and a lens by their names, and a camera chip in use. */
+    @Test
+    fun cameraSuggestions() = capture(
+        SearchUiState(
+            query = "fuji",
+            suggestions = listOf(
+                SearchFilter.Camera("Fujifilm X100V"),
+                SearchFilter.Camera("Fujifilm X-T5"),
+                SearchFilter.Lens("Fujinon XF23mmF2 R WR"),
+                SearchFilter.Text("fuji"),
+            ),
+            filters = listOf(SearchFilter.Camera("Canon EOS R5")),
+        ),
+    )
 }
