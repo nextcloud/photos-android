@@ -63,6 +63,10 @@ import com.nextcloud.photos.core.ui.MediaActionsViewModel
 import com.nextcloud.photos.core.ui.memories.memoryAlbumTitle
 import com.nextcloud.photos.core.ui.memories.memoryTitle
 import com.nextcloud.photos.feature.discover.R
+import com.nextcloud.photos.feature.discover.places.PlaceCovers
+import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptActions
+import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptCard
+import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptViewModel
 
 /** The memories at the top of the Library (TL-3), switched off in Settings › Library or by "Hide memories". */
 @Composable
@@ -94,6 +98,7 @@ fun MemoriesRoute(
     onBack: (() -> Unit)? = null,
     selectedId: String? = null,
     onOpenYear: ((Int) -> Unit)? = null,
+    prompts: PromptSlots? = null,
     viewModel: MemoriesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -105,6 +110,30 @@ fun MemoriesRoute(
         onBack = onBack,
         selectedId = selectedId,
         onOpenYear = onOpenYear,
+        prompt = prompts?.let { slots -> { WeeklyPromptRoute(slots) } },
+    )
+}
+
+/** The weekly photo prompt's pictures and where its album opens (SPEC §8). */
+class PromptSlots(val thumbnails: PlaceCovers, val onOpenAlbum: (Long) -> Unit)
+
+@Composable
+private fun WeeklyPromptRoute(slots: PromptSlots, viewModel: WeeklyPromptViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    WeeklyPromptCard(
+        state = state,
+        thumbnails = slots.thumbnails,
+        actions = WeeklyPromptActions(
+            onTurnOn = viewModel::turnOn,
+            onDismissInvitation = viewModel::dismissInvitation,
+            onAddPhotos = viewModel::openPicker,
+            onOpenAlbum = slots.onOpenAlbum,
+            onOpenHistory = viewModel::openHistory,
+            onCloseHistory = viewModel::closeHistory,
+            onToggle = viewModel::toggle,
+            onAdd = viewModel::add,
+            onClosePicker = viewModel::closePicker,
+        ),
     )
 }
 
@@ -122,6 +151,7 @@ fun MemoriesScreen(
     onBack: (() -> Unit)? = null,
     selectedId: String? = null,
     onOpenYear: ((Int) -> Unit)? = null,
+    prompt: (@Composable () -> Unit)? = null,
 ) {
     Scaffold(
         modifier = modifier,
@@ -155,6 +185,8 @@ fun MemoriesScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
+            // The weekly photo prompt, or its invitation, at the top (as iOS).
+            prompt?.let { card -> item(key = "prompt", span = { GridItemSpan(maxLineSpan) }) { card() } }
             section(R.string.memories_on_this_day, snapshot.onThisDay, covers, actions, selectedId)
             section(R.string.memories_year_in_review, listOfNotNull(snapshot.recap), covers, actions, selectedId)
             if (onOpenYear != null) reviewYears(snapshot.reviewYears, snapshot.recap == null, onOpenYear)

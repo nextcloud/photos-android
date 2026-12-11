@@ -83,6 +83,7 @@ fun SettingsScreen(
     onRecognizeContent: (Boolean) -> Unit = {},
     appLock: AppLockActions = AppLockActions(),
     onSetUpTv: (() -> Unit)? = null,
+    prompts: WeeklyPromptRow? = null,
 ) {
     var themeDialog by rememberSaveable { mutableStateOf(false) }
     var timeoutDialog by rememberSaveable { mutableStateOf(false) }
@@ -140,6 +141,7 @@ fun SettingsScreen(
                 ),
             )
         }
+        prompts?.let { weeklyPrompts(it) }
         item {
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_stack_similar)) },

@@ -178,4 +178,10 @@
     <!-- Settings › Set up a TV (SPEC §9) -->
     <string name="settings_set_up_tv">Set up a TV</string>
     <string name="settings_set_up_tv_summary">Scan the code Nextcloud Photos shows on your TV</string>
+    <!-- Weekly photo prompts (SPEC §8, as iOS §16.7.3) -->
+    <string name="settings_weekly_prompts">Weekly photo prompts</string>
+    <string name="settings_weekly_prompts_summary">A theme for each week in Memories. Photos you add go into an album named after the theme.</string>
+    <string name="settings_weekly_prompts_reminder">Weekend reminder</string>
+    <string name="settings_weekly_prompts_reminder_summary">Once, two days before the week ends, unless you already added photos</string>
+    <string name="settings_notifications_denied">Notifications are turned off for Nextcloud Photos in the system settings.</string>
 </resources>

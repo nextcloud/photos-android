@@ -6,9 +6,13 @@
  */
 package com.nextcloud.photos.feature.settings
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -39,9 +44,15 @@ fun SettingsRoute(
     onOpenNotifications: () -> Unit = {},
     onSetUpTv: (() -> Unit)? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
+    prompts: WeeklyPromptSettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val promptState by prompts.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    // Turning on the weekly prompt's reminder asks for permission to notify first (as iOS).
+    val askForReminder = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        prompts.setReminders(enabled = true, granted = granted)
+    }
     val authenticator = LocalDeviceAuthenticator.current
     var deviceSecure by remember { mutableStateOf(authenticator.isAvailable(context)) }
     // Back from the device's settings with a screen lock now.
@@ -88,6 +99,21 @@ fun SettingsRoute(
                     context.startActivity(
                         Intent(Settings.ACTION_SECURITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     )
+                }
+            },
+        ),
+        prompts = WeeklyPromptRow(
+            config = promptState.first,
+            denied = promptState.second,
+            onEnabled = prompts::setEnabled,
+            onReminders = { on ->
+                when {
+                    !on || NotificationManagerCompat.from(context).areNotificationsEnabled() -> prompts.setReminders(on)
+
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ->
+                        askForReminder.launch(Manifest.permission.POST_NOTIFICATIONS)
+
+                    else -> prompts.setReminders(enabled = true, granted = false)
                 }
             },
         ),

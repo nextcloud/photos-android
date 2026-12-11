@@ -119,6 +119,26 @@ class AppNotifications @Inject constructor(@param:ApplicationContext private val
         manager.notify(tag(account.id), PHOTO_OF_THE_DAY_ID, builder.build())
     }
 
+    /**
+     * Shows the weekly photo prompt's reminder (SPEC §8): the theme and its hint, no photo, so app lock needs no other
+     * text (as iOS). Tapping it opens Memories (On this day's list, with the prompt's card); it goes with the
+     * account's other notifications.
+     */
+    fun showWeeklyPrompt(account: Account, title: String, text: String) {
+        if (!allowed()) return
+        createChannels()
+        val channel = NotificationChannelId.WEEKLY_PROMPT.id
+        val builder = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification_photos)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(openIntent(DeepLinks.url(DeepLink.OnThisDay(), account), WEEKLY_PROMPT_ID))
+        @Suppress("MissingPermission") // allowed() checked it
+        manager.notify(tag(account.id), WEEKLY_PROMPT_ID, builder.build())
+    }
+
     /** Removes the notifications [ids] of [account], read or removed on another device. */
     fun cancel(account: AccountId, ids: List<Int>) = ids.forEach { manager.cancel(tag(account), it) }
 
@@ -144,6 +164,9 @@ class AppNotifications @Inject constructor(@param:ApplicationContext private val
         /** The photo of the day's id among the account's notifications; the server's ids are positive. */
         const val PHOTO_OF_THE_DAY_ID = -1
 
+        /** The weekly prompt's id among the account's notifications. */
+        const val WEEKLY_PROMPT_ID = -2
+
         /** Tag of an account's server notifications. */
         fun tag(account: AccountId) = "push:${account.value}"
 
@@ -162,6 +185,11 @@ class AppNotifications @Inject constructor(@param:ApplicationContext private val
                 (
                     R.string.notification_channel_photo_of_the_day to
                         R.string.notification_channel_photo_of_the_day_description
+                    ),
+            NotificationChannelId.WEEKLY_PROMPT to
+                (
+                    R.string.notification_channel_weekly_prompt to
+                        R.string.notification_channel_weekly_prompt_description
                     ),
         )
     }

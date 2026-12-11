@@ -88,6 +88,7 @@ import com.nextcloud.photos.feature.albums.AlbumsViewModel
 import com.nextcloud.photos.feature.albums.QuickShareSheet
 import com.nextcloud.photos.feature.albums.albumSharingAvailable
 import com.nextcloud.photos.feature.discover.memories.MemoriesStripRoute
+import com.nextcloud.photos.feature.discover.memories.PromptSlots
 import com.nextcloud.photos.feature.discover.places.MapActions
 import com.nextcloud.photos.feature.discover.places.MapLibrePhotoMap
 import com.nextcloud.photos.feature.discover.places.PhotoMapRoute
@@ -618,6 +619,11 @@ private fun SignedInApp(
                             onPlay = memoryActions.onPlay,
                             onBack = { backStack.removeLastOrNull() },
                             onOpenYear = memoryActions.onOpenYear,
+                            prompts = PromptSlots(placeCovers) { albumId ->
+                                backStack.backToHome()
+                                selectedTab = MainTab.COLLECTIONS
+                                collectionRequest = OpenCollection.Album(albumId)
+                            },
                         )
                     }
                     entry<YearInReviewRoute> { route ->

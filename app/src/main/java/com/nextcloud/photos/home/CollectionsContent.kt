@@ -30,6 +30,7 @@ import com.nextcloud.photos.feature.discover.folders.FolderImages
 import com.nextcloud.photos.feature.discover.insights.InsightsRoute
 import com.nextcloud.photos.feature.discover.memories.MemoriesRoute
 import com.nextcloud.photos.feature.discover.memories.MemoryCovers
+import com.nextcloud.photos.feature.discover.memories.PromptSlots
 import com.nextcloud.photos.feature.discover.people.PersonCovers
 import com.nextcloud.photos.feature.discover.places.MapActions
 import com.nextcloud.photos.feature.discover.places.MapLibreTravelMap
@@ -284,6 +285,7 @@ fun CollectionDetail(
             onPlay = { memory -> memoryActions?.onPlay?.invoke(memory) },
             onBack = onBack,
             onOpenYear = memoryActions?.onOpenYear,
+            prompts = places?.let { slots -> PromptSlots(slots.covers) { onOpen(OpenCollection.Album(it)) } },
         )
 
         is OpenCollection.Memory -> if (memoryActions != null) {
