@@ -7,6 +7,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- The daily wallpaper from an album (SPEC §7.22) -->
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <!-- "Save to device" on Android 9 and older; newer versions write to MediaStore without a permission -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"

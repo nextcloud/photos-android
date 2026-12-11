@@ -15,6 +15,7 @@ import com.nextcloud.photos.core.data.extras.WeeklyPromptConfig
 import com.nextcloud.photos.core.data.offline.OfflineAlbum
 import com.nextcloud.photos.core.data.offline.OfflineProgress
 import com.nextcloud.photos.core.data.offline.OfflineUsage
+import com.nextcloud.photos.core.data.wallpaper.WallpaperTarget
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
@@ -88,6 +89,22 @@ class SettingsScreenshotTest {
             onColorsSelected = {},
             onExportDiagnostics = {},
             prompts = WeeklyPromptRow(WeeklyPromptConfig(enabled = true, reminders = true)),
+        )
+    }
+
+    /** The wallpaper changes daily from an album (SPEC §7.22): the row with Stop. */
+    @Test
+    fun settingsWithWallpaper() = capture {
+        SettingsScreen(
+            state = SettingsUiState(accounts = listOf(own), current = own),
+            onBack = {},
+            onOpenAccounts = {},
+            onOpenServerInfo = {},
+            onOpenAbout = {},
+            onThemeSelected = {},
+            onColorsSelected = {},
+            onExportDiagnostics = {},
+            wallpaper = WallpaperRow("Summer 2025", WallpaperTarget.BOTH) {},
         )
     }
 

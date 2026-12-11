@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.Wallpaper
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -52,6 +53,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.nextcloud.photos.core.data.wallpaper.WallpaperTarget
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.designsystem.ThemePreviews
 import com.nextcloud.photos.core.model.AppLockTimeout
@@ -59,6 +61,7 @@ import com.nextcloud.photos.core.model.AppSettings
 import com.nextcloud.photos.core.model.ColorMode
 import com.nextcloud.photos.core.model.LoadOriginals
 import com.nextcloud.photos.core.model.ThemeMode
+import com.nextcloud.photos.core.ui.label
 import java.text.NumberFormat
 
 /** The main settings list (SPEC §7.25); sections are added per milestone. */
@@ -84,6 +87,7 @@ fun SettingsScreen(
     appLock: AppLockActions = AppLockActions(),
     onSetUpTv: (() -> Unit)? = null,
     prompts: WeeklyPromptRow? = null,
+    wallpaper: WallpaperRow? = null,
 ) {
     var themeDialog by rememberSaveable { mutableStateOf(false) }
     var timeoutDialog by rememberSaveable { mutableStateOf(false) }
@@ -189,6 +193,7 @@ fun SettingsScreen(
                 modifier = Modifier.clickable(onClick = onOpenNotifications),
             )
         }
+        wallpaper?.let { row -> item { WallpaperItem(row) } }
         sectionHeader(R.string.settings_section_appearance)
         item {
             ListItem(
@@ -466,4 +471,21 @@ private fun SettingsScreenPreview() {
             onExportDiagnostics = {},
         )
     }
+}
+
+/** The daily wallpaper while it changes (SPEC §7.22): from which album and to where, with Stop. */
+data class WallpaperRow(val albumName: String, val target: WallpaperTarget, val onStop: () -> Unit)
+
+@Composable
+private fun WallpaperItem(row: WallpaperRow) {
+    ListItem(
+        headlineContent = { Text(stringResource(R.string.settings_wallpaper)) },
+        supportingContent = {
+            Text(stringResource(R.string.settings_wallpaper_summary, row.albumName, stringResource(row.target.label())))
+        },
+        leadingContent = { Icon(Icons.Outlined.Wallpaper, contentDescription = null) },
+        trailingContent = {
+            TextButton(onClick = row.onStop) { Text(stringResource(R.string.settings_wallpaper_stop)) }
+        },
+    )
 }

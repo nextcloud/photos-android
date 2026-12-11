@@ -28,7 +28,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.ui.LocalDeviceAuthenticator
+import com.nextcloud.photos.core.ui.LocalWallpaperRotation
 import com.nextcloud.photos.core.ui.rememberAppLockPrompt
+import kotlinx.coroutines.flow.flowOf
 import java.io.File
 
 @Composable
@@ -48,6 +50,8 @@ fun SettingsRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val promptState by prompts.state.collectAsStateWithLifecycle()
+    val wallpaper = LocalWallpaperRotation.current
+    val rotation by remember(wallpaper) { wallpaper?.config ?: flowOf(null) }.collectAsStateWithLifecycle(null)
     val context = LocalContext.current
     // Turning on the weekly prompt's reminder asks for permission to notify first (as iOS).
     val askForReminder = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -117,6 +121,7 @@ fun SettingsRoute(
                 }
             },
         ),
+        wallpaper = rotation?.let { config -> WallpaperRow(config.albumName, config.target) { wallpaper?.stop() } },
         modifier = modifier,
     )
 }

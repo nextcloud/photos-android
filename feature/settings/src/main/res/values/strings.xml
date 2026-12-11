@@ -184,4 +184,9 @@
     <string name="settings_weekly_prompts_reminder">Weekend reminder</string>
     <string name="settings_weekly_prompts_reminder_summary">Once, two days before the week ends, unless you already added photos</string>
     <string name="settings_notifications_denied">Notifications are turned off for Nextcloud Photos in the system settings.</string>
+    <!-- The daily wallpaper from an album (SPEC §7.22) -->
+    <string name="settings_wallpaper">Wallpaper</string>
+    <!-- %1$s is the album, %2$s where it is set, for example "Home and lock screens" -->
+    <string name="settings_wallpaper_summary">Changes daily to a photo of “%1$s” · %2$s</string>
+    <string name="settings_wallpaper_stop">Stop</string>
 </resources>

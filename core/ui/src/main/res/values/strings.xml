@@ -113,4 +113,15 @@
     <string name="culling_ok">OK</string>
     <!-- A search filter chip: photos rated with at least this many stars, e.g. ★★★ or more. -->
     <string name="culling_rating_or_more">%s or more</string>
+    <!-- The daily wallpaper from an album (SPEC §7.22) -->
+    <string name="wallpaper_rotation_menu">Change wallpaper daily…</string>
+    <string name="wallpaper_rotation_stop">Stop changing wallpaper</string>
+    <string name="wallpaper_rotation_title">Change wallpaper daily</string>
+    <!-- %s is the album -->
+    <string name="wallpaper_rotation_message">Every day, another photo of “%s” becomes your wallpaper. A copy of each photo is stored on this device.</string>
+    <string name="wallpaper_rotation_home">Home screen</string>
+    <string name="wallpaper_rotation_lock">Lock screen</string>
+    <string name="wallpaper_rotation_both">Home and lock screens</string>
+    <string name="wallpaper_rotation_start">Start</string>
+    <string name="wallpaper_rotation_cancel">Cancel</string>
 </resources>
