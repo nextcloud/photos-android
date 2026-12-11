@@ -10,6 +10,7 @@ plugins {
 
 dependencies {
     implementation(projects.core.data)
+    implementation(projects.core.backup)
     implementation(projects.core.ui)
     implementation(projects.core.network)
     implementation(projects.core.logging)

@@ -8,10 +8,13 @@ package com.nextcloud.photos.feature.discover.cleanup
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nextcloud.photos.core.backup.DeviceSpace
+import com.nextcloud.photos.core.backup.DeviceSpaceSource
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.cleanup.CleanupRepository
 import com.nextcloud.photos.core.data.cleanup.DuplicateSet
+import com.nextcloud.photos.core.data.cleanup.SimilarComparison
 import com.nextcloud.photos.core.data.cleanup.SimilarCounts
 import com.nextcloud.photos.core.data.cleanup.SimilarProgress
 import com.nextcloud.photos.core.data.cleanup.SimilarScheduler
@@ -84,8 +87,15 @@ data class SimilarReview(val set: SimilarShotSet, val keptShot: Long, val userCh
     val freeableBytes: Long get() = deletable.sumOf { it.size }
 }
 
-/** How far this device compared the photos for similar shots, and the comparison running now. */
-data class SimilarStatus(val counts: SimilarCounts? = null, val running: SimilarProgress? = null) {
+/**
+ * How far this device compared the photos for similar shots, and the comparison running now; [off] while "Find
+ * similar photos" is off (nothing is compared then).
+ */
+data class SimilarStatus(
+    val counts: SimilarCounts? = null,
+    val running: SimilarProgress? = null,
+    val off: Boolean = false,
+) {
     /** Every photo that can be compared was compared. */
     val complete: Boolean get() = counts?.complete == true
 }
@@ -118,6 +128,10 @@ data class CleanUpActions(
     val onKeepShot: (setId: Long, shotId: Long) -> Unit = { _, _ -> },
     val onDeleteShots: (setId: Long) -> Unit = {},
     val onCompareNow: () -> Unit = {},
+    /** Turns "Find similar photos" on again (the same setting as Settings › Search). */
+    val onTurnOnSimilar: () -> Unit = {},
+    /** "Free up space on this phone": free-up where it can run ([DeviceSpace.canFreeUp]), else Backup. */
+    val onOpenFreeUp: (canFreeUp: Boolean) -> Unit = {},
     val onToggle: (fileId: Long) -> Unit = {},
     val onToggleAll: (CleanUpSection) -> Unit = {},
     val onClearSelection: () -> Unit = {},
@@ -137,6 +151,8 @@ data class CleanUpUiState(
     /** Null while loading. */
     val similar: List<SimilarReview>? = null,
     val similarStatus: SimilarStatus = SimilarStatus(),
+    /** "On this phone": storage left and what free-up would offer; null while it is read. */
+    val deviceSpace: DeviceSpace? = null,
     /** Files selected in a section's grid. */
     val selection: Set<Long> = emptySet(),
     val confirm: CleanUpDelete? = null,
@@ -189,6 +205,8 @@ class CleanUpViewModel @Inject constructor(
     private val outbox: Outbox,
     private val similarScheduler: SimilarScheduler,
     private val albums: AlbumRepository,
+    private val comparison: SimilarComparison,
+    private val deviceSpaces: DeviceSpaceSource,
 ) : ViewModel() {
     private val account = accounts.currentAccount
     private val chosen = MutableStateFlow<Map<String, Long>>(emptyMap())
@@ -202,9 +220,15 @@ class CleanUpViewModel @Inject constructor(
         if (account == null) flowOf(emptyList()) else repository.candidates(account.id)
     }
 
-    private val similar = account.flatMapLatest { account ->
+    private val similar = combine(
+        account,
+        comparison.enabled,
+    ) { account, on -> account to on }.flatMapLatest { (account, on) ->
         if (account == null) {
             flowOf(emptyList<SimilarReview>() to SimilarStatus())
+        } else if (!on) {
+            // "Find similar photos" is off: nothing is compared, nothing was kept (as iOS).
+            flowOf(emptyList<SimilarReview>() to SimilarStatus(off = true))
         } else {
             // Opening Clean up asks for a comparison in the background (charging, unmetered), as a sync does.
             similarScheduler.schedule(account.id)
@@ -223,13 +247,17 @@ class CleanUpViewModel @Inject constructor(
         }
     }
 
+    private val deviceSpace = account.flatMapLatest { account ->
+        if (account == null) flowOf(null) else deviceSpaces.space(account.id)
+    }
+
     val state: StateFlow<CleanUpUiState> = combine(
-        duplicates,
-        candidates,
-        similar,
+        combine(duplicates, candidates, similar, ::Triple),
         chosen,
         local,
-    ) { sets, found, (series, similarStatus), picks, local ->
+        deviceSpace,
+    ) { (sets, found, similarResult), picks, local, space ->
+        val (series, similarStatus) = similarResult
         val reviews = sets.map { set ->
             val pick = picks[set.id]?.takeIf { id -> set.group.items.any { it.fileId == id } }
             DuplicateReview(set, pick ?: set.suggested.fileId, userChose = pick != null)
@@ -240,6 +268,7 @@ class CleanUpViewModel @Inject constructor(
             candidates = found,
             similar = series,
             similarStatus = similarStatus,
+            deviceSpace = space,
             selection = local.selection.filterTo(mutableSetOf()) { it in present },
             confirm = local.confirm,
             deleted = local.deleted,
@@ -282,6 +311,11 @@ class CleanUpViewModel @Inject constructor(
     /** Compares the photos now, at the user's request, instead of waiting for the charger. */
     fun compareNow() {
         viewModelScope.launch { account.first()?.let { similarScheduler.compareNow(it.id) } }
+    }
+
+    /** "Turn on" where finding similar photos is off. */
+    fun turnOnSimilar() {
+        viewModelScope.launch { comparison.setEnabled(true) }
     }
 
     fun toggle(fileId: Long) {

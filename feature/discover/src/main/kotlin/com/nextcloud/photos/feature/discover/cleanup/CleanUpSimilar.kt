@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.nextcloud.photos.core.designsystem.StateAction
 import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.domain.cleanup.BestShot
 import com.nextcloud.photos.feature.discover.R
@@ -76,6 +77,15 @@ fun SimilarShotsScreen(
         val sets = state.similar
         val status = state.similarStatus
         when {
+            // Off in Settings › Search: nothing is compared; offer to turn it on (as iOS "Turn On").
+            status.off -> StateMessage(
+                icon = Icons.Outlined.BurstMode,
+                title = stringResource(R.string.cleanup_similar_off),
+                modifier = Modifier.padding(padding),
+                message = stringResource(R.string.cleanup_similar_off_message),
+                action = StateAction(stringResource(R.string.cleanup_similar_turn_on), actions.onTurnOnSimilar),
+            )
+
             sets == null -> Unit
 
             sets.isEmpty() -> Column(Modifier.fillMaxSize().padding(padding)) {

@@ -148,6 +148,7 @@ fun CollectionDetail(
     onOpenPersonPhoto: (fileId: Long, personId: Long) -> Unit = { _, _ -> },
     onOpenSmartAlbumPhoto: (fileId: Long, smartAlbumId: String) -> Unit = { _, _ -> },
     onOpenInsightsPhoto: (fileId: Long, filter: String) -> Unit = { _, _ -> },
+    onOpenFreeUp: (canFreeUp: Boolean) -> Unit = {},
 ) {
     when (open) {
         // The sticker book (SPEC §8).
@@ -287,6 +288,7 @@ fun CollectionDetail(
             previews = folderImages,
             onOpenSection = { onOpen(OpenCollection.CleanUpPart(it)) },
             onBack = onBack,
+            onOpenFreeUp = onOpenFreeUp,
         )
 
         OpenCollection.RecentlyDeleted -> RecentlyDeletedRoute(

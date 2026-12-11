@@ -586,6 +586,10 @@ private fun SignedInApp(
                                                         onOpenInsightsPhoto = { id, filter ->
                                                             backStack.add(ViewerRoute(id, insights = filter))
                                                         },
+                                                        // Free-up where it can run, else Backup (as iOS §19.3).
+                                                        onOpenFreeUp = { ready ->
+                                                            backStack.add(if (ready) FreeUpRoute else BackupScreenRoute)
+                                                        },
                                                     )
                                                 },
                                             )

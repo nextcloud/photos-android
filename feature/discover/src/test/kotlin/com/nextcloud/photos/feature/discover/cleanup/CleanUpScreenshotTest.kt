@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nextcloud.photos.core.backup.DeviceSpace
 import com.nextcloud.photos.core.data.cleanup.DuplicateSet
 import com.nextcloud.photos.core.data.cleanup.SimilarCounts
 import com.nextcloud.photos.core.data.cleanup.SimilarProgress
@@ -24,6 +25,7 @@ import com.nextcloud.photos.core.domain.cleanup.BestShot
 import com.nextcloud.photos.core.domain.cleanup.Cleanup
 import com.nextcloud.photos.core.domain.cleanup.Duplicates
 import com.nextcloud.photos.core.domain.cleanup.SimilarShots
+import com.nextcloud.photos.core.model.FreeUpEstimate
 import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.feature.discover.folders.FolderImages
 import org.junit.Rule
@@ -126,6 +128,7 @@ class CleanUpScreenshotTest {
         candidates = candidates,
         similar = similar(),
         similarStatus = SimilarStatus(SimilarCounts(total = 12_480, compared = 12_480)),
+        deviceSpace = DeviceSpace(48_300_000_000L, FreeUpEstimate(count = 1_234, bytes = 3_200_000_000L)),
     )
     private val empty = CleanUpUiState(emptyList(), emptyList(), similar = emptyList())
 
@@ -213,6 +216,22 @@ class CleanUpScreenshotTest {
     @Test
     fun similarShotsNoneYet() = capture {
         SimilarShotsScreen(empty.copy(similarStatus = incomplete), images, CleanUpActions(), onBack = {})
+    }
+
+    /** "Find similar photos" off: the row says so; free-up cannot run here, so the phone's row has no size. */
+    @Test
+    fun overviewSimilarOff() = capture {
+        val state = full.copy(
+            similar = emptyList(),
+            similarStatus = SimilarStatus(off = true),
+            deviceSpace = DeviceSpace(48_300_000_000L),
+        )
+        CleanUpScreen(state, images, CleanUpActions(), onBack = {})
+    }
+
+    @Test
+    fun similarShotsOff() = capture {
+        SimilarShotsScreen(empty.copy(similarStatus = SimilarStatus(off = true)), images, CleanUpActions(), onBack = {})
     }
 
     private companion object {

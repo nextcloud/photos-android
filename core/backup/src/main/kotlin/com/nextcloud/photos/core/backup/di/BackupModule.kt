@@ -8,6 +8,7 @@ package com.nextcloud.photos.core.backup.di
 
 import com.nextcloud.photos.core.backup.AndroidBackupAvailability
 import com.nextcloud.photos.core.backup.AndroidBackupConditions
+import com.nextcloud.photos.core.backup.AndroidDeviceStorage
 import com.nextcloud.photos.core.backup.AndroidMediaPermissionSource
 import com.nextcloud.photos.core.backup.BackupAvailability
 import com.nextcloud.photos.core.backup.BackupClock
@@ -30,6 +31,7 @@ import com.nextcloud.photos.core.backup.DataStoreBackupSettingsStore
 import com.nextcloud.photos.core.backup.DeviceFolderSource
 import com.nextcloud.photos.core.backup.DeviceFreeUp
 import com.nextcloud.photos.core.backup.DeviceMediaSource
+import com.nextcloud.photos.core.backup.DeviceStorage
 import com.nextcloud.photos.core.backup.FilesAutoUploadDetector
 import com.nextcloud.photos.core.backup.FreeUpEstimator
 import com.nextcloud.photos.core.backup.FreeUpService
@@ -99,6 +101,9 @@ abstract class BackupModule {
 
     @Binds
     abstract fun freeUpEstimator(impl: DeviceFreeUp): FreeUpEstimator
+
+    @Binds
+    abstract fun deviceStorage(impl: AndroidDeviceStorage): DeviceStorage
 
     @Binds
     abstract fun freeUpService(impl: DeviceFreeUp): FreeUpService
