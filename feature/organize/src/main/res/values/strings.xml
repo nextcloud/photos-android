@@ -15,6 +15,8 @@
     <string name="organize_tab_date">Date</string>
     <!-- Tab of the sheet: where the photos were taken -->
     <string name="organize_tab_place">Place</string>
+    <!-- Tab of the sheet: the file names -->
+    <string name="organize_tab_name">Name</string>
     <string name="organize_cancel">Cancel</string>
     <!-- Writes the change to the photos -->
     <string name="organize_apply">Apply</string>
@@ -88,6 +90,25 @@
         <item quantity="one">%d of them had another one.</item>
         <item quantity="other">%d of them had another one.</item>
     </plurals>
+    <!-- Rename tab: section of the pattern the new file names are made from -->
+    <string name="organize_new_names">New names</string>
+    <!-- Rename tab: field with the pattern, for example "{date} {place} {counter}" -->
+    <string name="organize_pattern">Pattern</string>
+    <!-- Rename tab: buttons that add a placeholder to the pattern -->
+    <string name="organize_token_date">Date</string>
+    <string name="organize_token_time">Time</string>
+    <string name="organize_token_place">Place</string>
+    <string name="organize_token_counter">Counter</string>
+    <string name="organize_token_name">Original name</string>
+    <string name="organize_token_camera">Camera</string>
+    <string name="organize_token_country">Country</string>
+    <string name="organize_token_year">Year</string>
+    <!-- Rename tab: the number the counter placeholder starts with -->
+    <string name="organize_counter_start">Counter starts at</string>
+    <string name="organize_rename_footer">The counter follows the capture time. Names that are taken get “(2)”. The extension stays; a Live Photo\'s video gets the same name.</string>
+    <!-- Rename tab preview: this file can't be renamed (shared with the user without permission) -->
+    <string name="organize_cannot_rename">Can\'t be renamed</string>
+    <string name="organize_problem_name_taken">Another file in the folder already has this name.</string>
     <string name="organize_into_files">This server can\'t store dates and places separately: they are written into the photos, and the previous versions stay in the version history.</string>
     <plurals name="organize_skipped">
         <item quantity="one">%d item can\'t be changed and will be skipped.</item>

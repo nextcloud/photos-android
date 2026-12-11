@@ -14,4 +14,5 @@ internal fun metadataEntries(actions: SelectionActions, selectedPhotos: List<Gri
     val edit = actions.onEditMetadata?.takeIf { selectedPhotos.any { it.entry.isInOwnFiles } } ?: return@buildList
     add(R.string.library_adjust_date to { edit(MetadataEditMode.DATE) })
     add(R.string.library_set_location to { edit(MetadataEditMode.PLACE) })
+    add(R.string.library_rename to { edit(MetadataEditMode.RENAME) })
 }

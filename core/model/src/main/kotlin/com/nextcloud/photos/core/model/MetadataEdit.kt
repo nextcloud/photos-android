@@ -49,6 +49,9 @@ enum class MetadataProblem {
 
     /** The server or the connection failed. */
     FAILED,
+
+    /** Another file in the folder already has the new name (rename). */
+    NAME_TAKEN,
 }
 
 /** What a batch date or place change did, and the edits that take it back (iOS `BatchFixResult`). */
@@ -60,7 +63,11 @@ data class MetadataEditResult(
     val undo: List<MetadataEdit> = emptyList(),
     /** The changes were written into the files (new versions), as the server has no metadata editing. */
     val rewroteFiles: Boolean = false,
-)
+    /** A rename's undo: the previous name by file id (Live Photo videos too). */
+    val undoNames: Map<Long, String> = emptyMap(),
+) {
+    val canUndo: Boolean get() = undo.isNotEmpty() || undoNames.isNotEmpty()
+}
 
 /** Who may change a photo's date and place (SPEC §7.16). */
 object MetadataEditing {
@@ -76,8 +83,21 @@ object MetadataEditing {
         (item.ownerId == null || item.ownerId == userId) &&
         item.permissions?.contains(WRITE_PERMISSION) != false
 
+    /**
+     * Who may rename a photo (SPEC §7.16, as iOS `canRename`): the user's own files with the rename permission (N);
+     * in a folder shared with them also the move permission (V). Not others' photos in albums shared with them.
+     */
+    fun canRename(item: MediaItem): Boolean {
+        val permissions = item.permissions
+        return item.isInOwnFiles &&
+            permissions?.contains(RENAME_PERMISSION) != false &&
+            (item.mountType.isNullOrEmpty() || permissions?.contains(MOVE_PERMISSION) == true)
+    }
+
     private const val WRITE_PERMISSION = 'W'
+    private const val RENAME_PERMISSION = 'N'
+    private const val MOVE_PERMISSION = 'V'
 }
 
-/** What the metadata sheet opens on (SPEC §7.16): the capture date and time, or the place. */
-enum class MetadataEditMode { DATE, PLACE }
+/** What the metadata sheet opens on (SPEC §7.16): the capture date and time, the place, or the file names. */
+enum class MetadataEditMode { DATE, PLACE, RENAME }

@@ -9,6 +9,7 @@ package com.nextcloud.photos.feature.organize
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
+import com.nextcloud.photos.core.data.organize.FileRenamer
 import com.nextcloud.photos.core.data.organize.MetadataEditor
 import com.nextcloud.photos.core.data.places.PlaceNameLookup
 import com.nextcloud.photos.core.data.places.PlaceRepository
@@ -18,6 +19,7 @@ import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.MetadataEditMode
 import com.nextcloud.photos.core.model.MetadataEditResult
+import com.nextcloud.photos.core.model.MetadataProblem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +44,7 @@ class MetadataEditViewModel @Inject constructor(
     private val editor: MetadataEditor,
     private val places: PlaceRepository,
     private val placeLookup: PlaceNameLookup,
+    private val renamer: FileRenamer,
 ) : ViewModel() {
     private val ui = MutableStateFlow(MetadataEditUiState())
     val state: StateFlow<MetadataEditUiState> = ui.asStateFlow()
@@ -62,15 +65,21 @@ class MetadataEditViewModel @Inject constructor(
         loading = viewModelScope.launch {
             val account = account() ?: return@launch
             val intoFiles = editor.writesIntoFiles(account)
+            val cameras = editor.cameras(account, fileIds)
             val photos = editor.photos(account, fileIds)
-                .map { (item, photo) -> EditablePhoto(item, photo, editor.problem(item, account, intoFiles)) }
+                .map { (item, photo) ->
+                    EditablePhoto(item, photo, editor.problem(item, account, intoFiles), cameras[item.fileId])
+                }
                 .sortedBy { it.photo.capture(ui.value.deviceZone).instant }
+            val folders = photos.map { it.item.path.substringBeforeLast('/', "") }.toSet()
+            val existing = renamer.existingNames(account, folders)
             ui.update { state ->
                 val firstWall = photos.firstOrNull()?.photo?.wallClock(state.deviceZone)
                 state.copy(
                     loaded = true,
                     photos = photos,
                     writesIntoFiles = intoFiles,
+                    existingNames = existing,
                     date = state.date.copy(
                         first = firstWall?.let {
                             LocalDateTime.ofEpochSecond(it, 0, ZoneOffset.UTC)
@@ -156,11 +165,17 @@ class MetadataEditViewModel @Inject constructor(
             )
         }
     }
+    fun setRename(form: RenameForm) = ui.update { it.copy(rename = form) }
 
     fun apply() {
         val state = ui.value
+        if (state.progress != null || state.result != null) return
+        if (state.mode == MetadataEditMode.RENAME) {
+            rename(state)
+            return
+        }
         val edits = state.edits
-        if (edits.isEmpty() || state.progress != null || state.result != null) return
+        if (edits.isEmpty()) return
         ui.update { it.copy(progress = EditProgress(0, edits.size)) }
         viewModelScope.launch {
             val account = account() ?: return@launch
@@ -173,13 +188,33 @@ class MetadataEditViewModel @Inject constructor(
         }
     }
 
+    private fun rename(state: MetadataEditUiState) {
+        val names = state.newNames
+        if (names.isEmpty()) return
+        ui.update { it.copy(progress = EditProgress(0, names.size)) }
+        viewModelScope.launch {
+            val account = account() ?: return@launch
+            val result = renamer.rename(account, names) { done, total ->
+                ui.update { it.copy(progress = EditProgress(done, total)) }
+            }
+            val skipped = state.photos.filterNot { it.renamable }
+            val named = result.problems.map { it.first }.toSet()
+            val problems = result.problems +
+                skipped.filter { it.item.name !in named }.map { it.item.name to MetadataProblem.READ_ONLY }
+            ui.update { it.copy(progress = null, result = result.copy(problems = problems)) }
+        }
+    }
+
     /** Puts back what Apply changed; [onDone] closes the sheet. */
     fun undo(onDone: () -> Unit) {
         val result = ui.value.result ?: return
-        if (result.undo.isEmpty() || ui.value.undoing) return
+        if (!result.canUndo || ui.value.undoing) return
         ui.update { it.copy(undoing = true) }
         viewModelScope.launch {
-            account()?.let { editor.apply(it, result.undo) }
+            account()?.let { account ->
+                if (result.undoNames.isNotEmpty()) renamer.rename(account, result.undoNames)
+                if (result.undo.isNotEmpty()) editor.apply(account, result.undo)
+            }
             ui.update { it.copy(undoing = false) }
             onDone()
         }

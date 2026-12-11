@@ -80,6 +80,8 @@
     <string name="viewer_adjust_date">Adjust date and time…</string>
     <!-- Menu: change where the photo was taken (SPEC §7.16) -->
     <string name="viewer_set_location">Set location…</string>
+    <!-- Viewer menu: rename the file -->
+    <string name="viewer_rename">Rename…</string>
     <string name="viewer_use_as_cover">Use as album cover</string>
     <!-- Memory slideshow (ME-4) -->
     <string name="slideshow_close">Close slideshow</string>

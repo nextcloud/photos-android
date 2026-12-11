@@ -25,6 +25,10 @@ internal fun MetadataMenuItems(onEdit: (MetadataEditMode) -> Unit) {
         text = { Text(stringResource(R.string.viewer_set_location)) },
         onClick = { onEdit(MetadataEditMode.PLACE) },
     )
+    DropdownMenuItem(
+        text = { Text(stringResource(R.string.viewer_rename)) },
+        onClick = { onEdit(MetadataEditMode.RENAME) },
+    )
 }
 
 /** The info pane's edit buttons for date and place, on the user's own files (SPEC §7.4, §7.16). */

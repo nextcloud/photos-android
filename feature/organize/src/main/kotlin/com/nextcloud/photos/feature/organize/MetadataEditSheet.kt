@@ -75,6 +75,7 @@ fun MetadataEditSheet(
                 onPlaceQuery = viewModel::setPlaceQuery,
                 onPlaceSearch = viewModel::searchPlace,
                 onPlaceChosen = viewModel::choosePlace,
+                onRename = viewModel::setRename,
                 onApply = viewModel::apply,
                 onUndo = { viewModel.undo(onDismiss) },
                 onClose = onDismiss,
@@ -85,6 +86,7 @@ fun MetadataEditSheet(
 }
 
 /** What the sheet does. */
+@Suppress("LongParameterList") // one callback per thing the user can do in the sheet
 class MetadataEditActions(
     val onMode: (MetadataEditMode) -> Unit = {},
     val onDate: (DateForm) -> Unit = {},
@@ -92,6 +94,7 @@ class MetadataEditActions(
     val onPlaceQuery: (String) -> Unit = {},
     val onPlaceSearch: () -> Unit = {},
     val onPlaceChosen: (PlaceResult) -> Unit = {},
+    val onRename: (RenameForm) -> Unit = {},
     val onApply: () -> Unit = {},
     val onUndo: () -> Unit = {},
     val onClose: () -> Unit = {},
@@ -138,11 +141,17 @@ fun MetadataEditContent(
                         onClick = { actions.onMode(MetadataEditMode.PLACE) },
                         text = { Text(stringResource(R.string.organize_tab_place)) },
                     )
+                    Tab(
+                        selected = state.mode == MetadataEditMode.RENAME,
+                        onClick = { actions.onMode(MetadataEditMode.RENAME) },
+                        text = { Text(stringResource(R.string.organize_tab_name)) },
+                    )
                 }
                 LazyColumn(Modifier.fillMaxWidth().testTag(FORM_TAG)) {
                     when (state.mode) {
                         MetadataEditMode.DATE -> dateForm(state, actions.onDate)
                         MetadataEditMode.PLACE -> placeForm(state, actions, map)
+                        MetadataEditMode.RENAME -> renameForm(state, actions.onRename)
                     }
                     item(key = "notes") { Notes(state) }
                 }
@@ -170,7 +179,7 @@ private fun Header(state: MetadataEditUiState, actions: MetadataEditActions) {
             }
             TextButton(
                 onClick = actions.onApply,
-                enabled = state.loaded && state.progress == null && state.edits.isNotEmpty(),
+                enabled = state.loaded && state.progress == null && state.hasChanges,
             ) { Text(stringResource(R.string.organize_apply)) }
         }
     }
@@ -180,7 +189,11 @@ private fun Header(state: MetadataEditUiState, actions: MetadataEditActions) {
 @Composable
 private fun Notes(state: MetadataEditUiState) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (state.writesIntoFiles) Note(Icons.Outlined.Info, stringResource(R.string.organize_into_files))
+        if (state.writesIntoFiles &&
+            state.mode != MetadataEditMode.RENAME
+        ) {
+            Note(Icons.Outlined.Info, stringResource(R.string.organize_into_files))
+        }
         if (state.skipped > 0) {
             Note(
                 Icons.Outlined.WarningAmber,
@@ -228,7 +241,7 @@ private fun ResultList(result: MetadataEditResult, undoing: Boolean, onUndo: () 
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (changed && result.undo.isNotEmpty()) {
+                if (changed && result.canUndo) {
                     FilledTonalButton(onClick = onUndo, enabled = !undoing) {
                         Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null)
                         Text(stringResource(R.string.organize_undo), Modifier.padding(start = 8.dp))
@@ -259,6 +272,7 @@ internal fun MetadataProblem.label(): Int = when (this) {
     MetadataProblem.UNSUPPORTED_FORMAT -> R.string.organize_problem_format
     MetadataProblem.CHANGED_ON_SERVER -> R.string.organize_problem_changed
     MetadataProblem.FAILED -> R.string.organize_problem_failed
+    MetadataProblem.NAME_TAKEN -> R.string.organize_problem_name_taken
 }
 
 /** Adds a section heading to a form. */

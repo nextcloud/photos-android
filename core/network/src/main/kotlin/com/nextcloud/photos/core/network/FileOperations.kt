@@ -37,6 +37,12 @@ interface FileOperations {
     suspend fun move(credentials: ClientCredentials, source: String, target: String)
 
     /**
+     * Renames the file at [source] to [target] in the same folder (SPEC §7.16 batch rename, as iOS `move(ifMatch:)`):
+     * only while it still has the ETag [ifMatch] (else 412), never over another file (`Overwrite: F`, also 412).
+     */
+    suspend fun rename(credentials: ClientCredentials, source: String, target: String, ifMatch: String?)
+
+    /**
      * Copies the file at [source] to [target] without overwriting anything (`Overwrite: F`): a taken [target] fails
      * with 412, a missing parent folder with 409 (android-library#2247).
      */
@@ -108,6 +114,10 @@ class LibraryFileOperations @Inject constructor(
                 if (!result.isSuccess) throw result.toNetworkException()
             }
         }
+    }
+
+    override suspend fun rename(credentials: ClientCredentials, source: String, target: String, ifMatch: String?) {
+        run { MoveRemoteOperation(source, target, etag = ifMatch).execute(clients.nextcloudClient(credentials)) }
     }
 
     override suspend fun copy(credentials: ClientCredentials, source: String, target: String) {

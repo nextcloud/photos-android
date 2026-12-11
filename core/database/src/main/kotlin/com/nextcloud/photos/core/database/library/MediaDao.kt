@@ -215,6 +215,14 @@ interface MediaDao {
     @Query("UPDATE media SET path = :path, source_root = :root WHERE file_id = :fileId")
     suspend fun move(fileId: Long, path: String, root: String)
 
+    /** A renamed file (SPEC §7.16 batch rename): its new path and name. */
+    @Query("UPDATE media SET path = :path, name = :name WHERE file_id = :fileId")
+    suspend fun rename(fileId: Long, path: String, name: String)
+
+    /** The paths of the index below [folder] (with sub folders; the caller keeps the folder's own files). */
+    @Query("SELECT path FROM media WHERE substr(path, 1, length(:folder) + 1) = :folder || '/'")
+    suspend fun pathsBelow(folder: String): List<String>
+
     @Query("UPDATE media SET favorite = :favorite WHERE file_id IN (:fileIds)")
     suspend fun setFavorite(fileIds: List<Long>, favorite: Boolean)
 

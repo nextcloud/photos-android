@@ -110,19 +110,19 @@ internal fun MoreRow(count: Int) {
     )
 }
 
-/** − value + for days, hours or minutes; the value goes from -[max] to [max]. */
+/** − value + for days, hours or minutes; the value goes from [min] (default -[max]) to [max]. */
 @Composable
-private fun Stepper(label: Int, value: Int, max: Int, onValue: (Int) -> Unit) {
+internal fun Stepper(label: Int, value: Int, max: Int, min: Int = -max, onValue: (Int) -> Unit) {
     val name = stringResource(label)
     ListItem(
         headlineContent = { Text(name) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { onValue((value - 1).coerceAtLeast(-max)) }, enabled = value > -max) {
+                IconButton(onClick = { onValue((value - 1).coerceAtLeast(min)) }, enabled = value > min) {
                     Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.organize_decrease, name))
                 }
                 Text(
-                    if (value > 0) "+$value" else value.toString(),
+                    if (value > 0 && min < 0) "+$value" else value.toString(),
                     style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.widthIn(min = STEPPER_VALUE_WIDTH),
