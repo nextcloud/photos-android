@@ -127,8 +127,8 @@ Legend: ✅ implemented and verified against a real server · 🟡 implemented, 
   the budgets of §13 in `scripts/benchmark/check-budgets.py` (cold start < 1 s, frame CPU time P95 < 8 ms, anonymous
   RSS < 300 MB as PSS stand-in, viewer < 150 ms); `scripts/benchmark/run.sh` runs them on a connected phone and fails
   on a missed budget (on an emulator it only prints them); the benchmark workflow prints the table in its job summary
-  and adds the viewer job; Baseline Profile generator opens the viewer through the same helper. Not verified on a
-  Pixel 7a class phone yet (CI emulators render in software, far above every frame budget); no startup profile (needs
+  and adds the viewer job; Baseline Profile generator opens the viewer through the same helper; the shipped profile is regenerated from today's app (40 000 rules, CI emulator). Not verified on a
+  Pixel 7a class phone yet (CI emulators render in software, far above every frame budget; the viewer took 420 ms from disk and 255 ms from memory there); no startup profile (needs
   a minified release)
 - ⬜ Accessibility audit (§6.5)
 - 🟡 Translations (§6.5): `.tx/config` with one Transifex resource per module with strings (`android-photos` for the
