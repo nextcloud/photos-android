@@ -26,8 +26,8 @@ import com.nextcloud.photos.core.domain.memories.MemoriesSnapshot
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.MemoryKind
-import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.core.model.TimelineEntry
+import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.feature.discover.places.PlaceCovers
 import com.nextcloud.photos.feature.discover.prompts.PromptWeekUi
 import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptActions
@@ -181,6 +181,7 @@ class MemoriesScreenshotTest {
             )
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     /** While prompts are off: the invitation. */
@@ -190,6 +191,7 @@ class MemoriesScreenshotTest {
             WeeklyPromptCard(WeeklyPromptUiState(), thumbnails, WeeklyPromptActions())
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
