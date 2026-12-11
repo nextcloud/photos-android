@@ -141,4 +141,14 @@ Legend: ✅ implemented and verified against a real server · 🟡 implemented, 
   instead of `...`, no leading/trailing white space, store texts generated. Audit: no hard-coded user strings in Kotlin
   outside previews, counts use `<plurals>`, RTL on in all three apps. Not active yet: the Transifex resources and the
   bot's repository list (docker-ci `translations/config.json`) need a Nextcloud admin
-- ⬜ Store listings, F-Droid metadata, privacy policy, release workflow
+- 🟡 Store listings, F-Droid metadata, privacy policy, release workflow ([RELEASE.md](RELEASE.md)): version in
+  `gradle.properties` (`photos.version`, `photos.versionBuild`) for phone, TV and Wear, version code as nextcloud/android
+  (major × 10 000 000 + minor × 10 000 + patch × 100 + build; Wear + 1 000 000 000, it shares the phone's application
+  id; QA builds the pull request number); release signing from Gradle properties (`photos.signing.*`), unsigned
+  without. Workflow "Release" on a tag `v<version>`: generic phone and TV APKs on a draft GitHub release, gplay phone, TV
+  and Wear AABs and APKs as artifacts (keystore and Firebase from secrets, placeholders documented). Store texts are
+  translatable strings (`store_short_desc`, `store_full_desc`) written to `fastlane/metadata/android/` by
+  `scripts/metadata/generate_metadata.py`; title, changelog, screenshots copied from the Roborazzi goldens
+  (`scripts/metadata/screenshots.sh`; placeholders instead of photos). Privacy policy draft
+  [PRIVACY.md](PRIVACY.md) (OpenFreeMap; FCM, ML Kit, Cast and the Wear Data Layer only in gplay). Open: store
+  accounts, signing key, approved privacy policy, Play upload by hand

@@ -15,6 +15,9 @@ plugins {
  * phone app sends over the Wearable Data Layer. The Data Layer needs Play Services, so there is no generic (F-Droid)
  * flavor; the Data Layer also needs the phone app's application id, hence the same id and suffixes.
  */
+/** Added to the phone's version code (build-logic Release.kt); stays below Play's limit of 2 100 000 000. */
+val wearVersionOffset = 1_000_000_000
+
 android {
     namespace = "com.nextcloud.photos.wear"
 
@@ -22,8 +25,8 @@ android {
         applicationId = "com.nextcloud.android.photos"
         // Wear OS 3
         minSdk = 30
-        versionCode = 1
-        versionName = "0.1.0"
+        // Same application id as the phone app, so Google Play needs a version code of its own (docs/RELEASE.md).
+        versionCode = versionCode!! + wearVersionOffset
     }
 
     flavorDimensions += "version"

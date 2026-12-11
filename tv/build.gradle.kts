@@ -20,8 +20,6 @@ android {
 
     defaultConfig {
         applicationId = "com.nextcloud.android.photos.tv"
-        versionCode = 1
-        versionName = "0.1.0"
     }
 
     flavorDimensions += "version"

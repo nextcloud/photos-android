@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">Nextcloud Photos</string>
+    <!-- Store listing (Google Play, F-Droid), at most 80 characters; scripts/metadata/generate_metadata.py writes it to fastlane/metadata -->
+    <string name="store_short_desc" tools:ignore="UnusedResources">Your photos on your Nextcloud: fast, private, with backup you can trust</string>
+    <!-- Store listing (Google Play, F-Droid), at most 4000 characters; \n starts a new line -->
+    <string name="store_full_desc" tools:ignore="UnusedResources">Nextcloud Photos gives the photos and videos on your Nextcloud a fast home on your phone, tablet, Chromebook, Android TV and Wear OS watch. It works with the Photos app that comes with Nextcloud, so nothing needs to be installed on the server.\n\n• Timeline: all your photos by year, month and day, quick to scroll also with 100 000 photos and offline\n• Backup you can trust: never uploads a photo twice, also not what the Nextcloud Files app already uploaded, shows what is not backed up yet and frees up space on the phone only after comparing checksums\n• Albums, shared and public albums, sharing with people and links\n• Memories, On this day, Year in review, places on a map, people, tags and folders\n• Search with filters, smart albums, favourites, ratings and an archive\n• Non-destructive editing: edits are stored next to the photo and shared with the iOS app, the original is never lost\n• Recently deleted, app lock, offline albums, widgets, Android TV and Wear OS\n\nPrivate by design: no ads, no analytics, no trackers. Your photos only go to your own Nextcloud.\n\nNextcloud Photos is free software (AGPL-3.0-or-later): https://github.com/nextcloud/photos-android</string>
     <string name="home_placeholder">Your library will appear here.</string>
     <string name="ok">OK</string>
     <string name="settings">Settings</string>
