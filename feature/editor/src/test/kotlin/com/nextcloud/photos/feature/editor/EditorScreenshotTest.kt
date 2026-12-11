@@ -11,6 +11,10 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -218,13 +222,16 @@ class EditorScreenshotTest {
             loaded = true,
             tool = EditorTool.ERASE,
             edits = edits,
-            erase = EraseState(suggestions = listOf(stroke, stroke), lookedForSuggestions = true),
+            erase = EraseState(suggestions = listOf(person(0.7), person(0.8)), lookedForSuggestions = true),
         )
         show(state)
         settle()
         compose.onRoot().captureRoboImage()
         compose.checkAccessibility()
     }
+
+    /** A person in the background offered for removal (not yet erased). */
+    private fun person(x: Double) = RetouchStroke.brush(0.03, listOf(RetouchPoint(x, 0.3)))
 
     /** Without object picking (F-Droid), a tap erases a dot of the brush's size. */
     @Test
@@ -367,6 +374,32 @@ class EditorScreenshotTest {
     fun aFailedSaveIsExplained() {
         show(EditorUiState(loaded = true, item = item, problem = SaveProblem.VERSIONS_UNAVAILABLE))
         compose.onNode(isDialog()).captureRoboImage()
+    }
+
+    /** Undo and Redo in the top bar (as iOS's toolbar), each a step of the edit. */
+    @Test
+    fun undoAndRedo() {
+        Locale.setDefault(Locale.US)
+        var state by mutableStateOf(
+            EditorUiState(loaded = true, item = item, adjustment = Adjustment.EXPOSURE)
+                .then { it.withValue(0.5) }
+                .then { it.withAdjustment(Adjustment.WARMTH).withValue(0.6) },
+        )
+        val actions = EditorActions(
+            onChange = { state = state.then(change = it) },
+            onUndo = { state = state.undo() },
+            onRedo = { state = state.redo() },
+        )
+        val source = SourceState.Loaded(picture())
+        compose.setContent { PhotosTheme(darkTheme = true) { EditorContent(state, source, actions) } }
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+        compose.onNodeWithContentDescription("Undo").performClick()
+        assertEquals(0.0, state.edits[Adjustment.WARMTH], 0.0)
+        assertEquals(0.5, state.edits[Adjustment.EXPOSURE], 0.0)
+        compose.onNodeWithContentDescription("Redo").performClick()
+        assertEquals(0.6, state.edits[Adjustment.WARMTH], 0.0)
+        compose.onNodeWithContentDescription("Redo").assertIsNotEnabled()
     }
 
     @Test

@@ -14,6 +14,9 @@
     <string name="editor_done">Done</string>
     <!-- Editor: the menu with more actions -->
     <string name="editor_more">More</string>
+    <string name="editor_undo">Undo</string>
+    <string name="editor_redo">Redo</string>
+    <string name="editor_keys_title">Editor</string>
     <!-- Editor menu: removes all edits of the photo -->
     <string name="editor_revert">Revert to Original</string>
     <!-- Title of the question before all edits of a photo are removed -->

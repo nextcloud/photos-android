@@ -35,6 +35,7 @@ import java.time.Clock
  * by every view; Revert removes it.
  */
 @HiltViewModel(assistedFactory = EditorViewModel.Factory::class)
+@Suppress("TooManyFunctions") // one per action of the editor
 class EditorViewModel @AssistedInject constructor(
     @Assisted private val fileId: Long,
     private val accounts: AccountRepository,
@@ -90,8 +91,17 @@ class EditorViewModel @AssistedInject constructor(
         }
     }
 
-    /** Any change of the edit or the tools (see [EditorUiState]). */
-    fun update(change: (EditorUiState) -> EditorUiState) = _state.update(change)
+    /** Any change of the edit or the tools (see [EditorUiState]); a change of the edit is a step to undo. */
+    fun update(change: (EditorUiState) -> EditorUiState) = _state.update { it.then(change = change) }
+
+    /** A change while a slider moves or a frame or point is dragged: the drag is one step to undo. */
+    fun drag(change: (EditorUiState) -> EditorUiState) = _state.update { it.then(continuous = true, change) }
+
+    fun endDrag() = _state.update { it.endDrag() }
+
+    fun undo() = _state.update { it.undo() }
+
+    fun redo() = _state.update { it.redo() }
 
     /**
      * Stores the edit (or, when it changes nothing, reverts) and closes; with "Apply Edits to the File" on, writes it

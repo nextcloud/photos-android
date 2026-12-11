@@ -46,6 +46,20 @@ data class EraseState(
     val lookedForSuggestions: Boolean = false,
 )
 
+/** One step of the editor's undo and redo (as iOS `EditorState`): the edit and the look of a preset applied with it. */
+data class EditStep(val edits: PhotoEdits, val look: EditRecipe?)
+
+/**
+ * The editor's undo and redo (as iOS `EditorView`'s `history` and `future`): every change of the edit is a step,
+ * removed objects and masks too; a slider moved or a frame or curve point dragged is one step until it is let go
+ * ([dragging]).
+ */
+data class EditHistory(
+    val undo: List<EditStep> = emptyList(),
+    val redo: List<EditStep> = emptyList(),
+    val dragging: Boolean = false,
+)
+
 /**
  * The editor of one photo (SPEC §7.16, as iOS `EditorView`): the edit as it is being made, and the recipe it started
  * from. Every change is a function returning the new state, so the editor's rules are tested without a screen.
@@ -59,6 +73,7 @@ data class EraseState(
  * @param selectedMask the mask shown and changed in the Masks tool (an index of the edit's masks)
  * @param maskTargets the kinds of masks this device finds (no subject or people without ML Kit)
  * @param brushSize the Erase tool's brush: half its width as a fraction of the photo's shorter side
+ * @param history the steps Undo and Redo go back and forth through
  */
 @Suppress("TooManyFunctions") // one change per control of the editor
 data class EditorUiState(
@@ -78,6 +93,7 @@ data class EditorUiState(
     val maskTargets: Set<MaskTarget> = MaskTarget.entries.toSet(),
     val brushSize: Double = EraseTool.DEFAULT_BRUSH,
     val erase: EraseState = EraseState(),
+    val history: EditHistory = EditHistory(),
     /** "Apply Edits to the File" is on: Done writes the edit into the file (as iOS, off by default). */
     val applyToFile: Boolean = false,
     /** Why the file cannot be replaced by the edited picture (null: it can; then Overwrite Original is offered). */
@@ -107,6 +123,65 @@ data class EditorUiState(
 
     /** There is an edit to revert: stored, of a newer format, or made now. */
     val canRevert: Boolean get() = saved != null || newerFormat != null || !edits.isIdentity
+
+    /** What Undo and Redo go back to. */
+    val step: EditStep get() = EditStep(edits, look)
+
+    /** Undo does something (not while a removal is being filled in: it is added when it is done). */
+    val canUndo: Boolean get() = history.undo.isNotEmpty() && !erase.working
+
+    val canRedo: Boolean get() = history.redo.isNotEmpty() && !erase.working
+
+    /**
+     * This state after [change], with the edit as it was before as a step to undo when the change changed it (as iOS:
+     * a new step clears Redo). [continuous] changes (a slider moving, a frame or point dragged) after the first one
+     * of the same drag add no step of their own: the drag is one step until [endDrag].
+     */
+    fun then(continuous: Boolean = false, change: (EditorUiState) -> EditorUiState): EditorUiState {
+        val next = change(this)
+        if (next.step == step) return next
+        val joins = continuous && history.dragging && history.undo.isNotEmpty()
+        return next.copy(
+            history = EditHistory(
+                undo = if (joins) history.undo else history.undo + step,
+                redo = emptyList(),
+                dragging = continuous,
+            ),
+        )
+    }
+
+    /** A slider, frame or curve point was let go: the next change is a step of its own. */
+    fun endDrag() = if (history.dragging) copy(history = history.copy(dragging = false)) else this
+
+    /** Back to the edit before the last step; Redo brings it back. */
+    fun undo(): EditorUiState {
+        if (!canUndo) return this
+        val previous = history.undo.last()
+        return restored(previous).copy(history = EditHistory(history.undo.dropLast(1), history.redo + step))
+    }
+
+    /** The step Undo took back, again. */
+    fun redo(): EditorUiState {
+        if (!canRedo) return this
+        val next = history.redo.last()
+        return restored(next).copy(history = EditHistory(history.undo + step, history.redo.dropLast(1)))
+    }
+
+    /** [step]'s edit; the chosen mask stays chosen while it is there. */
+    private fun restored(step: EditStep): EditorUiState {
+        val masks = step.edits.masks
+        val mask = when {
+            masks.isEmpty() -> null
+            selectedMask != null && selectedMask in masks.indices -> selectedMask
+            else -> masks.lastIndex
+        }
+        return copy(
+            edits = step.edits,
+            look = step.look,
+            selectedMask = mask,
+            erase = erase.copy(nothingToPick = false),
+        )
+    }
 
     fun withTool(tool: EditorTool) = copy(tool = tool)
 
@@ -189,12 +264,11 @@ data class EditorUiState(
     /** [strokes] were filled in and are added to the edit (one change). */
     fun erased(strokes: List<RetouchStroke>) = copy(
         edits = edits.copy(retouch = edits.retouch + strokes),
-        erase = erase.copy(
-            working = false,
-            nothingToPick = false,
-            suggestions = erase.suggestions.filter { it !in strokes },
-        ),
+        erase = erase.copy(working = false, nothingToPick = false),
     )
+
+    /** The people in the background still to offer: those not erased (an Undo offers them again). */
+    val suggestions: List<RetouchStroke> get() = erase.suggestions.filter { it !in edits.retouch }
 
     /** A tap found no object: "Nothing to pick here. Brush over what you want to erase." */
     fun nothingToPick() = copy(erase = erase.copy(working = false, nothingToPick = true))
