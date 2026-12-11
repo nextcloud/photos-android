@@ -4,7 +4,7 @@
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-package com.nextcloud.photos.feature.editor
+package com.nextcloud.photos.core.editing
 
 import android.content.Context
 import androidx.core.content.edit

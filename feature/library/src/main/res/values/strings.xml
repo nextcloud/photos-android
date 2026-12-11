@@ -327,5 +327,21 @@
         <item quantity="one">Pasted edits to %d photo</item>
         <item quantity="other">Pasted edits to %d photos</item>
     </plurals>
+    <!-- Selection menu: submenu of edit presets to give the selected photos (as iOS) -->
+    <string name="library_apply_preset">Apply Preset</string>
+    <!-- Title while a look is written into the selected photos' files ("Apply Edits to the File" on) -->
+    <string name="library_applying_edits_title">Editing photos</string>
+    <!-- Progress while a look is written into the selected photos' files -->
+    <string name="library_applying_edits">Applying edits to %1$d of %2$d…</string>
+    <!-- Snackbar after Paste Edits or a preset on a selection wrote edits into files -->
+    <plurals name="library_edited_photos">
+        <item quantity="one">Edited %d photo</item>
+        <item quantity="other">Edited %d photos</item>
+    </plurals>
+    <!-- Added to the snackbar when some files could not be changed (changed on the server, no versions, offline) -->
+    <plurals name="library_not_edited">
+        <item quantity="one">%d photo was not edited.</item>
+        <item quantity="other">%d photos were not edited.</item>
+    </plurals>
     <string name="library_create_collage">Create collage</string>
 </resources>

@@ -6,10 +6,13 @@
  */
 plugins {
     alias(libs.plugins.photos.android.library)
+    alias(libs.plugins.photos.hilt)
 }
 
 dependencies {
     api(projects.core.domain)
+    // Writing edits into files (EditedFileSaver): originals, versions, uploads and the library's sync.
+    implementation(projects.core.data)
     implementation(projects.core.logging)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.exifinterface)

@@ -16,6 +16,9 @@ import com.nextcloud.photos.core.data.editing.StoredEdit
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.domain.editing.EditPreset
 import com.nextcloud.photos.core.editing.EditMasks
+import com.nextcloud.photos.core.editing.EditedFileSaver
+import com.nextcloud.photos.core.editing.EditorSettings
+import com.nextcloud.photos.core.editing.SaveProblem
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind

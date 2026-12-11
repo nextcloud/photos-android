@@ -23,6 +23,7 @@ import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.domain.editing.PhotoFilter
 import com.nextcloud.photos.core.domain.editing.RetouchStroke
 import com.nextcloud.photos.core.domain.editing.ToneCurve
+import com.nextcloud.photos.core.editing.SaveProblem
 import com.nextcloud.photos.core.model.MediaItem
 import java.time.Instant
 

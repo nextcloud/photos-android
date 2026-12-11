@@ -45,4 +45,28 @@ internal fun UndoSnackbars(state: LibraryUiState, selection: SelectionActions, s
         val result = snackbar.showSnackbar(text, actionLabel = undoText, duration = SnackbarDuration.Short)
         if (result == SnackbarResult.ActionPerformed) selection.onUndoPaste() else selection.onPastedDismissed()
     }
+    LookSnackbar(state, selection, snackbar, undoText)
+}
+
+/** "Edited 12 photos" after a look was written into files, Undo for the photos that got it as a recipe. */
+@Composable
+private fun LookSnackbar(
+    state: LibraryUiState,
+    selection: SelectionActions,
+    snackbar: SnackbarHostState,
+    undoText: String,
+) {
+    val lookText = state.lookResult?.let {
+        val edited = pluralStringResource(R.plurals.library_edited_photos, it.edited, it.edited)
+        val failed = it.failed.takeIf { count -> count > 0 }
+            ?.let { count -> pluralStringResource(R.plurals.library_not_edited, count, count) }
+        listOfNotNull(edited, failed).joinToString(" ")
+    }
+    LaunchedEffect(state.lookResult) {
+        val text = lookText ?: return@LaunchedEffect
+        // Only the photos that got the look as a recipe can be undone; written files keep their kept original.
+        val undo = undoText.takeIf { state.lookResult?.pasted?.count?.let { it > 0 } == true }
+        val result = snackbar.showSnackbar(text, actionLabel = undo, duration = SnackbarDuration.Short)
+        if (result == SnackbarResult.ActionPerformed) selection.onUndoLook() else selection.onLookResultDismissed()
+    }
 }

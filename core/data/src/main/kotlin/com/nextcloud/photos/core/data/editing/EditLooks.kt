@@ -54,19 +54,26 @@ class EditLooks @Inject constructor(private val edits: EditLibrary, private val 
         val now = clock.instant()
         val before = mutableMapOf<Long, EditRecipe?>()
         items.filter { it.kind == MediaKind.IMAGE }.distinctBy { it.fileId }.forEach { item ->
-            val own = when (val stored = edits.stored(account.id, item.fileId)) {
-                is StoredEdit.NewerFormat -> return@forEach
-                is StoredEdit.Recipe -> stored.recipe
-                StoredEdit.None -> null
-            }
-            val base = own ?: EditRecipe(
-                original = EditRecipe.Original(item.name, item.etag, item.width, item.height),
-            )
-            val pasted = base.withLook(look).let { it.edited(it.edits, now) }
-            before[item.fileId] = own
-            edits.save(account, item.fileId, pasted)
+            val target = withLook(account.id, item, look) ?: return@forEach
+            before[item.fileId] = target.own
+            edits.save(account, item.fileId, target.recipe.let { it.edited(it.edits, now) })
         }
         return PastedEdits(before)
+    }
+
+    /**
+     * The edit [item] gets from [look] (as iOS `EditBatch.recipes`): its own edit (or none) with that look, its crop,
+     * turns and removed objects kept; null for a photo whose edit is of a newer format, which is never overwritten
+     * without the editor's question.
+     */
+    suspend fun withLook(account: AccountId, item: MediaItem, look: EditRecipe): LookTarget? {
+        val own = when (val stored = edits.stored(account, item.fileId)) {
+            is StoredEdit.NewerFormat -> return null
+            is StoredEdit.Recipe -> stored.recipe
+            StoredEdit.None -> null
+        }
+        val base = own ?: EditRecipe(original = EditRecipe.Original(item.name, item.etag, item.width, item.height))
+        return LookTarget(own, base.withLook(look))
     }
 
     /** Puts back the edits [pasted] replaced (a photo without one is reverted), as the user's newest change. */
@@ -83,6 +90,9 @@ class EditLooks @Inject constructor(private val edits: EditLibrary, private val 
         }
     }
 }
+
+/** The edit a photo had ([own], null for none) and the one it gets with a pasted look ([recipe]). */
+data class LookTarget(val own: EditRecipe?, val recipe: EditRecipe)
 
 /** What Paste Edits replaced, by file id (null: the photo had no edit); [count] photos got the look. */
 data class PastedEdits(val before: Map<Long, EditRecipe?>) {

@@ -15,9 +15,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
 import com.nextcloud.photos.core.domain.editing.Adjustment
+import com.nextcloud.photos.core.domain.editing.BuiltInPreset
 import com.nextcloud.photos.core.domain.editing.EditRecipe
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.domain.timeline.GridItem
+import com.nextcloud.photos.core.editing.SaveProblem
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.BackupLedgerItem
 import com.nextcloud.photos.core.model.BackupState
@@ -27,11 +29,15 @@ import com.nextcloud.photos.core.model.CullingFlag
 import com.nextcloud.photos.core.model.DeviceBackup
 import com.nextcloud.photos.core.model.DeviceMediaIds
 import com.nextcloud.photos.core.model.FolderView
+import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.core.network.tags.RemoteTag
 import com.nextcloud.photos.core.testing.remotePhoto
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.every
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -99,6 +105,7 @@ class LibraryViewModelTest {
                     env.smartAlbums,
                     env.looks,
                     env.culling,
+                    env.lookBatch,
                 )
             }
         },
@@ -429,6 +436,61 @@ class LibraryViewModelTest {
             assertEquals(listOf(3L, 2L, 1L), back.items.filterIsInstance<GridItem.Photo>().map { it.entry.fileId })
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    /** Apply Preset ▸ on a selection: the preset as a recipe, each photo's turns kept, with Undo (SPEC §7.16). */
+    @Test
+    fun applyPresetOnSelection() = runTest {
+        env.server.put(remotePhoto(1), remotePhoto(2))
+        env.edits.save(account, 2, EditRecipe(PhotoEdits(rotation = 1), updatedAt = Instant.ofEpochSecond(T)))
+        val library = viewModel()
+        library.state.test {
+            val loaded = awaitUntil { it.photoCount == 2 && !it.sync.running && it.presets.isNotEmpty() }
+            val warm = loaded.presets.first { it.builtIn == BuiltInPreset.WARM }
+            library.setSelection(setOf(1L, 2L))
+            library.applyPresetOnSelection(warm)
+            val pasted = awaitUntil { it.pasted != null }
+            assertEquals(2, pasted.pasted?.count)
+            assertNull(pasted.lookResult)
+            assertEquals(0.3, env.edits.recipe(account.id, 1)!!.edits[Adjustment.WARMTH], 0.0)
+            assertEquals(1, env.edits.recipe(account.id, 2)!!.edits.rotation)
+            cancelAndIgnoreRemainingEvents()
+        }
+        coVerify(exactly = 0) { env.fileSaver.overwrite(any(), any(), any(), any()) }
+    }
+
+    /**
+     * With "Apply Edits to the File" on, a preset is written into the files that can take it (one sync at the end),
+     * the others get the recipe (as iOS `applyLook`).
+     */
+    @Test
+    fun applyPresetWritesFilesWhenApplyToFileIsOn() = runTest {
+        env.server.put(remotePhoto(1), remotePhoto(2), remotePhoto(3))
+        env.editorSettings.applyToFile = true
+        every { env.fileSaver.overwriteProblem(any()) } answers {
+            if (firstArg<MediaItem>().fileId == 3L) SaveProblem.READ_ONLY else null
+        }
+        coEvery { env.fileSaver.overwrite(any(), match { it.fileId == 1L }, any(), false) } returns null
+        coEvery { env.fileSaver.overwrite(any(), match { it.fileId == 2L }, any(), false) } returns
+            SaveProblem.CHANGED_ON_SERVER
+        val library = viewModel()
+        library.state.test {
+            val loaded = awaitUntil { it.photoCount == 3 && !it.sync.running && it.presets.isNotEmpty() }
+            library.setSelection(setOf(1L, 2L, 3L))
+            library.applyPresetOnSelection(loaded.presets.first { it.builtIn == BuiltInPreset.VIVID })
+            val done = awaitUntil { it.lookResult != null && it.lookProgress == null }
+            val result = done.lookResult!!
+            assertEquals(1, result.written)
+            assertEquals(1, result.failed)
+            assertEquals(setOf(3L), result.pasted.before.keys)
+            assertEquals(2, result.edited)
+            assertNull(env.edits.recipe(account.id, 1))
+            assertEquals(1.06, env.edits.recipe(account.id, 3)!!.edits[Adjustment.CONTRAST], 0.0)
+            library.dismissLookResult()
+            awaitUntil { it.lookResult == null }
+            cancelAndIgnoreRemainingEvents()
+        }
+        coVerify(exactly = 1) { env.fileSaver.syncChanged(any()) }
     }
 
     /** Copy Edits on an edited photo, Paste Edits on others (their own turns stay), with Undo (SPEC §7.16). */

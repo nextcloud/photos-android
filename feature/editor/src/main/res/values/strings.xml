@@ -131,22 +131,6 @@
     <string name="editor_filter_silvertone">Silvertone</string>
     <!-- Photo filter: black and white with hard contrast -->
     <string name="editor_filter_noir">Noir</string>
-    <!-- Edit preset: richer colours -->
-    <string name="editor_preset_vivid">Vivid</string>
-    <!-- Edit preset: warmer colours -->
-    <string name="editor_preset_warm">Warm</string>
-    <!-- Edit preset: cooler colours -->
-    <string name="editor_preset_cool">Cool</string>
-    <!-- Edit preset: lifted blacks, softer colours -->
-    <string name="editor_preset_matte">Matte</string>
-    <!-- Edit preset: black and white -->
-    <string name="editor_preset_black_and_white">Black &amp; White</string>
-    <!-- Edit preset: darker, richer sky -->
-    <string name="editor_preset_dramatic_sky">Dramatic Sky</string>
-    <!-- Edit preset: brighter subject, calmer background -->
-    <string name="editor_preset_portrait">Portrait Pop</string>
-    <!-- Edit preset: noise reduction and lifted shadows -->
-    <string name="editor_preset_night">Clean Night</string>
     <!-- Presets: keeps the current look as a preset -->
     <string name="editor_save_preset">Save as Preset…</string>
     <!-- Title of the dialog that names a new preset -->
