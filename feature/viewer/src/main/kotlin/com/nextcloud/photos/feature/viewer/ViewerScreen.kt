@@ -93,12 +93,14 @@ import com.nextcloud.photos.core.model.FolderLocation
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.OfflineQuality
+import com.nextcloud.photos.core.ui.CompareLauncher
 import com.nextcloud.photos.core.ui.CullingFeedbackOverlay
 import com.nextcloud.photos.core.ui.CullingMarkPill
 import com.nextcloud.photos.core.ui.CullingMenuEntries
 import com.nextcloud.photos.core.ui.CullingSubmenu
 import com.nextcloud.photos.core.ui.CullingSubmenuItems
 import com.nextcloud.photos.core.ui.CullingViewModel
+import com.nextcloud.photos.core.ui.LocalCompareLauncher
 import com.nextcloud.photos.core.ui.LocalMetadataEditLauncher
 import com.nextcloud.photos.core.ui.LocalStickerLauncher
 import com.nextcloud.photos.core.ui.OfflineBanner
@@ -222,6 +224,7 @@ private fun ViewerContent(
         // "Use as" (VW-7A) hands the original to another app, like "Open with".
         onUseAs = { item: MediaItem -> media.useAs(item.fileId) }.takeIf { media.canShare },
         onSticker = LocalStickerLauncher.current?.let { sticker -> { item: MediaItem -> sticker.open(item.fileId) } },
+        onCompare = LocalCompareLauncher.current?.let { launcher -> launcher::open },
         onShareViaNextcloud = onShareViaNextcloud?.let { share ->
             { item: MediaItem -> share(item.fileId) }
         },
@@ -548,6 +551,8 @@ internal class ViewerFileActions(
     val onUseAs: ((MediaItem) -> Unit)? = null,
     /** "Make sticker" (SPEC §8); null where it is not offered. */
     val onSticker: ((MediaItem) -> Unit)? = null,
+    /** "Compare" (SPEC §7.8) for a stack's 2–4 copies, by their file ids; null where it is not offered. */
+    val onCompare: ((List<Long>) -> Unit)? = null,
 )
 
 /** Close, favourite, info and delete over the photo (VW-3). */
@@ -728,6 +733,17 @@ private fun ViewerTopBarActions(
                             onClick = {
                                 menu = false
                                 viewModel.archive(item, leaderId ?: item.fileId)
+                            },
+                        )
+                    }
+                    // A stack's 2–4 copies side by side, to keep the best one (SPEC §7.8).
+                    val copies = viewModel.filesOf(leaderId ?: item.fileId)
+                    files.onCompare?.takeIf { copies.size in CompareLauncher.COUNT }?.let { compare ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.viewer_compare)) },
+                            onClick = {
+                                menu = false
+                                compare(copies)
                             },
                         )
                     }

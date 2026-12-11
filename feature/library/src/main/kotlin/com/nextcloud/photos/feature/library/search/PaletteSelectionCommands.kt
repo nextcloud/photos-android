@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Unarchive
+import androidx.compose.material.icons.outlined.ViewColumn
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.nextcloud.photos.core.domain.search.CommandPalette
 import com.nextcloud.photos.core.domain.search.CommandPalette.SelectionCommand
@@ -52,6 +53,7 @@ internal object PaletteSelectionCommands {
         SelectionCommand.PICK -> CoreUiR.string.culling_pick
         SelectionCommand.REJECT -> CoreUiR.string.culling_reject
         SelectionCommand.UNFLAG -> CoreUiR.string.culling_unflag
+        SelectionCommand.COMPARE -> R.string.library_compare
         SelectionCommand.SHARE -> R.string.palette_share
         SelectionCommand.SAVE -> R.string.library_save
         SelectionCommand.EXPORT -> R.string.library_export
@@ -73,6 +75,7 @@ internal object PaletteSelectionCommands {
         SelectionCommand.PICK -> listOf("pick", "flag")
         SelectionCommand.REJECT -> listOf("reject")
         SelectionCommand.UNFLAG -> listOf("unflag")
+        SelectionCommand.COMPARE -> listOf("side by side", "best shot", "choose")
         SelectionCommand.SHARE -> listOf("send")
         SelectionCommand.SAVE -> listOf("download")
         SelectionCommand.EXPORT -> listOf("save", "download", "copy")
@@ -95,6 +98,7 @@ internal object PaletteSelectionCommands {
         SelectionCommand.PICK -> cullingFlagIcon(CullingFlag.PICK)
         SelectionCommand.REJECT -> cullingFlagIcon(CullingFlag.REJECT)
         SelectionCommand.UNFLAG -> cullingFlagIcon(CullingFlag.NONE)
+        SelectionCommand.COMPARE -> Icons.Outlined.ViewColumn
         SelectionCommand.SHARE -> Icons.Outlined.Share
         SelectionCommand.SAVE -> Icons.Outlined.Download
         SelectionCommand.EXPORT -> Icons.Outlined.DriveFileMove

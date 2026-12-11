@@ -63,6 +63,21 @@ class SelectionPaletteTest {
         assertEquals(listOf(1L, 2L), two.fileIds())
     }
 
+    /** Compare (SPEC §7.8) for 2–4 server photos, by their file ids, where the grid offers it. */
+    @Test
+    fun twoToFourPhotosCanBeCompared() {
+        val compared = mutableListOf<List<Long>>()
+        val withCompare = actions.copy(onCompare = { compared += it })
+        val two = paletteSelection(state(setOf(1L, 3L)), withCompare, {}, {})!!
+        two.commands.getValue(SelectionCommand.COMPARE)()
+        assertEquals(listOf(listOf(1L, 3L)), compared)
+        assertEquals(
+            false,
+            SelectionCommand.COMPARE in paletteSelection(state(setOf(2L)), withCompare, {}, {})!!.commands,
+        )
+        assertEquals(false, SelectionCommand.COMPARE in selection(state(setOf(1L, 3L)))!!.commands)
+    }
+
     @Test
     fun onePhotoOpensAndFavouritesShowAsRemove() {
         // Photo 2 is a favourite.

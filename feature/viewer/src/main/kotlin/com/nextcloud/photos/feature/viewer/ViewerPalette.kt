@@ -13,6 +13,7 @@ import com.nextcloud.photos.core.model.CullingFlag
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.MetadataEditMode
+import com.nextcloud.photos.core.ui.CompareLauncher
 import com.nextcloud.photos.core.ui.MetadataEditLauncher
 import com.nextcloud.photos.core.ui.PaletteSelection
 
@@ -51,6 +52,11 @@ internal fun viewerPaletteSelection(
             put(SelectionCommand.PICK) { culling.onCommand(item, CullingCommand.Flag(CullingFlag.PICK)) }
             put(SelectionCommand.REJECT) { culling.onCommand(item, CullingCommand.Flag(CullingFlag.REJECT)) }
             put(SelectionCommand.UNFLAG) { culling.onCommand(item, CullingCommand.Flag(CullingFlag.NONE)) }
+        }
+        files.onCompare?.let { compare ->
+            viewModel.filesOf(leaderId).takeIf { it.size in CompareLauncher.COUNT }?.let { ids ->
+                put(SelectionCommand.COMPARE) { compare(ids) }
+            }
         }
         files.onShare?.let { put(SelectionCommand.SHARE) { it(item) } }
         put(SelectionCommand.SAVE) { files.onSave(item) }
