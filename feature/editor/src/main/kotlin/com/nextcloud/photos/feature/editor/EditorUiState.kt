@@ -195,6 +195,9 @@ data class EditorUiState(
     /** The chosen slider moved to [value]. */
     fun withValue(value: Double) = copy(edits = edits.with(adjustment, value))
 
+    /** Auto-enhance on or off (as iOS's toggle at the top of Adjust). */
+    fun withAutoEnhance(on: Boolean) = copy(edits = edits.copy(autoEnhance = on))
+
     fun resetAdjustments() = copy(edits = edits.copy(adjustments = emptyMap()))
 
     /** A filter (iOS's Filters tool); [PhotoFilter.NONE] removes it. */

@@ -18,6 +18,7 @@
     <string name="editor_redo">Redo</string>
     <string name="editor_keys_title">Editor</string>
     <string name="editor_copy_edits">Copy Edits</string>
+    <string name="editor_auto_enhance">Auto-enhance</string>
     <string name="editor_paste_edits">Paste Edits</string>
     <!-- Editor menu: removes all edits of the photo -->
     <string name="editor_revert">Revert to Original</string>

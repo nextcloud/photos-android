@@ -24,6 +24,7 @@ import android.media.ImageReader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import com.nextcloud.photos.core.domain.editing.Adjustment
+import com.nextcloud.photos.core.domain.editing.AutoEnhance
 import com.nextcloud.photos.core.domain.editing.ColorLook
 import com.nextcloud.photos.core.domain.editing.EditGeometry
 import com.nextcloud.photos.core.domain.editing.GeometryPlan
@@ -88,6 +89,7 @@ object RecipeRenderer {
         val retouched = image
         val maskOf = masks ?: { mask: MaskAdjustment -> EditMasks.field(mask, retouched) }
         step(renderDenoise(image, edits, useShader))
+        step(renderAutoEnhance(image, edits))
         val look = ColorLook.of(edits)
         val masked = edits.normalized.masks
         if (masked.isEmpty()) {
@@ -119,6 +121,18 @@ object RecipeRenderer {
         val pixels = pixelsOf(input)
         val filled = Inpainting.apply(pixels, input.width, input.height, edits.retouch)
         return if (filled === pixels) source else bitmapOf(filled, input)
+    }
+
+    /**
+     * Auto-enhance (EDIT-FORMAT §4.1 step 3, after noise reduction): [AutoEnhance] worked out from [source] itself, on
+     * the CPU (a table and a vibrance per pixel); [source] when it is off or changes nothing.
+     */
+    fun renderAutoEnhance(source: Bitmap, edits: PhotoEdits): Bitmap {
+        if (!edits.autoEnhance) return source
+        val input = software(source)
+        val pixels = pixelsOf(input)
+        val enhanced = AutoEnhance.analyze(pixels, input.width, input.height).apply(pixels)
+        return if (enhanced === pixels) source else bitmapOf(enhanced, input)
     }
 
     /** Colour, then luminance noise reduction (EDIT-FORMAT §4.3); [source] when there is none. */

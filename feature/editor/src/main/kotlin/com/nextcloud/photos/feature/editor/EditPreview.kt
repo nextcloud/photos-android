@@ -96,6 +96,24 @@ internal fun rememberRetouched(source: Bitmap?, edits: PhotoEdits): Bitmap? {
 }
 
 /**
+ * [source] auto-enhanced (EDIT-FORMAT §4.1 step 3) when [on], made off the main thread when it is turned on or the
+ * picture changes: the live preview's shaders start from it, so a slider step never works it out again.
+ */
+@Composable
+internal fun rememberAutoEnhanced(source: Bitmap?, on: Boolean): Bitmap? {
+    val enhanced by produceState(source.takeUnless { on }, source, on) {
+        value = if (source == null || !on) {
+            source
+        } else {
+            withContext(Dispatchers.Default) {
+                RecipeRenderer.renderAutoEnhance(source, PhotoEdits(autoEnhance = true))
+            }
+        }
+    }
+    return enhanced
+}
+
+/**
  * The picture being edited, rendered live (SPEC §7.16): the geometry on the CPU (a canvas transform), the look
  * (noise reduction, colours, sharpness, vignette) with the AGSL shaders as render effects of the layer on Android 13+
  * (no bitmap per slider step), on the CPU on a smaller copy before. With [cropping] the picture is shown without its
