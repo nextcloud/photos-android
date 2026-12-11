@@ -7,11 +7,13 @@
 package com.nextcloud.photos.core.notifications.di
 
 import com.nextcloud.photos.core.data.accounts.AccountCleanup
+import com.nextcloud.photos.core.data.extras.WeeklyPromptReminders
 import com.nextcloud.photos.core.notifications.DataStorePushRegistrations
 import com.nextcloud.photos.core.notifications.KeystorePushKeys
 import com.nextcloud.photos.core.notifications.PushAccountCleanup
 import com.nextcloud.photos.core.notifications.PushKeys
 import com.nextcloud.photos.core.notifications.PushRegistrations
+import com.nextcloud.photos.core.notifications.prompts.WeeklyPromptReminderScheduler
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -27,6 +29,9 @@ abstract class NotificationsModule {
 
     @Binds
     abstract fun keys(impl: KeystorePushKeys): PushKeys
+
+    @Binds
+    abstract fun weeklyPromptReminders(impl: WeeklyPromptReminderScheduler): WeeklyPromptReminders
 
     @Binds
     @IntoSet

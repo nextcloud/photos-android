@@ -19,16 +19,26 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nextcloud.photos.core.data.extras.WeeklyPromptConfig
 import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.domain.extras.WeeklyPrompts
 import com.nextcloud.photos.core.domain.memories.MemoriesSnapshot
+import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.MemoryKind
+import com.nextcloud.photos.core.model.TimelineEntry
+import com.nextcloud.photos.feature.discover.places.PlaceCovers
+import com.nextcloud.photos.feature.discover.prompts.PromptWeekUi
+import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptActions
+import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptCard
+import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptUiState
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.DayOfWeek
 import java.time.LocalDate
 
 /** Memories (SPEC §7.12): the Library's strip, the Memories screen and a memory's header. */
@@ -110,6 +120,61 @@ class MemoriesScreenshotTest {
     @Config(qualifiers = "+night")
     fun memoriesScreenDark() {
         screen(darkTheme = true)
+        compose.onRoot().captureRoboImage()
+    }
+
+    private fun entry(id: Long) = TimelineEntry(
+        fileId = id,
+        captureTime = 1_764_300_000L + id,
+        kind = MediaKind.IMAGE,
+        mimeType = "image/jpeg",
+        etag = "e$id",
+        width = 4000,
+        height = 3000,
+        favorite = false,
+        isLivePhoto = false,
+        blurHash = null,
+    )
+
+    private val thumbnails = PlaceCovers { fileId, _, _, modifier ->
+        val colors = listOf(Color(0xFF3E6D8E), Color(0xFFC9803B), Color(0xFF5B8C5A))
+        Box(modifier.background(Brush.linearGradient(listOf(colors[(fileId % colors.size).toInt()], Color.White))))
+    }
+
+    /** The weekly photo prompt at the top of Memories (SPEC §8): this week's theme with two photos added. */
+    @Test
+    fun weeklyPrompt() {
+        val week = PromptWeekUi(
+            prompt = WeeklyPrompts.prompt(LocalDate.of(2026, 11, 25), DayOfWeek.MONDAY),
+            title = "Hands",
+            hint = "Hands at work, at rest, holding on.",
+            albumName = "Prompt: Hands",
+            albumId = 7,
+            photos = listOf(entry(1), entry(2)),
+        )
+        content(darkTheme = false) {
+            MemoriesScreen(
+                MemoriesUiState(snapshot, loaded = true),
+                covers,
+                MemoryCardActions(),
+                prompt = {
+                    WeeklyPromptCard(
+                        WeeklyPromptUiState(config = WeeklyPromptConfig(enabled = true), current = week),
+                        thumbnails,
+                        WeeklyPromptActions(onOpenAlbum = {}),
+                    )
+                },
+            )
+        }
+        compose.onRoot().captureRoboImage()
+    }
+
+    /** While prompts are off: the invitation. */
+    @Test
+    fun weeklyPromptInvitation() {
+        content(darkTheme = false) {
+            WeeklyPromptCard(WeeklyPromptUiState(), thumbnails, WeeklyPromptActions())
+        }
         compose.onRoot().captureRoboImage()
     }
 

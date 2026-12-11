@@ -455,4 +455,23 @@
     <string name="insights_keepers_of">Keepers: %s</string>
     <string name="insights_show_all">Show all</string>
     <string name="insights_show_less">Show less</string>
+    <!-- Weekly photo prompts in Memories (SPEC §8, as iOS §16.7.3) -->
+    <string name="prompt_feature">Weekly photo prompts</string>
+    <string name="prompt_this_week">This week\'s prompt</string>
+    <string name="prompt_invitation">A new theme every week — reflections, something blue, hands… Your photos of it go into an album of their own.</string>
+    <string name="prompt_turn_on">Turn on</string>
+    <string name="prompt_not_now">Not now</string>
+    <string name="prompt_add_photos">Add photos</string>
+    <string name="prompt_open_album">Open album</string>
+    <string name="prompt_past">Past prompts</string>
+    <string name="prompt_past_empty">Past weeks\' prompts appear here.</string>
+    <string name="prompt_skipped">Skipped</string>
+    <string name="prompt_add">Add</string>
+    <string name="prompt_add_failed">The photos could not be added. Try again.</string>
+    <string name="prompt_no_photos">No photos this week yet</string>
+    <string name="prompt_no_photos_message">Photos you take this week appear here once they are in your Nextcloud.</string>
+    <plurals name="prompt_added">
+        <item quantity="one">%d photo added</item>
+        <item quantity="other">%d photos added</item>
+    </plurals>
 </resources>

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.nextcloud.photos.core.data.extras.WeeklyPromptConfig
 import com.nextcloud.photos.core.data.offline.OfflineAlbum
 import com.nextcloud.photos.core.data.offline.OfflineProgress
 import com.nextcloud.photos.core.data.offline.OfflineUsage
@@ -70,6 +71,22 @@ class SettingsScreenshotTest {
             onThemeSelected = {},
             onColorsSelected = {},
             onExportDiagnostics = {},
+        )
+    }
+
+    /** Weekly photo prompts on with the weekend reminder (SPEC §8). */
+    @Test
+    fun settingsWithWeeklyPrompts() = capture {
+        SettingsScreen(
+            state = SettingsUiState(accounts = listOf(own), current = own),
+            onBack = {},
+            onOpenAccounts = {},
+            onOpenServerInfo = {},
+            onOpenAbout = {},
+            onThemeSelected = {},
+            onColorsSelected = {},
+            onExportDiagnostics = {},
+            prompts = WeeklyPromptRow(WeeklyPromptConfig(enabled = true, reminders = true)),
         )
     }
 

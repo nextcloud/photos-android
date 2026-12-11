@@ -27,6 +27,9 @@ enum class NotificationChannelId(val id: String) {
 
     /** The photo of the day, a local notification of the app (SPEC §8, as iOS §15.8.4). */
     PHOTO_OF_THE_DAY("photo_of_the_day"),
+
+    /** The weekly photo prompt's weekend reminder, a local notification of the app (SPEC §8, as iOS §16.7.3). */
+    WEEKLY_PROMPT("weekly_prompt"),
 }
 
 /**
