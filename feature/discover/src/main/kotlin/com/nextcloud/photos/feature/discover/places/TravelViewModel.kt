@@ -14,6 +14,7 @@ import com.nextcloud.photos.core.data.places.PlaceRepository
 import com.nextcloud.photos.core.domain.places.GeoCoordinate
 import com.nextcloud.photos.core.domain.places.TravelHistory
 import com.nextcloud.photos.core.model.MapArea
+import com.nextcloud.photos.core.model.MapSelection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -62,6 +63,12 @@ data class TravelUiState(
 object TravelAreas {
     private const val METRES_PER_DEGREE = 111_195.0
     private const val MIN_SCALE = 1e-3
+
+    /** A country's photos (TG-3, as iOS `items(inCountry:year:)`), of [year] when one is given. */
+    fun country(code: String, year: Int?, zone: ZoneId = ZoneId.systemDefault()): MapSelection.OfCountry {
+        val range = years(year, zone)
+        return MapSelection.OfCountry(code, range?.first, range?.second)
+    }
 
     /** The area of a place: [TravelHistory.PLACE_RADIUS] around it, in [year] when one is given. */
     fun place(place: TravelHistory.Place, year: Int?, zone: ZoneId = ZoneId.systemDefault()): MapArea =

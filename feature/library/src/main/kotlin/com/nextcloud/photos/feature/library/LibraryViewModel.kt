@@ -415,6 +415,8 @@ class LibraryViewModel @Inject constructor(
 
                     query.map is MapSelection.OfArea -> library.areaTimeline(account.id, query.map.area)
 
+                    query.map is MapSelection.OfCountry -> library.countryTimeline(account.id, query.map)
+
                     // A smart album's photos (SR-5), from the index.
                     query.smartAlbum != null -> flow {
                         val album = smartAlbums.album(account.id, query.smartAlbum)

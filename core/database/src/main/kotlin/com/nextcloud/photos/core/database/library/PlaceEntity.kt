@@ -149,6 +149,29 @@ interface PlaceDao {
     fun observePlaceTimeline(place: String): Flow<List<TimelineRow>>
 
     /**
+     * The photos taken in a country (TG-3): the server's country of the photo, else the country of its place; taken
+     * from [from] to before [to].
+     */
+    @Query(
+        """
+        SELECT m.file_id, m.capture_time, m.kind, m.mime_type, m.etag, m.width, m.height, m.favorite,
+            m.live_photo_peer, m.blur_hash, m.path, m.has_preview, p.duration_ms, p.motion_length,
+            c.local_time, c.capture_offset,
+            EXISTS(SELECT 1 FROM offline_file o WHERE o.file_id = m.file_id) AS available_offline,
+            EXISTS(SELECT 1 FROM offline_pin op WHERE op.kind = 'FILE' AND op.target_id = m.file_id)
+                AS offline_pinned
+        FROM media m LEFT JOIN media_probe p ON p.file_id = m.file_id AND p.etag = m.etag
+            LEFT JOIN media_capture c ON c.file_id = m.file_id AND c.etag = m.etag
+        WHERE m.is_live_photo_video = 0 AND m.source_root != '$ARCHIVE_ROOT'
+          AND (m.place_country = :code OR ((m.place_country IS NULL OR m.place_country = '')
+            AND m.place IN (SELECT name FROM place WHERE country_code = :code)))
+          AND m.capture_time >= :from AND m.capture_time < :to
+        ORDER BY m.capture_time DESC, m.file_id DESC
+        """,
+    )
+    fun observeCountryTimeline(code: String, from: Long, to: Long): Flow<List<TimelineRow>>
+
+    /**
      * The geotagged photos of an area of the map (MP-1, "Photos in this area"): from [west] to [east] (both within
      * ±180°; west > east across the antimeridian) and [south] to [north], taken from [from] to before [to].
      */

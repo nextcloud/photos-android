@@ -202,6 +202,7 @@ class ViewerViewModel @AssistedInject constructor(
                 start.map != null -> when (val map = MapSelection.decode(start.map)) {
                     is MapSelection.OfPlace -> library.placeTimeline(account.id, map.name)
                     is MapSelection.OfArea -> library.areaTimeline(account.id, map.area)
+                    is MapSelection.OfCountry -> library.countryTimeline(account.id, map)
                     null -> flowOf(emptyList())
                 }
 

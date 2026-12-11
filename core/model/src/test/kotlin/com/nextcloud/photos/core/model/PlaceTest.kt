@@ -75,6 +75,11 @@ class PlaceTest {
 
         assertEquals(place, MapSelection.decode(place.encode()))
         assertEquals(area, MapSelection.decode(area.encode()))
+        val country = MapSelection.OfCountry("PT")
+        val year = MapSelection.OfCountry("PT", from = 1_546_300_800, to = 1_577_836_800)
+        assertEquals(country, MapSelection.decode(country.encode()))
+        assertEquals(year, MapSelection.decode(year.encode()))
+        assertNull(MapSelection.decode("country:"))
         assertNull(MapSelection.decode("memory:1"))
     }
 }

@@ -63,6 +63,7 @@ import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.domain.places.GeoCoordinate
 import com.nextcloud.photos.core.domain.places.TravelHistory
 import com.nextcloud.photos.core.model.MapArea
+import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.Places
 import com.nextcloud.photos.feature.discover.R
 import java.text.NumberFormat
@@ -83,11 +84,12 @@ fun TravelRoute(
     onOpenCountries: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenCountry: (MapSelection.OfCountry) -> Unit = {},
     viewModel: TravelViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     if (countries) {
-        CountriesScreen(state, onBack, modifier)
+        CountriesScreen(state, onBack, modifier) { code -> onOpenCountry(TravelAreas.country(code, state.year)) }
     } else {
         TravelScreen(
             state,
@@ -363,70 +365,6 @@ private fun TripRow(
     )
 }
 
-/** The countries (TG-3): how many, the share of the world's 195, and each with its flag, years and photos. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun CountriesScreen(state: TravelUiState, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val countries = state.history?.countries(state.year).orEmpty()
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.travel_countries_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.places_back))
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        LazyColumn(Modifier.fillMaxSize().padding(padding)) {
-            item(key = "count") {
-                val share = (TravelHistory.worldShare(countries.size) * PERCENT).roundToLong()
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        pluralStringResource(R.plurals.travel_countries, countries.size, countries.size),
-                        style = MaterialTheme.typography.headlineSmall,
-                    )
-                    Text(
-                        stringResource(R.string.travel_world_share, share),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            items(countries, key = { it.code }) { country ->
-                ListItem(
-                    leadingContent = {
-                        Text(TravelHistory.flag(country.code).orEmpty(), style = MaterialTheme.typography.headlineSmall)
-                    },
-                    headlineContent = { Text(Places.countryName(country.code)) },
-                    supportingContent = {
-                        val years = country.years.let {
-                            if (it.size >
-                                1
-                            ) {
-                                "${it.first()}–${it.last()}"
-                            } else {
-                                "${it.first()}"
-                            }
-                        }
-                        Text(
-                            pluralStringResource(
-                                R.plurals.travel_country_line,
-                                country.itemCount,
-                                years,
-                                country.itemCount,
-                            ),
-                        )
-                    },
-                )
-            }
-        }
-    }
-}
-
 /** Points along the great circle from this coordinate to [other] (longitudes continuous, also across ±180°). */
 fun GeoCoordinate.greatCircle(other: GeoCoordinate, segments: Int = SEGMENTS): List<GeoCoordinate> {
     val phi1 = Math.toRadians(latitude)
@@ -468,7 +406,6 @@ private const val PHOTO_MARKERS = 40
 private const val PHOTO_MARKER = 36
 private const val DOT = 10
 private const val TRIP_COVER = 48
-private const val PERCENT = 100
 private const val SEGMENTS = 48
 private const val MIN_ANGLE = 1e-9
 private const val HALF_TURN = 180.0

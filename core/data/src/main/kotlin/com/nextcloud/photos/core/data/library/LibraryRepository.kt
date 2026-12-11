@@ -24,6 +24,7 @@ import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
 import com.nextcloud.photos.core.model.CullingTags
 import com.nextcloud.photos.core.model.MapArea
+import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.People
@@ -112,6 +113,16 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
         place: String,
         zone: ZoneId = ZoneId.systemDefault(),
     ): Flow<List<TimelineEntry>> = databases.get(account).placeDao().observePlaceTimeline(place)
+        .distinctUntilChanged()
+        .map { rows -> CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone) }
+
+    /** The photos of a country (TG-3), of a year when it has one, in the timeline's order. */
+    fun countryTimeline(
+        account: AccountId,
+        country: MapSelection.OfCountry,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Flow<List<TimelineEntry>> = databases.get(account).placeDao()
+        .observeCountryTimeline(country.code, country.from ?: Long.MIN_VALUE, country.to ?: Long.MAX_VALUE)
         .distinctUntilChanged()
         .map { rows -> CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone) }
 

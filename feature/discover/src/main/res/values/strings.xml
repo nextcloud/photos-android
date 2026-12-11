@@ -414,7 +414,19 @@
     <string name="travel_countries_title">Countries</string>
     <!-- Travel: the share of the world's 195 countries; %d is a percentage -->
     <string name="travel_world_share">%d %% of the world</string>
-    <!-- Travel: a country's line; %1$s its years (2019–2023), %2$d its photos -->
+    <!-- Countries: the visited countries, by continent (as iOS) -->
+    <string name="travel_countries_visited">Visited</string>
+    <!-- Countries: every country's flag by continent, the visited ones in colour (as iOS) -->
+    <string name="travel_countries_scratch_map">Scratch map</string>
+    <!-- Countries: continents (UN M.49, as iOS) -->
+    <string name="travel_continent_africa">Africa</string>
+    <string name="travel_continent_americas">Americas</string>
+    <string name="travel_continent_asia">Asia</string>
+    <string name="travel_continent_europe">Europe</string>
+    <string name="travel_continent_oceania">Oceania</string>
+    <!-- Countries: the group of countries not on a continent of the list -->
+    <string name="travel_continent_other">Other</string>
+    <!-- Travel: a country's line; %1$s its years (2014, 2019, 2025 or 2010–2025), %2$d its photos -->
     <plurals name="travel_country_line">
         <item quantity="one">%1$s · %2$d photo</item>
         <item quantity="other">%1$s · %2$d photos</item>
