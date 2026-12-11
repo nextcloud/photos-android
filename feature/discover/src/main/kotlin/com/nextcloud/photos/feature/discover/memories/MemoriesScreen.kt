@@ -71,6 +71,8 @@ import com.nextcloud.photos.feature.discover.family.FamilySuggestionActions
 import com.nextcloud.photos.feature.discover.family.FamilySuggestionCard
 import com.nextcloud.photos.feature.discover.family.FamilySuggestionsViewModel
 import com.nextcloud.photos.feature.discover.places.PlaceCovers
+import com.nextcloud.photos.feature.discover.places.ThenAndNowRow
+import com.nextcloud.photos.feature.discover.places.ThenAndNowViewModel
 import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptActions
 import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptCard
 import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptViewModel
@@ -111,6 +113,7 @@ fun MemoriesRoute(
     onOpenYear: ((Int) -> Unit)? = null,
     prompts: PromptSlots? = null,
     family: FamilySlots? = null,
+    thenAndNow: ThenAndNowSlots? = null,
     viewModel: MemoriesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -124,6 +127,7 @@ fun MemoriesRoute(
         onOpenYear = onOpenYear,
         prompt = prompts?.let { slots -> { WeeklyPromptRoute(slots) } },
         family = family?.let { slots -> { FamilyCardRoute(slots) } },
+        thenAndNow = thenAndNow?.let { slots -> { ThenAndNowRowRoute(slots) } },
     )
 }
 
@@ -142,6 +146,15 @@ private fun FamilyCardRoute(slots: FamilySlots, viewModel: FamilySuggestionsView
             onReview = slots.onReview,
         ),
     )
+}
+
+/** The "Then and now" row of Memories (as iOS, after the trips): its spots' pictures and where a spot opens. */
+class ThenAndNowSlots(val covers: PlaceCovers, val onOpenSpot: (String) -> Unit, val onSeeAll: () -> Unit)
+
+@Composable
+private fun ThenAndNowRowRoute(slots: ThenAndNowSlots, viewModel: ThenAndNowViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    ThenAndNowRow(state, slots.covers, slots.onOpenSpot, slots.onSeeAll, Modifier.padding(top = 16.dp))
 }
 
 /** The weekly photo prompt's pictures and where its album opens (SPEC §8). */
@@ -183,6 +196,7 @@ fun MemoriesScreen(
     onOpenYear: ((Int) -> Unit)? = null,
     prompt: (@Composable () -> Unit)? = null,
     family: (@Composable () -> Unit)? = null,
+    thenAndNow: (@Composable () -> Unit)? = null,
 ) {
     Scaffold(
         modifier = modifier,
@@ -224,6 +238,8 @@ fun MemoriesScreen(
             section(R.string.memories_year_in_review, listOfNotNull(snapshot.recap), covers, actions, selectedId)
             if (onOpenYear != null) reviewYears(snapshot.reviewYears, snapshot.recap == null, onOpenYear)
             section(R.string.memories_trips, snapshot.trips, covers, actions, selectedId)
+            // Places photographed over the years (as iOS, after the trips); nothing without such places.
+            thenAndNow?.let { row -> item(key = "then-and-now", span = { GridItemSpan(maxLineSpan) }) { row() } }
         }
     }
 }

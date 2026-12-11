@@ -17,6 +17,8 @@
     <string name="viewer_share_via_nextcloud">Share via Nextcloud</string>
     <string name="viewer_save">Save to device</string>
     <string name="viewer_export">Export to folder…</string>
+    <!-- Viewer menu: the photos taken at this spot over the years (as iOS) -->
+    <string name="viewer_then_and_now">Then and now</string>
     <string name="viewer_show_in_folder">Show in folder</string>
     <string name="viewer_open_with">Open with…</string>
     <string name="viewer_use_as">Use as…</string>

@@ -9,26 +9,35 @@ package com.nextcloud.photos.feature.discover.memories
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.data.extras.WeeklyPromptConfig
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.domain.extras.WeeklyPrompts
 import com.nextcloud.photos.core.domain.memories.MemoriesSnapshot
+import com.nextcloud.photos.core.domain.places.GeoCoordinate
+import com.nextcloud.photos.core.domain.places.ThenAndNowSpot
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.MemoryKind
 import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.feature.discover.places.PlaceCovers
+import com.nextcloud.photos.feature.discover.places.ThenAndNowRow
+import com.nextcloud.photos.feature.discover.places.ThenAndNowUiState
 import com.nextcloud.photos.feature.discover.prompts.PromptWeekUi
 import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptActions
 import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptCard
@@ -178,6 +187,50 @@ class MemoriesScreenshotTest {
         screen(darkTheme = true)
         compose.onRoot().captureRoboImage()
         compose.checkAccessibility()
+    }
+
+    /** The "Then and now" row after the trips (as iOS), its "See all" and a spot opening. */
+    @Test
+    fun thenAndNowRow() {
+        val placeCovers = PlaceCovers { fileId, _, _, modifier ->
+            val color = colors[(fileId % colors.size).toInt()]
+            Box(modifier.background(Brush.linearGradient(listOf(color.copy(alpha = 0.5f), color))))
+        }
+        val spots = listOf("Lisbon" to listOf(2014, 2025), "Rome" to listOf(2011, 2022)).map { (name, years) ->
+            ThenAndNowSpot(
+                "spot-$name",
+                GeoCoordinate(38.7, -9.1),
+                name,
+                null,
+                years.map { ThenAndNowSpot.Year(it, listOf(it * 10L)) },
+            )
+        }
+        val opened = mutableListOf<String>()
+        var seeAll = 0
+        content(darkTheme = false) {
+            MemoriesScreen(
+                MemoriesUiState(snapshot, loaded = true),
+                covers,
+                MemoryCardActions(),
+                onBack = {},
+                thenAndNow = {
+                    ThenAndNowRow(
+                        ThenAndNowUiState(loaded = true, spots = spots),
+                        placeCovers,
+                        onOpenSpot = { opened += it },
+                        onSeeAll = { seeAll++ },
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
+                },
+            )
+        }
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("then-and-now")
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+        compose.onNodeWithText("See all").performClick()
+        compose.onNodeWithText("Rome · 2011 · 2022").performClick()
+        assertEquals(1, seeAll)
+        assertEquals(listOf("spot-Rome"), opened)
     }
 
     private fun entry(id: Long) = TimelineEntry(

@@ -143,6 +143,7 @@ fun ViewerRoute(
     smartAlbum: String? = null,
     insights: String? = null,
     onEdit: ((fileId: Long) -> Unit)? = null,
+    onThenAndNow: ((fileId: Long) -> Unit)? = null,
     viewModel: ViewerViewModel = hiltViewModel<ViewerViewModel, ViewerViewModel.Factory> {
         it.create(
             ViewerStart(fileId, albumId, folder, archive, memory, tag, map, person, search, smartAlbum, insights),
@@ -175,6 +176,7 @@ fun ViewerRoute(
             onShowInFolder,
             onEdit,
             culling,
+            onThenAndNow,
         )
     }
 }
@@ -197,6 +199,7 @@ private fun ViewerContent(
     onShowInFolder: ((FolderLocation, Long) -> Unit)? = null,
     onEdit: ((Long) -> Unit)? = null,
     cullingModel: CullingViewModel? = null,
+    onThenAndNow: ((Long) -> Unit)? = null,
 ) {
     val ids = state.fileIds
     val pager = rememberPagerState(initialPage = startPage) { ids.size }
@@ -248,6 +251,7 @@ private fun ViewerContent(
         },
         // The editor (SPEC §7.16) for the copy shown.
         onEdit = onEdit?.let { edit -> { item: MediaItem -> edit(item.fileId) } },
+        onThenAndNow = thenAndNowAction(onThenAndNow, currentShownId, viewModel),
         culling = culling,
         onOffline = { item, keep ->
             if (keep) {
@@ -560,6 +564,11 @@ internal class ViewerFileActions(
     val onCompare: ((List<Long>) -> Unit)? = null,
     /** "Send as postcard…" (SPEC §8); null where it is not offered. */
     val onPostcard: ((MediaItem) -> Unit)? = null,
+    /**
+     * "Then and now" (iOS §15.6): what opens the photos taken here over the years, or null for a photo without them;
+     * null where it is not offered.
+     */
+    val onThenAndNow: ((MediaItem) -> (() -> Unit)?)? = null,
 )
 
 /** Close, favourite, info and delete over the photo (VW-3). */
@@ -690,6 +699,16 @@ private fun ViewerTopBarActions(
                             files.onExport(item)
                         },
                     )
+                    // The photos taken within 100 m of this one over the years (as iOS, before Show in Folder).
+                    files.onThenAndNow?.invoke(item)?.let { open ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.viewer_then_and_now)) },
+                            onClick = {
+                                menu = false
+                                open()
+                            },
+                        )
+                    }
                     // The folder the photo is in, with the photo marked (FS-3).
                     files.onShowInFolder?.invoke(item)?.let { show ->
                         DropdownMenuItem(

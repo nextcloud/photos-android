@@ -34,6 +34,7 @@ import com.nextcloud.photos.feature.discover.memories.FamilySlots
 import com.nextcloud.photos.feature.discover.memories.MemoriesRoute
 import com.nextcloud.photos.feature.discover.memories.MemoryCovers
 import com.nextcloud.photos.feature.discover.memories.PromptSlots
+import com.nextcloud.photos.feature.discover.memories.ThenAndNowSlots
 import com.nextcloud.photos.feature.discover.people.PersonCovers
 import com.nextcloud.photos.feature.discover.places.MapActions
 import com.nextcloud.photos.feature.discover.places.MapLibreTravelMap
@@ -304,6 +305,13 @@ fun CollectionDetail(
             onOpenYear = memoryActions?.onOpenYear,
             prompts = places?.let { slots -> PromptSlots(slots.covers) { onOpen(OpenCollection.Album(it)) } },
             family = places?.let { slots -> FamilySlots(slots.covers) { onOpen(OpenCollection.FamilyReview) } },
+            thenAndNow = places?.let { slots ->
+                ThenAndNowSlots(
+                    covers = slots.covers,
+                    onOpenSpot = { onOpen(OpenCollection.ThenAndNow(it)) },
+                    onSeeAll = { onOpen(OpenCollection.ThenAndNow()) },
+                )
+            },
         )
 
         is OpenCollection.Memory -> if (memoryActions != null) {

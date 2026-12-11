@@ -42,6 +42,7 @@ data class ThenAndNowSpot(
  * taken in at least two different years. The view each year shows best is chosen by [alignedYears] once photos are
  * compared; without that, favourites and photos nearest the spot's middle come first.
  */
+@Suppress("TooManyFunctions") // spots, their titles and areas, as iOS `ThenAndNow`
 object ThenAndNow {
     /** Photos within this distance (metres) count as the same spot. */
     const val RADIUS = 100.0
@@ -95,6 +96,15 @@ object ThenAndNow {
         } + item
         return spot(close, item.fileId, zone)
     }
+
+    /** The id under which the spot around [fileId] opens (from the viewer): not one of the library's spots. */
+    fun aroundId(fileId: Long): String = "$AROUND_PREFIX$fileId"
+
+    /** The photo of an [aroundId], or null for one of the library's spots. */
+    fun anchorOf(id: String): Long? =
+        id.removePrefix(AROUND_PREFIX).takeIf { id.startsWith(AROUND_PREFIX) }?.toLongOrNull()
+
+    private const val AROUND_PREFIX = "around-"
 
     private fun year(item: LocatedItem, zone: ZoneId) = Instant.ofEpochSecond(item.timestamp).atZone(zone).year
 
@@ -201,22 +211,35 @@ object ThenAndNow {
      * page through it.
      */
     fun area(spot: ThenAndNowSpot, year: Int? = null, zone: ZoneId = ZoneId.systemDefault()): MapArea {
-        val latitude = 2 * RADIUS / METRES_PER_DEGREE
-        val scale = kotlin.math.cos(Math.toRadians(spot.center.latitude)).coerceAtLeast(MIN_SCALE)
-        val longitude = (latitude / scale).coerceAtMost(GeoCoordinate.MAX_LONGITUDE)
-        var west = spot.center.longitude - longitude
-        var east = spot.center.longitude + longitude
-        if (west < -GeoCoordinate.MAX_LONGITUDE) west += 2 * GeoCoordinate.MAX_LONGITUDE
-        if (east > GeoCoordinate.MAX_LONGITUDE) east -= 2 * GeoCoordinate.MAX_LONGITUDE
         val from = year?.let { java.time.LocalDate.of(it, 1, 1).atStartOfDay(zone).toEpochSecond() }
         val to = year?.let { java.time.LocalDate.of(it + 1, 1, 1).atStartOfDay(zone).toEpochSecond() }
+        return box(spot.center, 2 * RADIUS, spot.center.latitude).copy(from = from, to = to)
+    }
+
+    /**
+     * The box the index is searched in for the spot around a photo at [center] (the viewer's "Then and now", as iOS
+     * `thenAndNowSpot(around:)`): [RADIUS] around it, across the antimeridian as west > east.
+     */
+    fun searchBox(center: GeoCoordinate): MapArea {
+        // The longitude reach at the box's edge nearest the pole (as iOS), so no photo within the radius is missed.
+        val edge = kotlin.math.abs(center.latitude) + RADIUS / METRES_PER_DEGREE
+        return box(center, RADIUS, edge.coerceAtMost(GeoCoordinate.MAX_LATITUDE))
+    }
+
+    /** [metres] around [center]; the longitude reach is the one at [scaleLatitude]. */
+    private fun box(center: GeoCoordinate, metres: Double, scaleLatitude: Double): MapArea {
+        val latitude = metres / METRES_PER_DEGREE
+        val scale = kotlin.math.cos(Math.toRadians(scaleLatitude)).coerceAtLeast(MIN_SCALE)
+        val longitude = (latitude / scale).coerceAtMost(GeoCoordinate.MAX_LONGITUDE)
+        var west = center.longitude - longitude
+        var east = center.longitude + longitude
+        if (west < -GeoCoordinate.MAX_LONGITUDE) west += 2 * GeoCoordinate.MAX_LONGITUDE
+        if (east > GeoCoordinate.MAX_LONGITUDE) east -= 2 * GeoCoordinate.MAX_LONGITUDE
         return MapArea(
             west = west,
-            south = (spot.center.latitude - latitude).coerceAtLeast(-GeoCoordinate.MAX_LATITUDE),
+            south = (center.latitude - latitude).coerceAtLeast(-GeoCoordinate.MAX_LATITUDE),
             east = east,
-            north = (spot.center.latitude + latitude).coerceAtMost(GeoCoordinate.MAX_LATITUDE),
-            from = from,
-            to = to,
+            north = (center.latitude + latitude).coerceAtMost(GeoCoordinate.MAX_LATITUDE),
         )
     }
 

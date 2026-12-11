@@ -11,6 +11,7 @@ import com.nextcloud.photos.core.data.library.ArchiveRepository
 import com.nextcloud.photos.core.data.media.MediaProbes
 import com.nextcloud.photos.core.data.media.Originals
 import com.nextcloud.photos.core.data.offline.OfflineStore
+import com.nextcloud.photos.core.data.places.PlaceRepository
 import com.nextcloud.photos.core.data.tags.TagRepository
 import javax.inject.Inject
 
@@ -27,4 +28,6 @@ class ViewerMedia @Inject constructor(
     val archives: ArchiveRepository,
     /** The photo's tags in the info pane (SPEC §7.10). */
     val tags: TagRepository,
+    /** "Then and now" of the photo shown (iOS §15.6). */
+    val places: PlaceRepository,
 )

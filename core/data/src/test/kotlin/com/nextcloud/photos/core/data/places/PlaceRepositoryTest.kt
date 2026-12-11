@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
@@ -83,6 +84,27 @@ class PlaceRepositoryTest {
     private fun located(id: Long, lat: Double, lon: Double, place: String?, time: Long, country: String? = null) =
         remotePhoto(id, time = time).copy(latitude = lat, longitude = lon, place = place, placeCountry = country)
             .toEntityForTest()
+
+    /** The viewer's "Then and now": the photos within 100 m of one photo, when they span two years. */
+    @Test
+    fun thenAndNowSpotAroundAPhoto() = runTest {
+        val year = 365L * 24 * 3600
+        databases.get(account.id).mediaDao().upsert(
+            listOf(
+                located(10, 48.8584, 2.2945, "Paris", time = 10 * year),
+                located(11, 48.8590, 2.2945, "Paris", time = 20 * year),
+                located(12, 48.8700, 2.2945, "Paris", time = 30 * year),
+            ),
+        )
+
+        val spot = places.thenAndNowSpot(account.id, 10)!!
+        assertEquals(listOf(10L, 11L), spot.years.flatMap { it.items }.sorted())
+        assertEquals(10L, spot.years.first().items.first())
+        // Only one year near Lisbon's photos, none without a position or at 0, 0.
+        assertNull(places.thenAndNowSpot(account.id, 1))
+        assertNull(places.thenAndNowSpot(account.id, 4))
+        assertNull(places.thenAndNowSpot(account.id, 5))
+    }
 
     @Test
     fun beforeTheServerAnsweredPlacesComeFromTheIndex() = runTest {
