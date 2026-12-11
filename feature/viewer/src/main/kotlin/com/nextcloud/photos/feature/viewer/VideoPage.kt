@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
+import androidx.media3.common.Effect
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -26,6 +27,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.nextcloud.photos.core.model.MotionVideo
 import okhttp3.OkHttpClient
@@ -55,10 +57,14 @@ fun VideoPlayer(
     onEnded: () -> Unit = {},
     onError: () -> Unit = {},
     onDuration: (Long) -> Unit = {},
+    /** Effects on the picture (a memory film's colours); none by default. */
+    effects: List<Effect> = emptyList(),
+    /** Fill the view, cropping (a memory film's motion), instead of fitting. */
+    fill: Boolean = false,
 ) {
     val context = LocalContext.current
     var player by remember { mutableStateOf<ExoPlayer?>(null) }
-    DisposableEffect(url, client, clip) {
+    DisposableEffect(url, client, clip, effects) {
         // Files kept offline and opened from other apps (file://, content://, SPEC §7.19, §7.24) and the server
         // (https) through the account's client, when there is one.
         val http: DataSource.Factory = client?.let { DefaultDataSource.Factory(context, OkHttpDataSource.Factory(it)) }
@@ -69,6 +75,7 @@ fun VideoPlayer(
             .build()
             .apply {
                 setMediaItem(Media3Item.fromUri(url))
+                if (effects.isNotEmpty()) setVideoEffects(effects)
                 volume = if (muted) 0f else 1f
                 repeatMode = if (loop) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
                 addListener(object : Player.Listener {
@@ -92,7 +99,12 @@ fun VideoPlayer(
     LaunchedEffect(player, playing) { player?.playWhenReady = playing }
     AndroidView(
         modifier = modifier,
-        factory = { PlayerView(it).apply { useController = controls } },
+        factory = {
+            PlayerView(it).apply {
+                useController = controls
+                if (fill) resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+            }
+        },
         update = { it.player = player },
     )
 }

@@ -14,6 +14,7 @@ import com.nextcloud.photos.core.data.films.FilmChoiceStore
 import com.nextcloud.photos.core.data.films.FilmScoreFiles
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.media.AccountHttp
+import com.nextcloud.photos.core.data.media.MediaProbes
 import com.nextcloud.photos.core.data.memories.MemoriesRepository
 import com.nextcloud.photos.core.data.memories.SlideshowMusic
 import com.nextcloud.photos.core.data.memories.SlideshowMusicStore
@@ -30,6 +31,7 @@ import com.nextcloud.photos.core.model.FilmSoundtrack
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.MemoryKind
+import com.nextcloud.photos.feature.viewer.LiveMotion
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -70,6 +72,7 @@ data class FilmUiState(
 /** The film of the memory [memoryId] (SPEC §8, as iOS `MemoryFilmModel`/`FilmMaking`). */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel(assistedFactory = FilmViewModel.Factory::class)
+@Suppress("LongParameterList") // the memory, its pictures, music and motion
 class FilmViewModel @AssistedInject constructor(
     @Assisted private val memoryId: String,
     accounts: AccountRepository,
@@ -80,6 +83,7 @@ class FilmViewModel @AssistedInject constructor(
     private val choices: FilmChoiceStore,
     private val scores: FilmScoreFiles,
     private val rhythms: AudioRhythm,
+    private val probes: MediaProbes,
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -113,6 +117,21 @@ class FilmViewModel @AssistedInject constructor(
 
     suspend fun davUrl(item: MediaItem): String? = account.first()?.let { http.davUrl(it, item.path) }
 
+    /**
+     * Where a Live Photo's motion plays from (as the viewer): its motion file, or the photo itself with the video's
+     * bytes in it (an Android motion photo); null when it has none.
+     */
+    suspend fun motion(item: MediaItem): LiveMotion? {
+        val account = account.first() ?: return null
+        val peer = item.livePhotoPeer
+        return if (peer != null) {
+            library.items(account.id, listOf(peer)).firstOrNull()
+                ?.let { video -> LiveMotion(http.davUrl(account, video.path), clip = null) }
+        } else {
+            probes.motionVideo(account, item)?.let { clip -> LiveMotion(http.davUrl(account, item.path), clip) }
+        }
+    }
+
     private suspend fun make(
         account: Account,
         memory: Memory?,
@@ -127,7 +146,9 @@ class FilmViewModel @AssistedInject constructor(
         val items = library.items(account.id, entries.map { it.fileId }).associateBy { it.fileId }
         val shots = entries.mapNotNull { entry ->
             val item = items[entry.fileId]?.takeUnless { it.isLivePhotoVideo } ?: return@mapNotNull null
-            item.filmShot(CaptureTime.localDate(entry, zone), entry.durationMs, hasMotion = false)
+            // Live Photos (a motion file beside them) and Android motion photos (the video in the JPEG) move.
+            val hasMotion = item.livePhotoPeer != null || entry.isMotionPhoto
+            item.filmShot(CaptureTime.localDate(entry, zone), entry.durationMs, hasMotion)
         }
         val choice = chosen ?: choices.choice(memoryId, hasOwnMusic = own != null)
         val (file, rhythm) = soundtrack(choice, own)

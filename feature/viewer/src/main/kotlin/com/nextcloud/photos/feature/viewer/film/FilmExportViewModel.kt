@@ -12,10 +12,13 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
+import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.media.DeviceExport
+import com.nextcloud.photos.core.data.media.MediaProbes
 import com.nextcloud.photos.core.data.media.Originals
 import com.nextcloud.photos.core.data.upload.UploadQueue
 import com.nextcloud.photos.core.logging.PhotosLog
+import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -31,6 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.util.UUID
 import javax.inject.Inject
 
@@ -62,6 +66,8 @@ class FilmExportViewModel @Inject constructor(
     private val accounts: AccountRepository,
     private val uploads: UploadQueue,
     private val originals: Originals,
+    private val library: LibraryRepository,
+    private val probes: MediaProbes,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<FilmExportState>(FilmExportState.Idle)
     val state: StateFlow<FilmExportState> = mutableState.asStateFlow()
@@ -81,7 +87,7 @@ class FilmExportViewModel @Inject constructor(
                 withContext(Dispatchers.IO) { target.mkdirs() }
                 val account = accounts.currentAccount.first()
                 // The clips' own frames and sound come from their originals (as iOS).
-                val clips = FilmClips { item -> account?.let { originals.get(it, item) } }
+                val clips = FilmClips { item -> account?.let { clipFile(it, item, target) } }
                 FilmExporter(context, pictures, clips).export(plan, film.items, texts, film.music, output) { progress ->
                     if (mutableState.value is FilmExportState.Running) {
                         mutableState.value = FilmExportState.Running(progress)
@@ -97,6 +103,37 @@ class FilmExportViewModel @Inject constructor(
                 clean()
                 mutableState.value = FilmExportState.Failed
             }
+        }
+    }
+
+    /**
+     * The file a clip's frames come from: a video's original, a Live Photo's motion file, or the video inside an
+     * Android motion photo (copied out of the original into [folder]); null when it has none.
+     */
+    private suspend fun clipFile(account: Account, item: MediaItem, folder: File): File? {
+        if (item.kind == MediaKind.VIDEO) return originals.get(account, item)
+        val peer = item.livePhotoPeer
+        if (peer != null) {
+            return library.items(account.id, listOf(peer)).firstOrNull()?.let { originals.get(account, it) }
+        }
+        val motion = probes.motionVideo(account, item) ?: return null
+        val original = originals.get(account, item)
+        return withContext(Dispatchers.IO) {
+            val out = File(folder, "motion-${item.fileId}.mp4")
+            RandomAccessFile(original, "r").use { input ->
+                input.seek(motion.offset)
+                out.outputStream().use { output ->
+                    val buffer = ByteArray(BUFFER)
+                    var left = motion.length
+                    while (left > 0) {
+                        val read = input.read(buffer, 0, minOf(buffer.size.toLong(), left).toInt())
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                        left -= read
+                    }
+                }
+            }
+            out
         }
     }
 
@@ -181,6 +218,7 @@ class FilmExportViewModel @Inject constructor(
         const val MP4 = "video/mp4"
         const val MILLIS = 1_000L
         const val LEFTOVER_MS = 3_600_000L
+        const val BUFFER = 64 * 1024
         const val NAME_LIMIT = 80
         private val UNSAFE = Regex("[\\\\/:*?\"<>|\\p{Cntrl}]")
 

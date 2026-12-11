@@ -20,6 +20,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableDoubleStateOf
@@ -52,6 +53,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.domain.films.FilmContent
 import com.nextcloud.photos.core.domain.films.FilmLayer
 import com.nextcloud.photos.core.domain.films.FilmPlan
+import com.nextcloud.photos.core.domain.films.FilmShot
+import com.nextcloud.photos.core.domain.films.FilmShotKind
+import com.nextcloud.photos.core.domain.films.look
 import com.nextcloud.photos.core.domain.memories.MemorySlideshow
 import com.nextcloud.photos.core.model.FilmChoice
 import com.nextcloud.photos.core.model.FilmSoundtrack
@@ -59,6 +63,7 @@ import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.ui.memories.memoryDateLine
 import com.nextcloud.photos.core.ui.memories.memoryTitle
 import com.nextcloud.photos.core.ui.rememberReducedMotion
+import com.nextcloud.photos.feature.viewer.LiveMotion
 import com.nextcloud.photos.feature.viewer.R
 import com.nextcloud.photos.feature.viewer.VideoPlayer
 import com.nextcloud.photos.feature.viewer.slideshow.SlideshowVideo
@@ -85,7 +90,9 @@ fun MemoryFilmRoute(
         LaunchedEffect(Unit) { onClose() }
         return
     }
-    val video = remember(viewModel) {
+    // The clips in the style's colours (as iOS); a new style plays them graded anew.
+    val effects = remember(state.choice.style) { filmVideoEffects(state.choice.style.look) }
+    val video = remember(viewModel, effects) {
         SlideshowVideo { item, playing, muted, onEnded, onError ->
             val client by produceState<OkHttpClient?>(null) { value = viewModel.httpClient() }
             val url by produceState<String?>(null, item.fileId) { value = viewModel.davUrl(item) }
@@ -101,6 +108,29 @@ fun MemoryFilmRoute(
                     modifier = Modifier.fillMaxSize(),
                     onEnded = onEnded,
                     onError = onError,
+                    effects = effects,
+                )
+            }
+        }
+    }
+    val motion = remember(viewModel, effects) {
+        FilmMotion { item, playing, onError ->
+            val client by produceState<OkHttpClient?>(null) { value = viewModel.httpClient() }
+            val source by produceState<LiveMotion?>(null, item.fileId) { value = viewModel.motion(item) }
+            val http = client
+            val live = source
+            if (http != null && live != null) {
+                VideoPlayer(
+                    url = live.url,
+                    client = http,
+                    playing = playing,
+                    controls = false,
+                    muted = true,
+                    clip = live.clip,
+                    modifier = Modifier.fillMaxSize(),
+                    onError = onError,
+                    effects = effects,
+                    fill = true,
                 )
             }
         }
@@ -128,6 +158,7 @@ fun MemoryFilmRoute(
         exporting = exportState != FilmExportState.Idle,
         initialPlaying = if (exportOnOpen) false else null,
         exportOnOpen = exportOnOpen,
+        motion = motion,
     )
     val context = LocalContext.current
     val share = stringResource(R.string.film_export_share)
@@ -187,6 +218,7 @@ fun MemoryFilm(
     preparing: CoroutineDispatcher = Dispatchers.Default,
     onExport: ((FilmTexts) -> Unit)? = null,
     exporting: Boolean = false,
+    motion: FilmMotion = FilmMotion.None,
     /** Start [onExport] as soon as the film is planned ("Export video…" of the memory's menu), once. */
     exportOnOpen: Boolean = false,
 ) {
@@ -272,7 +304,7 @@ fun MemoryFilm(
                 texts = texts,
                 still = reducedMotion,
                 preparing = preparing,
-                clips = ClipState(video, playing, muted || music != null, failedClips) {
+                clips = ClipState(video, playing, muted || music != null, failedClips, motion) {
                     failedClips = failedClips + it
                 },
             )
@@ -325,6 +357,7 @@ private class ClipState(
     val playing: Boolean,
     val silent: Boolean,
     val failed: Set<Long>,
+    val motion: FilmMotion,
     val onFailed: (Long) -> Unit,
 )
 
@@ -403,8 +436,18 @@ private fun Layer(
             }
         }
     }
-    if (item != null && plan.shots[(content as FilmContent.Shot).index].isVideo && item.fileId !in clips.failed) {
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (layer()?.opacity ?: 0.0).toFloat() }) {
+    val shot = (content as? FilmContent.Shot)?.let { plan.shots[it.index] }
+    if (item != null && shot != null && item.fileId !in clips.failed) LayerClip(shot, item, index, ::layer, clips)
+}
+
+/** A layer's clip over its picture: a video, or a Live Photo's motion for its length (muted, as iOS). */
+@Composable
+private fun LayerClip(shot: FilmShot, item: MediaItem, index: Int, layer: () -> FilmLayer?, clips: ClipState) {
+    val motion = (shot.kind as? FilmShotKind.LivePhoto)?.motion
+    val moving by remember(index, motion) { derivedStateOf { motion != null && (layer()?.elapsed ?: 0.0) < motion } }
+    if (!moving && !shot.isVideo) return
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = (layer()?.opacity ?: 0.0).toFloat() }) {
+        if (shot.isVideo) {
             clips.video.Content(
                 item = item,
                 playing = clips.playing,
@@ -412,6 +455,9 @@ private fun Layer(
                 onEnded = {},
                 onError = { clips.onFailed(item.fileId) },
             )
+        } else {
+            // Then the still goes on with its move.
+            clips.motion.Content(item = item, playing = clips.playing, onError = { clips.onFailed(item.fileId) })
         }
     }
 }

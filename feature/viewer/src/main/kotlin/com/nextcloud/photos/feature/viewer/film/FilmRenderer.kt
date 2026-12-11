@@ -27,6 +27,7 @@ import com.nextcloud.photos.core.domain.films.FilmContent
 import com.nextcloud.photos.core.domain.films.FilmCrop
 import com.nextcloud.photos.core.domain.films.FilmLook
 import com.nextcloud.photos.core.domain.films.FilmPlan
+import com.nextcloud.photos.core.domain.films.FilmShotKind
 import com.nextcloud.photos.core.domain.films.KenBurns
 import com.nextcloud.photos.core.domain.films.MapFlight
 import com.nextcloud.photos.core.domain.films.look
@@ -98,6 +99,14 @@ class FilmRenderer(
         }
         gradedPaint.alpha = alpha
         draw(canvas, frame, motion.crop(0.0), gradedPaint)
+    }
+
+    /**
+     * A frame of a Live Photo's motion (as iOS): moving with its still's Ken Burns move, over the still's blurred fill
+     * when it does not fill the frame, graded with the look.
+     */
+    fun drawMotion(canvas: Canvas, frame: Bitmap, still: FilmPicture, seed: Int, progress: Double, opacity: Double) {
+        drawPicture(canvas, FilmPicture(frame, still.blurred, still.focus), seed, progress, opacity)
     }
 
     /** The title card: the cover (moving slowly), darkened, the title and the date line in serif type. */
@@ -197,8 +206,13 @@ class FilmRenderer(
                 is FilmContent.Shot -> {
                     val clip = clips[content.index]
                     val picture = pictures[content.index]
+                    val live = plan.shots[content.index].kind is FilmShotKind.LivePhoto
                     when {
+                        clip != null && live && picture != null ->
+                            drawMotion(canvas, clip, picture, segment.seed, layer.progress, layer.opacity)
+
                         clip != null -> drawClip(canvas, clip, picture, segment.seed, layer.opacity)
+
                         picture != null -> drawPicture(canvas, picture, segment.seed, layer.progress, layer.opacity)
                     }
                 }

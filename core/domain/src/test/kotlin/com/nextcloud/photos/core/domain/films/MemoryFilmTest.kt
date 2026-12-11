@@ -258,6 +258,12 @@ class MemoryFilmTest {
         )
         assertEquals(FilmShotKind.Photo, live.filmShot(LocalDate.of(2025, 7, 1), null, false).kind)
         assertNull(live.filmShot(LocalDate.of(2025, 7, 1), null, true).location)
+        // An Android motion photo (the video inside the JPEG, no peer) moves too.
+        val motionPhoto = item(4, "image/jpeg", MediaKind.IMAGE)
+        assertEquals(
+            FilmShotKind.LivePhoto(FilmPlan.LIVE_MOTION),
+            motionPhoto.filmShot(LocalDate.of(2025, 7, 1), null, true).kind,
+        )
         near(16.0 / 9, video.filmShot(LocalDate.of(2025, 7, 1), null, false).aspectRatio)
     }
 

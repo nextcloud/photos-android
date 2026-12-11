@@ -32,6 +32,7 @@ import androidx.media3.transformer.ProgressHolder
 import androidx.media3.transformer.Transformer
 import com.google.common.collect.ImmutableList
 import com.nextcloud.photos.core.domain.films.FilmContent
+import com.nextcloud.photos.core.domain.films.FilmLayer
 import com.nextcloud.photos.core.domain.films.FilmPlan
 import com.nextcloud.photos.core.domain.films.FilmShotKind
 import com.nextcloud.photos.core.logging.PhotosLog
@@ -123,7 +124,7 @@ class FilmExporter(
      */
     private suspend fun clipFiles(plan: FilmPlan, items: List<PhotoItem>): Map<Int, File> = buildMap {
         plan.shots.forEachIndexed { index, shot ->
-            if (!shot.isVideo) return@forEachIndexed
+            if (!shot.isVideo && shot.kind !is FilmShotKind.LivePhoto) return@forEachIndexed
             val item = items.getOrNull(index) ?: return@forEachIndexed
             val file = try {
                 clips.file(item)
@@ -245,12 +246,19 @@ private class ExportFrames(
 
     /** The frames of the clips on screen at [time], by shot index: each at its time into the clip. */
     fun clipsAt(time: Double): Map<Int, Bitmap> = buildMap {
-        for (layer in plan.layers(time)) {
-            val index = (plan.segments[layer.segment].content as? FilmContent.Shot)?.index
-            val file = index?.let(clips::get) ?: continue
-            val reader = readers.getOrPut(index) { ClipReader(file, PIXELS) }
-            reader.frame(layer.elapsed)?.let { put(index, it) }
-        }
+        for (layer in plan.layers(time)) clipFrame(layer)?.let { (index, frame) -> put(index, frame) }
+    }
+
+    /** The clip frame of [layer], if it is a clip's (a Live Photo's only for its motion's length). */
+    @Suppress("ReturnCount") // not a clip, no file, the motion is over
+    private fun clipFrame(layer: FilmLayer): Pair<Int, Bitmap>? {
+        val index = (plan.segments[layer.segment].content as? FilmContent.Shot)?.index ?: return null
+        val file = clips[index] ?: return null
+        // A Live Photo moves for its motion's length, then its still goes on.
+        val motion = (plan.shots[index].kind as? FilmShotKind.LivePhoto)?.motion
+        if (motion != null && layer.elapsed >= motion) return null
+        val reader = readers.getOrPut(index) { ClipReader(file, PIXELS) }
+        return reader.frame(layer.elapsed)?.let { index to it }
     }
 
     override fun close() {
