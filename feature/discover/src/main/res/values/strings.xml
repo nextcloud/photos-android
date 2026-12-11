@@ -304,6 +304,12 @@
     <string name="cleanup_similar_intro">Photos taken one after the other that look alike. The best shot is suggested: a favorite, else the one that is sharpest and best exposed. The other shots can be deleted from your Nextcloud.</string>
     <string name="cleanup_similar_privacy">Photos are compared on this device using their small previews. Nothing is uploaded. More are compared while the phone is charging on Wi-Fi.</string>
     <string name="cleanup_similar_compare_now">Compare now</string>
+    <string name="cleanup_similar_off">Finding similar photos is off</string>
+    <string name="cleanup_similar_off_message">Turn it on to compare your photos on this device and find series of similar shots. Nothing is uploaded.</string>
+    <string name="cleanup_similar_turn_on">Turn on</string>
+    <string name="cleanup_on_this_phone">On this phone</string>
+    <string name="cleanup_free_up_device">Free up space on this phone</string>
+    <string name="cleanup_device_available">%1$s available</string>
     <!-- %1$s: photos compared in this run so far, %2$s: photos to compare in this run -->
     <string name="cleanup_similar_running">Comparing photos on this device… %1$s of %2$s</string>
     <string name="cleanup_similar_running_short">Comparing photos on this device…</string>

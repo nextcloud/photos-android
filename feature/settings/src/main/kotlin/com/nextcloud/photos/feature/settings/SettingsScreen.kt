@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.BurstMode
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Folder
@@ -84,6 +85,7 @@ fun SettingsScreen(
     onOpenBackup: (() -> Unit)? = null,
     onOpenNotifications: () -> Unit = {},
     onRecognizeContent: (Boolean) -> Unit = {},
+    onFindSimilar: (Boolean) -> Unit = {},
     appLock: AppLockActions = AppLockActions(),
     onSetUpTv: (() -> Unit)? = null,
     prompts: WeeklyPromptRow? = null,
@@ -214,10 +216,9 @@ fun SettingsScreen(
                 )
             }
         }
-        state.labeling?.let { labeling ->
-            sectionHeader(R.string.settings_section_search)
-            labelingItems(labeling, onRecognizeContent)
-        }
+        sectionHeader(R.string.settings_section_search)
+        state.labeling?.let { labeling -> labelingItems(labeling, onRecognizeContent) }
+        similarItems(state.similar, onFindSimilar)
         sectionHeader(R.string.settings_section_privacy)
         appLockItems(state.settings, appLock, onTimeout = { timeoutDialog = true }) { noScreenLockDialog = true }
         sectionHeader(R.string.settings_section_advanced)
@@ -378,6 +379,44 @@ private fun LazyListScope.labelingItems(labeling: LabelingUiState, onRecognizeCo
                             R.string.settings_recognize_content_progress_value,
                             format.format(labeling.labeled),
                             format.format(labeling.total),
+                        ),
+                    )
+                },
+                leadingContent = { Spacer(Modifier.size(24.dp)) },
+            )
+        }
+    }
+}
+
+/**
+ * "Find similar photos" (SPEC §7.15, as iOS Settings › Search): the switch with what it does, and while it is on, how
+ * many photos of the account were compared.
+ */
+private fun LazyListScope.similarItems(similar: SimilarUiState, onFindSimilar: (Boolean) -> Unit) {
+    item {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.settings_find_similar)) },
+            supportingContent = { Text(stringResource(R.string.settings_find_similar_summary)) },
+            leadingContent = { Icon(Icons.Outlined.BurstMode, contentDescription = null) },
+            trailingContent = { Switch(checked = similar.enabled, onCheckedChange = null) },
+            modifier = Modifier.toggleable(
+                value = similar.enabled,
+                role = Role.Switch,
+                onValueChange = onFindSimilar,
+            ),
+        )
+    }
+    if (similar.enabled && similar.total > 0) {
+        item {
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_find_similar_progress)) },
+                supportingContent = {
+                    val format = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0])
+                    Text(
+                        stringResource(
+                            R.string.settings_recognize_content_progress_value,
+                            format.format(similar.compared),
+                            format.format(similar.total),
                         ),
                     )
                 },

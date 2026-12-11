@@ -34,6 +34,9 @@
     <string name="settings_recognize_content_summary">Things like “dog” or “beach” and the text in photos are recognized in the previews that are already downloaded, only while charging and not in use, so that search finds them. What is recognized stays in this app and is never uploaded. Labels are English words. Turning this off deletes them.</string>
     <string name="settings_recognize_content_progress">Photos looked at</string>
     <string name="settings_recognize_content_progress_value">%1$s of %2$s</string>
+    <string name="settings_find_similar">Find similar photos</string>
+    <string name="settings_find_similar_summary">Photos are compared on this device using their small previews, so that Clean up can show series of similar shots and suggest the best one. Nothing is uploaded. Turning this off deletes what was compared.</string>
+    <string name="settings_find_similar_progress">Photos compared</string>
     <!-- App lock (SPEC §7.25) -->
     <string name="settings_app_lock">App lock</string>
     <string name="settings_app_lock_summary">Ask for your fingerprint, face or screen lock to open the app</string>
