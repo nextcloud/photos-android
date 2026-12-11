@@ -7,6 +7,7 @@
 import com.android.build.api.dsl.ApplicationExtension
 import com.nextcloud.photos.buildlogic.configureAndroid
 import com.nextcloud.photos.buildlogic.configureQuality
+import com.nextcloud.photos.buildlogic.configureRelease
 import com.nextcloud.photos.buildlogic.lib
 import com.nextcloud.photos.buildlogic.libs
 import com.nextcloud.photos.buildlogic.pluginId
@@ -26,6 +27,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                 buildFeatures.buildConfig = true
                 // Android-SingleSignOn needs java.time & co. on minSdk 26
                 compileOptions.isCoreLibraryDesugaringEnabled = true
+                configureRelease(this)
             }
             dependencies {
                 add("coreLibraryDesugaring", libs.lib("desugar-jdk-libs"))

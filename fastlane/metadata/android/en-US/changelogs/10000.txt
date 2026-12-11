@@ -1,0 +1,1 @@
+First preview of Nextcloud Photos: timeline, viewer, albums, sharing, backup, memories, places, people, search, editing, Android TV and Wear OS.

@@ -12,7 +12,7 @@ SPDX-FileCopyrightText = "2015 the original authors"
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
-path = ["**/.gitignore", "renovate.json5", "app/src/main/res/**", "wear/src/main/res/**", "tv/src/main/res/**", "CLAUDE.md", "**/src/test/screenshots/**", "**/schemas/**", "gradle/verification-metadata.xml", "gradle/verification-keyring.keys", "gradle/gradle-daemon-jvm.properties", "app/src/main/baselineProfiles/**", ".tx/config"]
+path = ["**/.gitignore", "renovate.json5", "app/src/main/res/**", "wear/src/main/res/**", "tv/src/main/res/**", "CLAUDE.md", "**/src/test/screenshots/**", "**/schemas/**", "gradle/verification-metadata.xml", "gradle/verification-keyring.keys", "gradle/gradle-daemon-jvm.properties", "app/src/main/baselineProfiles/**", ".tx/config", "fastlane/metadata/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Nextcloud GmbH and Nextcloud contributors"
 SPDX-License-Identifier = "AGPL-3.0-or-later"

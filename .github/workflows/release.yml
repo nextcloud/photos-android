@@ -1,0 +1,136 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Repository workflow (not synced from android-config): signed release builds (docs/RELEASE.md).
+# A tag v<photos.version> (for example v1.0.0, or v1.0.0-rc1 for a release candidate) builds:
+#   - generic (F-Droid flavor): phone and TV APKs, attached to a draft GitHub release
+#   - gplay: phone, TV and Wear OS app bundles (AAB) for Google Play, and APKs, as workflow artifacts
+# Secrets (repository or "release" environment settings; see docs/RELEASE.md):
+#   RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD  upload/signing key
+#   FIREBASE_APP_ID, FIREBASE_API_KEY, FIREBASE_PROJECT_ID, FIREBASE_SENDER_ID                   push in gplay (optional)
+# Without the keystore secrets the builds are unsigned (and the job says so). Uploading to Google Play stays manual.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    environment: release
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          # Release builds start from a clean cache.
+          cache-read-only: true
+
+      - name: Version matches the tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(sed -n 's/^photos.version=//p' gradle.properties)
+          tag="${GITHUB_REF_NAME#v}"
+          case "$tag" in
+            "$version"|"$version"-*) echo "Releasing $version (tag $GITHUB_REF_NAME)" ;;
+            *) echo "::error::Tag $GITHUB_REF_NAME does not match photos.version=$version in gradle.properties"; exit 1 ;;
+          esac
+
+      - name: Signing key and Firebase app
+        # Gradle properties in the runner's ~/.gradle/gradle.properties, which is not in the repository.
+        env:
+          KEYSTORE: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_SENDER_ID: ${{ secrets.FIREBASE_SENDER_ID }}
+        run: |
+          mkdir -p ~/.gradle
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+            {
+              echo "photos.signing.storeFile=$RUNNER_TEMP/release.jks"
+              echo "photos.signing.storePassword=$STORE_PASSWORD"
+              echo "photos.signing.keyAlias=$KEY_ALIAS"
+              echo "photos.signing.keyPassword=$KEY_PASSWORD"
+            } >> ~/.gradle/gradle.properties
+          else
+            echo "::warning::No RELEASE_KEYSTORE_BASE64 secret: the release builds are unsigned."
+          fi
+          if [ -n "$FIREBASE_APP_ID" ]; then
+            {
+              echo "photos.firebase.appId=$FIREBASE_APP_ID"
+              echo "photos.firebase.apiKey=$FIREBASE_API_KEY"
+              echo "photos.firebase.projectId=$FIREBASE_PROJECT_ID"
+              echo "photos.firebase.senderId=$FIREBASE_SENDER_ID"
+            } >> ~/.gradle/gradle.properties
+          else
+            echo "::warning::No Firebase secrets: the gplay builds have no push notifications."
+          fi
+
+      - name: Build
+        run: >-
+          ./gradlew --console=plain
+          :app:assembleGenericRelease :tv:assembleGenericRelease
+          :app:assembleGplayRelease :app:bundleGplayRelease
+          :tv:assembleGplayRelease :tv:bundleGplayRelease
+          :wear:assembleGplayRelease :wear:bundleGplayRelease
+
+      - name: Collect
+        run: |
+          mkdir -p release
+          version=$(sed -n 's/^photos.version=//p' gradle.properties)
+          for module in app tv wear; do
+            find "$module/build/outputs/apk" -name '*-release*.apk' | while read -r apk; do
+              flavor=$(basename "$(dirname "$(dirname "$apk")")")
+              cp "$apk" "release/nextcloud-photos-$module-$flavor-$version.apk"
+            done
+            find "$module/build/outputs/bundle" -name '*-release.aab' | while read -r aab; do
+              cp "$aab" "release/nextcloud-photos-$module-gplay-$version.aab"
+            done
+          done
+          ls -l release
+          (cd release && sha256sum * > SHA256SUMS)
+
+      - name: Upload builds
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-${{ github.ref_name }}
+          path: release/
+          if-no-files-found: error
+
+      - name: Draft GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          case "$GITHUB_REF_NAME" in *-*) prerelease="--prerelease" ;; esac
+          notes=$(ls fastlane/metadata/android/en-US/changelogs/*.txt 2>/dev/null | sort -V | tail -n 1)
+          gh release create "$GITHUB_REF_NAME" --draft $prerelease --title "Nextcloud Photos ${GITHUB_REF_NAME#v}" \
+            ${notes:+--notes-file "$notes"} \
+            release/nextcloud-photos-app-generic-*.apk release/nextcloud-photos-tv-generic-*.apk release/SHA256SUMS

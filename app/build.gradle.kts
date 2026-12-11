@@ -32,8 +32,6 @@ android {
 
     defaultConfig {
         applicationId = "com.nextcloud.android.photos"
-        versionCode = 1
-        versionName = "0.1.0"
         // Every instrumented test starts with a fresh app (no accounts), see androidTest/README
         testInstrumentationRunnerArguments["clearPackageData"] = "true"
         // The synthetic library of the benchmarks (SPEC §13); true only in the benchmark build types, see below.
@@ -69,6 +67,8 @@ android {
         create("qa") {
             dimension = "version"
             applicationIdSuffix = ".qa"
+            // The QA workflow (android-config) sets the pull request number here.
+            versionCode = 1
         }
     }
 
