@@ -43,6 +43,7 @@ import dagger.hilt.components.SingletonComponent
 
 @Module
 @InstallIn(SingletonComponent::class)
+@Suppress("TooManyFunctions") // one binding per service of the server
 abstract class NetworkModule {
     @Binds
     abstract fun photoIndexService(impl: LibraryPhotoIndexService): PhotoIndexService
