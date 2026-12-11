@@ -9,6 +9,8 @@ package com.nextcloud.photos.core.data.library
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nextcloud.photos.core.data.accounts.AccountStorage
+import com.nextcloud.photos.core.database.library.CaptureCamera
+import com.nextcloud.photos.core.database.library.MediaCaptureEntity
 import com.nextcloud.photos.core.database.library.TagEntity
 import com.nextcloud.photos.core.database.library.TagMemberEntity
 import com.nextcloud.photos.core.domain.search.SearchDates
@@ -75,6 +77,36 @@ class ChipSearchTest {
         assertEquals(listOf(2L), ids(SearchFilter.Videos))
         assertEquals(listOf(3L, 1L), ids(SearchFilter.Photos))
         assertEquals(listOf(3L), ids(SearchFilter.Text("berl")))
+    }
+
+    /**
+     * Camera and lens (iOS SPEC §22.3): the names Insights shows, OR within cameras, AND with the rest; photos whose
+     * camera data was not read yet are not found; the vocabulary lists the cameras most used first.
+     */
+    @Test
+    fun cameraAndLensChips() = runTest {
+        val db = databases.get(account)
+        val x100 = CaptureCamera("Fujifilm X100V", null, 23.0, 35.0, 2.0, 160, 1.0 / 500)
+        val r5 = CaptureCamera("Canon EOS R5", "RF50mm F1.2 L USM", 50.0, null, 1.2, 100, 1.0 / 250)
+        db.mediaCaptureDao().store(
+            listOf(
+                MediaCaptureEntity(1, "e1", null, null, x100, facts = true),
+                MediaCaptureEntity(2, "e2", null, null, r5, facts = true),
+                MediaCaptureEntity(3, "e3", null, null, x100, facts = true),
+                // Archived: neither found nor suggested.
+                MediaCaptureEntity(4, "e4", null, null, r5, facts = true),
+            ),
+        )
+        val fuji = SearchFilter.Camera("Fujifilm X100V")
+        val canon = SearchFilter.Camera("Canon EOS R5")
+        assertEquals(listOf(3L, 1L), ids(fuji))
+        assertEquals(listOf(3L, 2L, 1L), ids(fuji, canon))
+        assertEquals(listOf(1L), ids(fuji, SearchFilter.Place("Lisbon")))
+        assertEquals(listOf(2L), ids(SearchFilter.Lens("RF50mm F1.2 L USM")))
+        assertEquals(emptyList<Long>(), ids(SearchFilter.Camera("Nikon D700")))
+        val vocabulary = repository.searchVocabulary(account).first()
+        assertEquals(listOf("Fujifilm X100V", "Canon EOS R5"), vocabulary.cameras)
+        assertEquals(listOf("RF50mm F1.2 L USM"), vocabulary.lenses)
     }
 
     /** At least n stars (SPEC §7.8): the highest rating tag counts, names in any case. */

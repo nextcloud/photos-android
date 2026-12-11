@@ -48,6 +48,31 @@ interface SearchDao {
     )
     fun observeTags(): Flow<List<SearchNameRow>>
 
+    /**
+     * The cameras the library's current photos were taken with (the names Insights shows), most used first (as iOS,
+     * iOS SPEC §22.3).
+     */
+    @Query(
+        """
+        SELECT c.camera FROM media m JOIN media_capture c ON c.file_id = m.file_id AND c.etag = m.etag
+        WHERE c.facts = 1 AND c.camera IS NOT NULL AND c.camera != '' AND m.source_root != '$ARCHIVE_ROOT'
+            AND m.is_live_photo_video = 0
+        GROUP BY c.camera ORDER BY COUNT(*) DESC, c.camera COLLATE NOCASE
+        """,
+    )
+    fun observeCameras(): Flow<List<String>>
+
+    /** The lenses, most used first. */
+    @Query(
+        """
+        SELECT c.lens FROM media m JOIN media_capture c ON c.file_id = m.file_id AND c.etag = m.etag
+        WHERE c.facts = 1 AND c.lens IS NOT NULL AND c.lens != '' AND m.source_root != '$ARCHIVE_ROOT'
+            AND m.is_live_photo_video = 0
+        GROUP BY c.lens ORDER BY COUNT(*) DESC, c.lens COLLATE NOCASE
+        """,
+    )
+    fun observeLenses(): Flow<List<String>>
+
     /** Own and shared albums. */
     @Query("SELECT id, name FROM album WHERE deleted = 0 ORDER BY name COLLATE NOCASE")
     fun observeAlbums(): Flow<List<SearchNameRow>>
