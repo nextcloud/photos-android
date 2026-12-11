@@ -115,9 +115,14 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Build app and benchmarks
-        # Normally about 10 minutes; some runs hung here until the job's timeout, so give up early instead.
+        # Normally about 10 minutes. With the default 3 GB heap the daemon ran out of memory dexing both release
+        # variants at once ("GC overhead limit exceeded") and hung until the job's timeout: more heap, fewer workers,
+        # and give up early if it still happens.
         timeout-minutes: 45
-        run: ./gradlew --console=plain :app:assembleQaBenchmarkRelease :app:assembleQaNonMinifiedRelease :benchmark:assembleQaBenchmarkRelease
+        run: >-
+          ./gradlew --console=plain -Dorg.gradle.jvmargs="-Xmx6g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
+          --max-workers=2 :app:assembleQaBenchmarkRelease :app:assembleQaNonMinifiedRelease
+          :benchmark:assembleQaBenchmarkRelease
 
       - name: Run on the emulator
         uses: ReactiveCircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
