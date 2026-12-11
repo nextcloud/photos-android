@@ -13,6 +13,24 @@
     <string name="notification_channel_shared_albums_description">Albums shared with you and new photos in shared albums</string>
     <string name="notification_channel_comments">Comments</string>
     <string name="notification_channel_comments_description">Comments on your photos and albums</string>
+    <string name="notification_channel_photo_of_the_day">Photo of the day</string>
+    <string name="notification_channel_photo_of_the_day_description">A photo from your library every day</string>
+    <!-- Photo of the day notification (SPEC §8): title, and its text with the reason and the place -->
+    <string name="photo_of_the_day_title">Photo of the day</string>
+    <plurals name="photo_of_the_day_years_ago">
+        <item quantity="one">On this day %d year ago</item>
+        <item quantity="other">On this day %d years ago</item>
+    </plurals>
+    <plurals name="photo_of_the_day_this_week">
+        <item quantity="one">This week %d year ago</item>
+        <item quantity="other">This week %d years ago</item>
+    </plurals>
+    <!-- %s is the month and year, for example "June 2019" -->
+    <string name="photo_of_the_day_favorite">From your favorites · %s</string>
+    <!-- %1$s is why the photo was chosen, %2$s its place -->
+    <string name="photo_of_the_day_with_place">%1$s · %2$s</string>
+    <!-- With app lock on: no photo, date or place -->
+    <string name="photo_of_the_day_locked">A photo from your library is waiting for you.</string>
     <!-- Shown on the lock screen instead of a notification's text -->
     <string name="notification_hidden">New notification</string>
 </resources>

@@ -8,6 +8,8 @@ package com.nextcloud.photos.push
 
 import com.nextcloud.photos.BuildConfig
 import com.nextcloud.photos.core.notifications.PushProxyConfig
+import com.nextcloud.photos.core.notifications.daily.NotificationImages
+import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -25,4 +27,11 @@ object PushModule {
         proxyServer = BuildConfig.PUSH_PROXY,
         userAgent = "Mozilla/5.0 (Android) Nextcloud-Photos/${BuildConfig.VERSION_NAME}",
     )
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+abstract class NotificationImagesModule {
+    @Binds
+    abstract fun images(impl: CoilNotificationImages): NotificationImages
 }

@@ -23,6 +23,7 @@ import com.nextcloud.photos.core.editing.EditMasks
 import com.nextcloud.photos.core.editing.MaskSegmenter
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.notifications.PushCoordinator
+import com.nextcloud.photos.core.notifications.daily.PhotoOfTheDayScheduler
 import com.nextcloud.photos.images.AccountCallFactories
 import com.nextcloud.photos.images.ResizableDiskCache
 import com.nextcloud.photos.shortcuts.SystemSurfaces
@@ -76,6 +77,9 @@ class PhotosApplication :
     lateinit var push: PushCoordinator
 
     @Inject
+    lateinit var photoOfTheDay: PhotoOfTheDayScheduler
+
+    @Inject
     lateinit var systemSurfaces: SystemSurfaces
 
     @Inject
@@ -122,6 +126,9 @@ class PhotosApplication :
         // Notification channels and push registration of every account (SPEC §7.21).
         @OptIn(DelicateCoroutinesApi::class)
         push.start(GlobalScope)
+        // The photo of the day (SPEC §8): planned when it is on and nothing is waiting.
+        @OptIn(DelicateCoroutinesApi::class)
+        GlobalScope.launch { photoOfTheDay.ensureScheduled() }
         // New app passwords and removed accounts need new HTTP clients for images.
         @OptIn(DelicateCoroutinesApi::class)
         GlobalScope.launch { accounts.accounts.collect { callFactories.forget() } }

@@ -12,12 +12,14 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Build
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import com.nextcloud.photos.core.domain.links.DeepLink
 import com.nextcloud.photos.core.domain.links.DeepLinks
 import com.nextcloud.photos.core.domain.push.PhotoNotification
 import com.nextcloud.photos.core.model.Account
@@ -84,6 +86,39 @@ class AppNotifications @Inject constructor(@param:ApplicationContext private val
         manager.notify(tag(account.id), id, builder.build())
     }
 
+    /**
+     * Shows the photo of the day [fileId] of [account] (SPEC §8): [picture] large when expanded, none with app lock
+     * on. Tagged with the account, so it goes with the account's other notifications.
+     */
+    fun showPhotoOfTheDay(account: Account, fileId: Long, title: String, text: String, picture: Bitmap?) {
+        if (!allowed()) return
+        createChannels()
+        val channel = NotificationChannelId.PHOTO_OF_THE_DAY.id
+        val builder = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification_photos)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setAutoCancel(true)
+            .setShowWhen(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                NotificationCompat.Builder(context, channel)
+                    .setSmallIcon(R.drawable.ic_notification_photos)
+                    .setContentTitle(title)
+                    .setContentText(context.getString(R.string.photo_of_the_day_locked))
+                    .build(),
+            )
+            .setContentIntent(openIntent(DeepLinks.url(DeepLink.Photo(fileId), account), PHOTO_OF_THE_DAY_ID))
+        if (picture != null) {
+            builder.setLargeIcon(picture)
+                .setStyle(NotificationCompat.BigPictureStyle().bigPicture(picture).bigLargeIcon(null as Bitmap?))
+        } else {
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(text))
+        }
+        @Suppress("MissingPermission") // allowed() checked it
+        manager.notify(tag(account.id), PHOTO_OF_THE_DAY_ID, builder.build())
+    }
+
     /** Removes the notifications [ids] of [account], read or removed on another device. */
     fun cancel(account: AccountId, ids: List<Int>) = ids.forEach { manager.cancel(tag(account), it) }
 
@@ -106,6 +141,9 @@ class AppNotifications @Inject constructor(@param:ApplicationContext private val
     }
 
     companion object {
+        /** The photo of the day's id among the account's notifications; the server's ids are positive. */
+        const val PHOTO_OF_THE_DAY_ID = -1
+
         /** Tag of an account's server notifications. */
         fun tag(account: AccountId) = "push:${account.value}"
 
@@ -120,6 +158,11 @@ class AppNotifications @Inject constructor(@param:ApplicationContext private val
                     ),
             NotificationChannelId.COMMENTS to
                 (R.string.notification_channel_comments to R.string.notification_channel_comments_description),
+            NotificationChannelId.PHOTO_OF_THE_DAY to
+                (
+                    R.string.notification_channel_photo_of_the_day to
+                        R.string.notification_channel_photo_of_the_day_description
+                    ),
         )
     }
 }

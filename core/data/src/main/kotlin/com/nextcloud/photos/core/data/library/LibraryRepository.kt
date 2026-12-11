@@ -233,6 +233,13 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
         return fileIds.distinct().mapNotNull { byId[it] }
     }
 
+    /** Which of [fileIds] show a person of the Recognize app (PE-1). */
+    suspend fun withPeople(account: AccountId, fileIds: List<Long>): Set<Long> {
+        val dao = databases.get(account).personDao()
+        // In chunks: SQLite takes a limited number of arguments.
+        return fileIds.chunked(QUERY_CHUNK).flatMapTo(HashSet()) { chunk -> dao.itemsOfFiles(chunk).map { it.fileId } }
+    }
+
     /**
      * Local search over name, folder, place, country, caption and tags (SPEC §7.7 basic part, SR-3): every word must
      * match the start of a word of one of them, for example "lisb 2024" finds "Lisbon/2024/IMG_1.jpg" and "beach dog"
@@ -346,6 +353,7 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
 
     private companion object {
         const val SEARCH_LIMIT = 500
+        const val QUERY_CHUNK = 900
     }
 
     private fun TimelineRow.toEntry(zone: ZoneId) =

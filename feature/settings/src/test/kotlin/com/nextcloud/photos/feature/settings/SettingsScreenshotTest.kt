@@ -26,6 +26,7 @@ import com.nextcloud.photos.core.model.PushRegistrationState
 import com.nextcloud.photos.core.model.PushTransportKind
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.notifications.daily.PhotoOfTheDayConfig
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -136,7 +137,21 @@ class SettingsScreenshotTest {
                     AccountPush(sso.label, PushRegistrationState.FILES_APP_ACCOUNT),
                 ),
                 onThisDay = true,
+                photoOfTheDay = PhotoOfTheDayConfig(enabled = true),
             ),
+            onBack = {},
+            onAllow = {},
+            onOpenCategories = {},
+            onOnThisDay = {},
+            onChooseProvider = {},
+        )
+    }
+
+    /** Turning on the photo of the day was refused (SPEC §8). */
+    @Test
+    fun notificationsPhotoOfTheDayDenied() = capture {
+        NotificationsScreen(
+            state = NotificationsUiState(photoOfTheDayDenied = true),
             onBack = {},
             onAllow = {},
             onOpenCategories = {},

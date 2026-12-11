@@ -31,6 +31,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -62,6 +65,11 @@ fun NotificationsRoute(
         // Asked before and refused for good: only the system settings can turn it on.
         if (!granted && activity != null && !activity.shouldShowRationale()) openNotificationSettings(context)
     }
+    // Turning on the photo of the day asks for permission to notify first (as iOS).
+    val askForDaily = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        viewModel.refresh()
+        viewModel.setPhotoOfTheDay(enabled = true, granted = granted)
+    }
     NotificationsScreen(
         state = state,
         onBack = onBack,
@@ -75,6 +83,17 @@ fun NotificationsRoute(
         onOpenCategories = { openNotificationSettings(context) },
         onOnThisDay = viewModel::setOnThisDay,
         onChooseProvider = { activity?.let(viewModel::chooseProvider) },
+        onPhotoOfTheDay = { enabled ->
+            when {
+                !enabled || state.allowed -> viewModel.setPhotoOfTheDay(enabled)
+
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !context.notificationsTurnedOff() ->
+                    askForDaily.launch(Manifest.permission.POST_NOTIFICATIONS)
+
+                else -> viewModel.setPhotoOfTheDay(enabled = true, granted = false)
+            }
+        },
+        onPhotoOfTheDayTime = viewModel::setPhotoOfTheDayTime,
         modifier = modifier,
     )
 }
@@ -89,7 +108,10 @@ fun NotificationsScreen(
     onOnThisDay: (Boolean) -> Unit,
     onChooseProvider: () -> Unit,
     modifier: Modifier = Modifier,
+    onPhotoOfTheDay: (Boolean) -> Unit = {},
+    onPhotoOfTheDayTime: (Int) -> Unit = {},
 ) {
+    var pickTime by rememberSaveable { mutableStateOf(false) }
     SettingsPage(title = stringResource(R.string.notifications_title), onBack = onBack, modifier = modifier) {
         if (!state.allowed) {
             item {
@@ -122,6 +144,7 @@ fun NotificationsScreen(
                 )
             }
         }
+        photoOfTheDay(state, onPhotoOfTheDay, onPickTime = { pickTime = true })
         sectionHeader(R.string.notifications_section_push)
         item {
             ListItem(
@@ -142,6 +165,16 @@ fun NotificationsScreen(
                 }
             }
         }
+    }
+    if (pickTime) {
+        PhotoOfTheDayTimeDialog(
+            minutes = state.photoOfTheDay.minutes,
+            onDismiss = { pickTime = false },
+            onConfirm = {
+                pickTime = false
+                onPhotoOfTheDayTime(it)
+            },
+        )
     }
 }
 
