@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -89,7 +90,15 @@ fun TravelRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     if (countries) {
-        CountriesScreen(state, onBack, modifier) { code -> onOpenCountry(TravelAreas.country(code, state.year)) }
+        // Countries looks the missing ones up again each time it opens, once the user allowed it (as iOS).
+        LaunchedEffect(Unit) { viewModel.lookUpIfAllowed() }
+        CountriesScreen(
+            state,
+            onBack,
+            modifier,
+            onOpenCountry = { code -> onOpenCountry(TravelAreas.country(code, state.year)) },
+            onLookUp = viewModel::lookUpCountries,
+        )
     } else {
         TravelScreen(
             state,

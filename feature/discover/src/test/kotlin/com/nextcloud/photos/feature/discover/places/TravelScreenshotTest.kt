@@ -166,6 +166,27 @@ class TravelScreenshotTest {
         assertEquals(listOf("IT"), opened)
     }
 
+    /** Places without a country on the server: "Look up countries" and what it sends (as iOS). */
+    @Test
+    fun lookUpCountries() {
+        var asked = 0
+        val lookup = CountryLookupState(available = true, missing = 3)
+        content { CountriesScreen(state.copy(lookup = lookup), onBack = {}, onLookUp = { asked++ }) }
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("lookup")
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+        compose.onNodeWithText("Look up countries").performClick()
+        assertEquals(1, asked)
+    }
+
+    /** No lookup where the device has no location service, nor when every place has a country. */
+    @Test
+    fun noLookupWithoutALocationService() {
+        val lookup = CountryLookupState(available = false, missing = 3)
+        content { CountriesScreen(state.copy(lookup = lookup), onBack = {}) }
+        compose.onNodeWithText("Look up countries").assertDoesNotExist()
+    }
+
     /** The scratch map: every flag by continent, the visited ones in colour. */
     @Test
     fun scratchMap() {

@@ -422,6 +422,15 @@
     <string name="travel_countries_visited">Visited</string>
     <!-- Countries: every country's flag by continent, the visited ones in colour (as iOS) -->
     <string name="travel_countries_scratch_map">Scratch map</string>
+    <!-- Countries: looks up the countries of places the server has none for, with the device's location service -->
+    <string name="travel_lookup_countries">Look up countries</string>
+    <!-- Countries: while countries are looked up -->
+    <string name="travel_lookup_running">Looking up countries…</string>
+    <!-- Countries: under the lookup button; what it sends where (as iOS) -->
+    <plurals name="travel_lookup_note">
+        <item quantity="one">%d place has no country on your server. Looking it up sends its approximate location to this device\'s location service (Google\'s on most phones).</item>
+        <item quantity="other">%d places have no country on your server. Looking them up sends their approximate location to this device\'s location service (Google\'s on most phones).</item>
+    </plurals>
     <!-- Countries: continents (UN M.49, as iOS) -->
     <string name="travel_continent_africa">Africa</string>
     <string name="travel_continent_americas">Americas</string>
