@@ -21,13 +21,15 @@ internal object SearchSql {
 
     /**
      * One word: the start of a word in the indexed text (name, folder, place, country, caption), of a word of one of
-     * the file's visible tags (SR-3), or of a label or the text this device recognised in the photo (SR-7, `ml_label`,
-     * whose rowid is the file id).
+     * the file's visible tags (SR-3), of a label or the text this device recognised in the photo (SR-7, `ml_label`,
+     * whose rowid is the file id), or of the title of an own or shared album it is in (SR-3, as iOS `SearchAlbums`).
      */
     const val WORD = "(media.rowid IN (SELECT rowid FROM media_fts WHERE media_fts MATCH ?) " +
         "OR media.file_id IN (SELECT mt.file_id FROM media_tag mt JOIN tag t ON t.id = mt.tag_id " +
         "WHERE t.user_visible = 1 AND (t.name LIKE ? OR t.name LIKE ?)) " +
-        "OR media.file_id IN (SELECT rowid FROM ml_label_fts WHERE ml_label_fts MATCH ?))"
+        "OR media.file_id IN (SELECT rowid FROM ml_label_fts WHERE ml_label_fts MATCH ?) " +
+        "OR media.file_id IN (SELECT ai.file_id FROM album_item ai JOIN album a ON a.id = ai.album_id " +
+        "WHERE a.deleted = 0 AND (a.name LIKE ? OR a.name LIKE ?)))"
 
     /** The timeline's columns of `media` (as `TimelineRow`), for the WHERE that follows. */
     const val TIMELINE_SELECT = "SELECT media.file_id, media.capture_time, media.kind, media.mime_type, media.etag, " +
@@ -51,6 +53,8 @@ internal object SearchSql {
             args += "$word%"
             args += "% $word%"
             args += "$word*"
+            args += "$word%"
+            args += "% $word%"
             WORD
         }
     }

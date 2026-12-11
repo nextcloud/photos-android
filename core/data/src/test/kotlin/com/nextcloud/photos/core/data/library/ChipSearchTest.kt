@@ -9,12 +9,15 @@ package com.nextcloud.photos.core.data.library
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nextcloud.photos.core.data.accounts.AccountStorage
+import com.nextcloud.photos.core.database.library.AlbumEntity
+import com.nextcloud.photos.core.database.library.AlbumItemEntity
 import com.nextcloud.photos.core.database.library.CaptureCamera
 import com.nextcloud.photos.core.database.library.MediaCaptureEntity
 import com.nextcloud.photos.core.database.library.TagEntity
 import com.nextcloud.photos.core.database.library.TagMemberEntity
 import com.nextcloud.photos.core.domain.search.SearchDates
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.SearchFilter
 import com.nextcloud.photos.core.testing.remotePhoto
 import kotlinx.coroutines.flow.first
@@ -78,6 +81,59 @@ class ChipSearchTest {
         assertEquals(listOf(3L, 1L), ids(SearchFilter.Photos))
         assertEquals(listOf(3L), ids(SearchFilter.Text("berl")))
     }
+
+    /**
+     * Others' photos only known from a shared album (iOS `photosOfSharedAlbumsThatAreNotInTheIndexAreFound`): by the
+     * album's title, their name or place, the album chip with the other criteria; not by searches without words or
+     * album, and not by chips only own files have.
+     */
+    @Test
+    fun photosOnlyInSharedAlbums() = runTest {
+        val db = databases.get(account)
+        val family = db.albumDao().insert(AlbumEntity(name = "Family", remoteName = "Family (anna)", owner = "anna"))
+        db.albumItemDao().upsertItems(
+            listOf(
+                member(family, 1, "IMG_1.jpg", at(2023, 6)),
+                member(family, 100, "sunset.jpg", at(2024, 8), place = "Zürich"),
+                member(family, 101, "dinner.jpg", at(2023, 1)),
+            ),
+        )
+        assertEquals(listOf(100L, 1L, 101L), ids(SearchFilter.Text("family")))
+        assertEquals(listOf(100L), ids(SearchFilter.Text("sunset")))
+        assertEquals(listOf(100L), ids(SearchFilter.Text("zurich")))
+        assertEquals(listOf(101L), ids(SearchFilter.Text("family dinner")))
+        val chip = SearchFilter.Album(family, "Family")
+        assertEquals(listOf(100L, 1L, 101L), ids(chip))
+        assertEquals(listOf(1L, 101L), ids(chip, SearchDates.year(2023)))
+        assertEquals(emptyList<Long>(), ids(SearchFilter.Place("Zürich")))
+        assertEquals(listOf(1L), ids(SearchFilter.Text("family"), SearchFilter.Tag(7, "Beach")))
+    }
+
+    private fun member(album: Long, fileId: Long, name: String, time: Long, place: String? = null) = AlbumItemEntity(
+        albumId = album,
+        fileId = fileId,
+        childName = "$fileId-$name",
+        origin = "user",
+        path = "photos/anna/albums/Family/$fileId-$name",
+        name = name,
+        mimeType = "image/jpeg",
+        kind = MediaKind.IMAGE.name,
+        size = 10,
+        etag = "f$fileId",
+        modifiedTime = time,
+        captureTime = time,
+        width = null,
+        height = null,
+        latitude = null,
+        longitude = null,
+        place = place,
+        favorite = false,
+        permissions = null,
+        hasPreview = true,
+        blurHash = null,
+        livePhotoPeer = null,
+        isLivePhotoVideo = false,
+    )
 
     /**
      * Camera and lens (iOS SPEC §22.3): the names Insights shows, OR within cameras, AND with the rest; photos whose
