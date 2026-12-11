@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.RotateLeft
 import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.MoreVert
@@ -56,6 +57,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -162,6 +168,7 @@ fun EditorContent(state: EditorUiState, source: SourceState, actions: EditorActi
     val eraser = rememberEraseController(base, state, actions.onChange)
     // What each mask covers, found on the picture before any other edit (it does not change while sliders move).
     val maskLookups = rememberMaskLookups(bitmap, state.edits.masks)
+    val enhanced = rememberAutoEnhanced(bitmap, state.edits.autoEnhance)
     Scaffold(
         modifier = modifier,
         containerColor = Color.Black,
@@ -187,8 +194,9 @@ fun EditorContent(state: EditorUiState, source: SourceState, actions: EditorActi
                     SourceState.Failed -> Text(stringResource(R.string.editor_load_failed))
 
                     is SourceState.Loaded -> EditPreview(
-                        source = bitmap ?: source.bitmap,
-                        edits = state.edits,
+                        // Auto-enhance is worked out once, before the shaders (the preview's own edits leave it out).
+                        source = enhanced ?: bitmap ?: source.bitmap,
+                        edits = state.edits.copy(autoEnhance = false),
                         cropping = state.tool == EditorTool.CROP,
                         maskLookups = maskLookups,
                         highlightedMask = state.mask?.key?.takeIf { state.tool == EditorTool.MASKS },
@@ -320,9 +328,22 @@ private fun ToolPanel(
     }
 }
 
-/** The sliders of the Adjust tool (iOS's order): a chip per adjustment, the chosen one's slider below. */
+/**
+ * The Adjust tool (iOS's order): Auto-enhance, then a chip per adjustment and the chosen one's slider below.
+ */
 @Composable
 private fun AdjustPanel(edits: PhotoEdits, selected: Adjustment, actions: EditorActions) {
+    val autoTitle = stringResource(R.string.editor_auto_enhance)
+    FilterChip(
+        selected = edits.autoEnhance,
+        onClick = { actions.onChange { it.withAutoEnhance(!edits.autoEnhance) } },
+        label = { Text(autoTitle) },
+        leadingIcon = { Icon(Icons.Default.AutoFixHigh, contentDescription = null) },
+        modifier = Modifier.semantics {
+            role = Role.Switch
+            toggleableState = ToggleableState(edits.autoEnhance)
+        },
+    )
     AdjustmentSliders(
         adjustments = ADJUSTMENT_ORDER,
         selected = selected,

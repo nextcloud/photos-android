@@ -28,7 +28,7 @@ import java.time.temporal.ChronoUnit
  * and read by both apps.
  *
  * [edits] is what this app understands; [source] is the whole JSON object as it was read. Writing starts from
- * [source] and replaces only the keys of [edits], so what this app does not know (auto-enhance, RAW and Live settings
+ * [source] and replaces only the keys of [edits], so what this app does not know (RAW and Live settings
  * of the iOS app, keys of a newer version) is kept as it is (EDIT-FORMAT §7.4).
  */
 data class EditRecipe(
@@ -223,7 +223,8 @@ data class EditRecipe(
     }
 
     private fun adjustmentsJson(old: JsonObject): JsonObject {
-        val fields = (old - Adjustment.entries.map { it.key }.toSet()).toMutableMap()
+        val fields = (old - Adjustment.entries.map { it.key }.toSet() - AUTO_ENHANCE).toMutableMap()
+        if (edits.autoEnhance) fields[AUTO_ENHANCE] = JsonPrimitive(true)
         Adjustment.entries.forEach { adjustment ->
             val value = edits[adjustment]
             if (value != adjustment.neutral) fields[adjustment.key] = JsonPrimitive(value)
@@ -263,6 +264,7 @@ data class EditRecipe(
         private const val ORIGINAL = "original"
         private const val GEOMETRY = "geometry"
         private const val ADJUSTMENTS = "adjustments"
+        private const val AUTO_ENHANCE = "autoEnhance"
         private const val ROTATION = "rotation"
         private const val STRAIGHTEN = "straighten"
         private const val FLIPPED = "flipped"
@@ -361,6 +363,7 @@ data class EditRecipe(
                 )
             }
             (root[ADJUSTMENTS] as? JsonObject)?.let { values ->
+                edits = edits.copy(autoEnhance = values[AUTO_ENHANCE].bool() ?: false)
                 Adjustment.entries.forEach { adjustment ->
                     values[adjustment.key].double()?.let { edits = edits.with(adjustment, it) }
                 }

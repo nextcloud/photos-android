@@ -115,6 +115,18 @@ class EditorScreenshotTest {
         assertEquals(Adjustment.CONTRAST, state.adjustment)
     }
 
+    /** Auto-enhance on (as iOS's toggle at the top of Adjust): the picture is worked out once, before the sliders. */
+    @Test
+    fun autoEnhance() {
+        var state = EditorUiState(loaded = true, edits = PhotoEdits(autoEnhance = true))
+        show(state, EditorActions(onChange = { state = it(state) }))
+        settle()
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+        compose.onNodeWithText("Auto-enhance").performClick()
+        assertFalse(state.edits.autoEnhance)
+    }
+
     @Test
     fun crop() {
         var state = EditorUiState(

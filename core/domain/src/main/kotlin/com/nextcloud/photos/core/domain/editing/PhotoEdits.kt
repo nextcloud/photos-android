@@ -65,10 +65,10 @@ enum class Adjustment(val key: String, val neutral: Double, val min: Double, val
 }
 
 /**
- * The edit of one photo as far as this app knows it (SPEC §7.16, as iOS `PhotoEdits`): geometry, the adjustments of
- * [Adjustment], the filter, curves, colour mixer, masks and removed objects. What else a recipe holds (auto-enhance,
- * RAW and Live settings of the iOS app, keys of a newer version) stays in [EditRecipe]'s JSON and is written back
- * unchanged.
+ * The edit of one photo as far as this app knows it (SPEC §7.16, as iOS `PhotoEdits`): geometry, auto-enhance,
+ * the adjustments of [Adjustment], the filter, curves, colour mixer, masks and removed objects. What else a recipe
+ * holds (RAW and Live settings of the iOS app, keys of a newer version) stays in [EditRecipe]'s JSON and is written
+ * back unchanged.
  */
 data class PhotoEdits(
     /** Quarter turns clockwise, 0…3. */
@@ -83,6 +83,8 @@ data class PhotoEdits(
     val crop: CropRect? = null,
     /** Resizing the crop keeps its aspect (UI only). */
     val aspectLocked: Boolean = false,
+    /** `adjustments.autoEnhance`: the picture's own automatic enhancement before the sliders ([AutoEnhance]). */
+    val autoEnhance: Boolean = false,
     /** Values of [Adjustment]; a missing one is unchanged. */
     val adjustments: Map<Adjustment, Double> = emptyMap(),
     val filter: PhotoFilter = PhotoFilter.NONE,
@@ -151,11 +153,18 @@ data class PhotoEdits(
     fun flipped(): PhotoEdits = copy(flipped = !flipped, crop = crop?.flippedHorizontally())
 
     /** Only the look of this edit (colours, tones, filter): the crop, turns and mirror are reset. */
-    fun withoutGeometry(): PhotoEdits =
-        PhotoEdits(adjustments = adjustments, filter = filter, curves = curves, colorMixer = colorMixer, masks = masks)
+    fun withoutGeometry(): PhotoEdits = PhotoEdits(
+        autoEnhance = autoEnhance,
+        adjustments = adjustments,
+        filter = filter,
+        curves = curves,
+        colorMixer = colorMixer,
+        masks = masks,
+    )
 
     /** Only the geometry of this edit. */
     fun withoutAdjustments(): PhotoEdits = copy(
+        autoEnhance = false,
         adjustments = emptyMap(),
         filter = PhotoFilter.NONE,
         curves = ToneCurves(),
