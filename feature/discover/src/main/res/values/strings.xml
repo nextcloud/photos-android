@@ -60,6 +60,8 @@
     <!-- Memory menu: makes a public link (an album with a link) to the memory's photos -->
     <string name="memories_share_link">Share as link…</string>
     <!-- Memory menu: plays the slideshow on a TV with Chromecast -->
+    <!-- A memory's menu: renders the memory's film as a video to share or keep (as iOS) -->
+    <string name="memories_export_video">Export video…</string>
     <string name="memories_show_on_tv">Show on TV</string>
     <!-- Memory menu: the music of memory slideshows -->
     <string name="memories_music">Slideshow music</string>

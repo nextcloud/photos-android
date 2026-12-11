@@ -11,7 +11,10 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.media.DeviceExport
+import com.nextcloud.photos.core.data.media.Originals
+import com.nextcloud.photos.core.data.upload.UploadQueue
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
@@ -23,6 +26,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -37,8 +41,11 @@ sealed interface FilmExportState {
     /** Rendering; [progress] 0…1. */
     data class Running(val progress: Float) : FilmExportState
 
-    /** Done: the video can be shared or saved; [saved] once it is in the device's Movies. */
-    data class Done(val file: File, val saved: Boolean = false) : FilmExportState
+    /**
+     * Done: the video can be shared or saved; [saved] once it is in the device's Movies, [uploadingTo] the folder of
+     * the user's Nextcloud it is being uploaded to (Save to Nextcloud).
+     */
+    data class Done(val file: File, val saved: Boolean = false, val uploadingTo: String? = null) : FilmExportState
 
     data object Failed : FilmExportState
 }
@@ -52,6 +59,9 @@ sealed interface FilmExportState {
 class FilmExportViewModel @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val device: DeviceExport,
+    private val accounts: AccountRepository,
+    private val uploads: UploadQueue,
+    private val originals: Originals,
 ) : ViewModel() {
     private val mutableState = MutableStateFlow<FilmExportState>(FilmExportState.Idle)
     val state: StateFlow<FilmExportState> = mutableState.asStateFlow()
@@ -69,7 +79,10 @@ class FilmExportViewModel @Inject constructor(
             val output = File(target, fileName(texts.title))
             try {
                 withContext(Dispatchers.IO) { target.mkdirs() }
-                FilmExporter(context, pictures).export(plan, film.items, texts, film.music, output) { progress ->
+                val account = accounts.currentAccount.first()
+                // The clips' own frames and sound come from their originals (as iOS).
+                val clips = FilmClips { item -> account?.let { originals.get(it, item) } }
+                FilmExporter(context, pictures, clips).export(plan, film.items, texts, film.music, output) { progress ->
                     if (mutableState.value is FilmExportState.Running) {
                         mutableState.value = FilmExportState.Running(progress)
                     }
@@ -113,6 +126,27 @@ class FilmExportViewModel @Inject constructor(
                 done
             ) {
                 mutableState.value = if (saved) done.copy(saved = true) else FilmExportState.Failed
+            }
+        }
+    }
+
+    /**
+     * "Save to Nextcloud" (as iOS): the video goes into the upload queue for the user's upload folder (the one last
+     * uploaded to, else the Photos folder); the queue keeps its own copy, so closing the export does not stop it.
+     */
+    fun saveToNextcloud() {
+        val done = mutableState.value as? FilmExportState.Done ?: return
+        if (done.uploadingTo != null) return
+        viewModelScope.launch {
+            val account = accounts.currentAccount.first()
+            val folder = account?.let { uploads.destination(it) }
+            val added = if (account != null && folder != null) {
+                uploads.enqueue(account.id, listOf(shareUri(done.file).toString()), folder, copy = true)
+            } else {
+                0
+            }
+            if (mutableState.value == done) {
+                mutableState.value = if (added > 0) done.copy(uploadingTo = folder) else FilmExportState.Failed
             }
         }
     }

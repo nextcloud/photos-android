@@ -59,10 +59,17 @@ class FilmExportTest {
         assertEquals(listOf(0, 0, 250, 250, 500, 500, 750, 750), samples)
     }
 
-    private fun show(state: FilmExportState, onSave: () -> Unit = {}) {
+    private fun show(state: FilmExportState, onSave: () -> Unit = {}, onSaveToNextcloud: () -> Unit = {}) {
         compose.setContent {
             PhotosTheme {
-                FilmExportDialog(state, "1080p · Super 8 · Super 8 music", onShare = {}, onSave = onSave, onClose = {})
+                FilmExportDialog(
+                    state,
+                    "1080p · Super 8 · Super 8 music",
+                    onShare = {},
+                    onSave = onSave,
+                    onClose = {},
+                    onSaveToNextcloud = onSaveToNextcloud,
+                )
             }
         }
     }
@@ -77,9 +84,25 @@ class FilmExportTest {
     @Test
     fun done() {
         var saved = 0
-        show(FilmExportState.Done(File("Lisbon.mp4"))) { saved++ }
+        show(FilmExportState.Done(File("Lisbon.mp4")), onSave = { saved++ })
         compose.onNode(isDialog()).captureRoboImage()
         compose.onNodeWithText("Save to device").performClick()
         assertEquals(1, saved)
+    }
+
+    /** Save to Nextcloud (as iOS): the video goes to the upload queue; the dialog says where. */
+    @Test
+    fun saveToNextcloud() {
+        var uploads = 0
+        show(FilmExportState.Done(File("Lisbon.mp4")), onSaveToNextcloud = { uploads++ })
+        compose.onNodeWithText("Save to Nextcloud").performClick()
+        assertEquals(1, uploads)
+    }
+
+    @Test
+    fun uploading() {
+        show(FilmExportState.Done(File("Lisbon.mp4"), uploadingTo = "/Photos"))
+        compose.onNodeWithText("Save to Nextcloud").assertDoesNotExist()
+        compose.onNode(isDialog()).captureRoboImage()
     }
 }

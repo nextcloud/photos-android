@@ -8,9 +8,14 @@ package com.nextcloud.photos.feature.viewer.film
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -33,7 +38,9 @@ import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.MemoryKind
 import com.nextcloud.photos.core.testing.checkAccessibility
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -41,6 +48,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import java.time.LocalDate
+import kotlin.math.abs
 
 /** The memory film (SPEC §8): title card, pictures in each style, a trip's flight, the controls and the style menu. */
 @RunWith(AndroidJUnit4::class)
@@ -152,6 +160,50 @@ class MemoryFilmScreenshotTest {
     private fun FilmPlan.middleOf(content: FilmContent): Double =
         segments.first { it.content == content }.let { it.start + it.duration / 2 }
 
+    /** "Export video…" of a memory's menu: the export starts once the film is planned, once, and the film waits. */
+    @Test
+    fun exportOnOpenStartsTheExportOnce() {
+        val exports = mutableListOf<String>()
+        val film = state()
+        compose.setContent {
+            PhotosTheme {
+                MemoryFilm(
+                    state = film,
+                    pictures = pictures,
+                    onClose = {},
+                    onChoose = { _, _ -> },
+                    initialPlaying = false,
+                    preparing = Dispatchers.Unconfined,
+                    onExport = { texts -> exports += texts.title },
+                    exportOnOpen = true,
+                )
+            }
+        }
+        compose.waitForIdle()
+        assertEquals(1, exports.size)
+    }
+
+    /** A clip's frame in the export: graded with the look, not moved, over its still's blurred fill. */
+    @Test
+    fun clipFrameInTheExport() {
+        val plan = requireNotNull(state(FilmStyle.BLACK_AND_WHITE).plan)
+        val renderer = FilmRenderer(WIDTH, HEIGHT, plan.style)
+        val still = FilmPicture.of(requireNotNull(runBlocking { pictures.load(items[1], 0) }), findFaces = false)
+        val frame = Bitmap.createBitmap(CLIP_WIDTH, CLIP_HEIGHT, Bitmap.Config.ARGB_8888)
+        frame.eraseColor(Color.rgb(200, 60, 40))
+        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.BLACK)
+        renderer.drawClip(canvas, frame, still, seed = 1, opacity = 1.0)
+        // Black & White: the red frame turns grey.
+        val middle = bitmap.getPixel(WIDTH / 2, HEIGHT / 2)
+        assertTrue(abs(Color.red(middle) - Color.green(middle)) <= GREY_TOLERANCE)
+        compose.setContent {
+            PhotosTheme { Image(bitmap.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize()) }
+        }
+        compose.onRoot().captureRoboImage()
+    }
+
     @Test
     fun titleCard() {
         show(state(), { 1.5 })
@@ -247,5 +299,13 @@ class MemoryFilmScreenshotTest {
         assertEquals("Lisbon", flight.fromName)
         assertEquals("Porto", flight.toName)
         assertEquals(GeoPoint(41.15, -8.61), flight.to)
+    }
+
+    private companion object {
+        const val WIDTH = 480
+        const val HEIGHT = 270
+        const val CLIP_WIDTH = 90
+        const val CLIP_HEIGHT = 160
+        const val GREY_TOLERANCE = 8
     }
 }

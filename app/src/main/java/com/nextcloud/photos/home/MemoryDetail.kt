@@ -48,6 +48,7 @@ fun MemoryDetail(
                     memory = shown,
                     onPlay = actions.onPlay,
                     onShowOnTv = actions.onShowOnTv,
+                    onExportVideo = actions.onExportVideo,
                     canSaveAsAlbum = actions.canSaveAsAlbum,
                     onShareLink = actions.onShareLink,
                     viewModel = viewModel,

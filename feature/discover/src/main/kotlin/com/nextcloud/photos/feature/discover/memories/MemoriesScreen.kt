@@ -301,7 +301,8 @@ private fun LazyGridScope.section(
 /**
  * The top bar's actions of a memory (ME-4, as iOS `MemoryScreen`): "Play slideshow" and the "More" menu with "Save as
  * album" (where the server has albums, [canSaveAsAlbum]), "Share as link…" ([onShareLink], where links can be made),
- * "Show on TV" ([onShowOnTv], Chromecast in gplay) and the slideshow's music (none, the chosen file, or "Choose audio
+ * "Export video…" ([onExportVideo]: the memory's film as a video), "Show on TV" ([onShowOnTv], Chromecast in gplay)
+ * and the slideshow's music (none, the chosen file, or "Choose audio
  * file…").
  */
 @Composable
@@ -311,6 +312,7 @@ fun MemoryActions(
     canSaveAsAlbum: Boolean,
     onShareLink: ((fileIds: List<Long>, title: String) -> Unit)?,
     onShowOnTv: ((Memory) -> Unit)? = null,
+    onExportVideo: ((Memory) -> Unit)? = null,
     viewModel: MemoryViewModel = hiltViewModel(),
     media: MediaActionsViewModel = hiltViewModel(),
     guest: GuestModeViewModel = hiltViewModel(),
@@ -350,6 +352,13 @@ fun MemoryActions(
                 DropdownMenuItem(text = { Text(stringResource(R.string.memories_share_link)) }, onClick = {
                     menu = false
                     share(memory.items, albumTitle)
+                })
+            }
+            // The memory's film as a video to share or keep (as iOS, after Share as Link).
+            onExportVideo?.let { export ->
+                DropdownMenuItem(text = { Text(stringResource(R.string.memories_export_video)) }, onClick = {
+                    menu = false
+                    export(memory)
                 })
             }
             // The slideshow on a TV with Chromecast (gplay only).

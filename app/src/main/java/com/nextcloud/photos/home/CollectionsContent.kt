@@ -411,11 +411,14 @@ class AlbumAdding(
 )
 
 /** What a memory's screen can do beyond its grid (ME-4); the app provides it, the features don't know each other. */
+@Suppress("LongParameterList") // one per action of the memory's screen
 class MemoryDetailActions(
     val onOpenPhoto: (fileId: Long, memoryId: String) -> Unit,
     val onPlay: (Memory) -> Unit,
     /** "Show on TV": the slideshow on a Chromecast (gplay only, SPEC §7.12); null without Cast. */
     val onShowOnTv: ((Memory) -> Unit)? = null,
+    /** "Export video…": the memory's film rendered as a video (SPEC §8, as iOS MF-2). */
+    val onExportVideo: ((Memory) -> Unit)? = null,
     /** "Save as album": the server has albums. */
     val canSaveAsAlbum: Boolean,
     /** "Share as link…" with the memory's photos and name; null where links can't be made. */

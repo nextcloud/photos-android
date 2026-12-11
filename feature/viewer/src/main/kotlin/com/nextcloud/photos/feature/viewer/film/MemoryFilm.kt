@@ -74,6 +74,7 @@ fun MemoryFilmRoute(
     pictures: FilmPictures,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    exportOnOpen: Boolean = false,
     viewModel: FilmViewModel = hiltViewModel<FilmViewModel, FilmViewModel.Factory>(key = "film-$memoryId") {
         it.create(memoryId)
     },
@@ -105,6 +106,16 @@ fun MemoryFilmRoute(
         }
     }
     val exportState by exportViewModel.state.collectAsStateWithLifecycle()
+    // "Export video…" of the memory's menu: the export starts at once, and closing it closes the film too.
+    var exportShown by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(exportState) {
+        if (!exportOnOpen) return@LaunchedEffect
+        if (exportState != FilmExportState.Idle) {
+            exportShown = true
+        } else if (exportShown) {
+            onClose()
+        }
+    }
     MemoryFilm(
         state = state,
         pictures = pictures,
@@ -115,6 +126,8 @@ fun MemoryFilmRoute(
         musicPlayer = FilmMusicPlayer { file, playing, time, volume -> FilmMusicPlayback(file, playing, time, volume) },
         onExport = { texts -> exportViewModel.start(state, pictures, texts) },
         exporting = exportState != FilmExportState.Idle,
+        initialPlaying = if (exportOnOpen) false else null,
+        exportOnOpen = exportOnOpen,
     )
     val context = LocalContext.current
     val share = stringResource(R.string.film_export_share)
@@ -132,6 +145,7 @@ fun MemoryFilmRoute(
         },
         onSave = exportViewModel::save,
         onClose = exportViewModel::close,
+        onSaveToNextcloud = exportViewModel::saveToNextcloud,
     )
 }
 
@@ -173,6 +187,8 @@ fun MemoryFilm(
     preparing: CoroutineDispatcher = Dispatchers.Default,
     onExport: ((FilmTexts) -> Unit)? = null,
     exporting: Boolean = false,
+    /** Start [onExport] as soon as the film is planned ("Export video…" of the memory's menu), once. */
+    exportOnOpen: Boolean = false,
 ) {
     val plan = state.plan
     val context = LocalContext.current
@@ -221,6 +237,13 @@ fun MemoryFilm(
         onChoose = { choice -> onChoose(choice, plan?.let { currentShot(it, time) }?.let { plan.shots[it].fileId }) },
         onExport = onExport?.let { export -> { export(texts) } },
     )
+    var exportStarted by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(plan, exportOnOpen) {
+        if (exportOnOpen && plan != null && !exportStarted) {
+            exportStarted = true
+            onExport?.invoke(texts)
+        }
+    }
     FilmKeys(actions)
     val music = state.music
     if (plan != null && music != null) {

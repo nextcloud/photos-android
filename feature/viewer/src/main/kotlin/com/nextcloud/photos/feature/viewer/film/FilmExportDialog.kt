@@ -22,7 +22,7 @@ import com.nextcloud.photos.feature.viewer.R
 
 /**
  * The video export of a film (as iOS's export sheet): what it is made of (1080p, the style and the music), progress
- * with Cancel, then Share…, Save to device and Done.
+ * with Cancel, then Share…, Save to device, Save to Nextcloud and Done.
  */
 @Composable
 internal fun FilmExportDialog(
@@ -31,6 +31,7 @@ internal fun FilmExportDialog(
     onShare: () -> Unit,
     onSave: () -> Unit,
     onClose: () -> Unit,
+    onSaveToNextcloud: (() -> Unit)? = null,
 ) {
     if (state == FilmExportState.Idle) return
     AlertDialog(
@@ -45,8 +46,10 @@ internal fun FilmExportDialog(
                         LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
                     }
 
-                    is FilmExportState.Done ->
+                    is FilmExportState.Done -> {
                         Text(stringResource(if (state.saved) R.string.film_export_saved else R.string.film_export_done))
+                        state.uploadingTo?.let { Text(stringResource(R.string.film_export_uploading, it)) }
+                    }
 
                     FilmExportState.Failed -> Text(stringResource(R.string.film_export_failed))
 
@@ -64,15 +67,27 @@ internal fun FilmExportDialog(
                 is FilmExportState.Running ->
                     TextButton(onClick = onClose) { Text(stringResource(R.string.film_export_cancel)) }
 
-                is FilmExportState.Done -> {
-                    if (!state.saved) {
-                        TextButton(onClick = onSave) { Text(stringResource(R.string.film_export_save)) }
-                    }
-                    TextButton(onClick = onClose) { Text(stringResource(R.string.film_export_close)) }
-                }
+                is FilmExportState.Done -> DoneButtons(state, onSave, onSaveToNextcloud, onClose)
 
                 else -> TextButton(onClick = onClose) { Text(stringResource(R.string.film_export_close)) }
             }
         },
     )
+}
+
+/** Save to device, Save to Nextcloud (until saved there) and Done. */
+@Composable
+private fun DoneButtons(
+    state: FilmExportState.Done,
+    onSave: () -> Unit,
+    onSaveToNextcloud: (() -> Unit)?,
+    onClose: () -> Unit,
+) {
+    if (!state.saved) {
+        TextButton(onClick = onSave) { Text(stringResource(R.string.film_export_save)) }
+    }
+    if (onSaveToNextcloud != null && state.uploadingTo == null) {
+        TextButton(onClick = onSaveToNextcloud) { Text(stringResource(R.string.film_export_save_to_nextcloud)) }
+    }
+    TextButton(onClick = onClose) { Text(stringResource(R.string.film_export_close)) }
 }

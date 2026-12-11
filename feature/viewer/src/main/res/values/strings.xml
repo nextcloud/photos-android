@@ -151,6 +151,10 @@
     <string name="film_export_failed">The video could not be made.</string>
     <string name="film_export_share">Share…</string>
     <string name="film_export_save">Save to device</string>
+    <!-- Film export: uploads the video into the user's Nextcloud (as iOS) -->
+    <string name="film_export_save_to_nextcloud">Save to Nextcloud</string>
+    <!-- Film export: the video is being uploaded; %s is the folder -->
+    <string name="film_export_uploading">Uploading to “%s”. It appears in Uploads until it is done.</string>
     <string name="film_export_cancel">Cancel</string>
     <string name="film_export_close">Done</string>
     <!-- Compare: 2–4 photos side by side (SPEC §7.8). -->
