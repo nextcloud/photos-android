@@ -91,6 +91,14 @@ data object InsightsKey : NavKey
 @Serializable
 data object StickersKey : NavKey
 
+/** The family library's suggestions (SPEC §8). */
+@Serializable
+data object FamilyReviewKey : NavKey
+
+/** The family library's options (SPEC §8). */
+@Serializable
+data object FamilyOptionsKey : NavKey
+
 /** A bar of Insights' photos (`InsightsFilter.encode`) and its title. */
 @Serializable
 data class InsightsPhotosKey(val filter: String, val title: String) : NavKey
@@ -176,6 +184,12 @@ sealed interface OpenCollection {
     /** The sticker book (SPEC §8). */
     data object Stickers : OpenCollection
 
+    /** The family library's suggestions, from its card in Memories (SPEC §8). */
+    data object FamilyReview : OpenCollection
+
+    /** The family library's options, from its suggestions (SPEC §8). */
+    data object FamilyOptions : OpenCollection
+
     /** The photos of a bar of Insights, as `InsightsFilter.encode` gives it, with the bar's title. */
     data class InsightsPhotos(val filter: String, val title: String) : OpenCollection
 }
@@ -203,6 +217,8 @@ private fun OpenCollection.key(): NavKey = when (this) {
     is OpenCollection.SmartAlbum -> SmartAlbumKey(id)
     OpenCollection.Insights -> InsightsKey
     OpenCollection.Stickers -> StickersKey
+    OpenCollection.FamilyReview -> FamilyReviewKey
+    OpenCollection.FamilyOptions -> FamilyOptionsKey
     is OpenCollection.InsightsPhotos -> InsightsPhotosKey(filter, title)
 }
 
@@ -229,6 +245,8 @@ private fun NavKey.opened(): OpenCollection? = when (this) {
     is SmartAlbumKey -> OpenCollection.SmartAlbum(id)
     InsightsKey -> OpenCollection.Insights
     StickersKey -> OpenCollection.Stickers
+    FamilyReviewKey -> OpenCollection.FamilyReview
+    FamilyOptionsKey -> OpenCollection.FamilyOptions
     is InsightsPhotosKey -> OpenCollection.InsightsPhotos(filter, title)
     else -> null
 }
@@ -369,6 +387,12 @@ fun CollectionsPane(
             }
             entry<StickersKey>(metadata = ListDetailSceneStrategy.detailPane()) {
                 detail(OpenCollection.Stickers, { back() }, within)
+            }
+            entry<FamilyReviewKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                detail(OpenCollection.FamilyReview, { back() }, within)
+            }
+            entry<FamilyOptionsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                detail(OpenCollection.FamilyOptions, { back() }, within)
             }
             entry<InsightsPhotosKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
                 detail(OpenCollection.InsightsPhotos(key.filter, key.title), { back() }, within)

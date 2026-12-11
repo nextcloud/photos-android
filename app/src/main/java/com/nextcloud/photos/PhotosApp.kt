@@ -96,6 +96,7 @@ import com.nextcloud.photos.feature.albums.AlbumsViewModel
 import com.nextcloud.photos.feature.albums.QuickShareSheet
 import com.nextcloud.photos.feature.albums.albumSharingAvailable
 import com.nextcloud.photos.feature.discover.family.FamilySetupRoute
+import com.nextcloud.photos.feature.discover.memories.FamilySlots
 import com.nextcloud.photos.feature.discover.memories.MemoriesStripRoute
 import com.nextcloud.photos.feature.discover.memories.PromptSlots
 import com.nextcloud.photos.feature.discover.places.MapActions
@@ -161,6 +162,7 @@ import com.nextcloud.photos.navigation.DeepLinkViewModel
 import com.nextcloud.photos.navigation.DevicePhotoRoute
 import com.nextcloud.photos.navigation.EditorRoute
 import com.nextcloud.photos.navigation.FamilyLibraryRoute
+import com.nextcloud.photos.navigation.FamilyReviewRoute
 import com.nextcloud.photos.navigation.FreeUpRoute
 import com.nextcloud.photos.navigation.FullScreenOverlaySceneStrategy
 import com.nextcloud.photos.navigation.HomeRoute
@@ -202,6 +204,7 @@ import com.nextcloud.photos.feature.backup.BackupSettingsRoute as BackupSettings
 import com.nextcloud.photos.feature.backup.BackupSetupRoute as BackupSetupScreenRoute
 import com.nextcloud.photos.feature.backup.FreeUpRoute as FreeUpScreenRoute
 import com.nextcloud.photos.feature.backup.NotBackedUpRoute as NotBackedUpScreenRoute
+import com.nextcloud.photos.feature.discover.family.FamilyReviewRoute as FamilyReviewScreenRoute
 import com.nextcloud.photos.feature.discover.memories.MemoriesRoute as DiscoverMemoriesRoute
 import com.nextcloud.photos.feature.discover.memories.YearInReviewRoute as YearInReviewScreenRoute
 import com.nextcloud.photos.feature.editor.EditorRoute as EditorScreenRoute
@@ -679,6 +682,7 @@ private fun SignedInApp(
                                 selectedTab = MainTab.COLLECTIONS
                                 collectionRequest = OpenCollection.Album(albumId)
                             },
+                            family = FamilySlots(placeCovers) { backStack.add(FamilyReviewRoute) },
                         )
                     }
                     entry<YearInReviewRoute> { route ->
@@ -825,6 +829,13 @@ private fun SignedInApp(
                             onBack = { backStack.removeLastOrNull() },
                             // Only while backup runs for this account: what it frees is what backup put on the server.
                             onOpenFreeUp = if (backup.summary != null) ({ backStack.add(FreeUpRoute) }) else null,
+                        )
+                    }
+                    entry<FamilyReviewRoute> {
+                        FamilyReviewScreenRoute(
+                            thumbnails = placeCovers,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOptions = { backStack.add(FamilyLibraryRoute) },
                         )
                     }
                     entry<FamilyLibraryRoute>(metadata = ListDetailSceneStrategy.detailPane()) {

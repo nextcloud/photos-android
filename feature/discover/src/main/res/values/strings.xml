@@ -506,4 +506,43 @@
     <string name="family_turn_off_question">Turn off the family library?</string>
     <string name="family_turn_off_confirm">Turn off</string>
     <string name="family_cancel">Cancel</string>
+    <string name="family_dismiss">Don\'t suggest these photos again</string>
+    <string name="family_move_question">Move them to %1$s?</string>
+    <string name="family_copy_question">Copy them to %1$s?</string>
+    <!-- A move or copy that runs: photos done of all. -->
+    <string name="family_progress">%1$d/%2$d</string>
+    <string name="family_review">Review</string>
+    <string name="family_options">Options</string>
+    <string name="family_no_suggestions">No suggestions</string>
+    <string name="family_no_suggestions_message">New photos of your family and of days you spent together will appear here.</string>
+    <string name="family_not_these">Not these</string>
+    <string name="family_detail_day">The family folder has photos from that day too.</string>
+    <string name="family_photo_label">Photo, %1$s</string>
+    <string name="family_video_label">Video, %1$s</string>
+    <plurals name="family_headline_people">
+        <item quantity="one">This photo shows your family</item>
+        <item quantity="other">These %d photos show your family</item>
+    </plurals>
+    <!-- Photos of a day the family shared: count, place, day ("4 July"). -->
+    <plurals name="family_headline_day_place">
+        <item quantity="one">%1$d photo from %2$s on %3$s</item>
+        <item quantity="other">%1$d photos from %2$s on %3$s</item>
+    </plurals>
+    <!-- Photos of a day the family shared, without a place: count, day ("4 July"). -->
+    <plurals name="family_headline_day">
+        <item quantity="one">%1$d photo from %2$s</item>
+        <item quantity="other">%1$d photos from %2$s</item>
+    </plurals>
+    <plurals name="family_move">
+        <item quantity="one">Move %d</item>
+        <item quantity="other">Move %d</item>
+    </plurals>
+    <plurals name="family_copy">
+        <item quantity="one">Copy %d</item>
+        <item quantity="other">Copy %d</item>
+    </plurals>
+    <plurals name="family_failed">
+        <item quantity="one">%d photo could not be added. It is suggested again later.</item>
+        <item quantity="other">%d photos could not be added. They are suggested again later.</item>
+    </plurals>
 </resources>

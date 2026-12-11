@@ -34,6 +34,10 @@ data object TimelineFoldersRoute : Route
 @Serializable
 data object ServerInfoRoute : Route
 
+/** The family library's suggestions, from its card in Memories (SPEC §8). */
+@Serializable
+data object FamilyReviewRoute : Route
+
 /** Settings › Family library (SPEC §8). */
 @Serializable
 data object FamilyLibraryRoute : Route
