@@ -16,6 +16,7 @@ import coil3.SingletonImageLoader
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.library.LibrarySyncWorker
 import com.nextcloud.photos.core.logging.PhotosLog
+import com.nextcloud.photos.tv.channel.TvChannel
 import com.nextcloud.photos.tv.images.TvCallFactories
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -43,6 +44,9 @@ class TvApplication :
     @Inject
     lateinit var callFactories: TvCallFactories
 
+    @Inject
+    lateinit var channel: TvChannel
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
@@ -57,5 +61,8 @@ class TvApplication :
         // A new app password or a removed account needs new HTTP clients for images.
         @OptIn(DelicateCoroutinesApi::class)
         GlobalScope.launch { accounts.accounts.collect { callFactories.forget() } }
+        // The home screen's channel of the newest memories (SPEC §9).
+        @OptIn(DelicateCoroutinesApi::class)
+        channel.start(GlobalScope)
     }
 }

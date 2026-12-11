@@ -78,6 +78,9 @@
     <string name="tv_dream_name">Nextcloud Photos</string>
     <string name="tv_dream_signed_out">Log in to Nextcloud Photos to see your photos here.</string>
 
+    <!-- The home screen's channel of the newest memories (SPEC §9) -->
+    <string name="tv_channel_name">Memories</string>
+
     <!-- Settings -->
     <string name="tv_sync_now">Sync now</string>
     <string name="tv_sync_running">Syncing…</string>

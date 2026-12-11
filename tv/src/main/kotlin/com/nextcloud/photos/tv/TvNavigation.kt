@@ -31,6 +31,7 @@ import com.nextcloud.photos.tv.browse.TvVideoPlayer
 import com.nextcloud.photos.tv.browse.TvViewer
 import com.nextcloud.photos.tv.browse.collectionSubtitle
 import com.nextcloud.photos.tv.browse.collectionTitle
+import com.nextcloud.photos.tv.channel.TvLink
 import com.nextcloud.photos.tv.home.TvHomeActions
 import com.nextcloud.photos.tv.home.TvHomeScreen
 import com.nextcloud.photos.tv.home.TvHomeViewModel
@@ -43,8 +44,16 @@ import kotlinx.coroutines.launch
 
 /** Home and the screens opened from it; Back goes one screen back (SPEC §9). */
 @Composable
-fun TvNavigation(account: Account) {
+fun TvNavigation(account: Account, link: TvLink? = null, onLinkOpened: () -> Unit = {}) {
     val stack = remember(account.id) { mutableStateListOf<TvRoute>() }
+    // A card of the home screen's channel: the memory, or its slideshow at once.
+    LaunchedEffect(link) {
+        link ?: return@LaunchedEffect
+        stack.clear()
+        val memory = TvTarget.Memory(link.memoryId)
+        stack += if (link.play) TvRoute.Slideshow(memory) else TvRoute.Grid(memory)
+        onLinkOpened()
+    }
     val saved = rememberSaveableStateHolder()
     val scope = rememberCoroutineScope()
     BackHandler(enabled = stack.isNotEmpty()) { stack.removeAt(stack.lastIndex) }
@@ -103,31 +112,38 @@ fun TvNavigation(account: Account) {
 
         is TvRoute.Video -> TvVideoPlayer(top.video.url, top.video.client)
 
-        is TvRoute.Slideshow -> {
-            val collections = collection(top.target)
-            val state by collections.state.collectAsStateWithLifecycle()
-            val slideshows: TvSlideshowViewModel = hiltViewModel()
-            val settings by slideshows.settings.collectAsStateWithLifecycle()
-            state?.takeIf { it.loaded }?.let { collection ->
-                val title = collectionTitle(collection)
-                val subtitle = collectionSubtitle(collection)
-                val source = remember(collection.photos, top.fileId) {
-                    playlist(title, subtitle, collection.photos, top.fileId)
-                }
-                TvSlideshow(source, settings.intervalSeconds)
-            }
-        }
+        is TvRoute.Slideshow -> SlideshowRoute(top)
 
-        TvRoute.Family -> {
-            val slideshows: TvSlideshowViewModel = hiltViewModel()
-            val settings by slideshows.settings.collectAsStateWithLifecycle()
-            val source by produceState<TvSlideshowSource?>(null, account.id, settings.familyAlbumId) {
-                value = settings.familyAlbumId?.let { slideshows.family(account, it) }
-            }
-            source?.let {
-                TvSlideshow(it, settings.intervalSeconds, clock = settings.showsClock, onStep = slideshows::saveStep)
-            }
-        }
+        TvRoute.Family -> FamilyRoute(account)
+    }
+}
+
+/** A memory's, an album's or a shelf's slideshow (TV-5). */
+@Composable
+private fun SlideshowRoute(route: TvRoute.Slideshow) {
+    val collections = collection(route.target)
+    val state by collections.state.collectAsStateWithLifecycle()
+    val slideshows: TvSlideshowViewModel = hiltViewModel()
+    val settings by slideshows.settings.collectAsStateWithLifecycle()
+    val collection = state?.takeIf { it.loaded } ?: return
+    val title = collectionTitle(collection)
+    val subtitle = collectionSubtitle(collection)
+    val source = remember(collection.photos, route.fileId) {
+        playlist(title, subtitle, collection.photos, route.fileId)
+    }
+    TvSlideshow(source, settings.intervalSeconds)
+}
+
+/** The family slideshow of the chosen album (TV-6). */
+@Composable
+private fun FamilyRoute(account: Account) {
+    val slideshows: TvSlideshowViewModel = hiltViewModel()
+    val settings by slideshows.settings.collectAsStateWithLifecycle()
+    val source by produceState<TvSlideshowSource?>(null, account.id, settings.familyAlbumId) {
+        value = settings.familyAlbumId?.let { slideshows.family(account, it) }
+    }
+    source?.let {
+        TvSlideshow(it, settings.intervalSeconds, clock = settings.showsClock, onStep = slideshows::saveStep)
     }
 }
 
