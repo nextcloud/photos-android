@@ -44,7 +44,12 @@ import kotlinx.coroutines.launch
 
 /** Home and the screens opened from it; Back goes one screen back (SPEC §9). */
 @Composable
-fun TvNavigation(account: Account, link: TvLink? = null, onLinkOpened: () -> Unit = {}) {
+fun TvNavigation(
+    account: Account,
+    link: TvLink? = null,
+    onLinkOpened: () -> Unit = {},
+    onAddAccount: () -> Unit = {},
+) {
     val stack = remember(account.id) { mutableStateListOf<TvRoute>() }
     // A card of the home screen's channel: the memory, or its slideshow at once.
     LaunchedEffect(link) {
@@ -77,6 +82,8 @@ fun TvNavigation(account: Account, link: TvLink? = null, onLinkOpened: () -> Uni
                     onNextInterval = home::nextInterval,
                     onToggleClock = home::toggleClock,
                     onStopFamily = { home.setFamilyAlbum(null) },
+                    onSwitchAccount = home::switchAccount,
+                    onAddAccount = onAddAccount,
                 ),
             )
         }
@@ -139,8 +146,9 @@ private fun SlideshowRoute(route: TvRoute.Slideshow) {
 private fun FamilyRoute(account: Account) {
     val slideshows: TvSlideshowViewModel = hiltViewModel()
     val settings by slideshows.settings.collectAsStateWithLifecycle()
-    val source by produceState<TvSlideshowSource?>(null, account.id, settings.familyAlbumId) {
-        value = settings.familyAlbumId?.let { slideshows.family(account, it) }
+    val family = settings.familyAlbumId(account.id)
+    val source by produceState<TvSlideshowSource?>(null, account.id, family) {
+        value = family?.let { slideshows.family(account, it) }
     }
     source?.let {
         TvSlideshow(it, settings.intervalSeconds, clock = settings.showsClock, onStep = slideshows::saveStep)

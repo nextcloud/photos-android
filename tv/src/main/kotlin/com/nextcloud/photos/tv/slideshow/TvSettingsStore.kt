@@ -9,6 +9,7 @@ package com.nextcloud.photos.tv.slideshow
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.nextcloud.photos.core.model.AccountId
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +25,13 @@ data class TvSlideshowSettings(
     val familyAlbumId: Long? = null,
     /** The family slideshow shows the time and date in large type, like a picture frame. */
     val showsClock: Boolean = true,
+    /** The account whose album [familyAlbumId] is; null for one chosen before the TV had several accounts. */
+    val familyAccountId: String? = null,
 ) {
+    /** The family album of [account]: album ids are per account, so another account's choice is none. */
+    fun familyAlbumId(account: AccountId): Long? =
+        familyAlbumId?.takeIf { familyAccountId == null || familyAccountId == account.value }
+
     companion object {
         /** The times per photo Settings offers, in seconds (as iOS `SlideshowPlan.intervals` on the TV). */
         val INTERVALS = listOf(2, 3, 5, 10, 20)
@@ -44,7 +51,9 @@ class TvSettingsStore @Inject constructor(@ApplicationContext context: Context) 
 
     fun setInterval(seconds: Int) = update { it.copy(intervalSeconds = seconds) }
 
-    fun setFamilyAlbum(id: Long?) = update { it.copy(familyAlbumId = id) }.also {
+    fun setFamilyAlbum(account: AccountId, id: Long?) = update {
+        it.copy(familyAlbumId = id, familyAccountId = account.value.takeIf { id != null })
+    }.also {
         // A new album starts a new order.
         prefs.edit {
             putLong(SEED, Random.nextLong())
@@ -66,7 +75,15 @@ class TvSettingsStore @Inject constructor(@ApplicationContext context: Context) 
         get() = prefs.getLong(POSITION, 0)
         set(value) = prefs.edit { putLong(POSITION, value) }
 
-    /** Logging out forgets everything. */
+    /** [account] was logged out while others stay: its family album goes, the other settings stay. */
+    fun forget(account: AccountId) {
+        val settings = state.value
+        if (settings.familyAlbumId != null && settings.familyAccountId in setOf(null, account.value)) {
+            setFamilyAlbum(account, null)
+        }
+    }
+
+    /** Logging out of the last account forgets everything. */
     fun clear() {
         prefs.edit { clear() }
         state.value = TvSlideshowSettings()
@@ -77,6 +94,7 @@ class TvSettingsStore @Inject constructor(@ApplicationContext context: Context) 
         prefs.edit {
             putInt(INTERVAL, next.intervalSeconds)
             if (next.familyAlbumId == null) remove(ALBUM) else putLong(ALBUM, next.familyAlbumId)
+            if (next.familyAccountId == null) remove(ALBUM_ACCOUNT) else putString(ALBUM_ACCOUNT, next.familyAccountId)
             putBoolean(CLOCK, next.showsClock)
         }
         state.value = next
@@ -86,12 +104,14 @@ class TvSettingsStore @Inject constructor(@ApplicationContext context: Context) 
         intervalSeconds = prefs.getInt(INTERVAL, TvSlideshowSettings.DEFAULT_INTERVAL),
         familyAlbumId = if (prefs.contains(ALBUM)) prefs.getLong(ALBUM, 0) else null,
         showsClock = prefs.getBoolean(CLOCK, true),
+        familyAccountId = prefs.getString(ALBUM_ACCOUNT, null),
     )
 
     private companion object {
         const val FILE = "tv-slideshow"
         const val INTERVAL = "interval"
         const val ALBUM = "family-album"
+        const val ALBUM_ACCOUNT = "family-album-account"
         const val CLOCK = "clock"
         const val SEED = "family-seed"
         const val POSITION = "family-position"

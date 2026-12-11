@@ -72,8 +72,9 @@ class TvDreamService : DreamService() {
                         } else {
                             val images = remember(current.id) { accountImages(current, imageLoader) }
                             val slideshow by settings.settings.collectAsState()
-                            val source by produceState<TvSlideshowSource?>(null, current.id, slideshow.familyAlbumId) {
-                                value = playlists.screensaver(current, slideshow.familyAlbumId)
+                            val family = slideshow.familyAlbumId(current.id)
+                            val source by produceState<TvSlideshowSource?>(null, current.id, family) {
+                                value = playlists.screensaver(current, family)
                             }
                             CompositionLocalProvider(LocalTvImages provides images) {
                                 source?.let {

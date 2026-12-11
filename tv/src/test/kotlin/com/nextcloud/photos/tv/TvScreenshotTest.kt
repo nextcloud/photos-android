@@ -25,6 +25,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.data.library.SyncStatus
+import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumCover
 import com.nextcloud.photos.core.model.AlbumOwner
@@ -45,6 +46,7 @@ import com.nextcloud.photos.tv.login.TvLoginScreen
 import com.nextcloud.photos.tv.login.TvLoginStep
 import com.nextcloud.photos.tv.login.TvLoginUiState
 import com.nextcloud.photos.tv.ui.TvTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -201,5 +203,36 @@ class TvScreenshotTest {
         compose.checkTvAccessibility()
         compose.onNodeWithText("Log out").pressOk()
         assertTrue(loggedOut)
+    }
+
+    @Test
+    fun settingsAccounts() {
+        var shown: AccountId? = null
+        var adding = false
+        val two = home.copy(accounts = listOf(testAccount(1), testAccount(2, server = "https://family.example.org")))
+        show {
+            TvHomeScreen(
+                two,
+                TvHomeActions(onSwitchAccount = { shown = it }, onAddAccount = { adding = true }),
+                initialTab = 2,
+            )
+        }
+        compose.onNodeWithContentDescription("User 1 on cloud.example.com, shown now").assertExists()
+        compose.onNodeWithContentDescription("User 2 on family.example.org, show this account").pressOk()
+        assertEquals(testAccount(2).id, shown)
+        compose.onRoot().captureRoboImage()
+        compose.checkTvAccessibility()
+        compose.onNodeWithText("Add account").pressOk()
+        assertTrue(adding)
+    }
+
+    @Test
+    fun loginToAddAnAccount() {
+        var cancelled = false
+        show { TvLoginScreen(TvLoginUiState(), null, TvLoginActions(onCancel = { cancelled = true })) }
+        compose.onNodeWithText("Cancel").pressOk()
+        assertTrue(cancelled)
+        compose.onRoot().captureRoboImage()
+        compose.checkTvAccessibility()
     }
 }

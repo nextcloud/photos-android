@@ -94,8 +94,13 @@ private fun AddressForm(state: TvLoginUiState, actions: TvLoginActions) {
                 modifier = Modifier.focusRequester(focus),
             )
             state.error?.let { Text(errorText(it), color = MaterialTheme.colorScheme.error) }
-            Button(onClick = actions.onContinue, enabled = state.address.isNotBlank()) {
-                Text(stringResource(R.string.tv_login_continue))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Button(onClick = actions.onContinue, enabled = state.address.isNotBlank()) {
+                    Text(stringResource(R.string.tv_login_continue))
+                }
+                actions.onCancel?.let { cancel ->
+                    OutlinedButton(onClick = cancel) { Text(stringResource(R.string.tv_cancel)) }
+                }
             }
         }
     }

@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.tv.home
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,15 +21,20 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Button
 import androidx.tv.material3.MaterialTheme
@@ -36,6 +42,8 @@ import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Tab
 import androidx.tv.material3.TabRow
 import androidx.tv.material3.Text
+import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.tv.R
@@ -67,6 +75,10 @@ data class TvHomeActions(
     val onNextInterval: () -> Unit = {},
     val onToggleClock: () -> Unit = {},
     val onStopFamily: () -> Unit = {},
+    /** Settings › Accounts: show another account's photos. */
+    val onSwitchAccount: (AccountId) -> Unit = {},
+    /** Settings › Accounts › Add account: the login, with Cancel back here. */
+    val onAddAccount: () -> Unit = {},
 )
 
 private enum class TvTab(val title: Int) {
@@ -224,7 +236,7 @@ private fun Settings(state: TvHomeUiState, actions: TvHomeActions) {
         return
     }
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = EDGE.dp, vertical = 32.dp),
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = EDGE.dp, vertical = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(account.displayName, style = MaterialTheme.typography.headlineSmall)
@@ -236,6 +248,7 @@ private fun Settings(state: TvHomeUiState, actions: TvHomeActions) {
             }
             OutlinedButton(onClick = { confirmLogOut = true }) { Text(stringResource(R.string.tv_log_out)) }
         }
+        Accounts(state, account, actions)
         Text(stringResource(R.string.tv_settings_slideshows), style = MaterialTheme.typography.titleLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             OutlinedButton(onClick = actions.onNextInterval) {
@@ -259,13 +272,45 @@ private fun Settings(state: TvHomeUiState, actions: TvHomeActions) {
     }
 }
 
+/** Settings › Accounts: the TV's accounts side by side, the one shown first marked; a press shows another. */
+@Composable
+private fun Accounts(state: TvHomeUiState, current: Account, actions: TvHomeActions) {
+    Text(stringResource(R.string.tv_settings_accounts), style = MaterialTheme.typography.titleLarge)
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        state.accounts.forEach { account ->
+            val shown = account.id == current.id
+            val description = stringResource(
+                if (shown) R.string.tv_settings_account_shown else R.string.tv_settings_account_other,
+                account.displayName,
+                account.serverHost,
+            )
+            val label: @Composable () -> Unit = {
+                Column {
+                    Text(account.displayName, style = MaterialTheme.typography.titleSmall)
+                    Text(account.serverHost, style = MaterialTheme.typography.bodySmall)
+                    if (shown) Text(stringResource(R.string.tv_settings_account_current))
+                }
+            }
+            val modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = description }
+            if (shown) {
+                Button(onClick = {}, modifier = modifier) { label() }
+            } else {
+                OutlinedButton(onClick = { actions.onSwitchAccount(account.id) }, modifier = modifier) { label() }
+            }
+        }
+        OutlinedButton(onClick = actions.onAddAccount, modifier = Modifier.align(Alignment.CenterVertically)) {
+            Text(stringResource(R.string.tv_settings_add_account))
+        }
+    }
+}
+
 /** The family slideshow at the top of Home, like a picture frame waiting to be started (TV-6). */
 @Composable
 private fun FamilyBanner(album: Album, onPlay: () -> Unit) {
     Row(
         Modifier.padding(horizontal = EDGE.dp),
         horizontalArrangement = Arrangement.spacedBy(24.dp),
-        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         AlbumCard(album, onPlay)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

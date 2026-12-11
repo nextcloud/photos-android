@@ -18,6 +18,7 @@ import com.nextcloud.photos.core.data.library.SyncStatus
 import com.nextcloud.photos.core.data.memories.MemoriesRepository
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.TimelineEntry
@@ -42,6 +43,8 @@ import javax.inject.Inject
 /** The TV's Home (SPEC §9, as iOS TV-2): shelves of memories, favourites, albums, shared albums and recent photos. */
 data class TvHomeUiState(
     val account: Account? = null,
+    /** Every account on this TV, oldest first (Settings › Accounts). */
+    val accounts: List<Account> = listOfNotNull(account),
     val memories: List<Memory> = emptyList(),
     val favorites: List<TimelineEntry> = emptyList(),
     val albums: List<Album> = emptyList(),
@@ -52,7 +55,10 @@ data class TvHomeUiState(
     val loaded: Boolean = false,
 ) {
     /** The family slideshow's album, when one is chosen and still there (the Home banner, TV-6). */
-    val familyAlbum: Album? get() = (albums + sharedAlbums).firstOrNull { it.id == slideshow.familyAlbumId }
+    val familyAlbum: Album? get() = (albums + sharedAlbums).let { all ->
+        val id = account?.let { slideshow.familyAlbumId(it.id) }
+        all.firstOrNull { it.id == id }
+    }
 
     val isEmpty: Boolean
         get() = memories.isEmpty() && favorites.isEmpty() && albums.isEmpty() && sharedAlbums.isEmpty() &&
@@ -120,6 +126,7 @@ class TvHomeViewModel @Inject constructor(
                         TvSlideshowSettings(),
                     )
                 }.combine(slideshows.settings) { state, slideshow -> state.copy(slideshow = slideshow) }
+                    .combine(accounts.accounts) { state, all -> state.copy(accounts = all) }
             }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MILLIS), TvHomeUiState())
@@ -129,15 +136,23 @@ class TvHomeViewModel @Inject constructor(
         viewModelScope.launch { accounts.currentAccount.first()?.let { refresh(it, SyncReason.SYNC_NOW) } }
     }
 
-    /** Settings › Log Out: the TV's app password is revoked and everything the app keeps of the account removed. */
+    /**
+     * Settings › Log Out: the TV's app password is revoked and everything the app keeps of the account removed; the
+     * next account is shown, or the login when it was the last.
+     */
     fun logOut() {
         viewModelScope.launch {
             val account = accounts.currentAccount.first() ?: return@launch
             val basic = runCatching { credentials.credentials(account) }.getOrNull() as? ClientCredentials.Basic
             if (basic != null && !appPasswords.revoke(basic)) PhotosLog.w(TAG, "App password not revoked")
             accounts.remove(account.id)
-            slideshows.clear()
+            if (accounts.accounts.first().isEmpty()) slideshows.clear() else slideshows.forget(account.id)
         }
+    }
+
+    /** Settings › Accounts: the TV shows [id]'s photos from now on. */
+    fun switchAccount(id: AccountId) {
+        viewModelScope.launch { accounts.setCurrent(id) }
     }
 
     /** Settings › Time per photo: the next of the offered times. */
@@ -148,7 +163,9 @@ class TvHomeViewModel @Inject constructor(
     fun toggleClock() = slideshows.setShowsClock(!slideshows.settings.value.showsClock)
 
     /** "Use for family slideshow" on an album, or Settings › Family slideshow › None. */
-    fun setFamilyAlbum(id: Long?) = slideshows.setFamilyAlbum(id)
+    fun setFamilyAlbum(id: Long?) {
+        viewModelScope.launch { accounts.currentAccount.first()?.let { slideshows.setFamilyAlbum(it.id, id) } }
+    }
 
     private fun refresh(account: Account, reason: SyncReason) {
         viewModelScope.launch { sync.sync(account, reason) }
