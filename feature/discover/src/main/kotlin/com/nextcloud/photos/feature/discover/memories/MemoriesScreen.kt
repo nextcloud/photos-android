@@ -60,6 +60,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.ui.CollageSource
+import com.nextcloud.photos.core.ui.GuestModeStartDialog
+import com.nextcloud.photos.core.ui.GuestModeViewModel
 import com.nextcloud.photos.core.ui.LocalCollageLauncher
 import com.nextcloud.photos.core.ui.MediaActionsViewModel
 import com.nextcloud.photos.core.ui.memories.memoryAlbumTitle
@@ -69,6 +71,7 @@ import com.nextcloud.photos.feature.discover.places.PlaceCovers
 import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptActions
 import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptCard
 import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptViewModel
+import com.nextcloud.photos.core.ui.R as CoreUiR
 
 /** The memories at the top of the Library (TL-3), switched off in Settings › Library or by "Hide memories". */
 @Composable
@@ -266,6 +269,7 @@ fun MemoryActions(
     onShowOnTv: ((Memory) -> Unit)? = null,
     viewModel: MemoryViewModel = hiltViewModel(),
     media: MediaActionsViewModel = hiltViewModel(),
+    guest: GuestModeViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(memory.id) { viewModel.setMemory(memory.id) }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -273,6 +277,7 @@ fun MemoryActions(
     val shareAllowed = media.state.collectAsStateWithLifecycle().value.shareAllowed
     val shareLink = onShareLink?.takeIf { shareAllowed }
     MemoryMessages(viewModel)
+    GuestModeStartDialog(guest)
     val chooseMusic = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(viewModel::chooseMusic)
     }
@@ -318,8 +323,12 @@ fun MemoryActions(
                     launcher.open(CollageSource.Memory(memory.id))
                 })
             }
-            val sharing = canSaveAsAlbum || shareLink != null || onShowOnTv != null
-            if (sharing || collage != null) HorizontalDivider()
+            // Only this memory's photos for a guest, until the owner ends it (SPEC §8).
+            DropdownMenuItem(text = { Text(stringResource(CoreUiR.string.guest_menu)) }, onClick = {
+                menu = false
+                guest.prepareMemory(memory.id)
+            })
+            HorizontalDivider()
             Text(
                 stringResource(R.string.memories_music),
                 style = MaterialTheme.typography.labelMedium,
