@@ -64,7 +64,7 @@ class SmartAlbumListTest {
         )
         assertEquals(SmartRule.Condition(SmartCondition.DateRange(1672531200.0, 1704067200.0)), rule.rules[1])
         assertEquals(SmartRule.Not(SmartRule.Condition(SmartCondition.MediaType("video"))), rule.rules[2])
-        assertTrue((rule.rules[3] as SmartRule.Condition).condition is SmartCondition.Unsupported)
+        assertEquals(SmartRule.Condition(SmartCondition.FocalLength(10.0, 35.0)), rule.rules[3])
         assertTrue(list.albums.last().deleted)
     }
 
@@ -90,6 +90,41 @@ class SmartAlbumListTest {
                 put("value", "none")
             },
         )
+    }
+
+    /** Camera conditions as iOS writes them (`.camera`, `.lens`, `.focalLength`, `.aperture`, `.iso`). */
+    @Test
+    fun cameraConditionsAsIos() {
+        val camera = buildJsonObject {
+            put("type", "camera")
+            put("value", "X100V")
+        }
+        val aperture = buildJsonObject {
+            put("type", "aperture")
+            put("max", 2.8)
+        }
+        val iso = buildJsonObject {
+            put("type", "iso")
+            put("min", 100)
+            put("max", 400)
+        }
+        assertEquals(SmartCondition.Camera("X100V"), SmartCondition.fromJson(camera))
+        assertEquals(
+            SmartCondition.Lens("RF50"),
+            SmartCondition.fromJson(SmartCondition.Lens("RF50").toJson().jsonObject),
+        )
+        assertEquals(SmartCondition.Aperture(null, 2.8), SmartCondition.fromJson(aperture))
+        assertEquals(SmartCondition.Iso(100.0, 400.0), SmartCondition.fromJson(iso))
+        assertEquals(camera, SmartCondition.Camera("X100V").toJson())
+        assertEquals(aperture, SmartCondition.Aperture(null, 2.8).toJson())
+        // Whole numbers without a fraction, as Swift writes them.
+        assertEquals(iso, SmartCondition.Iso(100.0, 400.0).toJson())
+        // A kind of a newer version is kept as written.
+        val future = buildJsonObject {
+            put("type", "shutter")
+            put("max", 0.01)
+        }
+        assertEquals(SmartCondition.Unsupported(future), SmartCondition.fromJson(future))
     }
 
     @Test

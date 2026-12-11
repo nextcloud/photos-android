@@ -56,5 +56,9 @@ object SmartRules {
         SearchFilter.Photos -> SmartCondition.MediaType("photo")
 
         is SearchFilter.Rating -> SmartCondition.Rating(filter.stars)
+
+        is SearchFilter.Camera -> SmartCondition.Camera(filter.name)
+
+        is SearchFilter.Lens -> SmartCondition.Lens(filter.name)
     }
 }

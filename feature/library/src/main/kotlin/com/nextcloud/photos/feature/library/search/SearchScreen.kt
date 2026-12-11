@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.BookmarkAdd
+import androidx.compose.material.icons.outlined.Camera
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.DateRange
@@ -38,6 +39,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.KeyboardCommandKey
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PhotoAlbum
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material.icons.outlined.Search
@@ -467,6 +469,7 @@ private fun Chip(chip: SearchFilter, vocabulary: SearchVocabulary, actions: Sear
 }
 
 /** What a chip can become (iOS `SearchChipBar.changes`): the period before or after, another one of its kind. */
+@Suppress("CyclomaticComplexMethod") // one branch per kind of chip
 @Composable
 private fun ChipChanges(
     chip: SearchFilter,
@@ -538,6 +541,19 @@ private fun ChipChanges(
             choose,
         )
 
+        // The library's other cameras and lenses, most used first (as iOS).
+        is SearchFilter.Camera -> Alternatives(
+            R.string.search_chip_other_camera,
+            vocabulary.cameras.filter { it != chip.name }.map { SearchFilter.Camera(it) },
+            choose,
+        )
+
+        is SearchFilter.Lens -> Alternatives(
+            R.string.search_chip_other_lens,
+            vocabulary.lenses.filter { it != chip.name }.map { SearchFilter.Lens(it) },
+            choose,
+        )
+
         SearchFilter.Favorites -> return
     }
     HorizontalDivider()
@@ -584,6 +600,8 @@ internal fun chipLabel(chip: SearchFilter): String = when (chip) {
     SearchFilter.Videos -> stringResource(R.string.search_chip_videos)
     SearchFilter.Photos -> stringResource(R.string.search_chip_photos)
     is SearchFilter.Rating -> ratingChipLabel(LocalResources.current, chip.stars)
+    is SearchFilter.Camera -> chip.name
+    is SearchFilter.Lens -> chip.name
 }
 
 private val SearchFilter.icon: ImageVector
@@ -598,6 +616,8 @@ private val SearchFilter.icon: ImageVector
         SearchFilter.Videos -> Icons.Outlined.Videocam
         SearchFilter.Photos -> Icons.Outlined.Image
         is SearchFilter.Rating -> Icons.Outlined.StarOutline
+        is SearchFilter.Camera -> Icons.Outlined.PhotoCamera
+        is SearchFilter.Lens -> Icons.Outlined.Camera
     }
 
 private val SearchFilter.kind: Int
@@ -610,6 +630,8 @@ private val SearchFilter.kind: Int
         is SearchFilter.DateRange -> R.string.search_kind_date
         SearchFilter.Favorites, SearchFilter.Videos, SearchFilter.Photos -> R.string.search_kind_type
         is SearchFilter.Rating -> R.string.search_kind_rating
+        is SearchFilter.Camera -> R.string.search_kind_camera
+        is SearchFilter.Lens -> R.string.search_kind_lens
     }
 
 private const val SEARCH_COLUMNS = 4

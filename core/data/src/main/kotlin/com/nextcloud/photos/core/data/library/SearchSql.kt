@@ -112,5 +112,16 @@ internal object SearchSql {
         SearchFilter.Photos -> "media.kind = 'IMAGE'"
 
         is SearchFilter.Rating -> CullingSql.condition(CullingFilter.Rating(filter.stars), args)
+
+        // The camera data Insights reads (iOS `photoExif`, iOS SPEC §22.3), by the names Insights shows.
+        is SearchFilter.Camera -> {
+            args += filter.name
+            "(c.facts = 1 AND c.camera = ?)"
+        }
+
+        is SearchFilter.Lens -> {
+            args += filter.name
+            "(c.facts = 1 AND c.lens = ?)"
+        }
     }
 }

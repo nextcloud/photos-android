@@ -249,6 +249,10 @@ private fun summary(album: SmartAlbum): String {
 
             is SmartCondition.DateRange -> SearchDates.label(dateRange(condition, zone), locale)
 
+            is SmartCondition.Camera -> condition.text
+
+            is SmartCondition.Lens -> condition.text
+
             else -> more
         }
     }
