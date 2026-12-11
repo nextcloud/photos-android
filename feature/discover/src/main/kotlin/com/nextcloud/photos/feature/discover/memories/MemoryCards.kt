@@ -8,6 +8,7 @@ package com.nextcloud.photos.feature.discover.memories
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +51,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -176,8 +178,11 @@ fun MemoriesStrip(
     actions: MemoryCardActions,
     onAll: () -> Unit,
     modifier: Modifier = Modifier,
+    seasonalYear: Int? = null,
+    onOpenYear: ((Int) -> Unit)? = null,
 ) {
-    if (memories.isEmpty()) return
+    val review = seasonalYear?.takeIf { onOpenYear != null }
+    if (memories.isEmpty() && review == null) return
     val label = stringResource(R.string.memories_title)
     LazyRow(
         modifier = modifier
@@ -187,6 +192,16 @@ fun MemoriesStrip(
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = STRIP_PADDING),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
+        // In December and January the year's review leads (as iOS).
+        if (review != null && onOpenYear != null) {
+            item(key = "review-$review") {
+                YearInReviewCard(
+                    review,
+                    onOpen = { onOpenYear(review) },
+                    modifier = Modifier.width(STRIP_CARD_WIDTH).height(STRIP_CARD_HEIGHT),
+                )
+            }
+        }
         items(memories, key = { it.id }) { memory ->
             MemoryCard(
                 memory,
@@ -219,6 +234,50 @@ fun MemoriesStrip(
                     modifier = Modifier.padding(top = 6.dp, start = 4.dp, end = 4.dp),
                 )
             }
+        }
+    }
+}
+
+/**
+ * The year in review's card in the strip (as iOS `YearInReviewCard`, compact): the year large on Nextcloud blue to
+ * violet, sparkles, "Year in review" below.
+ */
+@Composable
+fun YearInReviewCard(year: Int, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(R.string.year_review_title, year.toString())
+    Box(
+        modifier
+            .clip(RoundedCornerShape(COMPACT_CORNER))
+            .background(Brush.linearGradient(listOf(REVIEW_START, REVIEW_END)))
+            .clickable(onClickLabel = label, onClick = onOpen)
+            .clearAndSetSemantics {
+                contentDescription = label
+                role = Role.Button
+            }
+            .padding(8.dp),
+    ) {
+        Icon(
+            Icons.Outlined.AutoAwesome,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = SPARKLES_ALPHA),
+            modifier = Modifier.align(Alignment.TopEnd).size(REVIEW_SPARKLES),
+        )
+        Column(Modifier.align(Alignment.BottomStart)) {
+            Text(
+                year.toString(),
+                color = Color.White,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
+            )
+            Text(
+                stringResource(R.string.memories_year_in_review),
+                color = Color.White,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -269,6 +328,12 @@ fun MemoryHeader(memory: Memory, covers: MemoryCovers, modifier: Modifier = Modi
 private val SCRIM = Color.Black.copy(alpha = 0.6f)
 private val CORNER = 16.dp
 private val COMPACT_CORNER = 12.dp
+
+// iOS's colours of the review card: Nextcloud blue to violet.
+private val REVIEW_START = Color(0f, 0.36f, 0.62f)
+private val REVIEW_END = Color(0.36f, 0.18f, 0.75f)
+private val REVIEW_SPARKLES = 40.dp
+private const val SPARKLES_ALPHA = 0.18f
 private const val HEADER_RATIO = 16f / 9f
 val STRIP_CARD_WIDTH: Dp = 140.dp
 val STRIP_CARD_HEIGHT: Dp = 104.dp

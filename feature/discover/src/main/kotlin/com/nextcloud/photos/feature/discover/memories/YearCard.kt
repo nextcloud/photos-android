@@ -10,7 +10,11 @@
 package com.nextcloud.photos.feature.discover.memories
 
 import android.text.format.DateFormat
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,6 +34,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -48,7 +55,9 @@ import androidx.compose.ui.unit.sp
 import com.nextcloud.photos.core.domain.films.YearInReview
 import com.nextcloud.photos.core.domain.films.YearInReview.Card
 import com.nextcloud.photos.feature.discover.R
+import com.nextcloud.photos.feature.discover.people.FaceCover
 import com.nextcloud.photos.feature.discover.places.PlaceCovers
+import java.text.NumberFormat
 import java.time.Month
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -60,7 +69,7 @@ import kotlin.math.roundToInt
  * scaled to fit, so it looks the same on every screen; white type over each card's own colours or its photo.
  */
 @Composable
-fun YearCard(card: Card, content: YearCardContent, modifier: Modifier = Modifier) {
+fun YearCard(card: Card, content: YearCardContent, modifier: Modifier = Modifier, animated: Boolean = false) {
     BoxWithConstraints(modifier.aspectRatio(DESIGN_WIDTH / DESIGN_HEIGHT), contentAlignment = Alignment.Center) {
         val scale = maxWidth.value / DESIGN_WIDTH
         val density = LocalDensity.current
@@ -76,7 +85,7 @@ fun YearCard(card: Card, content: YearCardContent, modifier: Modifier = Modifier
                         letterSpacing = 1.5.sp,
                     )
                     Spacer(Modifier.weight(1f))
-                    Main(card, content)
+                    CompositionLocalProvider(LocalCountUp provides animated) { Main(card, content) }
                 }
             }
         }
@@ -149,7 +158,7 @@ private fun Main(card: Card, content: YearCardContent) {
         Card.BUSIEST_DAY -> review.busiestDay?.let { day ->
             Headline(
                 stringResource(R.string.year_review_busiest_day),
-                day.count.toString(),
+                countUp(day.count),
                 stringResource(R.string.year_review_busiest_unit),
             )
             Detail(
@@ -174,7 +183,7 @@ private fun Main(card: Card, content: YearCardContent) {
             val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
             Headline(
                 stringResource(R.string.year_review_streak),
-                streak.days.toString(),
+                countUp(streak.days),
                 stringResource(R.string.year_review_streak_unit),
             )
             Detail("${format.format(streak.start)} – ${format.format(streak.end)}")
@@ -184,15 +193,13 @@ private fun Main(card: Card, content: YearCardContent) {
             Title(stringResource(R.string.year_review_travel))
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Stat(review.travel.places.size.toString(), stringResource(R.string.year_review_places))
+                Stat(countUp(review.travel.places.size), stringResource(R.string.year_review_places))
                 if (review.travel.countries.size >= 2) {
-                    Stat(review.travel.countries.size.toString(), stringResource(R.string.year_review_countries))
+                    Stat(countUp(review.travel.countries.size), stringResource(R.string.year_review_countries))
                 }
                 if (review.travel.kilometres >= 1) {
-                    Stat(
-                        String.format(locale, "%,d", review.travel.kilometres.roundToInt()),
-                        stringResource(R.string.year_review_kilometres),
-                    )
+                    val kilometres = countUp(review.travel.kilometres.roundToInt())
+                    Stat(kilometres, stringResource(R.string.year_review_kilometres))
                 }
             }
             review.travel.places.take(TRAVEL_PLACES).takeIf { it.isNotEmpty() }?.let { Detail(it.joinToString(" · ")) }
@@ -207,7 +214,7 @@ private fun Main(card: Card, content: YearCardContent) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Photo(person.cover, content, Modifier.size(44.dp).clip(CircleShape))
+                        Face(person, content)
                         Text(
                             person.name,
                             color = Color.White,
@@ -225,7 +232,7 @@ private fun Main(card: Card, content: YearCardContent) {
 
         Card.PETS -> review.pets.firstOrNull()?.let { pet ->
             val unit = if (pet.name == "cat") R.string.year_review_pet_cat else R.string.year_review_pet_dog
-            Headline(stringResource(R.string.year_review_pets), pet.count.toString(), stringResource(unit))
+            Headline(stringResource(R.string.year_review_pets), countUp(pet.count), stringResource(unit))
         }
 
         Card.FIRST_SNOW -> review.firstSnow?.let { first ->
@@ -240,7 +247,7 @@ private fun Main(card: Card, content: YearCardContent) {
 
         Card.FAVORITES -> Headline(
             stringResource(R.string.year_review_favorites),
-            review.favorites.toString(),
+            countUp(review.favorites),
             stringResource(R.string.year_review_favorites_unit),
         )
 
@@ -249,6 +256,44 @@ private fun Main(card: Card, content: YearCardContent) {
             Spacer(Modifier.height(16.dp))
             Mosaic(review.bestOf, content, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)))
         }
+    }
+}
+
+/**
+ * A number of a card, counting up from 0 when the card is shown (as iOS `CountUp`: 1.1 s after 0.2 s, eased), else
+ * at once; grouped as the language writes numbers.
+ */
+@Composable
+private fun countUp(value: Int): String {
+    val animated = LocalCountUp.current
+    val locale = LocalConfiguration.current.locales[0]
+    val shown = remember(value) { Animatable(if (animated) 0f else value.toFloat()) }
+    LaunchedEffect(value, animated) {
+        if (animated) {
+            shown.snapTo(0f)
+            shown.animateTo(value.toFloat(), tween(COUNT_UP_MS, COUNT_UP_DELAY_MS, FastOutSlowInEasing))
+        } else {
+            shown.snapTo(value.toFloat())
+        }
+    }
+    return NumberFormat.getIntegerInstance(locale).format(shown.value.roundToInt())
+}
+
+/** Whether the card's numbers count up: the card shown, motion not reduced, and not rendered as an image. */
+private val LocalCountUp = staticCompositionLocalOf { false }
+
+/**
+ * A person's round face (as iOS: the face in the cover, a white ring): Recognize's box of the face in the cover photo,
+ * else the cover's middle.
+ */
+@Composable
+private fun Face(person: YearInReview.Count, content: YearCardContent) {
+    val ring = Modifier.size(FACE.dp).border(2.dp, Color.White.copy(alpha = 0.8f), CircleShape)
+    val cover = content.faces[person.name]
+    if (cover != null) {
+        FaceCover(cover, content.faceCovers, ring)
+    } else {
+        Photo(person.cover, content, ring.clip(CircleShape))
     }
 }
 
@@ -339,6 +384,9 @@ private fun palette(card: Card): Pair<Color, Color> = when (card) {
 const val DESIGN_WIDTH = 360f
 const val DESIGN_HEIGHT = 640f
 private const val INTRO_MOSAIC = 0.55f
+private const val FACE = 52
+private const val COUNT_UP_MS = 1_100
+private const val COUNT_UP_DELAY_MS = 200
 private const val TRAVEL_PLACES = 4
 private const val CHART_HEIGHT = 120
 private const val MIN_BAR = 0.04f

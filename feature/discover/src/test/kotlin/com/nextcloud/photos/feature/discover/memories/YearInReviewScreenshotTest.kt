@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -21,7 +22,10 @@ import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.domain.films.GeoPoint
 import com.nextcloud.photos.core.domain.films.YearInReview
 import com.nextcloud.photos.core.domain.films.YearReviewItem
+import com.nextcloud.photos.core.model.FaceBox
+import com.nextcloud.photos.core.model.PersonCover
 import com.nextcloud.photos.core.testing.checkAccessibility
+import com.nextcloud.photos.feature.discover.people.PersonCovers
 import com.nextcloud.photos.feature.discover.places.PlaceCovers
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -109,16 +113,28 @@ class YearInReviewScreenshotTest {
 
     private val etags = (0L..300L).associateWith { "e$it" }
 
+    // Ada's face in the upper left of her cover, Grace without a known box (the cover's middle).
+    private val faces = mapOf(
+        "Ada" to PersonCover(13, "e13", FaceBox(0.1, 0.1, 0.2, 0.3), 4000, 3000),
+        "Grace" to PersonCover(106, "e106", null, 3000, 4000),
+    )
+
+    private val faceCovers = PersonCovers { cover, _, modifier ->
+        val color = colors[(cover.fileId % colors.size).toInt()]
+        Box(modifier.background(Brush.radialGradient(listOf(Color.White, color))))
+    }
+
     private fun show(page: Int, darkTheme: Boolean = false, onPlay: () -> Unit = {}) {
         compose.setContent {
             PhotosTheme(darkTheme = darkTheme) {
                 YearInReviewScreen(
                     year = 2025,
-                    state = YearInReviewUiState(review, etags, loaded = true),
+                    state = YearInReviewUiState(review, etags, loaded = true, faces = faces),
                     photos = photos,
                     onBack = {},
                     onPlayFilm = onPlay,
                     initialPage = page,
+                    faces = faceCovers,
                 )
             }
         }
@@ -169,6 +185,17 @@ class YearInReviewScreenshotTest {
         compose.checkAccessibility()
     }
 
+    /** The numbers count up from 0 when a card shows (as iOS `CountUp`): here part of the way. */
+    @Test
+    fun busiestDayCountingUp() {
+        compose.mainClock.autoAdvance = false
+        show(page(YearInReview.Card.BUSIEST_DAY))
+        compose.mainClock.advanceTimeBy(COUNTING_MS)
+        compose.onRoot().captureRoboImage()
+        compose.mainClock.advanceTimeBy(DONE_MS)
+        compose.onNodeWithText("14").assertExists()
+    }
+
     @Test
     fun bestOf() {
         show(page(YearInReview.Card.BEST_OF))
@@ -182,5 +209,10 @@ class YearInReviewScreenshotTest {
         show(0) { played++ }
         compose.onNodeWithContentDescription("Play film").performClick()
         assertEquals(1, played)
+    }
+
+    private companion object {
+        const val COUNTING_MS = 700L
+        const val DONE_MS = 2_000L
     }
 }

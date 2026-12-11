@@ -11,6 +11,8 @@ import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.films.YearReviewRepository
 import com.nextcloud.photos.core.domain.films.YearInReview
+import com.nextcloud.photos.core.model.PersonCover
+import com.nextcloud.photos.feature.discover.people.PersonCovers
 import com.nextcloud.photos.feature.discover.places.PlaceCovers
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,10 +27,21 @@ data class YearInReviewUiState(
     val review: YearInReview? = null,
     val etags: Map<Long, String> = emptyMap(),
     val loaded: Boolean = false,
+    /** The people card's faces by name: the cover photo with Recognize's box of the face. */
+    val faces: Map<String, PersonCover> = emptyMap(),
 )
 
-/** What a year's cards draw with: the review and the photos' ETags (for their previews). */
-class YearCardContent(val review: YearInReview, val etags: Map<Long, String>, val photos: PlaceCovers)
+/**
+ * What a year's cards draw with: the review, the photos' ETags (for their previews), the people's faces and whether
+ * the numbers count up (the card shown, motion not reduced, not for images or video).
+ */
+class YearCardContent(
+    val review: YearInReview,
+    val etags: Map<Long, String>,
+    val photos: PlaceCovers,
+    val faces: Map<String, PersonCover> = emptyMap(),
+    val faceCovers: PersonCovers = PersonCovers.None,
+)
 
 @HiltViewModel
 class YearInReviewViewModel @Inject constructor(
@@ -52,7 +65,8 @@ class YearInReviewViewModel @Inject constructor(
             } else {
                 emptyMap()
             }
-            mutableState.value = YearInReviewUiState(review, etags, loaded = true)
+            val faces = if (account != null && review != null) reviews.faces(account.id, review.people) else emptyMap()
+            mutableState.value = YearInReviewUiState(review, etags, loaded = true, faces = faces)
         }
     }
 
