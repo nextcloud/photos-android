@@ -34,7 +34,7 @@ class BaselineProfileGenerator {
     @Test
     fun generate() = rule.collect(packageName = TARGET_PACKAGE) {
         pressHome()
-        var grid = openLibrary(SMALL_LIBRARY)
+        val grid = openLibrary(SMALL_LIBRARY)
         fling(grid, Direction.DOWN)
         fling(grid, Direction.DOWN)
         fling(grid, Direction.UP)
@@ -43,9 +43,8 @@ class BaselineProfileGenerator {
         pinch(fromSpan = 0.36f, toSpan = 0.6f)
 
         // The viewer: open a photo, page, close.
-        grid = waitForGrid()
-        val bounds = grid.visibleBounds
-        device.click(bounds.left + bounds.width() / TAP_COLUMN_DIVISOR, bounds.centerY())
+        waitForGrid()
+        openFirstPhoto()
         SystemClock.sleep(VIEWER_MS)
         device.swipe(
             device.displayWidth * SWIPE_FROM / SWIPE_DIVISOR,
@@ -67,7 +66,6 @@ class BaselineProfileGenerator {
     }
 
     private companion object {
-        const val TAP_COLUMN_DIVISOR = 8
         const val VIEWER_MS = 1_500L
         const val SWIPE_FROM = 4
         const val SWIPE_TO = 1

@@ -50,6 +50,9 @@ const val LARGE_LIBRARY = 100_000
 private const val GRID_ID = "(.*:id/)?timeline_grid"
 val GRID: BySelector = By.res(Pattern.compile(GRID_ID))
 
+/** The app's trace section from tapping a photo until its 1024 preview has loaded (ViewerOpenTrace.SECTION). */
+const val VIEWER_OPEN_SECTION = "PhotosViewerOpen"
+
 /** Writing 100 000 photos takes minutes on an emulator. */
 private const val SEED_TIMEOUT_MS = 900_000L
 private const val GRID_TIMEOUT_MS = 30_000L
@@ -112,6 +115,14 @@ private fun failWithScreen(device: UiDevice, message: String): Nothing {
     Log.e(TAG, "$message; on screen:\n$screen")
     error(message)
 }
+
+/** Taps a photo in the first column, in the middle of the grid, which opens the viewer. */
+fun MacrobenchmarkScope.openFirstPhoto() {
+    val bounds = findGrid().visibleBounds
+    device.click(bounds.left + bounds.width() / TAP_COLUMN_DIVISOR, bounds.centerY())
+}
+
+private const val TAP_COLUMN_DIVISOR = 8
 
 /** Flings the grid and lets it come to rest. */
 fun MacrobenchmarkScope.fling(grid: UiObject2, direction: Direction) {

@@ -121,6 +121,7 @@ import com.nextcloud.photos.home.MemoryDetailActions
 import com.nextcloud.photos.home.OpenCollection
 import com.nextcloud.photos.home.PlacesSlots
 import com.nextcloud.photos.images.PhotoEditsViewModel
+import com.nextcloud.photos.images.ViewerOpenTrace
 import com.nextcloud.photos.images.deviceThumbnail
 import com.nextcloud.photos.images.locationMap
 import com.nextcloud.photos.images.rememberAlbumCovers
@@ -363,6 +364,7 @@ private fun SignedInApp(
     // The backup screen from a backup notification or the Quick Settings tiles' long press (SPEC §7.18.6).
     LaunchedEffect(backup.open) { backStack.openBackupScreen(backup) }
     val openPhoto: (Long, Long?, String?) -> Unit = { fileId, album, folder ->
+        ViewerOpenTrace.begin(fileId)
         backStack.add(photoRoute(fileId, album, folder))
     }
     // Places (SPEC §7.8): the map, place covers, and the viewer paging through a place's or a map area's photos.
