@@ -10,6 +10,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
+import com.nextcloud.photos.core.data.places.CountryLookup
 import com.nextcloud.photos.core.data.places.PlaceRepository
 import com.nextcloud.photos.core.domain.places.GeoCoordinate
 import com.nextcloud.photos.core.domain.places.TravelHistory
@@ -18,15 +19,18 @@ import com.nextcloud.photos.core.model.MapSelection
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
 import javax.inject.Inject
@@ -51,6 +55,7 @@ data class TravelUiState(
     val etags: Map<Long, String> = emptyMap(),
     val year: Int? = null,
     val trip: Int? = null,
+    val lookup: CountryLookupState = CountryLookupState(),
 ) {
     val stats: TravelHistory.Stats? get() = history?.stats(year)
     val trips: List<TravelHistory.Trip> get() = history?.trips(year).orEmpty().sortedByDescending { it.start }
@@ -120,31 +125,77 @@ object TravelAreas {
     private const val FULL_TURN = 360.0
 }
 
+/**
+ * Looking up countries of places the server has none for (TG-3, as iOS): offered where the device has a location
+ * service; [missing] places have none; [allowed] once the user asked, [running] while it asks.
+ */
+data class CountryLookupState(
+    val available: Boolean = false,
+    val allowed: Boolean = false,
+    val running: Boolean = false,
+    val missing: Int = 0,
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TravelViewModel @Inject constructor(
     accounts: AccountRepository,
     places: PlaceRepository,
     private val savedState: SavedStateHandle,
+    private val lookup: CountryLookup,
 ) : ViewModel() {
     private val zone = ZoneId.systemDefault()
     private val year = MutableStateFlow(savedState.get<Int>(KEY_YEAR))
     private val trip = MutableStateFlow<Int?>(null)
 
-    private val history = accounts.currentAccount
+    private val built = accounts.currentAccount
         .flatMapLatest { account -> if (account == null) flowOf(null) else places.located(account.id) }
         .map { located -> located?.let { TravelHistory.of(it.items, zone) to it.etags } }
         .flowOn(Dispatchers.Default)
 
-    val state: StateFlow<TravelUiState> = combine(history, year, trip) { built, year, trip ->
+    /** The history with the countries looked up on this device for places the server has none for. */
+    private val history = combine(built, lookup.codes) { built, _ ->
+        built?.let { (history, etags) -> withLookedUp(history) to etags }
+    }.flowOn(Dispatchers.Default)
+
+    private val lookupState = combine(lookup.allowed, lookup.running) { allowed, running ->
+        CountryLookupState(available = lookup.available, allowed = allowed, running = running)
+    }
+
+    val state: StateFlow<TravelUiState> = combine(history, year, trip, lookupState) { built, year, trip, lookup ->
         TravelUiState(
             loaded = true,
             history = built?.first,
             etags = built?.second.orEmpty(),
             year = year,
             trip = trip,
+            lookup = lookup.copy(missing = built?.first?.placesWithoutCountry?.size ?: 0),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), TravelUiState())
+
+    private var lookupJob: Job? = null
+
+    /** "Look up countries": the user allows it (from now on whenever Countries opens) and it runs. */
+    fun lookUpCountries() {
+        lookup.allow()
+        lookUpIfAllowed()
+    }
+
+    /** Countries opened: the lookup runs when the user allowed it before (as iOS). */
+    fun lookUpIfAllowed() {
+        if (!lookup.allowed.value || lookupJob?.isActive == true) return
+        lookupJob = viewModelScope.launch {
+            val history = state.first { it.history != null }.history ?: return@launch
+            lookup.lookUp(history.placesWithoutCountry.map { it.coordinate })
+        }
+    }
+
+    private fun withLookedUp(history: TravelHistory): TravelHistory {
+        val codes = history.placesWithoutCountry.mapNotNull { place ->
+            lookup.code(place.coordinate)?.let { place.id to it }
+        }
+        return if (codes.isEmpty()) history else history.assigningCountries(codes.toMap())
+    }
 
     /** Shows [year] (null: all years). */
     fun setYear(year: Int?) {

@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -83,6 +84,7 @@ fun CountriesScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenCountry: (String) -> Unit = {},
+    onLookUp: () -> Unit = {},
 ) {
     val countries = state.history?.countries(state.year).orEmpty()
     val locale = LocalConfiguration.current.locales[0]
@@ -136,6 +138,9 @@ fun CountriesScreen(
                 }, onOpenCountry)
 
                 CountriesView.SCRATCH_MAP -> scratchMap(countries.map { it.code }.toSet(), continents)
+            }
+            if (state.lookup.available && state.lookup.missing > 0) {
+                item(key = "lookup") { LookUpCountries(state.lookup, onLookUp) }
             }
         }
     }
@@ -265,6 +270,29 @@ private fun Flag(code: String, visited: Boolean) {
         contentAlignment = Alignment.Center,
     ) {
         Text(TravelHistory.flag(code) ?: WHITE_FLAG, fontSize = FLAG_SIZE.sp, modifier = look)
+    }
+}
+
+/**
+ * The places without a country on the server (as iOS's last section of Countries): a button that looks them up with
+ * the device's location service, and what that sends; "Looking up countries…" while it runs.
+ */
+@Composable
+private fun LookUpCountries(lookup: CountryLookupState, onLookUp: () -> Unit) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (lookup.running) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                Text(stringResource(R.string.travel_lookup_running), style = MaterialTheme.typography.bodyMedium)
+            }
+        } else if (!lookup.allowed) {
+            OutlinedButton(onClick = onLookUp) { Text(stringResource(R.string.travel_lookup_countries)) }
+        }
+        Text(
+            pluralStringResource(R.plurals.travel_lookup_note, lookup.missing, lookup.missing),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
