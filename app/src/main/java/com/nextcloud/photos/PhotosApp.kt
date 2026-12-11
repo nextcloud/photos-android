@@ -59,6 +59,7 @@ import coil3.compose.LocalPlatformContext
 import com.nextcloud.photos.backup.DevicePhotoRoute
 import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.domain.backup.BackupSummary
+import com.nextcloud.photos.core.domain.places.ThenAndNow
 import com.nextcloud.photos.core.domain.search.CommandPalette
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.DeviceMediaIds
@@ -445,6 +446,12 @@ private fun SignedInApp(
     } else {
         null
     }
+    // "Then and now" of a photo (iOS §15.6): the viewer closes and Collections opens the spot around it.
+    val onThenAndNow: (Long) -> Unit = { fileId ->
+        backStack.backToHome()
+        selectedTab = MainTab.COLLECTIONS
+        collectionRequest = OpenCollection.ThenAndNow(ThenAndNow.aroundId(fileId))
+    }
     // The info pane's map (SPEC §7.4); a tap opens the map there (MP-2).
     val locationMap = remember(backStack) { locationMap { lat, lon -> backStack.add(MapRoute(lat, lon)) } }
     // The viewer is drawn over the screen it was opened from (SPEC §6.2); settings are list-detail (§6.1).
@@ -641,6 +648,7 @@ private fun SignedInApp(
                                     smartAlbum = route.smartAlbum,
                                     insights = route.insights,
                                     onEdit = { backStack.add(EditorRoute(it)) },
+                                    onThenAndNow = onThenAndNow,
                                 )
                                 // An archived photo is not shown again after the app was in the background (§7.13).
                                 if (route.archive) {

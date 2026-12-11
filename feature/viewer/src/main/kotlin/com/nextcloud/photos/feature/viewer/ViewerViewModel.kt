@@ -142,6 +142,15 @@ class ViewerViewModel @AssistedInject constructor(
     val initialFileId: Long get() = start.fileId
 
     /**
+     * [fileId] has a "Then and now" (as iOS `ThenAndNowMenuItem`): photos within 100 m of it span two years or more;
+     * the menu offers it then.
+     */
+    suspend fun hasThenAndNow(fileId: Long): Boolean {
+        val current = account.first() ?: return false
+        return media.places.thenAndNowSpot(current.id, fileId) != null
+    }
+
+    /**
      * [fileId] has an edit (SPEC §7.16): the viewer shows the edited previews, and not the original's tiles beyond
      * the 4096 preview, which would show it unedited.
      */

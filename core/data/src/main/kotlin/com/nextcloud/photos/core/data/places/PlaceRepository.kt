@@ -9,11 +9,14 @@ package com.nextcloud.photos.core.data.places
 import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.library.LibraryDatabases
+import com.nextcloud.photos.core.database.library.LocatedRow
 import com.nextcloud.photos.core.database.library.PlaceEntity
 import com.nextcloud.photos.core.database.library.PlaceRow
 import com.nextcloud.photos.core.domain.map.MapPoint
 import com.nextcloud.photos.core.domain.places.GeoCoordinate
 import com.nextcloud.photos.core.domain.places.LocatedItem
+import com.nextcloud.photos.core.domain.places.ThenAndNow
+import com.nextcloud.photos.core.domain.places.ThenAndNowSpot
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.Place
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -96,20 +100,26 @@ class PlaceRepository @Inject constructor(
         .distinctUntilChanged()
         .map { rows ->
             LocatedPhotos(
-                items = rows.map {
-                    LocatedItem(
-                        it.fileId,
-                        it.captureTime,
-                        GeoCoordinate(it.latitude, it.longitude),
-                        it.place,
-                        it.placeCountry,
-                        it.favorite,
-                    )
-                },
+                items = rows.map { it.toLocated() },
                 etags = rows.associate { it.fileId to it.etag },
             )
         }
         .flowOn(Dispatchers.Default)
+
+    /**
+     * The "Then and now" spot around one photo (the viewer's menu item, as iOS `thenAndNowSpot(around:)`): the photos
+     * within 100 m of it, when they span two years or more; null otherwise or when it has no position.
+     */
+    suspend fun thenAndNowSpot(account: AccountId, fileId: Long): ThenAndNowSpot? = withContext(Dispatchers.IO) {
+        val dao = databases.get(account).placeDao()
+        val item = dao.located(fileId)?.toLocated() ?: return@withContext null
+        val box = ThenAndNow.searchBox(item.coordinate)
+        val nearby = dao.locatedIn(box.west, box.south, box.east, box.north).map { it.toLocated() }
+        withContext(Dispatchers.Default) { ThenAndNow.spotAround(item, nearby) }
+    }
+
+    private fun LocatedRow.toLocated() =
+        LocatedItem(fileId, captureTime, GeoCoordinate(latitude, longitude), place, placeCountry, favorite)
 
     private fun PlaceRow.toPlace() = Place(
         name = name,

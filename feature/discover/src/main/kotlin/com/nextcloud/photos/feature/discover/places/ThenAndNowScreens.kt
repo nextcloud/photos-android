@@ -86,9 +86,12 @@ fun ThenAndNowRoute(
     viewModel: ThenAndNowViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val spot = spotId?.let(state::spot)
+    val spot = remember(spotId, state) { spotId?.let(state::spot) }
     if (spotId != null && spot != null) {
         ThenAndNowSpotScreen(spot, state.etags, covers, actions, onBack, modifier)
+    } else if (spotId != null && !state.loaded) {
+        // The spot shows once the photos are read (from the viewer, not the list first).
+        return
     } else {
         ThenAndNowListScreen(state, covers, actions.onOpenSpot, onBack, modifier)
     }

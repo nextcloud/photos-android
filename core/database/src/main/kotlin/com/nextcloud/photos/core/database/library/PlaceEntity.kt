@@ -131,6 +131,32 @@ interface PlaceDao {
     )
     fun observeLocated(): Flow<List<LocatedRow>>
 
+    /** One photo as [observeLocated] has it; null when it has no position (the viewer's "Then and now"). */
+    @Query(
+        """
+        SELECT file_id, latitude, longitude, capture_time, place, place_country, favorite, etag FROM media
+        WHERE file_id = :fileId AND latitude IS NOT NULL AND longitude IS NOT NULL
+          AND NOT (latitude = 0 AND longitude = 0)
+        """,
+    )
+    suspend fun located(fileId: Long): LocatedRow?
+
+    /**
+     * The photos of [observeLocated] in a box: [west] to [east] (west > east across the antimeridian), [south] to
+     * [north] (the viewer's "Then and now", as iOS `thenAndNowSpot(around:)`).
+     */
+    @Query(
+        """
+        SELECT file_id, latitude, longitude, capture_time, place, place_country, favorite, etag FROM media
+        WHERE latitude BETWEEN :south AND :north
+          AND ((:west <= :east AND longitude BETWEEN :west AND :east)
+            OR (:west > :east AND (longitude >= :west OR longitude <= :east)))
+          AND NOT (latitude = 0 AND longitude = 0)
+          AND is_live_photo_video = 0 AND source_root != '$ARCHIVE_ROOT'
+        """,
+    )
+    suspend fun locatedIn(west: Double, south: Double, east: Double, north: Double): List<LocatedRow>
+
     /** A place's photos in the timeline's order (MP-2); the index has the same place names as the server. */
     @Query(
         """

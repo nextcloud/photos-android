@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.places.PlaceRepository
+import com.nextcloud.photos.core.domain.places.LocatedItem
 import com.nextcloud.photos.core.domain.places.ThenAndNow
 import com.nextcloud.photos.core.domain.places.ThenAndNowSpot
 import com.nextcloud.photos.core.model.MapArea
@@ -41,11 +42,18 @@ data class ThenAndNowUiState(
     val loaded: Boolean = false,
     val spots: List<ThenAndNowSpot> = emptyList(),
     val etags: Map<Long, String> = emptyMap(),
+    /** The geotagged photos, for the spot around one photo (from the viewer). */
+    val located: List<LocatedItem> = emptyList(),
 ) {
     /** The row in Places: one spot per place name (iOS: 12 at most). */
     val row: List<ThenAndNowSpot> get() = ThenAndNow.distinctPlaces(spots, ROW_LIMIT)
 
-    fun spot(id: String): ThenAndNowSpot? = spots.firstOrNull { it.id == id }
+    /** A spot of the library, or the spot around a photo ([ThenAndNow.aroundId], the viewer's "Then and now"). */
+    fun spot(id: String): ThenAndNowSpot? {
+        val anchor = ThenAndNow.anchorOf(id) ?: return spots.firstOrNull { it.id == id }
+        val item = located.firstOrNull { it.fileId == anchor } ?: return null
+        return ThenAndNow.spotAround(item, located)
+    }
 
     companion object {
         const val ROW_LIMIT = 12
@@ -64,7 +72,7 @@ class ThenAndNowViewModel @Inject constructor(accounts: AccountRepository, place
             if (located == null) {
                 ThenAndNowUiState(loaded = true)
             } else {
-                ThenAndNowUiState(true, ThenAndNow.spots(located.items, zone), located.etags)
+                ThenAndNowUiState(true, ThenAndNow.spots(located.items, zone), located.etags, located.items)
             }
         }
         .flowOn(Dispatchers.Default)

@@ -141,6 +141,28 @@ class ThenAndNowTest {
         assertTrue(ThenAndNow.area(dateLine).contains(-17.0, -179.9999, 0))
     }
 
+    /** The viewer's search box holds every photo within the radius, also near the poles and across the antimeridian. */
+    @Test
+    fun searchBoxHoldsTheRadius() {
+        val box = ThenAndNow.searchBox(GeoCoordinate(38.7139, -9.1334))
+        assertTrue(box.contains(38.7139 + north(95.0), -9.1334, 0))
+        assertFalse(box.contains(38.7139 + north(150.0), -9.1334, 0))
+        val near = GeoCoordinate(89.9995, 10.0)
+        val polar = ThenAndNow.searchBox(near)
+        assertTrue(polar.contains(89.9995, 10.0, 0))
+        assertTrue(polar.north <= GeoCoordinate.MAX_LATITUDE)
+        val dateLine = ThenAndNow.searchBox(GeoCoordinate(-17.0, 179.9999))
+        assertTrue(dateLine.west > dateLine.east)
+        assertTrue(dateLine.contains(-17.0, -179.9999, 0))
+    }
+
+    @Test
+    fun aroundIdsNameTheirPhoto() {
+        assertEquals(42L, ThenAndNow.anchorOf(ThenAndNow.aroundId(42)))
+        assertNull(ThenAndNow.anchorOf("spot-42"))
+        assertNull(ThenAndNow.anchorOf("around-x"))
+    }
+
     @Test
     fun titlesShortenLongYearLists() {
         val years = (2010..2016).map { ThenAndNowSpot.Year(it, listOf(it.toLong())) }
