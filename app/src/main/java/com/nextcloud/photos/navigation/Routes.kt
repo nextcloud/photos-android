@@ -151,6 +151,10 @@ data class CollageRoute(
     val memoryId: String? = null,
 ) : Route
 
+/** The postcard editor for a photo (SPEC §8). */
+@Serializable
+data class PostcardRoute(val fileId: Long) : Route
+
 /** The photo editor (SPEC §7.16), over the viewer. */
 @Serializable
 data class EditorRoute(val fileId: Long) : Route

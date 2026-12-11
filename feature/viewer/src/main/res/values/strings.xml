@@ -221,4 +221,39 @@
     <string name="sticker_more">More stickers</string>
     <!-- The copies of a stack side by side (SPEC §7.8) -->
     <string name="viewer_compare">Compare copies</string>
+    <!-- Postcards (SPEC §8, as iOS §16.7.1) -->
+    <string name="viewer_postcard">Send as postcard…</string>
+    <string name="postcard_title">Postcard</string>
+    <string name="postcard_close">Close</string>
+    <string name="postcard_send">Send</string>
+    <string name="postcard_sent">SENT</string>
+    <string name="postcard_turn">Turns the card over</string>
+    <string name="postcard_failed">The postcard could not be sent. Try again.</string>
+    <string name="postcard_copy_link">Copy link</string>
+    <string name="postcard_share">Share postcard</string>
+    <string name="postcard_share_subject">A postcard for you</string>
+    <!-- %s is the folder the card was saved in, when no public link could be made -->
+    <string name="postcard_no_link">Saved in %s. This server allows no public links, so share the pictures.</string>
+    <string name="postcard_greeting_field">Lettering on the front</string>
+    <string name="postcard_recipient_field">To</string>
+    <string name="postcard_message_field">Message</string>
+    <string name="postcard_style_classic">Classic</string>
+    <string name="postcard_style_edge">Edge to edge</string>
+    <string name="postcard_style_airmail">Airmail</string>
+    <string name="postcard_style_vintage">Vintage</string>
+    <!-- Lettering on the front; %s is the place the photo was taken, e.g. Greetings from Lisbon -->
+    <string name="postcard_greeting">Greetings from %s</string>
+    <!-- Heading on the back of a postcard, in capitals -->
+    <string name="postcard_heading">POSTCARD</string>
+    <!-- Label before the recipient's name on the back -->
+    <string name="postcard_to">To:</string>
+    <!-- Name of the folder a sent postcard is kept in, after its date -->
+    <string name="postcard_folder">Postcard</string>
+    <!-- File names of the two sides; keep the number and .jpg -->
+    <string name="postcard_front_file">1 Front.jpg</string>
+    <string name="postcard_back_file">2 Back.jpg</string>
+    <!-- Label of the public link of a sent postcard (the web app's Sharing tab) -->
+    <string name="postcard_link_label">Postcard</string>
+    <!-- %s is the name the card is addressed to -->
+    <string name="postcard_link_label_to">Postcard to %s</string>
 </resources>

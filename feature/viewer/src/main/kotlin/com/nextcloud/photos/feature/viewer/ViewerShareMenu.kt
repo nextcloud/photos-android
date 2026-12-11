@@ -67,6 +67,16 @@ internal fun ShareMenuItems(item: MediaItem, files: ViewerFileActions, onDone: (
             },
         )
     }
+    // Postcards (SPEC §8): photos only.
+    files.onPostcard?.takeIf { item.kind == MediaKind.IMAGE }?.let { postcard ->
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.viewer_postcard)) },
+            onClick = {
+                onDone()
+                postcard(item)
+            },
+        )
+    }
 }
 
 /** "Share as link" for the viewer's photo (SH-4); not where sharing to other apps is turned off. */
