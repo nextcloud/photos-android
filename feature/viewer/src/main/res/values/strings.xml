@@ -256,4 +256,12 @@
     <string name="postcard_link_label">Postcard</string>
     <!-- %s is the name the card is addressed to -->
     <string name="postcard_link_label_to">Postcard to %s</string>
+    <!-- "Make sticker pack" for a person (SPEC §8, as iOS); %s is the person's name. -->
+    <string name="sticker_pack_making">Making stickers of %s…</string>
+    <!-- Stickers made so far of all. -->
+    <string name="sticker_pack_progress">%1$d of %2$d</string>
+    <string name="sticker_pack_sticker">Sticker of %s</string>
+    <string name="sticker_pack_made">The stickers are in your sticker book.</string>
+    <string name="sticker_pack_none">No photo of %s gave a good sticker. Stickers need a photo where the face is large enough.</string>
+    <string name="sticker_pack_done">Done</string>
 </resources>

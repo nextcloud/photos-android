@@ -147,6 +147,10 @@ data class MapPhotosRoute(val selection: String) : Route
 @Serializable
 data class CompareRoute(val fileIds: List<Long>) : Route
 
+/** "Make sticker pack" for a named person (SPEC §8). */
+@Serializable
+data class StickerPackRoute(val person: String) : Route
+
 /** "Make sticker" for a photo (SPEC §8). */
 @Serializable
 data class StickerRoute(val fileId: Long) : Route

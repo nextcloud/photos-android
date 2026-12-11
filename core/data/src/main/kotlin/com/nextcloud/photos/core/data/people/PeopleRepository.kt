@@ -9,9 +9,12 @@ package com.nextcloud.photos.core.data.people
 import androidx.room.withTransaction
 import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
 import com.nextcloud.photos.core.data.library.LibraryDatabases
+import com.nextcloud.photos.core.domain.extras.CollageRect
+import com.nextcloud.photos.core.domain.extras.StickerSubjects
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.ArchivePaths
+import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.NameProblem
 import com.nextcloud.photos.core.model.People
 import com.nextcloud.photos.core.model.Person
@@ -93,6 +96,28 @@ class PeopleRepository @Inject constructor(
                 .filter { it.isMedia() && !ArchivePaths.isArchived(it.photo.path) && it.photo.fileId !in deleted }
                 .map { it.toItem(id) }
             db.personDao().replaceContent(id, items, clock.millis())
+        }
+    }
+
+    /**
+     * The photos of [name]'s sticker pack (SPEC §8, as iOS `stickerPackPhotos`) with the person's face in each (unit
+     * coordinates, origin top left), best first: the person's photos are read again first.
+     */
+    suspend fun stickerPackPhotos(account: Account, name: String): List<Pair<MediaItem, CollageRect>> {
+        val person = named(account.id, name) ?: return emptyList()
+        refreshContent(account, person.id)
+        val faces = HashMap<Long, CollageRect>()
+        val items = HashMap<Long, MediaItem>()
+        databases.get(account.id).personDao().itemsOf(person.id).forEach { face ->
+            val x = face.faceX ?: return@forEach
+            val y = face.faceY ?: return@forEach
+            val width = face.faceWidth ?: return@forEach
+            val height = face.faceHeight ?: return@forEach
+            faces[face.fileId] = CollageRect(x, y, width, height)
+            items[face.fileId] = face.toMediaItem()
+        }
+        return StickerSubjects.packPhotos(items.values.toList(), faces).mapNotNull { id ->
+            items[id]?.let { item -> faces[id]?.let { item to it } }
         }
     }
 
