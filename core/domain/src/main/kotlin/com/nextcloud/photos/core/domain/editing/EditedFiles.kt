@@ -42,4 +42,14 @@ object EditedFiles {
 
     /** The file's WebDAV permissions (`oc:permissions`) allow writing it; unknown permissions are own files. */
     fun canWrite(permissions: String?): Boolean = permissions == null || WRITE in permissions
+
+    /**
+     * Where Save as Copy puts the copy of the photo at [path], in order: next to it when it is in the user's files
+     * ([inOwnFiles]), then the user's own [uploadFolder] (a photo of an album shared with the user, or a share the
+     * user may not add files to).
+     */
+    fun copyFolders(path: String, inOwnFiles: Boolean, uploadFolder: String): List<String> {
+        val next = path.substringBeforeLast('/', "").takeIf { inOwnFiles }
+        return listOfNotNull(next, uploadFolder.trimEnd('/')).distinct()
+    }
 }

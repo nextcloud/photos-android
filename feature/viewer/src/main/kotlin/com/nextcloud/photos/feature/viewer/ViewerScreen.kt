@@ -634,8 +634,9 @@ private fun ViewerTopBarActions(
                         Icon(Icons.Default.Share, contentDescription = stringResource(R.string.viewer_share))
                     }
                 }
-                // The editor, for the user's own photos (SPEC §7.16); videos are not edited.
-                files.onEdit?.takeIf { own && item.kind == MediaKind.IMAGE }?.let { edit ->
+                // The editor (SPEC §7.16), also for others' photos: their edit is kept in the user's own folder, as
+                // iOS; videos are not edited.
+                files.onEdit?.takeIf { item.kind == MediaKind.IMAGE }?.let { edit ->
                     IconButton(onClick = { edit(item) }) {
                         Icon(Icons.Outlined.Edit, contentDescription = stringResource(R.string.viewer_edit))
                     }

@@ -47,4 +47,15 @@ class EditedFilesTest {
         assertTrue(EditedFiles.canWrite(null))
         assertFalse(EditedFiles.canWrite("RGS"))
     }
+
+    /** A copy goes next to the photo, else (shared with the user) into the user's own upload folder. */
+    @Test
+    fun copyFolders() {
+        assertEquals(listOf("/Photos/2026", "/Photos"), EditedFiles.copyFolders("/Photos/2026/a.jpg", true, "/Photos/"))
+        assertEquals(listOf("/Photos"), EditedFiles.copyFolders("/Photos/a.jpg", true, "/Photos"))
+        assertEquals(
+            listOf("/Uploads"),
+            EditedFiles.copyFolders("dav:/photos/me/sharedalbums/Trip (bob)/1-a.jpg", false, "/Uploads"),
+        )
+    }
 }

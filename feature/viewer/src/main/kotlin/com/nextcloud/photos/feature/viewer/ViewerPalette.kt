@@ -42,7 +42,7 @@ internal fun viewerPaletteSelection(
         }
         if (onAddToAlbum != null && ownFile) put(SelectionCommand.ADD_TO_ALBUM) { onAddToAlbum(listOf(item.fileId)) }
         put(SelectionCommand.INFO) { viewModel.showInfo(true) }
-        files.onEdit?.takeIf { own && item.kind == MediaKind.IMAGE }?.let { put(SelectionCommand.EDIT) { it(item) } }
+        files.onEdit?.takeIf { item.kind == MediaKind.IMAGE }?.let { put(SelectionCommand.EDIT) { it(item) } }
         if (ownFile && metadata != null) {
             put(SelectionCommand.ADJUST_DATE) { metadata.open(viewModel.filesOf(leaderId), MetadataEditMode.DATE) }
             put(SelectionCommand.SET_LOCATION) { metadata.open(viewModel.filesOf(leaderId), MetadataEditMode.PLACE) }
