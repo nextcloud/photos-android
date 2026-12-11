@@ -21,12 +21,14 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.nextcloud.photos.core.data.accounts.AccountCleanup
 import com.nextcloud.photos.core.data.accounts.AccountRepository
+import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.model.AccountId
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -41,6 +43,9 @@ interface SimilarScheduler {
 
     /** The progress of the running comparison of [account]; null while none runs. */
     fun running(account: AccountId): Flow<SimilarProgress?>
+
+    /** Stops the comparison of [account] ("Find similar photos" turned off). */
+    fun cancel(account: AccountId)
 }
 
 /**
@@ -77,6 +82,10 @@ class WorkManagerSimilarScheduler @Inject constructor(@param:ApplicationContext 
             }
         }.distinctUntilChanged()
 
+    override fun cancel(account: AccountId) {
+        workManager.cancelUniqueWork(name(account))
+    }
+
     private fun enqueue(account: AccountId, constraints: Constraints, now: Boolean, policy: ExistingWorkPolicy) {
         val request = OneTimeWorkRequestBuilder<SimilarWorker>()
             .setConstraints(constraints)
@@ -100,17 +109,22 @@ class SimilarWorkCleanup @Inject constructor(@param:ApplicationContext private v
     }
 }
 
-/** Runs one comparison for the account in its input data ([SimilarIndexer]), with its progress. */
+/**
+ * Runs one comparison for the account in its input data ([SimilarIndexer]), with its progress; nothing while "Find
+ * similar photos" is off.
+ */
 @HiltWorker
 class SimilarWorker @AssistedInject constructor(
     @Assisted context: Context,
     @Assisted params: WorkerParameters,
     private val accounts: AccountRepository,
     private val indexer: SimilarIndexer,
+    private val settings: SettingsRepository,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
         val id = inputData.getString(ACCOUNT)?.let(::AccountId) ?: return Result.failure()
+        if (!settings.settings.first().findSimilar) return Result.success()
         val account = accounts.get(id) ?: return Result.success() // removed meanwhile
         // In the background the job only runs on unmetered networks; asked for now, it checks.
         val metered = applicationContext.getSystemService<ConnectivityManager>()?.isActiveNetworkMetered ?: true

@@ -91,6 +91,7 @@ fun SettingsRoute(
         onExportDiagnostics = { viewModel.exportDiagnostics(context.appVersion()) },
         onStackSimilar = viewModel::setStackSimilar,
         onRecognizeContent = viewModel::setRecognizeContent,
+        onFindSimilar = viewModel::setFindSimilar,
         onShowMemories = viewModel::setShowMemories,
         onOpenTimelineFolders = onOpenTimelineFolders,
         onLoadOriginals = viewModel::setLoadOriginals,
