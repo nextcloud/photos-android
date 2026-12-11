@@ -62,8 +62,9 @@ class EditorViewModel @AssistedInject constructor(
         viewModelScope.launch {
             val current = accounts.currentAccount.first()
             val item = current?.let { library.item(it.id, fileId).first() }
-            // Only the user's own photos are edited (videos are trimmed, not edited).
-            val editable = item != null && item.kind == MediaKind.IMAGE && item.isInOwnFiles
+            // Every photo, also one shared with the user: its edit is a recipe in the user's own folder, the user's
+            // view of it (as iOS). Videos are trimmed, not edited.
+            val editable = item != null && item.kind == MediaKind.IMAGE
             if (current == null || item == null || !editable) {
                 _state.update { it.copy(loaded = true, closed = true) }
                 return@launch
