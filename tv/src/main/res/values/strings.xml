@@ -39,7 +39,29 @@
     <!-- Home (SPEC §9) -->
     <string name="tv_tab_home">Home</string>
     <string name="tv_tab_albums">Albums</string>
+    <string name="tv_tab_search">Search</string>
     <string name="tv_tab_settings">Settings</string>
+    <string name="tv_search_hint">Search your photos</string>
+    <string name="tv_search_suggestions">Suggestions</string>
+    <string name="tv_search_try">Search for</string>
+    <string name="tv_search_recent">Recent searches</string>
+    <string name="tv_search_clear">Clear</string>
+    <!-- TalkBack on a chip of the search; a press takes it away. %1$s: the chip, for example "Lisbon" -->
+    <string name="tv_search_remove_chip">%1$s, remove from the search</string>
+    <string name="tv_search_none">No photos found</string>
+    <plurals name="tv_search_count">
+        <item quantity="one">%d photo or video</item>
+        <item quantity="other">%d photos and videos</item>
+    </plurals>
+    <string name="tv_search_chip_favorites">Favourites</string>
+    <string name="tv_search_chip_videos">Videos</string>
+    <string name="tv_search_chip_photos">Photos</string>
+    <!-- Words that ask for favourites when typed or spoken in a search, separated by commas, as many as your language has -->
+    <string name="tv_search_words_favorites">favourites,favorites,faves,loved</string>
+    <!-- Words that ask for videos, separated by commas -->
+    <string name="tv_search_words_videos">videos,clips,movies</string>
+    <!-- Words that ask for still photos, separated by commas -->
+    <string name="tv_search_words_photos">photos,pictures,stills</string>
     <string name="tv_shelf_memories">Memories</string>
     <string name="tv_shelf_favorites">Favourites</string>
     <string name="tv_shelf_albums">Albums</string>

@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.nextcloud.photos.core.model.SearchFilter
 import com.nextcloud.photos.core.ui.memories.MemoryText
 import com.nextcloud.photos.core.ui.memories.memoryTitle
 import com.nextcloud.photos.tv.R
@@ -30,6 +31,7 @@ import com.nextcloud.photos.tv.home.EDGE
 import com.nextcloud.photos.tv.home.PhotoCard
 import com.nextcloud.photos.tv.home.TvShelf
 import com.nextcloud.photos.tv.home.TvTarget
+import com.nextcloud.photos.tv.search.chipLabel
 import com.nextcloud.photos.tv.ui.TvMessage
 
 /**
@@ -68,6 +70,9 @@ fun TvGridScreen(collection: TvCollection?, onOpen: (Long) -> Unit, header: @Com
 fun collectionTitle(collection: TvCollection): String {
     collection.memory?.let { return memoryTitle(it) }
     collection.album?.let { return it.name }
+    (collection.target as? TvTarget.Search)?.let { search ->
+        return SearchFilter.decode(search.filters).orEmpty().map { chipLabel(it) }.joinToString(" · ")
+    }
     val shelf = (collection.target as? TvTarget.All)?.shelf
     return stringResource(if (shelf == TvShelf.FAVORITES) R.string.tv_shelf_favorites else R.string.tv_shelf_recent)
 }

@@ -121,7 +121,7 @@ class TvSlideshowScreenshotTest {
             slideshow = TvSlideshowSettings(intervalSeconds = 10, familyAlbumId = 3, showsClock = false),
             loaded = true,
         )
-        show { TvHomeScreen(state, TvHomeActions(), initialTab = 2) }
+        show { TvHomeScreen(state, TvHomeActions(), initialTab = 3) }
         compose.onNodeWithText("Time per photo: 10 seconds").assertExists()
         compose.onRoot().captureRoboImage()
         compose.checkTvAccessibility()
