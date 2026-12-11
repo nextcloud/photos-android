@@ -33,6 +33,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
 import com.nextcloud.photos.core.ui.CollageSource
+import com.nextcloud.photos.core.ui.GuestModeStartDialog
+import com.nextcloud.photos.core.ui.GuestModeViewModel
 import com.nextcloud.photos.core.ui.LocalCollageLauncher
 import com.nextcloud.photos.core.ui.LocalWallpaperRotation
 import com.nextcloud.photos.core.ui.WallpaperRotationControl
@@ -47,7 +49,12 @@ import com.nextcloud.photos.core.ui.R as CoreUiR
  * with the user (SH-3) has only the order, available offline, add to home screen and "Leave album".
  */
 @Composable
-fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel = hiltViewModel()) {
+fun AlbumMenu(
+    albumId: Long,
+    onDeleted: () -> Unit,
+    viewModel: AlbumsViewModel = hiltViewModel(),
+    guest: GuestModeViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val wallpaper = LocalWallpaperRotation.current
     val rotation by remember(wallpaper) { wallpaper?.config ?: flowOf(null) }.collectAsStateWithLifecycle(null)
@@ -75,6 +82,8 @@ fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel =
                 })
             }
             CollageItem(album, onClose = { open = false })
+            // Only this album's photos for a guest, until the owner ends it (SPEC §8).
+            GuestItem(album, onClose = { open = false }) { guest.prepareAlbum(album.id) }
             AlbumPhotoOrderItems(state.photoOrder) {
                 open = false
                 viewModel.setPhotoOrder(it)
@@ -112,6 +121,7 @@ fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel =
         }
     }
     AlbumDialogHost(dialog, onDismiss = { dialog = null }, onDeleted = { onDeleted() }, viewModel = viewModel)
+    GuestModeStartDialog(guest)
     if (chooseWallpaper) {
         WallpaperRotationDialog(
             albumName = album.name,
@@ -190,5 +200,14 @@ private fun CollageItem(album: Album, onClose: () -> Unit) {
     DropdownMenuItem(text = { Text(stringResource(R.string.albums_create_collage)) }, onClick = {
         onClose()
         collage.open(CollageSource.Album(album.id))
+    })
+}
+
+@Composable
+private fun GuestItem(album: Album, onClose: () -> Unit, onShow: () -> Unit) {
+    if (album.itemCount == 0) return
+    DropdownMenuItem(text = { Text(stringResource(CoreUiR.string.guest_menu)) }, onClick = {
+        onClose()
+        onShow()
     })
 }

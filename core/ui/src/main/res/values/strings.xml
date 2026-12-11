@@ -124,4 +124,16 @@
     <string name="wallpaper_rotation_both">Home and lock screens</string>
     <string name="wallpaper_rotation_start">Start</string>
     <string name="wallpaper_rotation_cancel">Cancel</string>
+    <!-- Guest Mode (SPEC §8, as iOS §16.8.3) -->
+    <string name="guest_menu">Show to a guest…</string>
+    <!-- %s is the album or memory -->
+    <string name="guest_start_title">Show “%s” to a guest</string>
+    <string name="guest_explanation">Only these photos can be seen. Sharing, deleting, info, your other albums and notifications are not available. Ending Guest Mode needs your fingerprint, face or screen lock.</string>
+    <string name="guest_unprotected">This device has no screen lock, so anyone can end Guest Mode.</string>
+    <string name="guest_pinning_tip">The app is also pinned to the screen, so your guest stays in it. Android may ask you to confirm pinning.</string>
+    <string name="guest_start">Start Guest Mode</string>
+    <string name="guest_cancel">Cancel</string>
+    <string name="guest_end">End Guest Mode</string>
+    <string name="guest_mode">Guest Mode</string>
+    <string name="guest_close">Close</string>
 </resources>

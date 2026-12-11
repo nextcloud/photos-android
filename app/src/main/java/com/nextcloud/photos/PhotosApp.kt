@@ -119,6 +119,8 @@ import com.nextcloud.photos.home.AlbumAdding
 import com.nextcloud.photos.home.CollectionDetail
 import com.nextcloud.photos.home.CollectionsList
 import com.nextcloud.photos.home.CollectionsPane
+import com.nextcloud.photos.home.GuestModeHostViewModel
+import com.nextcloud.photos.home.GuestModeScreen
 import com.nextcloud.photos.home.HomeScreen
 import com.nextcloud.photos.home.MainTab
 import com.nextcloud.photos.home.MainTabs
@@ -298,6 +300,20 @@ private fun SignedInApp(
     link: LinkEntry = LinkEntry(),
     castSupported: Boolean = false,
 ) {
+    // Guest Mode (SPEC §8): only the album's or memory's photos until it is ended; links open nothing meanwhile.
+    val guest: GuestModeHostViewModel = hiltViewModel()
+    val guestState by guest.state.collectAsStateWithLifecycle()
+    if (!guestState.checked) return
+    if (guestState.show != null) {
+        val loader = SingletonImageLoader.get(LocalPlatformContext.current)
+        GuestModeScreen(
+            state = guestState,
+            covers = rememberPlaceCovers(state.current, loader),
+            image = rememberViewerImage(state.current, loader, emptyMap()),
+            onEnd = guest::end,
+        )
+        return
+    }
     val backStack = rememberNavBackStack(HomeRoute)
     // The command palette (Ctrl+K, and the Search tab's button), SPEC §7.7.
     var paletteOpen by rememberSaveable { mutableStateOf(false) }
