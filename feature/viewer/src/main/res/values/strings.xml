@@ -219,4 +219,6 @@
     <string name="sticker_book_empty">No stickers</string>
     <string name="sticker_book_empty_message">Open a photo, then More › Make sticker.</string>
     <string name="sticker_more">More stickers</string>
+    <!-- The copies of a stack side by side (SPEC §7.8) -->
+    <string name="viewer_compare">Compare copies</string>
 </resources>

@@ -67,6 +67,9 @@ object CommandPalette {
         PICK,
         REJECT,
         UNFLAG,
+
+        /** The selected 2–4 photos (or a stack's copies) side by side (SPEC §7.8). */
+        COMPARE,
         SHARE,
         SAVE,
         EXPORT,

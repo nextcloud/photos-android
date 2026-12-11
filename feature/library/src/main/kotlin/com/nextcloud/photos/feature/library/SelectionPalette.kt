@@ -43,6 +43,9 @@ internal fun paletteSelection(
         }
         actions.onEditTags?.takeIf { anyOwn }?.let { put(SelectionCommand.TAGS, it) }
         rate(actions, selected)?.let { putAll(flagCommands(it)) }
+        compareTargets(state, actions, selected)?.let { (compare, ids) ->
+            put(SelectionCommand.COMPARE) { compare(ids) }
+        }
         actions.onShare?.let { put(SelectionCommand.SHARE, it) }
         put(SelectionCommand.SAVE, actions.onSave)
         put(SelectionCommand.EXPORT, actions.onExport)
