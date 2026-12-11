@@ -118,14 +118,16 @@ class TvChannel @Inject constructor(
                 .setDescription(MemoryText.dateLine(context.resources, memory, locale))
                 .setPosterArtUri(cover)
                 .setPosterArtAspectRatio(TvContractCompat.PreviewPrograms.ASPECT_RATIO_16_9)
-                .setIntentUri(Uri.parse(TvLink(memory.id, play = false).uri))
+                .setIntentUri(Uri.parse(TvLink.Memory(memory.id, play = false).uri))
                 .setInternalProviderId(memory.id)
                 .build()
             helper.publishPreviewProgram(program)
         }
         prefs.edit { putStringSet(PROGRAMS, programs.map { it.toString() }.toSet()) }
         val names = list.map(TvChannelPlan::coverName).toSet()
-        folder.listFiles()?.filter { it.name !in names }?.forEach { it.delete() }
+        // The Watch Next row's pictures share the folder (TvWatchNext); they go with their cards.
+        folder.listFiles()?.filter { it.name !in names && !it.name.startsWith(TvWatchNextPlan.POSTER_PREFIX) }
+            ?.forEach { it.delete() }
     }
 
     /** The app's one channel, made on first use and shown on the home screen (the app's default channel). */

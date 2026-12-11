@@ -128,4 +128,11 @@
     <string name="tv_card_favorite">%1$s, favourite</string>
     <!-- TalkBack label of an album card; %1$s: the album's name, %2$s: its number of photos, for example 12 photos -->
     <string name="tv_album_card">%1$s, %2$s</string>
+    <!-- A card in the home screen's Watch Next row: a video stopped part-way -->
+    <string name="tv_watch_next_video">Video</string>
+    <!-- A card in the home screen's Watch Next row: a slideshow stopped at photo %1$d of %2$d -->
+    <plurals name="tv_watch_next_slideshow">
+        <item quantity="one">Slideshow · photo %1$d of %2$d</item>
+        <item quantity="other">Slideshow · photo %1$d of %2$d</item>
+    </plurals>
 </resources>
