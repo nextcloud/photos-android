@@ -38,6 +38,7 @@ import com.nextcloud.photos.core.domain.editing.ColorMixer
 import com.nextcloud.photos.core.domain.editing.CropRect
 import com.nextcloud.photos.core.domain.editing.CurveChannel
 import com.nextcloud.photos.core.domain.editing.EditPreset
+import com.nextcloud.photos.core.domain.editing.EditRecipe
 import com.nextcloud.photos.core.domain.editing.MaskTarget
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.domain.editing.PhotoFilter
@@ -351,6 +352,28 @@ class EditorScreenshotTest {
         compose.onNodeWithContentDescription("More").performClick()
         compose.onNodeWithText("Save as Copy").performClick()
         assertTrue(copied)
+    }
+
+    /** Copy Edits and, once a look was copied, Paste Edits in the menu (as iOS's More menu). */
+    @Test
+    fun copyAndPasteEdits() {
+        var copiedEdits = false
+        var pastedEdits = false
+        show(
+            EditorUiState(
+                loaded = true,
+                item = item,
+                edits = PhotoEdits().with(Adjustment.EXPOSURE, 0.5),
+                copiedLook = EditRecipe(PhotoEdits().with(Adjustment.WARMTH, 0.3)).look,
+            ),
+            EditorActions(onCopyEdits = { copiedEdits = true }, onPasteEdits = { pastedEdits = true }),
+        )
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Copy Edits").performClick()
+        assertTrue(copiedEdits)
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Paste Edits").performClick()
+        assertTrue(pastedEdits)
     }
 
     /** A HEIC or a shared file is not written back: only Save as Copy. */

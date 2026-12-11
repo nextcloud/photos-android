@@ -9,6 +9,7 @@ package com.nextcloud.photos.feature.editor
 import com.nextcloud.photos.core.domain.editing.Adjustment
 import com.nextcloud.photos.core.domain.editing.BuiltInPreset
 import com.nextcloud.photos.core.domain.editing.CropRect
+import com.nextcloud.photos.core.domain.editing.EditRecipe
 import com.nextcloud.photos.core.domain.editing.MaskTarget
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.domain.editing.RetouchPoint
@@ -133,5 +134,20 @@ class EditorHistoryTest {
         assertEquals(PhotoEdits(), undone.edits)
         assertNull(undone.look)
         assertEquals(applied.look, undone.redo().look)
+    }
+
+    /** Paste Edits replaces the look and keeps the photo's turns and removed objects: one step. */
+    @Test
+    fun pasteEdits() {
+        val stroke = RetouchStroke.brush(0.05, listOf(RetouchPoint(0.2, 0.3)))
+        val own = start.copy(edits = PhotoEdits(rotation = 1, retouch = listOf(stroke)).with(Adjustment.TINT, 0.2))
+        val look = EditRecipe(PhotoEdits(rotation = 3).with(Adjustment.EXPOSURE, 0.7)).look
+        val pasted = own.then { it.withLook(look) }
+        assertEquals(0.7, pasted.edits[Adjustment.EXPOSURE], 0.0)
+        assertEquals(0.0, pasted.edits[Adjustment.TINT], 0.0)
+        assertEquals(1, pasted.edits.rotation)
+        assertEquals(listOf(stroke), pasted.edits.retouch)
+        assertEquals(own.edits, pasted.undo().edits)
+        assertTrue(pasted.canSavePreset)
     }
 }

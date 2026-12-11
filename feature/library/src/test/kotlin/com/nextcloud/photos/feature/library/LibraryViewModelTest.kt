@@ -14,6 +14,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
+import com.nextcloud.photos.core.domain.editing.Adjustment
+import com.nextcloud.photos.core.domain.editing.EditRecipe
+import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.BackupLedgerItem
@@ -35,12 +38,14 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Instant
 
 /** The Library's loading, empty, offline and error states (SPEC §6.3) over the real index and sync engine. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -89,6 +94,7 @@ class LibraryViewModelTest {
                     env.tags,
                     env.people,
                     env.smartAlbums,
+                    env.looks,
                 )
             }
         },
@@ -96,6 +102,8 @@ class LibraryViewModelTest {
 
     private companion object {
         const val T = 1_780_000_000L
+        const val UNDO_WAIT_MILLIS = 5_000L
+        const val POLL_MILLIS = 10L
     }
 
     private suspend fun ReceiveTurbine<LibraryUiState>.awaitUntil(
@@ -373,6 +381,45 @@ class LibraryViewModelTest {
             assertEquals(listOf(3L, 2L, 1L), back.items.filterIsInstance<GridItem.Photo>().map { it.entry.fileId })
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    /** Copy Edits on an edited photo, Paste Edits on others (their own turns stay), with Undo (SPEC §7.16). */
+    @Test
+    fun copyAndPasteEditsWithUndo() = runTest {
+        env.server.put(remotePhoto(1), remotePhoto(2), remotePhoto(3))
+        val warm = PhotoEdits().with(Adjustment.WARMTH, 0.4).copy(rotation = 1)
+        env.edits.save(account, 1, EditRecipe(warm, updatedAt = Instant.ofEpochSecond(T)))
+        env.edits.save(account, 3, EditRecipe(PhotoEdits(rotation = 2), updatedAt = Instant.ofEpochSecond(T)))
+        val library = viewModel()
+        library.state.test {
+            awaitUntil { it.photoCount == 3 && !it.sync.running }
+            assertTrue(library.canCopyEdits(1))
+            assertFalse(library.canCopyEdits(2))
+            library.setSelection(setOf(1L))
+            library.copyEdits(1)
+            awaitUntil { it.canPasteEdits && it.selection.isEmpty() }
+            library.setSelection(setOf(2L, 3L))
+            library.pasteEditsOnSelection()
+            val pasted = awaitUntil { it.pasted != null }
+            assertEquals(2, pasted.pasted?.count)
+            val two = env.edits.recipe(account.id, 2)!!.edits
+            assertEquals(0.4, two[Adjustment.WARMTH], 0.0)
+            assertEquals(0, two.rotation)
+            val three = env.edits.recipe(account.id, 3)!!.edits
+            assertEquals(0.4, three[Adjustment.WARMTH], 0.0)
+            assertEquals(2, three.rotation)
+
+            library.undoPaste()
+            awaitUntil { it.pasted == null }
+            cancelAndIgnoreRemainingEvents()
+        }
+        // The undo saves in the background.
+        val end = System.currentTimeMillis() + UNDO_WAIT_MILLIS
+        fun undone() = env.edits.recipe(account.id, 2) == null &&
+            env.edits.recipe(account.id, 3)?.edits?.adjustments?.isEmpty() == true
+        while (!undone() && System.currentTimeMillis() < end) Thread.sleep(POLL_MILLIS)
+        assertNull(env.edits.recipe(account.id, 2))
+        assertEquals(PhotoEdits(rotation = 2), env.edits.recipe(account.id, 3)!!.edits)
     }
 
     @Test

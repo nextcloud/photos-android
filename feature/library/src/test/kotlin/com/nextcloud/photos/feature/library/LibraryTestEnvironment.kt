@@ -18,6 +18,8 @@ import com.nextcloud.photos.core.data.accounts.OwnCredentials
 import com.nextcloud.photos.core.data.albums.AlbumCoverStore
 import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.albums.AlbumSortOrders
+import com.nextcloud.photos.core.data.editing.EditLibrary
+import com.nextcloud.photos.core.data.editing.EditLooks
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.folders.FolderRepository
 import com.nextcloud.photos.core.data.library.ArchiveRepository
@@ -91,6 +93,8 @@ class LibraryTestEnvironment {
     val sharedFiles = FakeSharedFileService()
     val covers = AlbumCoverStore(AccountStorage(context), databases, credentials, sharedFiles, Clock.systemUTC())
     val smartAlbums = SmartAlbumStore(AccountStorage(context), credentials, sharedFiles, Clock.systemUTC())
+    val edits = EditLibrary(AccountStorage(context), credentials, sharedFiles, Clock.systemUTC())
+    val looks = EditLooks(edits, Clock.systemUTC())
     val recentSearches = RecentSearchStore(AccountStorage(context))
     val searchRequests = SearchRequests()
     val paletteRecents = PaletteRecentStore(AccountStorage(context))
