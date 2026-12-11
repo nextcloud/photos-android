@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderShared
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Insights
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.Map
@@ -96,6 +97,16 @@ enum class PaletteDestination(
         Icons.Outlined.Delete,
         listOf("trash", "bin", "deleted", "restore"),
         { it?.trashbin == true },
+    ),
+    CLEAN_UP(
+        R.string.collections_clean_up,
+        Icons.Outlined.CleaningServices,
+        listOf("duplicates", "copies", "similar", "large videos", "screenshots", "free space"),
+    ),
+    INSIGHTS(
+        R.string.collections_insights,
+        Icons.Outlined.Insights,
+        listOf("camera", "lenses", "statistics", "stats", "exif", "focal length"),
     ),
     SEARCH(R.string.tab_search, Icons.Outlined.Search, listOf("find")),
     BACKUP(R.string.palette_backup, Icons.Outlined.Backup, listOf("upload", "camera roll", "auto upload", "sync")),
@@ -233,6 +244,8 @@ private fun MutableList<NavKey>.go(
         PaletteDestination.SHARED_WITH_YOU -> collection(OpenCollection.Folder(FolderView.SHARED))
         PaletteDestination.ARCHIVE -> collection(OpenCollection.Archive)
         PaletteDestination.RECENTLY_DELETED -> collection(OpenCollection.RecentlyDeleted)
+        PaletteDestination.CLEAN_UP -> collection(OpenCollection.CleanUp)
+        PaletteDestination.INSIGHTS -> collection(OpenCollection.Insights)
         PaletteDestination.SEARCH -> onTab(MainTab.SEARCH)
         PaletteDestination.BACKUP -> addAll(listOf(SettingsRoute, BackupScreenRoute))
         PaletteDestination.BACKUP_SETTINGS -> addAll(listOf(SettingsRoute, BackupSettingsRoute))
