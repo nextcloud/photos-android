@@ -4,7 +4,8 @@
 # Repository workflow (not synced from android-config): Macrobenchmarks and the Baseline Profile (SPEC §13) on an
 # Android emulator, with the app's synthetic demo library (no server). GitHub-hosted runners have KVM but no GPU, so
 # frames are rendered in software: the numbers compare variants on the same runner, they are not device numbers.
-# Nothing is committed automatically: download the artifacts.
+# The budgets of SPEC §13 are printed in the job summary (scripts/benchmark/check-budgets.py), not enforced: run
+# scripts/benchmark/run.sh on a phone for that. Nothing is committed automatically: download the artifacts.
 name: Benchmarks
 
 on:
@@ -69,6 +70,10 @@ jobs:
             args: >-
               -Pandroid.testInstrumentationRunnerArguments.class=com.nextcloud.photos.benchmark.GridBenchmark
               -Pandroid.testInstrumentationRunnerArguments.demoItems=100000
+          - name: viewer
+            task: ':benchmark:connectedQaBenchmarkReleaseAndroidTest'
+            args: >-
+              -Pandroid.testInstrumentationRunnerArguments.class=com.nextcloud.photos.benchmark.ViewerBenchmark
     name: ${{ matrix.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -110,7 +115,14 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Build app and benchmarks
-        run: ./gradlew --console=plain :app:assembleQaBenchmarkRelease :app:assembleQaNonMinifiedRelease :benchmark:assembleQaBenchmarkRelease
+        # Normally about 10 minutes. With the default 3 GB heap the daemon ran out of memory dexing both release
+        # variants at once ("GC overhead limit exceeded") and hung until the job's timeout: more heap, fewer workers,
+        # and give up early if it still happens.
+        timeout-minutes: 45
+        run: >-
+          ./gradlew --console=plain -Dorg.gradle.jvmargs="-Xmx6g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
+          --max-workers=2 :app:assembleQaBenchmarkRelease :app:assembleQaNonMinifiedRelease
+          :benchmark:assembleQaBenchmarkRelease
 
       - name: Run on the emulator
         uses: ReactiveCircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
@@ -130,7 +142,11 @@ jobs:
             adb shell settings put global hide_error_dialogs 1;
             adb shell wm size 540x1200;
             adb shell wm density 210;
-            ./gradlew --console=plain ${{ matrix.task }} ${{ env.SUPPRESS }} ${{ matrix.args }}
+            ./gradlew --console=plain -Dorg.gradle.jvmargs="-Xmx6g -XX:+UseParallelGC -Dfile.encoding=UTF-8" --max-workers=2 ${{ matrix.task }} ${{ env.SUPPRESS }} ${{ matrix.args }}
+
+      - name: Performance budgets (SPEC §13, for information on the emulator)
+        if: always() && matrix.name != 'baseline-profile'
+        run: python3 scripts/benchmark/check-budgets.py benchmark/build/outputs/connected_android_test_additional_output/
 
       - name: Upload results
         if: always()

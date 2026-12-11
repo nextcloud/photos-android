@@ -78,6 +78,8 @@ object ImageModule {
         previews: ResizableDiskCache,
     ): ImageLoader = NextcloudImageLoader.create(context, callFactories, File(context.cacheDir, PREVIEW_CACHE)) {
         diskCache { previews }
+        // "Tap → viewer shows the preview" for the benchmarks and Perfetto traces (SPEC §13).
+        eventListener(ViewerOpenTrace.listener)
         // The registry is built anew here: the Nextcloud components again, and the device's thumbnails (§7.18.7).
         components {
             addNextcloudComponents(callFactories)
