@@ -60,6 +60,8 @@ data class TvLoginActions(
     val onConfirmUnencrypted: () -> Unit = {},
     val onBack: () -> Unit = {},
     val onCertificate: (Boolean) -> Unit = {},
+    /** Adding another account: back to the account shown before; null on the first login. */
+    val onCancel: (() -> Unit)? = null,
 )
 
 /** The steps of the TV's login (SPEC §9, as iOS §15.3 TV-1). */
@@ -85,6 +87,8 @@ data class TvLoginUiState(
     val error: TvLoginError? = null,
     /** Set by the organisation (MDM): only this server. */
     val managedServerUrl: String? = null,
+    /** The account was added and is shown now. */
+    val done: Boolean = false,
 )
 
 /**
@@ -147,7 +151,8 @@ class TvLoginViewModel @Inject constructor(
                 }
                 _state.update { it.copy(step = TvLoginStep.SigningIn) }
                 signIn.signIn(grant.serverUrl, grant.loginName, grant.appPassword)
-                // The account is there now; the app shows the library.
+                // The account is there now and current; the app shows its library.
+                _state.update { it.copy(done = true) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: NetworkException) {

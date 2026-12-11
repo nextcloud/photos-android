@@ -65,6 +65,11 @@
     <string name="tv_play_slideshow">Play slideshow</string>
     <string name="tv_use_for_family">Use for family slideshow</string>
     <string name="tv_family_title">Family slideshow</string>
+    <string name="tv_settings_accounts">Accounts</string>
+    <string name="tv_settings_account_current">Shown now</string>
+    <string name="tv_settings_account_shown">%1$s on %2$s, shown now</string>
+    <string name="tv_settings_account_other">%1$s on %2$s, show this account</string>
+    <string name="tv_settings_add_account">Add account</string>
     <string name="tv_settings_slideshows">Slideshows</string>
     <plurals name="tv_settings_interval">
         <item quantity="one">Time per photo: %d second</item>

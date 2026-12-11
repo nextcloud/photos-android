@@ -97,6 +97,21 @@ class TvLoginViewModelTest {
         advanceTimeBy(TvLoginViewModel.POLL_MILLIS)
         runCurrent()
         assertEquals(listOf(Triple("https://cloud.example.com", "alice", "app-password")), signIns)
+        assertTrue(vm.state.value.done)
+    }
+
+    @Test
+    fun cancellingStopsTheFlowSoALateGrantAddsNothing() = scope.runTest {
+        val vm = viewModel()
+        vm.onAddressChange("cloud.example.com")
+        vm.onContinue()
+        runCurrent()
+        vm.onBack()
+        flow.grant = LoginGrant("https://cloud.example.com", "alice", "app-password")
+        advanceTimeBy(TvLoginViewModel.POLL_MILLIS * 2)
+        runCurrent()
+        assertTrue(signIns.isEmpty())
+        assertEquals(false, vm.state.value.done)
     }
 
     @Test
