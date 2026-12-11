@@ -27,6 +27,19 @@ data class YearReviewRow(
 /** A named person in a photo, or the labels the device found in it. */
 data class FileName(@ColumnInfo(name = "file_id") val fileId: Long, val name: String)
 
+/** A named person's face in a photo, with the photo's size and ETag (the round face of the people card). */
+data class YearReviewFace(
+    @ColumnInfo(name = "file_id") val fileId: Long,
+    val name: String,
+    val etag: String,
+    val width: Int?,
+    val height: Int?,
+    @ColumnInfo(name = "face_x") val faceX: Double?,
+    @ColumnInfo(name = "face_y") val faceY: Double?,
+    @ColumnInfo(name = "face_width") val faceWidth: Double?,
+    @ColumnInfo(name = "face_height") val faceHeight: Double?,
+)
+
 /** The year in review's reads of the index: photos, their people (not hidden) and their on-device labels. */
 @Dao
 interface YearReviewDao {
@@ -49,6 +62,16 @@ interface YearReviewDao {
         """,
     )
     suspend fun people(): List<FileName>
+
+    /** The faces of named people (not hidden) in [fileIds], with the photos' sizes. */
+    @Query(
+        """
+        SELECT i.file_id, p.name, m.etag, m.width, m.height, i.face_x, i.face_y, i.face_width, i.face_height
+        FROM person_item i JOIN person p ON p.id = i.person_id JOIN media m ON m.file_id = i.file_id
+        WHERE p.hidden = 0 AND i.file_id IN (:fileIds)
+        """,
+    )
+    suspend fun faces(fileIds: List<Long>): List<YearReviewFace>
 
     /** The labels found on this device, for the photo's current version. */
     @Query(

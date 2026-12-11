@@ -12,7 +12,9 @@ import com.nextcloud.photos.core.domain.films.YearInReview
 import com.nextcloud.photos.core.domain.films.YearReviewItem
 import com.nextcloud.photos.core.domain.timeline.CaptureTime
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.FaceBox
 import com.nextcloud.photos.core.model.MediaKind
+import com.nextcloud.photos.core.model.PersonCover
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.ZoneId
@@ -40,6 +42,26 @@ class YearReviewRepository @Inject constructor(private val databases: LibraryDat
     /** The current ETags of [fileIds], for the cards' previews. */
     suspend fun etags(account: AccountId, fileIds: List<Long>): Map<Long, String> =
         databases.get(account).yearReviewDao().etags(fileIds).associate { it.fileId to it.name }
+
+    /**
+     * The round faces of the people card (as iOS, which finds the face in the cover): each person's face in their
+     * cover photo from Recognize's box, by name; a person whose box is not known gets the photo's middle.
+     */
+    suspend fun faces(account: AccountId, people: List<YearInReview.Count>): Map<String, PersonCover> {
+        if (people.isEmpty()) return emptyMap()
+        val faces = databases.get(account).yearReviewDao().faces(people.map { it.cover }.distinct())
+        return people.mapNotNull { person ->
+            val face = faces.firstOrNull { it.fileId == person.cover && it.name == person.name }
+                ?: faces.firstOrNull { it.fileId == person.cover }?.copy(faceX = null)
+                ?: return@mapNotNull null
+            val box = face.faceX?.let { x ->
+                face.faceY?.let { y ->
+                    face.faceWidth?.let { width -> face.faceHeight?.let { height -> FaceBox(x, y, width, height) } }
+                }
+            }
+            person.name to PersonCover(person.cover, face.etag, box, face.width, face.height)
+        }.toMap()
+    }
 
     private suspend fun items(account: AccountId, zone: ZoneId): List<YearReviewItem> {
         val dao = databases.get(account).yearReviewDao()

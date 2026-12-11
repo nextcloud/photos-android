@@ -43,7 +43,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.designsystem.StateMessage
+import com.nextcloud.photos.core.ui.rememberReducedMotion
 import com.nextcloud.photos.feature.discover.R
+import com.nextcloud.photos.feature.discover.people.PersonCovers
 import com.nextcloud.photos.feature.discover.places.PlaceCovers
 
 /** The year in review of [year] (SPEC §8, as iOS §15.1 MF-3). */
@@ -54,11 +56,20 @@ fun YearInReviewRoute(
     onBack: () -> Unit,
     onPlayFilm: (memoryId: String) -> Unit,
     modifier: Modifier = Modifier,
+    faces: PersonCovers = PersonCovers.None,
     viewModel: YearInReviewViewModel = hiltViewModel(key = "year-$year"),
 ) {
     LaunchedEffect(year) { viewModel.load(year) }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    YearInReviewScreen(year, state, photos, onBack, onPlayFilm = { onPlayFilm("recap-$year") }, modifier = modifier)
+    YearInReviewScreen(
+        year,
+        state,
+        photos,
+        onBack,
+        onPlayFilm = { onPlayFilm("recap-$year") },
+        modifier = modifier,
+        faces = faces,
+    )
 }
 
 /**
@@ -75,6 +86,7 @@ fun YearInReviewScreen(
     onPlayFilm: () -> Unit,
     modifier: Modifier = Modifier,
     initialPage: Int = 0,
+    faces: PersonCovers = PersonCovers.None,
 ) {
     Scaffold(
         modifier = modifier,
@@ -112,7 +124,9 @@ fun YearInReviewScreen(
             else -> {
                 val cards = review.cards
                 val pager = rememberPagerState(initialPage) { cards.size }
-                val content = YearCardContent(review, state.etags, photos)
+                val content = YearCardContent(review, state.etags, photos, state.faces, faces)
+                // Numbers count up on the card shown, each time it is shown (as iOS); not with reduced motion.
+                val reducedMotion = rememberReducedMotion()
                 Column(Modifier.fillMaxSize().padding(padding)) {
                     HorizontalPager(
                         state = pager,
@@ -121,7 +135,7 @@ fun YearInReviewScreen(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                     ) { page ->
                         Box(Modifier.fillMaxSize().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            YearCard(cards[page], content)
+                            YearCard(cards[page], content, animated = page == pager.currentPage && !reducedMotion)
                         }
                     }
                     PageDots(cards.size, pager.currentPage)

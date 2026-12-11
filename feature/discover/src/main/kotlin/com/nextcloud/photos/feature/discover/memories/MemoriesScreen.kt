@@ -84,6 +84,7 @@ fun MemoriesStripRoute(
     onPlay: (Memory) -> Unit,
     onAll: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenYear: ((Int) -> Unit)? = null,
     viewModel: MemoriesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -93,6 +94,8 @@ fun MemoriesStripRoute(
         actions = MemoryCardActions(onOpen = onOpen, onPlay = onPlay, onHide = viewModel::hideFromLibrary),
         onAll = onAll,
         modifier = modifier,
+        seasonalYear = state.seasonalYear,
+        onOpenYear = onOpenYear,
     )
 }
 

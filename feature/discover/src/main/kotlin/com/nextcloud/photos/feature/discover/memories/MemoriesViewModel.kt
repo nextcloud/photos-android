@@ -16,8 +16,10 @@ import com.nextcloud.photos.core.data.memories.MemoriesRepository
 import com.nextcloud.photos.core.data.memories.SlideshowMusic
 import com.nextcloud.photos.core.data.memories.SlideshowMusicStore
 import com.nextcloud.photos.core.data.settings.SettingsRepository
+import com.nextcloud.photos.core.domain.films.YearInReview
 import com.nextcloud.photos.core.domain.memories.MemoriesSnapshot
 import com.nextcloud.photos.core.model.Memory
+import com.nextcloud.photos.core.model.MemoryKind
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -33,6 +35,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 
 /** The memories of the account (SPEC §7.12), for the Library's strip and the Memories screen. */
@@ -42,9 +47,26 @@ data class MemoriesUiState(
     val loaded: Boolean = false,
     /** The strip shows in the Library (Settings › Library › "Show memories", TL-3). */
     val showInLibrary: Boolean = true,
+    /** Today, for the year in review's card around New Year; null before it is known. */
+    val today: LocalDate? = null,
 ) {
-    /** The cards of the Library's strip: none while it is switched off. */
-    val strip: List<Memory> get() = if (showInLibrary) snapshot.strip else emptyList()
+    /**
+     * The year whose review leads the Library's strip (as iOS): in December the year ending, in January the one just
+     * ended, when it has a review.
+     */
+    val seasonalYear: Int?
+        get() = today?.let(YearInReview::seasonalYear)?.takeIf { showInLibrary && it in snapshot.reviewYears }
+
+    /**
+     * The cards of the Library's strip: none while it is switched off; the seasonal year's recap gives way to its
+     * review.
+     */
+    val strip: List<Memory>
+        get() {
+            if (!showInLibrary) return emptyList()
+            val year = seasonalYear ?: return snapshot.strip
+            return snapshot.strip.filterNot { it.kind == MemoryKind.YearRecap(year) }
+        }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -53,6 +75,7 @@ class MemoriesViewModel @Inject constructor(
     accounts: AccountRepository,
     memories: MemoriesRepository,
     private val settings: SettingsRepository,
+    private val clock: Clock,
 ) : ViewModel() {
     private val snapshot = accounts.currentAccount.flatMapLatest { account ->
         if (account == null) flowOf(null) else memories.memories(account.id)
@@ -63,6 +86,7 @@ class MemoriesViewModel @Inject constructor(
             snapshot ?: MemoriesSnapshot(),
             loaded = snapshot != null,
             showInLibrary = settings.showMemories,
+            today = LocalDate.now(clock.withZone(ZoneId.systemDefault())),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), MemoriesUiState())
 

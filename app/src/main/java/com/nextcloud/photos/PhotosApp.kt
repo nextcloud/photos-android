@@ -523,6 +523,7 @@ private fun SignedInApp(
                                                         onOpen = { backStack.add(MemoryRoute(it.id)) },
                                                         onPlay = memoryActions.onPlay,
                                                         onAll = { backStack.add(AllMemoriesRoute) },
+                                                        onOpenYear = { backStack.add(YearInReviewRoute(it)) },
                                                     )
                                                 },
                                                 onEditTags = onEditTags,
@@ -700,6 +701,7 @@ private fun SignedInApp(
                             photos = placeCovers,
                             onBack = { backStack.removeLastOrNull() },
                             onPlayFilm = { backStack.add(SlideshowRoute(it)) },
+                            faces = personCovers,
                         )
                     }
                     entry<MemoryRoute> { route ->

@@ -34,6 +34,8 @@ import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptActions
 import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptCard
 import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptUiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -107,6 +109,47 @@ class MemoriesScreenshotTest {
         strip(darkTheme = true)
         compose.onRoot().captureRoboImage()
         compose.checkAccessibility()
+    }
+
+    /**
+     * In December the year's review leads the strip (as iOS), and its recap gives way to it; the card opens the
+     * review.
+     */
+    @Test
+    fun stripInDecemberLeadsWithTheReview() {
+        val state = MemoriesUiState(snapshot, loaded = true, today = LocalDate.of(2026, 12, 11))
+        assertEquals(2026, state.seasonalYear)
+        assertTrue(state.strip.none { it.kind == MemoryKind.YearRecap(2026) })
+        val opened = mutableListOf<Int>()
+        content(darkTheme = false) {
+            MemoriesStrip(
+                state.strip,
+                covers,
+                MemoryCardActions(),
+                onAll = {},
+                seasonalYear = state.seasonalYear,
+                onOpenYear = { opened += it },
+            )
+        }
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+        compose.onNodeWithContentDescription("2026 in review").performClick()
+        assertEquals(listOf(2026), opened)
+    }
+
+    /** In January the year just ended; in other months, or without a review of that year, no card. */
+    @Test
+    fun theReviewCardOnlyAroundNewYear() {
+        val january = MemoriesUiState(snapshot, loaded = true, today = LocalDate.of(2027, 1, 20))
+        assertEquals(2026, january.seasonalYear)
+        assertNull(MemoriesUiState(snapshot, loaded = true, today = LocalDate.of(2026, 11, 30)).seasonalYear)
+        assertNull(MemoriesUiState(snapshot, loaded = true, today = LocalDate.of(2026, 1, 5)).seasonalYear)
+        assertNull(january.copy(showInLibrary = false).seasonalYear)
+        assertTrue(
+            MemoriesUiState(snapshot, loaded = true, today = LocalDate.of(2026, 11, 30)).strip.any {
+                it.kind == MemoryKind.YearRecap(2026)
+            },
+        )
     }
 
     private fun screen(darkTheme: Boolean) = content(darkTheme) {
