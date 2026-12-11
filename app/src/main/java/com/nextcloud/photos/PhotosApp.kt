@@ -78,11 +78,13 @@ import com.nextcloud.photos.core.ui.LocalCompareLauncher
 import com.nextcloud.photos.core.ui.LocalCovered
 import com.nextcloud.photos.core.ui.LocalMetadataEditLauncher
 import com.nextcloud.photos.core.ui.LocalPaletteSelections
+import com.nextcloud.photos.core.ui.LocalPostcardLauncher
 import com.nextcloud.photos.core.ui.LocalStickerLauncher
 import com.nextcloud.photos.core.ui.LocalTileLocators
 import com.nextcloud.photos.core.ui.LocalWallpaperRotation
 import com.nextcloud.photos.core.ui.MetadataEditLauncher
 import com.nextcloud.photos.core.ui.PaletteSelections
+import com.nextcloud.photos.core.ui.PostcardLauncher
 import com.nextcloud.photos.core.ui.StickerLauncher
 import com.nextcloud.photos.core.ui.TileLocators
 import com.nextcloud.photos.demo.LocalComposeGrid
@@ -170,6 +172,7 @@ import com.nextcloud.photos.navigation.MemoryRoute
 import com.nextcloud.photos.navigation.NotBackedUpListRoute
 import com.nextcloud.photos.navigation.NotificationsRoute
 import com.nextcloud.photos.navigation.PaletteCommand
+import com.nextcloud.photos.navigation.PostcardRoute
 import com.nextcloud.photos.navigation.Route
 import com.nextcloud.photos.navigation.ServerInfoRoute
 import com.nextcloud.photos.navigation.SettingsRoute
@@ -213,6 +216,7 @@ import com.nextcloud.photos.feature.upload.UploadsRoute as UploadsScreenRoute
 import com.nextcloud.photos.feature.viewer.ViewerRoute as ViewerScreenRoute
 import com.nextcloud.photos.feature.viewer.collage.CollageRoute as CollageScreenRoute
 import com.nextcloud.photos.feature.viewer.compare.CompareRoute as CompareScreenRoute
+import com.nextcloud.photos.feature.viewer.postcard.PostcardRoute as PostcardScreenRoute
 import com.nextcloud.photos.feature.viewer.stickers.StickerRoute as StickerScreenRoute
 
 /**
@@ -348,6 +352,8 @@ private fun SignedInApp(
         remember { MetadataEditLauncher { ids, mode -> editMetadata = MetadataEditRequest(ids, mode) } }
     // "Compare" for 2–4 photos (SPEC §7.8), over the grid.
     val compareLauncher = remember(backStack) { CompareLauncher { ids -> backStack.add(CompareRoute(ids)) } }
+    // "Send as postcard…" (SPEC §8) from the viewer.
+    val postcardLauncher = remember(backStack) { PostcardLauncher { id -> backStack.add(PostcardRoute(id)) } }
     // "Make sticker" (SPEC §8) from the viewer.
     val stickerLauncher = remember(backStack) { StickerLauncher { id -> backStack.add(StickerRoute(id)) } }
     // Collages and cards (SPEC §8), over the screen they were made from.
@@ -452,6 +458,7 @@ private fun SignedInApp(
         LocalLazyGridTiles provides lazyGridTiles,
         LocalMetadataEditLauncher provides metadataLauncher,
         LocalCompareLauncher provides compareLauncher,
+        LocalPostcardLauncher provides postcardLauncher,
         LocalStickerLauncher provides stickerLauncher,
         LocalCollageLauncher provides collageLauncher,
         LocalWallpaperRotation provides hiltViewModel<WallpaperRotationViewModel>(),
@@ -731,6 +738,13 @@ private fun SignedInApp(
                     }
                     entry<StickerRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
                         StickerScreenRoute(
+                            fileId = route.fileId,
+                            pictures = filmImages,
+                            onClose = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<PostcardRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
+                        PostcardScreenRoute(
                             fileId = route.fileId,
                             pictures = filmImages,
                             onClose = { backStack.removeLastOrNull() },
@@ -1078,7 +1092,7 @@ private fun photoRoute(fileId: Long, album: Long?, folder: String? = null): Rout
 private fun isOverlay(key: NavKey?): Boolean =
     key is ViewerRoute || key is ShareViaNextcloudRoute || key is DevicePhotoRoute || key is SlideshowRoute ||
         key is EditorRoute || key is CompareRoute || key is CollageRoute ||
-        key is StickerRoute
+        key is StickerRoute || key is PostcardRoute
 
 /** The backup screen from a backup notification or the Quick Settings tiles' long press (SPEC §7.18.6). */
 private fun MutableList<NavKey>.openBackupScreen(backup: BackupEntry) {

@@ -102,6 +102,7 @@ import com.nextcloud.photos.core.ui.CullingSubmenuItems
 import com.nextcloud.photos.core.ui.CullingViewModel
 import com.nextcloud.photos.core.ui.LocalCompareLauncher
 import com.nextcloud.photos.core.ui.LocalMetadataEditLauncher
+import com.nextcloud.photos.core.ui.LocalPostcardLauncher
 import com.nextcloud.photos.core.ui.LocalStickerLauncher
 import com.nextcloud.photos.core.ui.OfflineBanner
 import com.nextcloud.photos.core.ui.ProvidePaletteSelection
@@ -225,6 +226,10 @@ private fun ViewerContent(
         onUseAs = { item: MediaItem -> media.useAs(item.fileId) }.takeIf { media.canShare },
         onSticker = LocalStickerLauncher.current?.let { sticker -> { item: MediaItem -> sticker.open(item.fileId) } },
         onCompare = LocalCompareLauncher.current?.let { launcher -> launcher::open },
+        // A postcard goes out as a public link (SPEC §8): not where sharing is turned off.
+        onPostcard = LocalPostcardLauncher.current?.takeIf { media.canShare }?.let { postcard ->
+            { item: MediaItem -> postcard.open(item.fileId) }
+        },
         onShareViaNextcloud = onShareViaNextcloud?.let { share ->
             { item: MediaItem -> share(item.fileId) }
         },
@@ -553,6 +558,8 @@ internal class ViewerFileActions(
     val onSticker: ((MediaItem) -> Unit)? = null,
     /** "Compare" (SPEC §7.8) for a stack's 2–4 copies, by their file ids; null where it is not offered. */
     val onCompare: ((List<Long>) -> Unit)? = null,
+    /** "Send as postcard…" (SPEC §8); null where it is not offered. */
+    val onPostcard: ((MediaItem) -> Unit)? = null,
 )
 
 /** Close, favourite, info and delete over the photo (VW-3). */

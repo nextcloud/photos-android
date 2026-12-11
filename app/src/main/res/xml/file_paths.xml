@@ -18,4 +18,6 @@
     <cache-path name="collages" path="collages/" />
     <!-- Stickers (SPEC §8): the one being shared in cache/stickers/, the sticker book in files/accounts/<id>/stickers -->
     <cache-path name="stickers" path="stickers/" />
+    <!-- The two sides of a sent postcard for the share sheet (SPEC §8): cache/postcards/ -->
+    <cache-path name="postcards" path="postcards/" />
 </paths>
