@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.designsystem.StateMessage
+import com.nextcloud.photos.core.model.People
 import com.nextcloud.photos.feature.discover.R
 import com.nextcloud.photos.feature.discover.people.PeopleRoute
 import com.nextcloud.photos.feature.discover.people.PersonCovers
@@ -40,7 +41,10 @@ import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.PersonSelection
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 
-/** The People view (PE-2), or a person's photos in the library's grid with the person's menu (PE-3). */
+/**
+ * The People view (PE-2), or a person's photos in the library's grid with the person's menu (PE-3), or the unassigned
+ * faces with "Assign to person…" (PE-4).
+ */
 @Composable
 internal fun PersonCollection(
     open: OpenCollection,
@@ -60,6 +64,7 @@ internal fun PersonCollection(
             onOpen = { onOpen(OpenCollection.Person(it.id)) },
             onBack = onBack,
             onLogIn = onLogIn,
+            onOpenUnassigned = { onOpen(OpenCollection.Person(People.UNASSIGNED_ID)) },
         )
     }
 }
@@ -76,6 +81,8 @@ private fun PersonGrid(
     viewModel: PersonViewModel = hiltViewModel(key = "person-$personId"),
 ) {
     LaunchedEffect(personId) { viewModel.setPerson(personId) }
+    // The faces Recognize put with nobody (PE-4) show in the same grid.
+    val unassigned = personId == People.UNASSIGNED_ID
     val state by viewModel.state.collectAsStateWithLifecycle()
     val messages = remember { SnackbarHostState() }
     // Removed or merged into another person: back to the people.
@@ -105,15 +112,16 @@ private fun PersonGrid(
             personSelection = PersonSelection(
                 onNotThisPerson = viewModel::notThisPerson,
                 onMoveToPerson = { viewModel.open(PersonDialog.Move(it)) },
+                unassigned = unassigned,
             ),
             folderSlots = FolderSlots(
-                title = personTitle(state.person),
+                title = if (unassigned) stringResource(R.string.people_unassigned) else personTitle(state.person),
                 actions = { PersonMenu(state, viewModel) },
                 empty = {
                     StateMessage(
                         icon = Icons.Outlined.Person,
-                        title = stringResource(R.string.people_empty_person_title),
-                        message = stringResource(R.string.people_empty_person_message),
+                        title = stringResource(if (unassigned) UNASSIGNED_EMPTY.first else PERSON_EMPTY.first),
+                        message = stringResource(if (unassigned) UNASSIGNED_EMPTY.second else PERSON_EMPTY.second),
                     )
                 },
             ),
@@ -122,3 +130,6 @@ private fun PersonGrid(
     }
     PersonDialogs(state, viewModel, covers)
 }
+
+private val PERSON_EMPTY = R.string.people_empty_person_title to R.string.people_empty_person_message
+private val UNASSIGNED_EMPTY = R.string.people_unassigned_empty_title to R.string.people_unassigned_empty_message

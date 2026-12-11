@@ -125,6 +125,8 @@
     <string name="library_not_this_person">Not this person</string>
     <!-- Selection menu in a person's photos: gives the selected photos' faces to another person -->
     <string name="library_move_to_person">Move to another person…</string>
+    <!-- Selection menu in the unassigned faces (faces Recognize put with nobody): gives the selected faces to a person -->
+    <string name="library_assign_to_person">Assign to person…</string>
     <string name="library_tag_empty_title">No photos with this tag</string>
     <string name="library_tag_empty_message">Photos and videos with this tag show here. Choose Tags… on a photo to give it this tag.</string>
     <string name="library_cancel">Cancel</string>

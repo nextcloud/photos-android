@@ -268,13 +268,32 @@ fun PersonMenu(state: PersonUiState, viewModel: PersonViewModel) {
 /** The dialogs and sheets of a person's grid (PE-3). */
 @Composable
 fun PersonDialogs(state: PersonUiState, viewModel: PersonViewModel, covers: PersonCovers) {
-    val person = state.person ?: return
     val close = {
         viewModel.open(null)
         viewModel.messageShown()
     }
-    when (val dialog = state.dialog) {
-        null -> Unit
+    val dialog = state.dialog
+    if (dialog is PersonDialog.Move) {
+        PersonPickerSheet(
+            title = if (state.unassigned) {
+                stringResource(R.string.people_assign_title)
+            } else {
+                pluralStringResource(R.plurals.people_move_title, dialog.fileIds.size, dialog.fileIds.size)
+            },
+            people = state.others,
+            covers = covers,
+            onPick = { viewModel.move(it) },
+            onDismiss = close,
+            allowNew = true,
+            onNew = { viewModel.move(null, it) },
+            error = state.error,
+            working = state.working,
+        )
+        return
+    }
+    val person = state.person ?: return
+    when (dialog) {
+        null, is PersonDialog.Move -> Unit
 
         PersonDialog.Rename -> PersonNameDialog(
             person = person,
@@ -294,18 +313,6 @@ fun PersonDialogs(state: PersonUiState, viewModel: PersonViewModel, covers: Pers
         )
 
         PersonDialog.Remove -> RemovePersonDialog(onConfirm = viewModel::remove, onDismiss = close)
-
-        is PersonDialog.Move -> PersonPickerSheet(
-            title = pluralStringResource(R.plurals.people_move_title, dialog.fileIds.size, dialog.fileIds.size),
-            people = state.others,
-            covers = covers,
-            onPick = { viewModel.move(it) },
-            onDismiss = close,
-            allowNew = true,
-            onNew = { viewModel.move(null, it) },
-            error = state.error,
-            working = state.working,
-        )
     }
 }
 

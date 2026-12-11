@@ -13,6 +13,7 @@ import com.nextcloud.photos.core.data.people.PeopleRepository
 import com.nextcloud.photos.core.data.people.PersonNameException
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.NameProblem
+import com.nextcloud.photos.core.model.People
 import com.nextcloud.photos.core.model.Person
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
@@ -76,6 +77,8 @@ internal object PersonActions {
 /** What a person's grid shows besides its photos (PE-3): the person, the sheet or dialog open, and the outcome. */
 data class PersonUiState(
     val person: Person? = null,
+    /** The grid shows the unassigned faces (PE-4), not a person: no menu, "Assign to person…" instead of "Move". */
+    val unassigned: Boolean = false,
     /** Everyone else, to merge with or move photos to. */
     val others: List<Person> = emptyList(),
     val dialog: PersonDialog? = null,
@@ -105,7 +108,8 @@ sealed interface PersonDialog {
 
 /**
  * The menu and selection actions of a person's grid (PE-3, as iOS `PersonScreen`): rename, merge with another
- * person, hide on this device, remove the person, "Not this person" and "Move to another person…".
+ * person, hide on this device, remove the person, "Not this person" and "Move to another person…"; for the unassigned
+ * faces ([People.UNASSIGNED_ID], PE-4, as iOS `UnassignedFacesScreen`) "Assign to person…".
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -122,6 +126,7 @@ class PersonViewModel @Inject constructor(accounts: AccountRepository, private v
     val state: StateFlow<PersonUiState> = combine(personId, people, local) { id, people, local ->
         PersonUiState(
             person = people.firstOrNull { it.id == id },
+            unassigned = id == People.UNASSIGNED_ID,
             others = people.filter { it.id != id },
             dialog = local.dialog,
             working = local.working,

@@ -283,7 +283,7 @@ fun LibraryRoute(
                 }
             },
             onRemoveFromTag = if (tag != null) viewModel::removeSelectionFromTag else null,
-            onNotThisPerson = personSelection?.let { actions ->
+            onNotThisPerson = personSelection?.takeUnless { it.unassigned }?.let { actions ->
                 {
                     actions.onNotThisPerson(viewModel.selectedFileIds())
                     viewModel.setSelection(emptySet())
@@ -295,6 +295,7 @@ fun LibraryRoute(
                     viewModel.setSelection(emptySet())
                 }
             },
+            assignsToPerson = personSelection?.unassigned == true,
             onUseAsCover = if (album != null && onUseAsCover != null) {
                 { fileId ->
                     onUseAsCover(album, fileId)
@@ -395,10 +396,14 @@ data class PickerActions(
     val onLogIn: () -> Unit = {},
 )
 
-/** A person's grid (PE-3): what the app does for "Not this person" and "Move to another person…". */
+/**
+ * A person's grid (PE-3): what the app does for "Not this person" and "Move to another person…". In the unassigned
+ * faces (PE-4) [unassigned] makes the second "Assign to person…", and there is no "Not this person".
+ */
 class PersonSelection(
     val onNotThisPerson: (fileIds: List<Long>) -> Unit,
     val onMoveToPerson: (fileIds: List<Long>) -> Unit,
+    val unassigned: Boolean = false,
 )
 
 /** Callbacks of selection mode (SPEC §7.3). */
@@ -441,6 +446,8 @@ data class SelectionActions(
     val onNotThisPerson: (() -> Unit)? = null,
     /** In a person's grid: "Move to another person…" for the selection (PE-3). */
     val onMoveToPerson: (() -> Unit)? = null,
+    /** [onMoveToPerson] is "Assign to person…" of the unassigned faces (PE-4). */
+    val assignsToPerson: Boolean = false,
     /** In an album: "Use as album cover" for one photo (AL-7). */
     val onUseAsCover: ((fileId: Long) -> Unit)? = null,
     /** "Make available offline" and "Remove from offline" (SPEC §7.19). */

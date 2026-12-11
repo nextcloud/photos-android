@@ -27,7 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The People view (PE-1, PE-2), renaming and the person picker (PE-3). */
+/** The People view (PE-1, PE-2, "Unassigned faces" of PE-4), renaming and the person picker (PE-3). */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
@@ -65,7 +65,11 @@ class PeopleScreenshotTest {
     private fun list(state: PeopleUiState, darkTheme: Boolean = false) {
         compose.setContent {
             PhotosTheme(darkTheme = darkTheme) {
-                Surface { PeopleScreen(state, covers, onOpen = {}, onBack = {}) }
+                // As in the app: with "Unassigned faces" in the top bar (PE-4).
+                Surface {
+                    PeopleScreen(state, covers, onOpen = {
+                    }, onBack = {}, actions = PeopleActions(onOpenUnassigned = {}))
+                }
             }
         }
         compose.onRoot().captureRoboImage()
