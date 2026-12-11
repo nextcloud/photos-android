@@ -121,5 +121,14 @@ Legend: ✅ implemented and verified against a real server · 🟡 implemented, 
 ## M8 Release
 
 - ⬜ Performance budgets on devices (§13)
-- ⬜ Accessibility audit, translations (§6.5)
+- ⬜ Accessibility audit (§6.5)
+- 🟡 Translations (§6.5): `.tx/config` with one Transifex resource per module with strings (`android-photos` for the
+  app, `android-photos-<module>` for the others, the language map of notes-android), for the Nextcloud translation bot
+  (nextcloud/docker-ci, "plain" Android handler). After each pull the bot runs `scripts/metadata/generate_metadata.py`:
+  it makes the formal German (`values-de-rDE`) the `values-de` of every module (the bot does that only for `app/`) and
+  writes the store texts (`store_short_desc`, `store_full_desc`) to `fastlane/metadata/android/<locale>/`. Workflow
+  "Translations" (`scripts/l10n/check-strings.sh`): every module's strings are in `.tx/config`, one line per string, `…`
+  instead of `...`, no leading/trailing white space, store texts generated. Audit: no hard-coded user strings in Kotlin
+  outside previews, counts use `<plurals>`, RTL on in all three apps. Not active yet: the Transifex resources and the
+  bot's repository list (docker-ci `translations/config.json`) need a Nextcloud admin
 - ⬜ Store listings, F-Droid metadata, privacy policy, release workflow

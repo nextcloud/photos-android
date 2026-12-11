@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Repository workflow (not synced from android-config): checks the English source strings for Transifex (SPEC §6.5),
+# like nextcloud/android's lint-translations workflow. The translations themselves come from the Nextcloud translation
+# bot (nextcloud/docker-ci), which pushes the sources and pulls the translations along .tx/config.
+name: Translations
+
+on:
+  pull_request:
+    branches: [main, stable-*]
+  push:
+    branches: [main, stable-*]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: l10n-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest-low
+    name: source-strings
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the source strings
+        run: scripts/l10n/check-strings.sh
+
+      - name: Store texts are generated from strings.xml
+        run: |
+          python3 scripts/metadata/generate_metadata.py
+          if [ -n "$(git status --porcelain -- fastlane/metadata)" ]; then
+            git status --porcelain -- fastlane/metadata
+            echo "::error::fastlane/metadata differs from the store_* strings: run scripts/metadata/generate_metadata.py"
+            exit 1
+          fi

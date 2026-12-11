@@ -100,8 +100,9 @@ files in `.github/workflows/` here; change them in android-config). Every PR get
 - `core/model` and `core/domain` are pure Kotlin with no Android dependencies. Features don't depend on each other.
 - Tests: hand-written fakes first, MockK only where a fake is impractical, Turbine for Flows, Roborazzi for screenshots.
 - No magic numbers. Use named constants. detekt and Spotless must pass.
-- Strings only in `app/src/main/res/values/strings.xml` (or the module's `values/strings.xml`). Never edit `values-*`
-  translations; they come from Transifex.
+- Strings only in `app/src/main/res/values/strings.xml` (or the module's `values/strings.xml`), counts as `<plurals>`.
+  Never edit `values-*` translations; the Nextcloud translation bot pulls them from Transifex along `.tx/config`. A new
+  module with strings needs a resource there; `scripts/l10n/check-strings.sh` (workflow "Translations") checks it.
 - No analytics, trackers or crash SDKs.
 
 ## License headers
