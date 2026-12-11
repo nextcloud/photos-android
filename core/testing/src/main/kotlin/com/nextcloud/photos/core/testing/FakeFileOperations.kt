@@ -9,6 +9,7 @@ package com.nextcloud.photos.core.testing
 import com.nextcloud.photos.core.network.ClientCredentials
 import com.nextcloud.photos.core.network.FileOperations
 import com.nextcloud.photos.core.network.NetworkException
+import com.nextcloud.photos.core.network.NetworkFailure
 import java.io.File
 
 /** Records calls; [failure] makes the next calls fail. */
@@ -16,6 +17,10 @@ class FakeFileOperations : FileOperations {
     val favorites = mutableListOf<Pair<String, Boolean>>()
     val deletes = mutableListOf<Pair<String, String?>>()
     val moves = mutableListOf<Pair<String, String>>()
+    val copies = mutableListOf<Pair<String, String>>()
+
+    /** Targets that exist: a move or copy there fails with 412 (no overwrite). */
+    val taken = mutableSetOf<String>()
     val metadata = mutableListOf<MetadataCall>()
     val replaced = mutableListOf<Replaced>()
     val comments = mutableListOf<Pair<Long, String>>()
@@ -47,7 +52,14 @@ class FakeFileOperations : FileOperations {
 
     override suspend fun move(credentials: ClientCredentials, source: String, target: String) {
         failure?.let { throw it }
+        if (target in taken) throw NetworkException(NetworkFailure.OTHER, httpStatus = HTTP_PRECONDITION_FAILED)
         moves += source to target
+    }
+
+    override suspend fun copy(credentials: ClientCredentials, source: String, target: String) {
+        failure?.let { throw it }
+        if (target in taken) throw NetworkException(NetworkFailure.OTHER, httpStatus = HTTP_PRECONDITION_FAILED)
+        copies += source to target
     }
 
     override suspend fun setMetadata(
@@ -80,3 +92,5 @@ class FakeFileOperations : FileOperations {
         comments += fileId to message
     }
 }
+
+private const val HTTP_PRECONDITION_FAILED = 412

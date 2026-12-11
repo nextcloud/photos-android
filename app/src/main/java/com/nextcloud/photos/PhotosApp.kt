@@ -95,6 +95,7 @@ import com.nextcloud.photos.feature.albums.AlbumMessages
 import com.nextcloud.photos.feature.albums.AlbumsViewModel
 import com.nextcloud.photos.feature.albums.QuickShareSheet
 import com.nextcloud.photos.feature.albums.albumSharingAvailable
+import com.nextcloud.photos.feature.discover.family.FamilySetupRoute
 import com.nextcloud.photos.feature.discover.memories.MemoriesStripRoute
 import com.nextcloud.photos.feature.discover.memories.PromptSlots
 import com.nextcloud.photos.feature.discover.places.MapActions
@@ -159,6 +160,7 @@ import com.nextcloud.photos.navigation.CompareRoute
 import com.nextcloud.photos.navigation.DeepLinkViewModel
 import com.nextcloud.photos.navigation.DevicePhotoRoute
 import com.nextcloud.photos.navigation.EditorRoute
+import com.nextcloud.photos.navigation.FamilyLibraryRoute
 import com.nextcloud.photos.navigation.FreeUpRoute
 import com.nextcloud.photos.navigation.FullScreenOverlaySceneStrategy
 import com.nextcloud.photos.navigation.HomeRoute
@@ -777,6 +779,7 @@ private fun SignedInApp(
                             onOpenBackup = { openSettingsDetail(BackupSettingsRoute) },
                             onOpenNotifications = { openSettingsDetail(NotificationsRoute) },
                             onSetUpTv = { backStack.add(TvSetupRoute) },
+                            onOpenFamily = { openSettingsDetail(FamilyLibraryRoute) },
                         )
                     }
                     entry<TvSetupRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) {
@@ -823,6 +826,9 @@ private fun SignedInApp(
                             // Only while backup runs for this account: what it frees is what backup put on the server.
                             onOpenFreeUp = if (backup.summary != null) ({ backStack.add(FreeUpRoute) }) else null,
                         )
+                    }
+                    entry<FamilyLibraryRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
+                        FamilySetupRoute(covers = personCovers, onBack = { backStack.removeLastOrNull() })
                     }
                     entry<NotificationsRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
                         NotificationsScreenRoute(onBack = { backStack.removeLastOrNull() })

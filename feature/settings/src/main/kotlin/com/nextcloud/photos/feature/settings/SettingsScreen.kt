@@ -88,6 +88,7 @@ fun SettingsScreen(
     onSetUpTv: (() -> Unit)? = null,
     prompts: WeeklyPromptRow? = null,
     wallpaper: WallpaperRow? = null,
+    family: FamilyLibraryRow? = null,
 ) {
     var themeDialog by rememberSaveable { mutableStateOf(false) }
     var timeoutDialog by rememberSaveable { mutableStateOf(false) }
@@ -145,7 +146,7 @@ fun SettingsScreen(
                 ),
             )
         }
-        prompts?.let { weeklyPrompts(it) }
+        extras(prompts, family)
         item {
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_stack_similar)) },

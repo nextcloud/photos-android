@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.core.network
 
+import com.nextcloud.android.lib.resources.files.CopyRemoteOperation
 import com.nextcloud.android.lib.resources.files.CreateFolderRemoteOperation
 import com.nextcloud.android.lib.resources.files.DeleteFileRemoteOperation
 import com.nextcloud.android.lib.resources.files.MoveRemoteOperation
@@ -34,6 +35,12 @@ interface FileOperations {
      * does when it archives (SPEC §7.13).
      */
     suspend fun move(credentials: ClientCredentials, source: String, target: String)
+
+    /**
+     * Copies the file at [source] to [target] without overwriting anything (`Overwrite: F`): a taken [target] fails
+     * with 412, a missing parent folder with 409 (android-library#2247).
+     */
+    suspend fun copy(credentials: ClientCredentials, source: String, target: String)
 
     /**
      * Changes when and where the photo at [path] was taken as server metadata (SPEC §7.16, Nextcloud 35+,
@@ -101,6 +108,10 @@ class LibraryFileOperations @Inject constructor(
                 if (!result.isSuccess) throw result.toNetworkException()
             }
         }
+    }
+
+    override suspend fun copy(credentials: ClientCredentials, source: String, target: String) {
+        run { CopyRemoteOperation(source, target).execute(clients.nextcloudClient(credentials)) }
     }
 
     override suspend fun setMetadata(
