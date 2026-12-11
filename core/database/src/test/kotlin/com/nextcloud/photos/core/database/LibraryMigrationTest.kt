@@ -18,6 +18,7 @@ import com.nextcloud.photos.core.database.library.BackupStateCount
 import com.nextcloud.photos.core.database.library.CaptureCamera
 import com.nextcloud.photos.core.database.library.ContentLabelCounts
 import com.nextcloud.photos.core.database.library.ContentLabelEntity
+import com.nextcloud.photos.core.database.library.FamilyDecisionEntity
 import com.nextcloud.photos.core.database.library.FolderEntity
 import com.nextcloud.photos.core.database.library.FolderItemEntity
 import com.nextcloud.photos.core.database.library.LibraryDatabase
@@ -544,6 +545,37 @@ class LibraryMigrationTest {
             captures.store(listOf(kept.copy(camera = camera, facts = true)))
             assertEquals(emptyList<Long>(), captures.unread().map { it.fileId })
             assertEquals("Nikon D700", captures.observeInsights().first().single().camera?.camera)
+        } finally {
+            database.close()
+        }
+    }
+
+    /** 16 → 17 adds family_decision (the family library, §8): the index stays, nothing is decided yet. */
+    @Test
+    fun version16To17KeepsTheIndexAndAddsFamilyDecisions() = runTest {
+        helper.createDatabase(NAME, 16).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO media (file_id, path, name, mime_type, kind, size, etag, modified_time, upload_time,
+                    capture_time, width, height, latitude, longitude, place, place_country, favorite, permissions,
+                    mount_type, owner_id, has_preview, blur_hash, live_photo_peer, is_live_photo_video, caption,
+                    source_root, sync_generation)
+                VALUES (1, '/Photos/a.jpg', 'a.jpg', 'image/jpeg', 'IMAGE', 10, 'e1', 100, NULL, 100, 400, 300,
+                    NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 1, NULL, NULL, 0, NULL, '/Photos', 1)
+                """.trimIndent(),
+            )
+        }
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val database = Room.databaseBuilder(context, LibraryDatabase::class.java, NAME).build()
+        try {
+            assertEquals(listOf(1L), database.mediaDao().getAll(listOf(1)).map { it.fileId })
+            val family = database.familyDao()
+            assertEquals(emptyList<Long>(), family.decidedFileIds())
+            family.record(listOf(FamilyDecisionEntity(1, "dismissed", 100), FamilyDecisionEntity(2, "moved", 100)))
+            assertEquals(setOf(1L, 2L), family.decidedFileIds().toSet())
+            assertEquals(1, family.observeCount("dismissed").first())
+            family.forgetAll()
+            assertEquals(emptyList<Long>(), family.decidedFileIds())
         } finally {
             database.close()
         }

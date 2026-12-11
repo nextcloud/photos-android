@@ -22,6 +22,8 @@ import com.nextcloud.photos.core.network.SharedFileService
 import com.nextcloud.photos.core.network.TrashService
 import com.nextcloud.photos.core.network.backup.BackupLookupService
 import com.nextcloud.photos.core.network.backup.LibraryBackupLookupService
+import com.nextcloud.photos.core.network.family.LibrarySharedFolderService
+import com.nextcloud.photos.core.network.family.SharedFolderService
 import com.nextcloud.photos.core.network.folders.FolderService
 import com.nextcloud.photos.core.network.folders.LibraryFolderService
 import com.nextcloud.photos.core.network.index.LibraryPhotoIndexService
@@ -89,4 +91,7 @@ abstract class NetworkModule {
 
     @Binds
     abstract fun pushServer(impl: NextcloudPushServer): PushServer
+
+    @Binds
+    abstract fun sharedFolderService(impl: LibrarySharedFolderService): SharedFolderService
 }

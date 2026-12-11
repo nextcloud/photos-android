@@ -92,6 +92,22 @@ class SettingsScreenshotTest {
         )
     }
 
+    /** The family library's row with its folder (SPEC §8). */
+    @Test
+    fun settingsWithFamilyLibrary() = capture {
+        SettingsScreen(
+            state = SettingsUiState(accounts = listOf(own), current = own),
+            onBack = {},
+            onOpenAccounts = {},
+            onOpenServerInfo = {},
+            onOpenAbout = {},
+            onThemeSelected = {},
+            onColorsSelected = {},
+            onExportDiagnostics = {},
+            family = FamilyLibraryRow("Family"),
+        )
+    }
+
     /** The wallpaper changes daily from an album (SPEC §7.22): the row with Stop. */
     @Test
     fun settingsWithWallpaper() = capture {

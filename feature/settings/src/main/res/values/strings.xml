@@ -189,4 +189,8 @@
     <!-- %1$s is the album, %2$s where it is set, for example "Home and lock screens" -->
     <string name="settings_wallpaper_summary">Changes daily to a photo of “%1$s” · %2$s</string>
     <string name="settings_wallpaper_stop">Stop</string>
+    <!-- Family library row (SPEC §8, as iOS §16.7.2) -->
+    <string name="settings_family_library">Family library</string>
+    <string name="settings_family_library_summary">Suggests your photos of family members and of days you spent together for a shared family folder.</string>
+    <string name="settings_family_library_off">Off</string>
 </resources>

@@ -34,6 +34,10 @@ data object TimelineFoldersRoute : Route
 @Serializable
 data object ServerInfoRoute : Route
 
+/** Settings › Family library (SPEC §8). */
+@Serializable
+data object FamilyLibraryRoute : Route
+
 /** Settings › Notifications (SPEC §7.21). */
 @Serializable
 data object NotificationsRoute : Route
