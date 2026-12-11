@@ -243,6 +243,7 @@ fun CollectionDetail(
                 onOpenArea = { onOpen(OpenCollection.MapPhotos(MapSelection.OfArea(it))) },
                 onOpenCountries = { onOpen(OpenCollection.Travel(countries = true)) },
                 onBack = onBack,
+                onOpenCountry = { onOpen(OpenCollection.MapPhotos(it)) },
             )
         }
 

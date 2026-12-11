@@ -19,6 +19,7 @@ import com.nextcloud.photos.core.data.library.toEntityForTest
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.MapArea
+import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.Place
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.network.NetworkException
@@ -153,5 +154,22 @@ class PlaceRepositoryTest {
         assertTrue(library.areaTimeline(account.id, MapArea(170.0, -10.0, -170.0, 10.0)).first().isEmpty())
         val portugal = MapArea(west = -10.0, south = 36.0, east = -6.0, north = 42.0)
         assertEquals(3, library.areaTimeline(account.id, portugal).first().size)
+    }
+
+    /**
+     * A country's photos (TG-3): the photo's own country, else its place's in the server's list (Porto, once the
+     * server says Porto is in Portugal); a year's only.
+     */
+    @Test
+    fun aCountrysPhotos() = runTest {
+        val before = library.countryTimeline(account.id, MapSelection.OfCountry("PT")).first()
+        assertEquals(listOf(2L), before.map { it.fileId })
+        service.places = listOf(RemotePlace("Porto", 1, cover = 3, countryCode = "PT"))
+        places.refresh(account)
+        val all = library.countryTimeline(account.id, MapSelection.OfCountry("PT")).first().map { it.fileId }
+        assertEquals(listOf(2L, 3L), all.sorted())
+        val early = library.countryTimeline(account.id, MapSelection.OfCountry("PT", from = 0, to = 250)).first()
+        assertEquals(listOf(3L), early.map { it.fileId })
+        assertTrue(library.countryTimeline(account.id, MapSelection.OfCountry("ES")).first().isEmpty())
     }
 }

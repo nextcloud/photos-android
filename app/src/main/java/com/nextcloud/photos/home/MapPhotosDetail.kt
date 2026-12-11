@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import com.nextcloud.photos.R
 import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.model.MapSelection
+import com.nextcloud.photos.core.model.Places
 import com.nextcloud.photos.feature.library.FolderSlots
 import com.nextcloud.photos.feature.library.LibraryRoute
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
@@ -35,6 +36,7 @@ fun MapPhotosDetail(
     val title = when (selection) {
         is MapSelection.OfPlace -> selection.name
         is MapSelection.OfArea -> stringResource(R.string.places_area_title)
+        is MapSelection.OfCountry -> Places.countryName(selection.code)
     }
     LibraryRoute(
         images = images,

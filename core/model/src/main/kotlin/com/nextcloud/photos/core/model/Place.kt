@@ -110,20 +110,40 @@ sealed interface MapSelection {
 
     data class OfArea(val area: MapArea) : MapSelection
 
+    /**
+     * The photos taken in a country (TG-3, a country of the travel map), by its ISO 3166 [code]; taken from [from] to
+     * before [to] (epoch seconds) for a year.
+     */
+    data class OfCountry(val code: String, val from: Long? = null, val to: Long? = null) : MapSelection
+
     /** For navigation keys and saved state. */
     fun encode(): String = when (this) {
         is OfPlace -> PLACE_PREFIX + name
+
         is OfArea -> AREA_PREFIX + area.encode()
+
+        is OfCountry -> COUNTRY_PREFIX + listOf(code, from?.toString().orEmpty(), to?.toString().orEmpty())
+            .joinToString(SEPARATOR)
     }
 
     companion object {
         private const val PLACE_PREFIX = "place:"
         private const val AREA_PREFIX = "area:"
+        private const val COUNTRY_PREFIX = "country:"
+        private const val SEPARATOR = "/"
+        private const val COUNTRY_PARTS = 3
 
         fun decode(text: String): MapSelection? = when {
             text.startsWith(PLACE_PREFIX) -> OfPlace(text.removePrefix(PLACE_PREFIX))
             text.startsWith(AREA_PREFIX) -> MapArea.decode(text.removePrefix(AREA_PREFIX))?.let(::OfArea)
+            text.startsWith(COUNTRY_PREFIX) -> decodeCountry(text.removePrefix(COUNTRY_PREFIX))
             else -> null
+        }
+
+        private fun decodeCountry(text: String): OfCountry? {
+            val parts = text.split(SEPARATOR)
+            if (parts.size != COUNTRY_PARTS || parts[0].isEmpty()) return null
+            return OfCountry(parts[0], parts[1].toLongOrNull(), parts[2].toLongOrNull())
         }
     }
 }

@@ -20,11 +20,15 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -35,6 +39,7 @@ import com.nextcloud.photos.core.domain.places.TravelHistory
 import com.nextcloud.photos.core.model.MapArea
 import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -149,11 +154,49 @@ class TravelScreenshotTest {
         compose.checkAccessibility()
     }
 
+    /** The visited countries by continent, Europe with three; a country opens its photos. */
     @Test
     fun countries() {
-        content { CountriesScreen(state, onBack = {}) }
+        val opened = mutableListOf<String>()
+        content { CountriesScreen(state, onBack = {}, onOpenCountry = { opened += it }) }
         compose.onRoot().captureRoboImage()
         compose.checkAccessibility()
+        compose.onNodeWithText("Europe · 3").assertExists()
+        compose.onNodeWithText("Italy").performClick()
+        assertEquals(listOf("IT"), opened)
+    }
+
+    /** The scratch map: every flag by continent, the visited ones in colour. */
+    @Test
+    fun scratchMap() {
+        content { CountriesScreen(state, onBack = {}) }
+        compose.onNodeWithText("Scratch map").performClick()
+        compose.onNode(hasScrollToKeyAction()).performScrollToKey("scratch-Europe")
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+        compose.onNodeWithContentDescription("Germany").assertIsSelected()
+        compose.onNodeWithContentDescription("France").assertIsNotSelected()
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun scratchMapDark() {
+        content(darkTheme = true) { CountriesScreen(state, onBack = {}) }
+        compose.onNodeWithText("Scratch map").performClick()
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+    }
+
+    @Test
+    fun continentsAreCldrs() {
+        assertEquals(CountryRegions.Continent.EUROPE, CountryRegions.continentOf("de"))
+        assertEquals("019", CountryRegions.continentOf("BR")?.code)
+        assertNull(CountryRegions.continentOf("ZZ"))
+        val all = CountryRegions.Continent.entries.flatMap { it.countries }
+        assertEquals(all.size, all.toSet().size)
+        assertTrue("PT" in CountryRegions.countries(CountryRegions.Continent.EUROPE, Locale.ENGLISH))
+        assertEquals("2014, 2019, 2025", yearList(listOf(2014, 2019, 2025)))
+        assertEquals("2010–2016", yearList((2010..2016).toList()))
     }
 
     @Test
