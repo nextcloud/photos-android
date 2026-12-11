@@ -79,6 +79,7 @@ import com.nextcloud.photos.core.ui.LocalCovered
 import com.nextcloud.photos.core.ui.LocalMetadataEditLauncher
 import com.nextcloud.photos.core.ui.LocalPaletteSelections
 import com.nextcloud.photos.core.ui.LocalTileLocators
+import com.nextcloud.photos.core.ui.LocalWallpaperRotation
 import com.nextcloud.photos.core.ui.MetadataEditLauncher
 import com.nextcloud.photos.core.ui.PaletteSelections
 import com.nextcloud.photos.core.ui.TileLocators
@@ -183,6 +184,7 @@ import com.nextcloud.photos.navigation.paletteIcon
 import com.nextcloud.photos.navigation.paletteItems
 import com.nextcloud.photos.navigation.paletteKeys
 import com.nextcloud.photos.push.NotificationPermissionStep
+import com.nextcloud.photos.wallpaper.WallpaperRotationViewModel
 import kotlinx.coroutines.launch
 import com.nextcloud.photos.feature.backup.BackupFolderRoute as BackupFolderScreenRoute
 import com.nextcloud.photos.feature.backup.BackupOverviewRoute as BackupOverviewScreenRoute
@@ -429,6 +431,7 @@ private fun SignedInApp(
         LocalMetadataEditLauncher provides metadataLauncher,
         LocalCompareLauncher provides compareLauncher,
         LocalCollageLauncher provides collageLauncher,
+        LocalWallpaperRotation provides hiltViewModel<WallpaperRotationViewModel>(),
     ) {
         UploadDropTarget(Modifier.fillMaxSize(), viewModel = uploads) {
             NavDisplay(

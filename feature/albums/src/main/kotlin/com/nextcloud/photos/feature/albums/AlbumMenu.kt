@@ -30,9 +30,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
 import com.nextcloud.photos.core.ui.CollageSource
 import com.nextcloud.photos.core.ui.LocalCollageLauncher
+import com.nextcloud.photos.core.ui.LocalWallpaperRotation
+import com.nextcloud.photos.core.ui.WallpaperRotationControl
+import com.nextcloud.photos.core.ui.WallpaperRotationDialog
+import kotlinx.coroutines.flow.flowOf
+import com.nextcloud.photos.core.ui.R as CoreUiR
 
 /**
  * The open album's top bar actions: "Share album" (SH-1, SH-2) when the server shares albums, and the menu: edit
@@ -43,6 +49,9 @@ import com.nextcloud.photos.core.ui.LocalCollageLauncher
 @Composable
 fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val wallpaper = LocalWallpaperRotation.current
+    val rotation by remember(wallpaper) { wallpaper?.config ?: flowOf(null) }.collectAsStateWithLifecycle(null)
+    var chooseWallpaper by rememberSaveable { mutableStateOf(false) }
     val album = state.album(albumId) ?: return
     val own = !album.sharedWithMe
     var open by remember { mutableStateOf(false) }
@@ -65,13 +74,7 @@ fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel =
                     dialog = AlbumDialog.Edit(album)
                 })
             }
-            // A collage of the album's best photos with its title (SPEC §8).
-            LocalCollageLauncher.current?.takeIf { album.itemCount > 0 }?.let { collage ->
-                DropdownMenuItem(text = { Text(stringResource(R.string.albums_create_collage)) }, onClick = {
-                    open = false
-                    collage.open(CollageSource.Album(album.id))
-                })
-            }
+            CollageItem(album, onClose = { open = false })
             AlbumPhotoOrderItems(state.photoOrder) {
                 open = false
                 viewModel.setPhotoOrder(it)
@@ -95,6 +98,10 @@ fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel =
                 open = false
                 viewModel.setOffline(album.id, keep = !album.availableOffline)
             })
+            // The wallpaper changes every day to another photo of the album (SPEC §7.22).
+            WallpaperItems(album, rotation?.albumId == album.id, wallpaper, onClose = { open = false }) {
+                chooseWallpaper = true
+            }
             // A shortcut on the home screen that opens the album (SPEC §7.23), where the launcher can pin one.
             if (viewModel.canPinShortcut) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.albums_add_to_home_screen)) }, onClick = {
@@ -105,6 +112,16 @@ fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel =
         }
     }
     AlbumDialogHost(dialog, onDismiss = { dialog = null }, onDeleted = { onDeleted() }, viewModel = viewModel)
+    if (chooseWallpaper) {
+        WallpaperRotationDialog(
+            albumName = album.name,
+            onStart = { target ->
+                chooseWallpaper = false
+                wallpaper?.start(album.id, album.name, target)
+            },
+            onDismiss = { chooseWallpaper = false },
+        )
+    }
 }
 
 /** "Photo order": Oldest first (the default) or Newest first (AL-2), the current one checked. */
@@ -137,4 +154,41 @@ fun AlbumPhotoOrderItems(order: AlbumPhotosSortOrder, onOrder: (AlbumPhotosSortO
         )
     }
     HorizontalDivider()
+}
+
+/** "Change wallpaper daily…" or, for the album the wallpaper comes from, "Stop changing wallpaper". */
+@Composable
+private fun WallpaperItems(
+    album: Album,
+    current: Boolean,
+    wallpaper: WallpaperRotationControl?,
+    onClose: () -> Unit,
+    onChoose: () -> Unit,
+) {
+    when {
+        wallpaper == null -> Unit
+
+        current -> DropdownMenuItem(text = { Text(stringResource(CoreUiR.string.wallpaper_rotation_stop)) }, onClick = {
+            onClose()
+            wallpaper.stop()
+        })
+
+        album.itemCount > 0 -> DropdownMenuItem(
+            text = { Text(stringResource(CoreUiR.string.wallpaper_rotation_menu)) },
+            onClick = {
+                onClose()
+                onChoose()
+            },
+        )
+    }
+}
+
+/** A collage of the album's best photos with its title (SPEC §8). */
+@Composable
+private fun CollageItem(album: Album, onClose: () -> Unit) {
+    val collage = LocalCollageLauncher.current?.takeIf { album.itemCount > 0 } ?: return
+    DropdownMenuItem(text = { Text(stringResource(R.string.albums_create_collage)) }, onClick = {
+        onClose()
+        collage.open(CollageSource.Album(album.id))
+    })
 }
