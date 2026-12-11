@@ -51,6 +51,7 @@ import com.nextcloud.photos.feature.upload.AlbumCardDropTarget
 import com.nextcloud.photos.feature.upload.UploadDropTarget
 import com.nextcloud.photos.feature.upload.UploadViewModel
 import com.nextcloud.photos.feature.upload.rememberAddFromDevice
+import com.nextcloud.photos.feature.viewer.stickers.StickerBookRoute
 
 /**
  * The Collections list with the account's albums (AL-1, AL-3): sorted, new album, edit and delete from a card; and the
@@ -146,6 +147,9 @@ fun CollectionDetail(
     onOpenInsightsPhoto: (fileId: Long, filter: String) -> Unit = { _, _ -> },
 ) {
     when (open) {
+        // The sticker book (SPEC §8).
+        OpenCollection.Stickers -> StickerBookRoute(onBack = onBack)
+
         // Insights (SPEC §7.8); a bar's photos open on top of it, in the library's grid.
         OpenCollection.Insights -> InsightsRoute(
             onOpen = { filter, title -> onOpen(OpenCollection.InsightsPhotos(filter.encode(), title)) },

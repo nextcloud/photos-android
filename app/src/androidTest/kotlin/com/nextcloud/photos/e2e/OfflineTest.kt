@@ -18,6 +18,7 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -88,7 +89,8 @@ class OfflineTest {
             waitForView(first(withContentDescription(startsWith("Photo, ")))).perform(click())
             compose.waitUntilAtLeastOneExists(hasContentDescription("More"), TIMEOUT)
             compose.onNode(hasContentDescription("More")).performClick()
-            compose.onNode(hasText("Make available offline")).performClick()
+            // The menu scrolls once it is longer than the screen.
+            compose.onNode(hasText("Make available offline")).performScrollTo().performClick()
             compose.waitUntilAtLeastOneExists(hasText("will be available offline", substring = true), TIMEOUT)
             pressBack()
 

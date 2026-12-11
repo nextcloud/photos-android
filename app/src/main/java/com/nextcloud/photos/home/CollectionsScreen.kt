@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.EmojiEmotions
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderShared
@@ -236,6 +237,15 @@ fun CollectionsScreen(
                         icon = Icons.Outlined.Insights,
                         selected = selected == OpenCollection.Insights || selected is OpenCollection.InsightsPhotos,
                         onClick = { onOpen(OpenCollection.Insights) },
+                    )
+                }
+                // The stickers made in the app (SPEC §8), on this device.
+                item(key = "stickers", span = fullWidth) {
+                    CollectionRow(
+                        label = R.string.collections_stickers,
+                        icon = Icons.Outlined.EmojiEmotions,
+                        selected = selected == OpenCollection.Stickers,
+                        onClick = { onOpen(OpenCollection.Stickers) },
                     )
                 }
                 item(key = "archive", span = fullWidth) {

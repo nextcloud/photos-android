@@ -197,4 +197,26 @@
     <string name="collage_format_portrait">Portrait</string>
     <string name="collage_format_landscape">Landscape</string>
     <string name="collage_format_story">Story</string>
+    <!-- Stickers (SPEC §8, as iOS §15.8.2) -->
+    <string name="viewer_make_sticker">Make sticker</string>
+    <string name="sticker_title">Sticker</string>
+    <string name="sticker_close">Close</string>
+    <string name="sticker_back">Back</string>
+    <string name="sticker_lifting">Lifting the subject…</string>
+    <string name="sticker_no_subject">No person, pet or object stands out in this photo.</string>
+    <string name="sticker_unavailable">Stickers aren\'t available in this version of the app: subjects can\'t be lifted from photos without Google Play services.</string>
+    <string name="sticker_failed">The photo could not be loaded.</string>
+    <string name="sticker_style_cutout">Cut-out</string>
+    <string name="sticker_style_outline">Outline</string>
+    <string name="sticker_style_shadow">Shadow</string>
+    <string name="sticker_style_comic">Comic</string>
+    <string name="sticker_share">Share</string>
+    <string name="sticker_copy">Copy</string>
+    <string name="sticker_add">Add to sticker book</string>
+    <string name="sticker_in_book">In sticker book</string>
+    <string name="sticker_delete">Delete</string>
+    <string name="sticker_book">Stickers</string>
+    <string name="sticker_book_empty">No stickers</string>
+    <string name="sticker_book_empty_message">Open a photo, then More › Make sticker.</string>
+    <string name="sticker_more">More stickers</string>
 </resources>

@@ -88,6 +88,9 @@ data class SmartAlbumKey(val id: String) : NavKey
 @Serializable
 data object InsightsKey : NavKey
 
+@Serializable
+data object StickersKey : NavKey
+
 /** A bar of Insights' photos (`InsightsFilter.encode`) and its title. */
 @Serializable
 data class InsightsPhotosKey(val filter: String, val title: String) : NavKey
@@ -170,6 +173,9 @@ sealed interface OpenCollection {
     /** Insights (SPEC §7.8): cameras, lenses and settings. */
     data object Insights : OpenCollection
 
+    /** The sticker book (SPEC §8). */
+    data object Stickers : OpenCollection
+
     /** The photos of a bar of Insights, as `InsightsFilter.encode` gives it, with the bar's title. */
     data class InsightsPhotos(val filter: String, val title: String) : OpenCollection
 }
@@ -196,6 +202,7 @@ private fun OpenCollection.key(): NavKey = when (this) {
     OpenCollection.SmartAlbums -> SmartAlbumsKey
     is OpenCollection.SmartAlbum -> SmartAlbumKey(id)
     OpenCollection.Insights -> InsightsKey
+    OpenCollection.Stickers -> StickersKey
     is OpenCollection.InsightsPhotos -> InsightsPhotosKey(filter, title)
 }
 
@@ -221,6 +228,7 @@ private fun NavKey.opened(): OpenCollection? = when (this) {
     SmartAlbumsKey -> OpenCollection.SmartAlbums
     is SmartAlbumKey -> OpenCollection.SmartAlbum(id)
     InsightsKey -> OpenCollection.Insights
+    StickersKey -> OpenCollection.Stickers
     is InsightsPhotosKey -> OpenCollection.InsightsPhotos(filter, title)
     else -> null
 }
@@ -358,6 +366,9 @@ fun CollectionsPane(
             }
             entry<InsightsKey>(metadata = ListDetailSceneStrategy.detailPane()) {
                 detail(OpenCollection.Insights, { back() }, within)
+            }
+            entry<StickersKey>(metadata = ListDetailSceneStrategy.detailPane()) {
+                detail(OpenCollection.Stickers, { back() }, within)
             }
             entry<InsightsPhotosKey>(metadata = ListDetailSceneStrategy.detailPane()) { key ->
                 detail(OpenCollection.InsightsPhotos(key.filter, key.title), { back() }, within)
