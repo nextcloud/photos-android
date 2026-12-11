@@ -12,8 +12,8 @@ import com.nextcloud.photos.core.domain.editing.BuiltInPreset
 import com.nextcloud.photos.core.domain.editing.EditPreset
 
 /**
- * A preset's name (SPEC §7.16): the built-in ones in the user's language (by id, as iOS), the user's as they named them.
- * Shown by the editor's Presets tool and the grid's "Apply Preset" menu.
+ * A preset's name (SPEC §7.16): the built-in ones in the user's language (by id, as iOS), the user's as they named
+ * them. Shown by the editor's Presets tool and the grid's "Apply Preset" menu.
  */
 @Composable
 fun presetName(preset: EditPreset): String = when (preset.builtIn) {

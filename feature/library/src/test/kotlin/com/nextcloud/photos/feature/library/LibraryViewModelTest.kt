@@ -438,7 +438,7 @@ class LibraryViewModelTest {
         }
     }
 
-    /** Apply Preset ▸ on a selection: the preset's look as a recipe, each photo's turns kept, with Undo (SPEC §7.16). */
+    /** Apply Preset ▸ on a selection: the preset as a recipe, each photo's turns kept, with Undo (SPEC §7.16). */
     @Test
     fun applyPresetOnSelection() = runTest {
         env.server.put(remotePhoto(1), remotePhoto(2))
