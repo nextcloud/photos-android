@@ -20,6 +20,9 @@ sealed interface TvRoute {
     /** A video full screen. */
     class Video(val video: TvVideo) : TvRoute
 
+    /** A video of a Watch Next card, by its file id, from [atMillis]. */
+    data class VideoLink(val fileId: Long, val atMillis: Long) : TvRoute
+
     /** A slideshow of [target]'s photos, from [fileId] or the first (TV-5). */
     data class Slideshow(val target: TvTarget, val fileId: Long? = null) : TvRoute
 

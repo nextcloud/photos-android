@@ -14,12 +14,15 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -34,7 +37,13 @@ import okhttp3.OkHttpClient
  */
 @OptIn(UnstableApi::class)
 @Composable
-fun TvVideoPlayer(url: String, client: OkHttpClient) {
+fun TvVideoPlayer(
+    url: String,
+    client: OkHttpClient,
+    startMillis: Long = 0,
+    onStopped: (positionMillis: Long, durationMillis: Long) -> Unit = { _, _ -> },
+) {
+    val stopped by rememberUpdatedState(onStopped)
     val context = LocalContext.current
     var player by remember { mutableStateOf<ExoPlayer?>(null) }
     DisposableEffect(url, client) {
@@ -43,12 +52,16 @@ fun TvVideoPlayer(url: String, client: OkHttpClient) {
             .setMediaSourceFactory(DefaultMediaSourceFactory(source))
             .build()
             .apply {
-                setMediaItem(MediaItem.fromUri(url))
+                setMediaItem(MediaItem.fromUri(url), startMillis)
                 playWhenReady = true
                 prepare()
             }
         player = exo
         onDispose {
+            // Where it stopped, for the Watch Next row; the end counts as the whole video.
+            val duration = exo.duration.takeIf { it != C.TIME_UNSET } ?: 0
+            val position = if (exo.playbackState == Player.STATE_ENDED) duration else exo.currentPosition
+            stopped(position, duration)
             exo.release()
             player = null
         }

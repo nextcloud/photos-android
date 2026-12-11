@@ -17,6 +17,7 @@ import com.nextcloud.photos.core.data.memories.MemoriesRepository
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.MediaItem
+import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.SearchFilter
 import com.nextcloud.photos.core.model.TimelineEntry
@@ -48,8 +49,15 @@ data class TvCollection(
     val loaded: Boolean = false,
 )
 
-/** A video to play: its WebDAV URL and the account's client. */
-class TvVideo(val url: String, val client: OkHttpClient)
+/** A video to play: its WebDAV URL and the account's client, from [startMillis]. */
+class TvVideo(
+    val url: String,
+    val client: OkHttpClient,
+    val fileId: Long,
+    val etag: String,
+    val captureTime: Long,
+    val startMillis: Long = 0,
+)
 
 @HiltViewModel
 class TvCollectionViewModel @Inject constructor(
@@ -88,7 +96,14 @@ class TvCollectionViewModel @Inject constructor(
 
     /** Where a video streams from, with the account's HTTP client. */
     suspend fun video(entry: TimelineEntry): TvVideo? = accounts.currentAccount.first()?.let { account ->
-        TvVideo(http.davUrl(account, entry.path), http.client(account))
+        TvVideo(http.davUrl(account, entry.path), http.client(account), entry.fileId, entry.etag, entry.captureTime)
+    }
+
+    /** A video of the index by its file id (a Watch Next card), from [startMillis]; null when it is gone. */
+    suspend fun video(fileId: Long, startMillis: Long): TvVideo? = accounts.currentAccount.first()?.let { account ->
+        val item = library.items(account.id, listOf(fileId)).firstOrNull()?.takeIf { it.kind == MediaKind.VIDEO }
+            ?: return null
+        TvVideo(http.davUrl(account, item.path), http.client(account), fileId, item.etag, item.captureTime, startMillis)
     }
 
     private fun collection(target: TvTarget, account: Account): Flow<TvCollection> = when (target) {

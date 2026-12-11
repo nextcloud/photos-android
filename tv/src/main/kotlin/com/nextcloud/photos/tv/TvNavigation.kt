@@ -10,13 +10,18 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -25,9 +30,11 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.SearchFilter
 import com.nextcloud.photos.tv.browse.TvCollectionViewModel
 import com.nextcloud.photos.tv.browse.TvGridScreen
+import com.nextcloud.photos.tv.browse.TvVideo
 import com.nextcloud.photos.tv.browse.TvVideoPlayer
 import com.nextcloud.photos.tv.browse.TvViewer
 import com.nextcloud.photos.tv.browse.collectionSubtitle
@@ -45,6 +52,8 @@ import com.nextcloud.photos.tv.slideshow.TvSlideshowSource
 import com.nextcloud.photos.tv.slideshow.TvSlideshowViewModel
 import com.nextcloud.photos.tv.slideshow.playlist
 import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
 
 /** Home and the screens opened from it; Back goes one screen back (SPEC §9). */
 @Composable
@@ -59,8 +68,7 @@ fun TvNavigation(
     LaunchedEffect(link) {
         link ?: return@LaunchedEffect
         stack.clear()
-        val memory = TvTarget.Memory(link.memoryId)
-        stack += if (link.play) TvRoute.Slideshow(memory) else TvRoute.Grid(memory)
+        stack += route(link)
         onLinkOpened()
     }
     val saved = rememberSaveableStateHolder()
@@ -139,11 +147,44 @@ fun TvNavigation(
             }
         }
 
-        is TvRoute.Video -> TvVideoPlayer(top.video.url, top.video.client)
+        is TvRoute.Video -> VideoRoute(top.video)
+
+        is TvRoute.VideoLink -> VideoLinkRoute(top)
 
         is TvRoute.Slideshow -> SlideshowRoute(top)
 
         TvRoute.Family -> FamilyRoute(account)
+    }
+}
+
+/** Where a link of the home screen leads: the channel's memories, the Watch Next row's slideshows and videos. */
+private fun route(link: TvLink): TvRoute = when (link) {
+    is TvLink.Memory -> {
+        val memory = TvTarget.Memory(link.memoryId)
+        if (link.play) TvRoute.Slideshow(memory, link.from) else TvRoute.Grid(memory)
+    }
+
+    is TvLink.Album -> TvRoute.Slideshow(TvTarget.Album(link.albumId), link.from)
+
+    is TvLink.Video -> TvRoute.VideoLink(link.fileId, link.atMillis)
+}
+
+/** A video of a Watch Next card, looked up by its file id. */
+@Composable
+private fun VideoLinkRoute(route: TvRoute.VideoLink) {
+    val collections: TvCollectionViewModel = hiltViewModel(key = "video-link")
+    val video by produceState<TvVideo?>(null, route) { value = collections.video(route.fileId, route.atMillis) }
+    video?.let { VideoRoute(it) }
+}
+
+/** A video full screen; where it stopped goes to the Watch Next row. */
+@Composable
+private fun VideoRoute(video: TvVideo) {
+    val slideshows: TvSlideshowViewModel = hiltViewModel()
+    val title = DateFormat.getDateInstance(DateFormat.LONG).format(Date(video.captureTime * MILLIS))
+    val description = stringResource(R.string.tv_watch_next_video)
+    TvVideoPlayer(video.url, video.client, video.startMillis) { position, duration ->
+        slideshows.videoStopped(video, title, description, position, duration)
     }
 }
 
@@ -160,7 +201,18 @@ private fun SlideshowRoute(route: TvRoute.Slideshow) {
     val source = remember(collection.photos, route.fileId) {
         playlist(title, subtitle, collection.photos, route.fileId)
     }
-    TvSlideshow(source, settings.intervalSeconds)
+    // Where it stopped goes to the Watch Next row (memories and albums).
+    var step by remember(source) { mutableLongStateOf(source.start) }
+    val stills = remember(collection.photos) { collection.photos.filter { it.kind == MediaKind.IMAGE } }
+    val description = pluralStringResource(
+        R.plurals.tv_watch_next_slideshow,
+        stills.size,
+        (step % stills.size.coerceAtLeast(1)) + 1,
+        stills.size,
+    )
+    val stopped by rememberUpdatedState { slideshows.slideshowStopped(route.target, title, description, stills, step) }
+    DisposableEffect(source) { onDispose { stopped() } }
+    TvSlideshow(source, settings.intervalSeconds, onStep = { step = it })
 }
 
 /** The family slideshow of the chosen album (TV-6). */
@@ -194,3 +246,5 @@ private fun collection(target: TvTarget): TvCollectionViewModel {
     LaunchedEffect(target) { collections.show(target) }
     return collections
 }
+
+private const val MILLIS = 1_000L

@@ -17,6 +17,7 @@ import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.library.LibrarySyncWorker
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.tv.channel.TvChannel
+import com.nextcloud.photos.tv.channel.TvWatchNext
 import com.nextcloud.photos.tv.images.TvCallFactories
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -47,6 +48,9 @@ class TvApplication :
     @Inject
     lateinit var channel: TvChannel
 
+    @Inject
+    lateinit var watchNext: TvWatchNext
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().setWorkerFactory(workerFactory).build()
 
@@ -64,5 +68,8 @@ class TvApplication :
         // The home screen's channel of the newest memories (SPEC §9).
         @OptIn(DelicateCoroutinesApi::class)
         channel.start(GlobalScope)
+        // The Watch Next row's cards belong to the account shown (SPEC §9).
+        @OptIn(DelicateCoroutinesApi::class)
+        watchNext.start(GlobalScope)
     }
 }
