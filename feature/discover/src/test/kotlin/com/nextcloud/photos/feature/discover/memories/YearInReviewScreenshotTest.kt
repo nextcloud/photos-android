@@ -6,11 +6,16 @@
  */
 package com.nextcloud.photos.feature.discover.memories
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -19,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.domain.films.FilmPlan
 import com.nextcloud.photos.core.domain.films.GeoPoint
 import com.nextcloud.photos.core.domain.films.YearInReview
 import com.nextcloud.photos.core.domain.films.YearReviewItem
@@ -28,6 +34,7 @@ import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.feature.discover.people.PersonCovers
 import com.nextcloud.photos.feature.discover.places.PlaceCovers
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -211,8 +218,51 @@ class YearInReviewScreenshotTest {
         assertEquals(1, played)
     }
 
+    /** "Share cards as images…" (as iOS): every card as drawn, also those not on screen. */
+    @Test
+    fun sharesEveryCardAsAnImage() {
+        val shared = mutableListOf<List<Bitmap>>()
+        compose.setContent {
+            PhotosTheme {
+                YearInReviewScreen(
+                    year = 2025,
+                    state = YearInReviewUiState(review, etags, loaded = true, faces = faces),
+                    photos = photos,
+                    onBack = {},
+                    onPlayFilm = {},
+                    faces = faceCovers,
+                    onShareImages = { shared += it },
+                    onExportVideo = {},
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("Share").performClick()
+        compose.onNode(isPopup()).captureRoboImage()
+        compose.onNodeWithText("Share cards as images…").performClick()
+        compose.waitUntil(TIMEOUT_MS) { shared.isNotEmpty() }
+        val cards = shared.single()
+        assertEquals(review.cards.size, cards.size)
+        assertTrue(cards.all { it.width > 0 && it.height > it.width })
+    }
+
+    /** The cards' video: cards cross-fade, each pushed in a little; the first fades in from black. */
+    @Test
+    fun cardsVideoFrame() {
+        val cards = colors.map { color ->
+            Bitmap.createBitmap(90, 160, Bitmap.Config.ARGB_8888).also { it.eraseColor(color.toArgb()) }
+        }
+        val plan = FilmPlan.ofCards(cards.size)
+        val frame = Bitmap.createBitmap(180, 320, Bitmap.Config.ARGB_8888)
+        val crossfade = plan.segments[1].start + 0.4
+        YearCardsExport.drawFrame(Canvas(frame), plan, cards, crossfade, Paint(), Paint())
+        val middle = frame.getPixel(90, 160)
+        assertTrue(middle != colors[0].toArgb() && middle != colors[1].toArgb())
+        assertEquals(1080 to 1920, YearCardsExport.WIDTH to YearCardsExport.HEIGHT)
+    }
+
     private companion object {
         const val COUNTING_MS = 700L
         const val DONE_MS = 2_000L
+        const val TIMEOUT_MS = 5_000L
     }
 }

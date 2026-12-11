@@ -345,6 +345,12 @@
     <string name="cleanup_best_composed">best composed</string>
     <!-- Year in review (SPEC §8, as iOS §15.1 MF-3). Title of the screen and heading of every card, for example "2025 in review" -->
     <string name="year_review_title">%1$s in review</string>
+    <!-- Year in review: the top bar's share menu -->
+    <string name="year_review_share">Share</string>
+    <!-- Year in review: shares every card as a picture (as iOS) -->
+    <string name="year_review_share_images">Share cards as images…</string>
+    <!-- Year in review: the cards as a video (as iOS) -->
+    <string name="year_review_export_video">Export video…</string>
     <string name="year_review_play_film">Play film</string>
     <string name="year_review_empty">No photos to show</string>
     <!-- TalkBack: the page dots, for example "Card 2 of 7" -->
