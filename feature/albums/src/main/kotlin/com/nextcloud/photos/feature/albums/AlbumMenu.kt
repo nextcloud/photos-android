@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
+import com.nextcloud.photos.core.ui.CollageSource
+import com.nextcloud.photos.core.ui.LocalCollageLauncher
 
 /**
  * The open album's top bar actions: "Share album" (SH-1, SH-2) when the server shares albums, and the menu: edit
@@ -61,6 +63,13 @@ fun AlbumMenu(albumId: Long, onDeleted: () -> Unit, viewModel: AlbumsViewModel =
                 DropdownMenuItem(text = { Text(stringResource(R.string.albums_edit)) }, onClick = {
                     open = false
                     dialog = AlbumDialog.Edit(album)
+                })
+            }
+            // A collage of the album's best photos with its title (SPEC §8).
+            LocalCollageLauncher.current?.takeIf { album.itemCount > 0 }?.let { collage ->
+                DropdownMenuItem(text = { Text(stringResource(R.string.albums_create_collage)) }, onClick = {
+                    open = false
+                    collage.open(CollageSource.Album(album.id))
                 })
             }
             AlbumPhotoOrderItems(state.photoOrder) {

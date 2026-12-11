@@ -474,4 +474,5 @@
         <item quantity="one">%d photo added</item>
         <item quantity="other">%d photos added</item>
     </plurals>
+    <string name="memories_create_card">Create card</string>
 </resources>

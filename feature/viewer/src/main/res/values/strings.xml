@@ -170,4 +170,31 @@
     <string name="compare_undo">Undo rating</string>
     <string name="compare_keys_title">Compare</string>
     <string name="compare_pane">Photo %1$d of %2$d</string>
+    <!-- Collage and card editor (SPEC §8, as iOS §15.8.3) -->
+    <string name="collage_title">Collage</string>
+    <string name="collage_close">Close</string>
+    <string name="collage_options">Options</string>
+    <string name="collage_share">Share</string>
+    <string name="collage_share_image">Share image</string>
+    <string name="collage_share_pdf">Share as PDF</string>
+    <string name="collage_save">Save to Nextcloud</string>
+    <!-- %s is the folder in the user's Nextcloud -->
+    <string name="collage_saved">Saved to %s in your Nextcloud.</string>
+    <string name="collage_failed">The collage could not be made.</string>
+    <string name="collage_shuffle">Shuffle</string>
+    <string name="collage_remove_photo">Remove photo</string>
+    <string name="collage_swap_hint">Tap another photo to swap them.</string>
+    <string name="collage_title_field">Title</string>
+    <string name="collage_style_grid">Grid</string>
+    <string name="collage_style_mosaic">Mosaic</string>
+    <string name="collage_style_prints">Prints</string>
+    <string name="collage_style_magazine">Magazine</string>
+    <string name="collage_theme_classic">Classic</string>
+    <string name="collage_theme_night">Night</string>
+    <string name="collage_theme_paper">Paper</string>
+    <string name="collage_theme_ocean">Ocean</string>
+    <string name="collage_format_square">Square</string>
+    <string name="collage_format_portrait">Portrait</string>
+    <string name="collage_format_landscape">Landscape</string>
+    <string name="collage_format_story">Story</string>
 </resources>
