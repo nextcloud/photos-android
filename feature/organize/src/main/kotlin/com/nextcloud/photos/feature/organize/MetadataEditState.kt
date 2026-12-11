@@ -53,6 +53,35 @@ data class PlaceForm(
     val onlyMissing: Boolean = false,
 )
 
+/**
+ * A place found by name for the place tab: from the library ([photos] of the user's photos there, [countryCode]) or
+ * from the device's location service ([detail]: the address or region).
+ */
+data class PlaceResult(
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    val detail: String? = null,
+    val countryCode: String? = null,
+    val photos: Int? = null,
+)
+
+/**
+ * "Search for a place" of the place tab (as iOS `LocationFixForm`): the library's places match while typing (nothing
+ * is sent); searching asks the device's location service too, where it has one ([online]).
+ */
+data class PlaceSearch(
+    val query: String = "",
+    val known: List<PlaceResult> = emptyList(),
+    val found: List<PlaceResult> = emptyList(),
+    val online: Boolean = false,
+    val searching: Boolean = false,
+    /** The location service was asked for [query] and found nothing. */
+    val nothingFound: Boolean = false,
+    /** The location service could not be asked (offline, or it failed). */
+    val failed: Boolean = false,
+)
+
 /** How far a batch change got: done of total. */
 data class EditProgress(val done: Int, val total: Int)
 
@@ -66,6 +95,7 @@ data class MetadataEditUiState(
     val writesIntoFiles: Boolean = false,
     val date: DateForm = DateForm(),
     val place: PlaceForm = PlaceForm(),
+    val placeSearch: PlaceSearch = PlaceSearch(),
     val progress: EditProgress? = null,
     val result: MetadataEditResult? = null,
     val undoing: Boolean = false,

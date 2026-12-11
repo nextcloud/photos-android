@@ -14,6 +14,8 @@ import com.nextcloud.photos.core.database.library.PlaceEntity
 import com.nextcloud.photos.core.database.library.PlaceRow
 import com.nextcloud.photos.core.domain.map.MapPoint
 import com.nextcloud.photos.core.domain.places.GeoCoordinate
+import com.nextcloud.photos.core.domain.places.KnownPlace
+import com.nextcloud.photos.core.domain.places.KnownPlaces
 import com.nextcloud.photos.core.domain.places.LocatedItem
 import com.nextcloud.photos.core.domain.places.ThenAndNow
 import com.nextcloud.photos.core.domain.places.ThenAndNowSpot
@@ -25,6 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -120,6 +123,14 @@ class PlaceRepository @Inject constructor(
 
     private fun LocatedRow.toLocated() =
         LocatedItem(fileId, captureTime, GeoCoordinate(latitude, longitude), place, placeCountry, favorite)
+
+    /**
+     * The library's places whose name matches [query] (SPEC §7.16 "Set location…": found by name without asking
+     * anyone), at most [KnownPlaces.LIMIT].
+     */
+    suspend fun knownPlaces(account: AccountId, query: String): List<KnownPlace> = withContext(Dispatchers.Default) {
+        KnownPlaces.search(query, KnownPlaces.from(located(account).first().items))
+    }
 
     private fun PlaceRow.toPlace() = Place(
         name = name,

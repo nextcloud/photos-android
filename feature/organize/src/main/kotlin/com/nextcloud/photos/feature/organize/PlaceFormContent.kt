@@ -6,15 +6,22 @@
  */
 package com.nextcloud.photos.feature.organize
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PinDrop
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -31,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -39,8 +47,9 @@ import androidx.compose.ui.unit.dp
 import java.util.Locale
 
 /** The place tab (SPEC §7.16, as iOS `LocationFixForm`). */
-internal fun LazyListScope.placeForm(state: MetadataEditUiState, onPlace: (PlaceForm) -> Unit, map: LocationPickerMap) {
+internal fun LazyListScope.placeForm(state: MetadataEditUiState, actions: MetadataEditActions, map: LocationPickerMap) {
     val form = state.place
+    val onPlace = actions.onPlace
     item(key = "remove") {
         ListItem(
             headlineContent = { Text(stringResource(R.string.organize_remove_location)) },
@@ -49,6 +58,7 @@ internal fun LazyListScope.placeForm(state: MetadataEditUiState, onPlace: (Place
     }
     if (!form.remove) {
         heading("place", R.string.organize_tab_place)
+        placeSearch(state.placeSearch, actions)
         item(key = "map") { PlaceMap(state, onPlace, map) }
         footer("map-hint", R.string.organize_map_hint)
         item(key = "coordinates") { CoordinatesField(form, onPlace) }
@@ -65,6 +75,61 @@ internal fun LazyListScope.placeForm(state: MetadataEditUiState, onPlace: (Place
         }
     }
     item(key = "summary") { PlaceSummary(state) }
+}
+
+/** "Search for a place", the places found and, where the location service is asked, what that sends. */
+private fun LazyListScope.placeSearch(search: PlaceSearch, actions: MetadataEditActions) {
+    item(key = "place-search") {
+        OutlinedTextField(
+            value = search.query,
+            onValueChange = actions.onPlaceQuery,
+            label = { Text(stringResource(R.string.organize_place_search)) },
+            leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+            trailingIcon = {
+                if (search.searching) CircularProgressIndicator(Modifier.size(SEARCH_PROGRESS))
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = if (search.online) ImeAction.Search else ImeAction.Done),
+            keyboardActions = KeyboardActions(onSearch = { actions.onPlaceSearch() }),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                .testTag(PLACE_SEARCH_TAG),
+        )
+    }
+    items(search.known, key = { "known-${it.name}" }) { place -> PlaceResultRow(place, actions.onPlaceChosen) }
+    items(search.found, key = { "found-${it.name}-${it.latitude}-${it.longitude}" }) { place ->
+        PlaceResultRow(place, actions.onPlaceChosen)
+    }
+    val message = when {
+        search.failed -> R.string.organize_place_search_failed
+        search.nothingFound -> R.string.organize_place_search_nothing
+        else -> null
+    }
+    if (message != null) footer("place-search-message", message)
+    if (search.online) footer("place-search-note", R.string.organize_place_search_note)
+}
+
+/** A place found: its name, and the country with the photos there or the address. A tap moves the pin there. */
+@Composable
+private fun PlaceResultRow(place: PlaceResult, onChosen: (PlaceResult) -> Unit) {
+    val photos = place.photos
+    val detail = if (photos != null) {
+        val count = pluralStringResource(R.plurals.organize_place_photos, photos, photos)
+        listOfNotNull(place.countryCode?.let { Locale("", it).displayCountry.takeIf(String::isNotBlank) }, count)
+            .joinToString(" · ")
+    } else {
+        place.detail
+    }
+    ListItem(
+        headlineContent = { Text(place.name) },
+        supportingContent = detail?.let { { Text(it) } },
+        leadingContent = {
+            Icon(
+                if (photos != null) Icons.Outlined.PhotoLibrary else Icons.Outlined.Place,
+                contentDescription = null,
+            )
+        },
+        modifier = Modifier.clickable { onChosen(place) },
+    )
 }
 
 @Composable
@@ -168,3 +233,7 @@ object Coordinates {
 }
 
 private val MAP_HEIGHT = 280.dp
+private val SEARCH_PROGRESS = 20.dp
+
+/** The "Search for a place" field, for tests. */
+const val PLACE_SEARCH_TAG = "place-search"

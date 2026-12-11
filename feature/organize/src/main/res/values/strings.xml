@@ -56,6 +56,17 @@
     <!-- Switch: change only the photos that have no location yet -->
     <string name="organize_only_missing">Only photos without a location</string>
     <string name="organize_map_hint">Move the map so the pin marks the place, then tap Use this place. Grey dots are where the photos are now.</string>
+    <!-- Field of the place tab: find a place by its name -->
+    <string name="organize_place_search">Search for a place</string>
+    <!-- Under the place search: the typed text is sent to the phone's location service (Google's on most phones) -->
+    <string name="organize_place_search_note">Places in your library are found on this device. Searching also sends what you typed to this device\'s location service.</string>
+    <string name="organize_place_search_nothing">No place found with this name.</string>
+    <string name="organize_place_search_failed">Places could not be searched. Check the connection and try again.</string>
+    <!-- A place of the user's library in the search results: how many of their photos were taken there -->
+    <plurals name="organize_place_photos">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
     <!-- Button under the map: the place under the pin becomes the photos' place -->
     <string name="organize_use_place">Use this place</string>
     <!-- Field where a position can be typed or pasted, for example "38.7174, -9.1331" -->

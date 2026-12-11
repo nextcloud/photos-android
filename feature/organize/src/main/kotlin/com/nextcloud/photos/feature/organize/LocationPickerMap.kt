@@ -32,7 +32,9 @@ import androidx.compose.ui.unit.dp
 import com.nextcloud.android.common.ui.map.NextcloudMap
 import com.nextcloud.android.common.ui.map.rememberNextcloudMapState
 import org.maplibre.compose.camera.CameraPosition
+import org.maplibre.compose.camera.CameraUpdate
 import org.maplibre.spatialk.geojson.Position
+import kotlin.math.abs
 
 /** A position in decimal degrees. */
 data class LatLng(val latitude: Double, val longitude: Double)
@@ -71,6 +73,21 @@ private fun MapLibreMap(
     val report by rememberUpdatedState(onCenter)
     LaunchedEffect(state) {
         snapshotFlow { state.cameraPosition.center }.collect { report(LatLng(it.latitude, it.longitude)) }
+    }
+    // A place chosen elsewhere (found by name, typed coordinates) brings the map there; "Use this place" is there.
+    LaunchedEffect(state, chosen) {
+        val target = chosen ?: return@LaunchedEffect
+        val center = state.cameraPosition.center
+        if (abs(center.latitude - target.latitude) > SAME_PLACE ||
+            abs(center.longitude - target.longitude) > SAME_PLACE
+        ) {
+            state.animateCamera(
+                CameraUpdate(
+                    center = Position(target.longitude, target.latitude),
+                    zoom = maxOf(state.cameraPosition.zoom, PLACE_ZOOM),
+                ),
+            )
+        }
     }
     Box(modifier) {
         NextcloudMap(state = state, modifier = Modifier.fillMaxSize()) {
@@ -144,6 +161,7 @@ private const val PLACE_ZOOM = 10.0
 private const val WORLD_ZOOM = 1.0
 private const val WORLD_LATITUDE = 30.0
 private const val MAX_DOTS = 200
+private const val SAME_PLACE = 1e-6
 private val DOT_SIZE = 8.dp
 private val CHOSEN_SIZE = 16.dp
 private val PIN_SIZE = 36.dp
