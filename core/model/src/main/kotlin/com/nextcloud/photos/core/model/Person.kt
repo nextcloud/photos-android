@@ -63,6 +63,12 @@ object People {
     /** Around the face, the cover shows this much more of the photo (the Photos web app's margin factor). */
     const val COVER_MARGIN = 1.4
 
+    /**
+     * Stands for the faces Recognize put in no cluster ("Unassigned faces", PE-4) where a person's id goes: in the
+     * person's grid and the stored faces. Recognize's cluster ids are positive.
+     */
+    const val UNASSIGNED_ID = -1L
+
     /** Unnamed people come with their numeric id as name. */
     fun isUnnamed(name: String): Boolean = name.isNotEmpty() && name.all(Char::isDigit)
 

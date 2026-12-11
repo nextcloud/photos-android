@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PersonOff
+import androidx.compose.material.icons.outlined.PersonSearch
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -102,6 +103,7 @@ fun PeopleRoute(
     modifier: Modifier = Modifier,
     onLogIn: () -> Unit = {},
     selectedId: Long? = null,
+    onOpenUnassigned: (() -> Unit)? = null,
     viewModel: PeopleViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -117,6 +119,7 @@ fun PeopleRoute(
             onRename = viewModel::startRename,
             onHidden = viewModel::setHidden,
             onShowHidden = viewModel::setShowHidden,
+            onOpenUnassigned = onOpenUnassigned,
         ),
         selectedId = selectedId,
     )
@@ -142,6 +145,8 @@ class PeopleActions(
     /** "Hide person" / "Show person" (on this device). */
     val onHidden: (Person, Boolean) -> Unit = { _, _ -> },
     val onShowHidden: (Boolean) -> Unit = {},
+    /** "Unassigned faces" in the top bar (PE-4, as iOS); null leaves it out. */
+    val onOpenUnassigned: (() -> Unit)? = null,
 )
 
 /**
@@ -172,6 +177,14 @@ fun PeopleScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.people_back))
+                    }
+                },
+                actions = {
+                    // Recognize's faces of nobody, where the server lets the app see people at all.
+                    actions.onOpenUnassigned?.takeUnless { state.noAccess }?.let { open ->
+                        IconButton(onClick = open) {
+                            Icon(Icons.Outlined.PersonSearch, stringResource(R.string.people_unassigned))
+                        }
                     }
                 },
             )

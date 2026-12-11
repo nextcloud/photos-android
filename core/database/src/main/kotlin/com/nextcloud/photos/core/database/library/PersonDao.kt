@@ -13,6 +13,9 @@ import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
+/** The person id of the unassigned faces in `person_item` (PE-4; `People.UNASSIGNED_ID` of core/model). */
+const val UNASSIGNED_PERSON_ID = -1L
+
 /** The Recognize app's people (SPEC §7.9): the people and their faces with the photos, as last read. */
 @Suppress("TooManyFunctions") // people and their photos are always changed together
 @Dao
@@ -52,7 +55,10 @@ interface PersonDao {
     @Query("DELETE FROM person WHERE id = :id")
     suspend fun delete(id: Long)
 
-    @Query("DELETE FROM person_item WHERE person_id NOT IN (SELECT id FROM person)")
+    /** Faces of people who are gone; the unassigned faces ([UNASSIGNED_PERSON_ID], PE-4) belong to nobody and stay. */
+    @Query(
+        "DELETE FROM person_item WHERE person_id NOT IN (SELECT id FROM person) AND person_id != $UNASSIGNED_PERSON_ID",
+    )
     suspend fun deleteOrphanItems()
 
     @Query("UPDATE person SET hidden = :hidden WHERE id = :id")
@@ -98,6 +104,10 @@ interface PersonDao {
         """,
     )
     fun observeTimeline(personId: Long): Flow<List<TimelineRow>>
+
+    /** Whether any face of [personId] is stored (the unassigned faces have no row that says when they were read). */
+    @Query("SELECT EXISTS(SELECT 1 FROM person_item WHERE person_id = :personId)")
+    fun observeHasItems(personId: Long): Flow<Boolean>
 
     @Query("SELECT * FROM person_item WHERE person_id = :personId")
     suspend fun itemsOf(personId: Long): List<PersonItemEntity>

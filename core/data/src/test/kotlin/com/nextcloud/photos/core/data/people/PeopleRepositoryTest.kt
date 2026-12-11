@@ -18,6 +18,7 @@ import com.nextcloud.photos.core.data.library.toEntityForTest
 import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.NameProblem
+import com.nextcloud.photos.core.model.People
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.core.network.people.isNoAccess
@@ -270,5 +271,47 @@ class PeopleRepositoryTest {
 
         assertEquals("Anna Example", people.named(account.id, "Anna Example")?.name)
         assertNull(people.named(account.id, "Nobody"))
+    }
+
+    @Test
+    fun unassignedFacesShowOfflineAndStayWhenTheListChanges() = runTest {
+        val anna = service.put("Anna", remotePhoto(1))
+        service.unassigned += service.face(remotePhoto(7, path = "/Other/IMG_7.jpg"))
+        service.unassigned += service.face(remotePhoto(8))
+        people.refreshList(account)
+        assertFalse(people.contentFetched(account.id, People.UNASSIGNED_ID).first())
+
+        people.refreshContent(account, People.UNASSIGNED_ID)
+
+        assertTrue(service.requests.contains("faces unassigned"))
+        val grid = library.personTimeline(account.id, People.UNASSIGNED_ID).first()
+        assertEquals(setOf(7L, 8L), grid.map { it.fileId }.toSet())
+        assertTrue(people.contentFetched(account.id, People.UNASSIGNED_ID).first())
+        // Nobody's faces are no person: the list does not have them, and reading it again keeps them.
+        assertEquals(listOf(anna), people.people(account.id).first().map { it.id })
+        people.refreshList(account)
+        assertEquals(2, library.personTimeline(account.id, People.UNASSIGNED_ID).first().size)
+    }
+
+    @Test
+    fun assigningUnassignedFacesMovesThemToAPersonOrANewOne() = runTest {
+        val anna = service.put("Anna", remotePhoto(1))
+        service.unassigned += service.face(remotePhoto(7))
+        service.unassigned += service.face(remotePhoto(8))
+        people.refreshList(account)
+        people.refreshContent(account, People.UNASSIGNED_ID)
+
+        val assigned = people.moveToPerson(account, People.UNASSIGNED_ID, listOf(7L), to = anna, newName = null)
+
+        assertEquals(1, assigned)
+        assertTrue(service.requests.any { it.startsWith("move ") && it.endsWith(" unassigned Anna") })
+        assertEquals(listOf(8L), library.personTimeline(account.id, People.UNASSIGNED_ID).first().map { it.fileId })
+        assertEquals(2, people.person(account.id, anna).first()?.count)
+
+        people.moveToPerson(account, People.UNASSIGNED_ID, listOf(8L), to = null, newName = "Carla")
+
+        assertTrue(service.requests.contains("create Carla"))
+        assertTrue(library.personTimeline(account.id, People.UNASSIGNED_ID).first().isEmpty())
+        assertEquals(listOf("Anna", "Carla"), people.people(account.id).first().map { it.name }.sorted())
     }
 }

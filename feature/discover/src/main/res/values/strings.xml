@@ -206,6 +206,12 @@
     <string name="people_failed">The server could not make this change. Try again later.</string>
     <string name="people_empty_person_title">No photos of this person</string>
     <string name="people_empty_person_message">Photos the Recognize app finds of this person appear here.</string>
+    <!-- People: the faces the Recognize app found but put with nobody (PE-4); a button in the People top bar and the title of their grid -->
+    <string name="people_unassigned">Unassigned faces</string>
+    <!-- Title of the list of people to give the selected unassigned faces to -->
+    <string name="people_assign_title">Assign to person</string>
+    <string name="people_unassigned_empty_title">No unassigned faces</string>
+    <string name="people_unassigned_empty_message">Faces the Recognize app finds but doesn\'t put with anyone appear here, so you can say who they are.</string>
 
     <!-- Clean up (SPEC §7.15): duplicates, large videos, screenshots and screen recordings on the server -->
     <string name="cleanup_title">Clean up</string>

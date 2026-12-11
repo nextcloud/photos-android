@@ -57,10 +57,16 @@ class PeopleRepository @Inject constructor(
         .map { it?.toPerson() }
         .distinctUntilChanged()
 
-    /** Whether the person's photos were read before, so the grid can show offline. */
-    fun contentFetched(account: AccountId, id: Long): Flow<Boolean> = databases.get(account).personDao().observe(id)
-        .map { it?.contentFetchedAt != null }
-        .distinctUntilChanged()
+    /** Whether the person's photos (or the unassigned faces, PE-4) were read before, so the grid can show offline. */
+    fun contentFetched(account: AccountId, id: Long): Flow<Boolean> {
+        val dao = databases.get(account).personDao()
+        val fetched = if (id == People.UNASSIGNED_ID) {
+            dao.observeHasItems(id)
+        } else {
+            dao.observe(id).map { it?.contentFetchedAt != null }
+        }
+        return fetched.distinctUntilChanged()
+    }
 
     /** The person a `person/<name>` link names (SPEC §4.6), by the server's name. */
     suspend fun named(account: AccountId, name: String): Person? =
@@ -79,13 +85,14 @@ class PeopleRepository @Inject constructor(
 
     /**
      * Reads the photos of the person [id] (PE-3), from any folder: images and videos, not archived ones, not ones whose
-     * delete is queued. A person the server does not know any more is forgotten.
+     * delete is queued. A person the server does not know any more is forgotten. [People.UNASSIGNED_ID] reads the
+     * faces Recognize put in no cluster (PE-4).
      */
     suspend fun refreshContent(account: Account, id: Long) {
         val db = databases.get(account.id)
-        val person = db.personDao().get(id) ?: return
+        val name = if (id == People.UNASSIGNED_ID) null else db.personDao().get(id)?.name ?: return
         val faces = try {
-            service.faces(credentials.credentials(account), person.name)
+            service.faces(credentials.credentials(account), name)
         } catch (e: NetworkException) {
             if (e.httpStatus == HTTP_NOT_FOUND) refreshList(account)
             throw e
@@ -181,8 +188,8 @@ class PeopleRepository @Inject constructor(
 
     /**
      * Gives the faces of the person [from] in [fileIds] to another person (PE-3, "Move to another person…"): the
-     * person [to], or a new person named [newName] (created first, PE-3 "create a person"). Returns how many photos
-     * moved.
+     * person [to], or a new person named [newName] (created first, PE-3 "create a person"). From
+     * [People.UNASSIGNED_ID] it is PE-4's "Assign to person…" of unassigned faces. Returns how many photos moved.
      */
     suspend fun moveToPerson(
         account: Account,
@@ -193,7 +200,7 @@ class PeopleRepository @Inject constructor(
     ): Int {
         val db = databases.get(account.id)
         val dao = db.personDao()
-        val source = dao.get(from) ?: return 0
+        val source = if (from == People.UNASSIGNED_ID) null else dao.get(from)?.name ?: return 0
         val credentials = credentials.credentials(account)
         val target = when {
             to != null -> dao.get(to)?.name ?: return 0
@@ -201,7 +208,7 @@ class PeopleRepository @Inject constructor(
             else -> return 0
         }
         val faces = dao.faces(from, fileIds.toList())
-        faces.forEach { service.moveFace(credentials, it.childName, source.name, target) }
+        faces.forEach { service.moveFace(credentials, it.childName, source, target) }
         db.withTransaction {
             dao.deleteFaces(from, faces.map { it.detectionId })
             dao.changeCount(from, -faces.size)

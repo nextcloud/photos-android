@@ -101,10 +101,11 @@ internal fun TagLine(state: LibraryUiState) {
     )
 }
 
-/** In a person's grid (PE-3): "Not this person" and "Move to another person…". */
+/** In a person's grid (PE-3): "Not this person" and "Move to another person…"; "Assign to person…" (PE-4). */
 internal fun personEntries(actions: SelectionActions): List<Pair<Int, () -> Unit>> = buildList {
     actions.onNotThisPerson?.let { add(R.string.library_not_this_person to it) }
-    actions.onMoveToPerson?.let { add(R.string.library_move_to_person to it) }
+    val move = if (actions.assignsToPerson) R.string.library_assign_to_person else R.string.library_move_to_person
+    actions.onMoveToPerson?.let { add(move to it) }
 }
 
 /**
