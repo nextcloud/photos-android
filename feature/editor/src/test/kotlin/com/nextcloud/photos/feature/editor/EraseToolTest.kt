@@ -72,7 +72,7 @@ class EraseToolTest {
         assertTrue(offered.erase.lookedForSuggestions)
         val erased = offered.erasing().erased(listOf(brush))
         assertEquals(listOf(brush), erased.edits.retouch)
-        assertTrue(erased.erase.suggestions.isEmpty())
+        assertTrue(erased.suggestions.isEmpty())
         assertTrue(erased.changed)
         assertEquals(2, erased.recipe(java.time.Instant.EPOCH).requiredVersion)
         val restored = erased.restoreAll()

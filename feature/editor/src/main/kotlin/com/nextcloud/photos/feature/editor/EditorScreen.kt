@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.RotateLeft
 import androidx.compose.material.icons.automirrored.filled.RotateRight
+import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.MoreVert
@@ -77,6 +79,11 @@ fun interface EditorImages {
 /** What the editor's controls do; the screen itself keeps no state but the open menu and dialog. */
 data class EditorActions(
     val onChange: ((EditorUiState) -> EditorUiState) -> Unit = {},
+    /** A change while a slider moves or something is dragged; [onDragEnd] when it is let go (one step to undo). */
+    val onDrag: ((EditorUiState) -> EditorUiState) -> Unit = onChange,
+    val onDragEnd: () -> Unit = {},
+    val onUndo: () -> Unit = {},
+    val onRedo: () -> Unit = {},
     val onDone: () -> Unit = {},
     val onCancel: () -> Unit = {},
     val onRevert: () -> Unit = {},
@@ -109,6 +116,10 @@ fun EditorRoute(
         source = source,
         actions = EditorActions(
             onChange = viewModel::update,
+            onDrag = viewModel::drag,
+            onDragEnd = viewModel::endDrag,
+            onUndo = viewModel::undo,
+            onRedo = viewModel::redo,
             onDone = viewModel::save,
             onCancel = onClose,
             onRevert = viewModel::revert,
@@ -140,6 +151,7 @@ fun EditorContent(state: EditorUiState, source: SourceState, actions: EditorActi
     // Leaving with changes that are not saved asks first (Cancel and Back), as the system Photos apps do.
     val close = { if (state.changed) confirmDiscard = true else actions.onCancel() }
     BackHandler(enabled = state.changed) { confirmDiscard = true }
+    EditorKeys(state, actions)
     // The picture with the removed objects filled in: what every other edit and the masks start from.
     val base = (source as? SourceState.Loaded)?.bitmap
     val bitmap = rememberRetouched(base, state.edits)
@@ -176,7 +188,8 @@ fun EditorContent(state: EditorUiState, source: SourceState, actions: EditorActi
                         cropping = state.tool == EditorTool.CROP,
                         maskLookups = maskLookups,
                         highlightedMask = state.mask?.key?.takeIf { state.tool == EditorTool.MASKS },
-                        onCrop = { crop -> actions.onChange { it.withCrop(crop) } },
+                        onCrop = { crop -> actions.onDrag { it.withCrop(crop) } },
+                        onCropEnd = actions.onDragEnd,
                         modifier = Modifier.fillMaxSize(),
                         overlay = eraser?.takeIf { state.tool == EditorTool.ERASE }?.let { controller ->
                             { EraseCanvas(state, source.bitmap, controller, Modifier.fillMaxSize()) }
@@ -247,6 +260,13 @@ private fun EditorTopBar(
         },
         actions = {
             if (state.item != null) {
+                val idle = state.working == null
+                IconButton(onClick = actions.onUndo, enabled = state.canUndo && idle) {
+                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = stringResource(R.string.editor_undo))
+                }
+                IconButton(onClick = actions.onRedo, enabled = state.canRedo && idle) {
+                    Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = stringResource(R.string.editor_redo))
+                }
                 IconButton(onClick = { menu = true }, enabled = state.working == null) {
                     Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.editor_more))
                 }
@@ -303,7 +323,8 @@ private fun AdjustPanel(edits: PhotoEdits, selected: Adjustment, actions: Editor
         selected = selected,
         value = { edits[it] },
         onSelect = { adjustment -> actions.onChange { it.withAdjustment(adjustment) } },
-        onValue = { value -> actions.onChange { it.withValue(value) } },
+        onValue = { value -> actions.onDrag { it.withValue(value) } },
+        onValueFinished = actions.onDragEnd,
     )
 }
 
@@ -315,6 +336,7 @@ internal fun AdjustmentSliders(
     value: (Adjustment) -> Double,
     onSelect: (Adjustment) -> Unit,
     onValue: (Double) -> Unit,
+    onValueFinished: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -334,6 +356,7 @@ internal fun AdjustmentSliders(
         Slider(
             value = current.toFloat(),
             onValueChange = { onValue(it.toDouble()) },
+            onValueChangeFinished = onValueFinished,
             valueRange = selected.min.toFloat()..selected.max.toFloat(),
             modifier = Modifier.weight(1f),
         )
@@ -342,7 +365,13 @@ internal fun AdjustmentSliders(
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.widthIn(min = 48.dp).padding(start = 8.dp),
         )
-        IconButton(onClick = { onValue(selected.neutral) }, enabled = current != selected.neutral) {
+        IconButton(
+            onClick = {
+                onValue(selected.neutral)
+                onValueFinished()
+            },
+            enabled = current != selected.neutral,
+        ) {
             Icon(Icons.Default.RestartAlt, contentDescription = stringResource(R.string.editor_reset_adjustment, title))
         }
     }
@@ -389,7 +418,8 @@ private fun CropPanel(edits: PhotoEdits, source: Bitmap?, actions: EditorActions
         Text(stringResource(R.string.editor_straighten), style = MaterialTheme.typography.labelLarge)
         Slider(
             value = edits.straighten.toFloat(),
-            onValueChange = { value -> actions.onChange { it.withStraighten(value.toDouble()) } },
+            onValueChange = { value -> actions.onDrag { it.withStraighten(value.toDouble()) } },
+            onValueChangeFinished = actions.onDragEnd,
             valueRange = -PhotoEdits.MAX_STRAIGHTEN.toFloat()..PhotoEdits.MAX_STRAIGHTEN.toFloat(),
             modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
         )

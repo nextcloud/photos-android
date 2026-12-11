@@ -247,7 +247,7 @@ internal fun EraseCanvas(
     val working by rememberUpdatedState(state.erase.working)
     val description = stringResource(R.string.editor_edited_photo)
     val hint = stringResource(eraseHint())
-    val suggestion = state.erase.suggestions.size.takeIf { it > 0 }?.let {
+    val suggestion = state.suggestions.size.takeIf { it > 0 }?.let {
         pluralStringResource(R.plurals.editor_erase_background_people, it, it)
     }
     Box(
@@ -260,7 +260,7 @@ internal fun EraseCanvas(
                 if (suggestion != null) {
                     customActions = listOf(
                         CustomAccessibilityAction(suggestion) {
-                            controller.add(state.erase.suggestions)
+                            controller.add(state.suggestions)
                             true
                         },
                     )
@@ -375,7 +375,7 @@ internal fun ErasePanel(state: EditorUiState, controller: EraseController?, acti
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val suggestions = state.erase.suggestions
+            val suggestions = state.suggestions
             if (suggestions.isNotEmpty()) {
                 OutlinedButton(onClick = { controller?.add(suggestions) }, enabled = !state.erase.working) {
                     Text(

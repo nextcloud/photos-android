@@ -404,6 +404,8 @@ internal fun CurvesPanel(curves: ToneCurves, channel: CurveChannel, actions: Edi
         color = channel.color,
         channelName = stringResource(channel.title),
         onCurve = { curve -> actions.onChange { it.withCurve(curve) } },
+        onDrag = { curve -> actions.onDrag { it.withCurve(curve) } },
+        onDragEnd = actions.onDragEnd,
         modifier = Modifier.padding(16.dp, 8.dp).widthIn(max = MAX_CURVE_WIDTH.dp).fillMaxWidth().aspectRatio(1f),
     )
 }
@@ -432,9 +434,13 @@ internal fun CurveEditor(
     channelName: String,
     onCurve: (ToneCurve) -> Unit,
     modifier: Modifier = Modifier,
+    onDrag: (ToneCurve) -> Unit = onCurve,
+    onDragEnd: () -> Unit = {},
 ) {
     val current by rememberUpdatedState(curve)
     val update by rememberUpdatedState(onCurve)
+    val drag by rememberUpdatedState(onDrag)
+    val dragEnd by rememberUpdatedState(onDragEnd)
     val density = LocalDensity.current
     val slop = with(density) { POINT_SLOP.toPx() }
     val removeDistance = with(density) { REMOVE_DISTANCE.toPx() }
@@ -449,7 +455,9 @@ internal fun CurveEditor(
                 contentDescription = description
                 customActions = curveActions({ current }, { update(it) }, addPoint, raise, lower)
             }
-            .curveGestures({ current }, { update(it) }, slop, removeDistance),
+            .curveGestures({
+                current
+            }, CurveUpdates({ update(it) }, { drag(it) }, { dragEnd() }), slop, removeDistance),
     ) {
         val w = size.width
         val h = size.height
@@ -501,24 +509,27 @@ private fun curveActions(
     )
 }
 
+/** A tap's change of a curve (a step to undo), a drag's changes (one step) and the end of a drag. */
+private class CurveUpdates(val change: (ToneCurve) -> Unit, val drag: (ToneCurve) -> Unit, val end: () -> Unit)
+
 /**
  * Taps and drags on a curve's square (as iOS `CurveEditor.drag`): tap adds a point, double-tap removes one, a drag
  * moves the point near its start (or a new one there); dragged [removeDistance] above or below, an inner point goes.
  */
 private fun Modifier.curveGestures(
     curve: () -> ToneCurve,
-    update: (ToneCurve) -> Unit,
+    updates: CurveUpdates,
     slop: Float,
     removeDistance: Float,
 ): Modifier = pointerInput(Unit) {
     detectTapGestures(
         onDoubleTap = { position ->
             nearest(curve(), position, size.width.toFloat(), size.height.toFloat(), slop)
-                ?.let { update(curve().removing(it)) }
+                ?.let { updates.change(curve().removing(it)) }
         },
         onTap = { position ->
             if (nearest(curve(), position, size.width.toFloat(), size.height.toFloat(), slop) == null) {
-                update(curve().adding(point(position, size.width.toFloat(), size.height.toFloat())))
+                updates.change(curve().adding(point(position, size.width.toFloat(), size.height.toFloat())))
             }
         },
     )
@@ -531,12 +542,18 @@ private fun Modifier.curveGestures(
             dragging = nearest(curve(), start, size.width.toFloat(), size.height.toFloat(), slop) ?: run {
                 val added = point(start, size.width.toFloat(), size.height.toFloat())
                 val next = curve().adding(added)
-                update(next)
+                updates.drag(next)
                 next.points.indexOfFirst { abs(it.x - added.x) < ToneCurve.MINIMUM_GAP }.takeIf { it >= 0 }
             }
         },
-        onDragEnd = { dragging = null },
-        onDragCancel = { dragging = null },
+        onDragEnd = {
+            dragging = null
+            updates.end()
+        },
+        onDragCancel = {
+            dragging = null
+            updates.end()
+        },
         onDrag = { change, amount ->
             change.consume()
             position += amount
@@ -544,10 +561,10 @@ private fun Modifier.curveGestures(
             val height = size.height.toFloat()
             val outside = position.y < -removeDistance || position.y > height + removeDistance
             if (outside && index != 0 && index != curve().points.lastIndex) {
-                update(curve().removing(index))
+                updates.drag(curve().removing(index))
                 dragging = null
             } else {
-                update(curve().moving(index, point(position, size.width.toFloat(), height)))
+                updates.drag(curve().moving(index, point(position, size.width.toFloat(), height)))
             }
         },
     )
@@ -611,14 +628,14 @@ internal fun ColorPanel(mixer: ColorMixer, band: ColorBand, actions: EditorActio
         }
     }
     val values = mixer[band]
-    BandSlider(R.string.editor_hue, values.hue) { value ->
-        actions.onChange { it.withBand(it.edits.colorMixer[band].copy(hue = value)) }
+    BandSlider(R.string.editor_hue, values.hue, actions.onDragEnd) { value ->
+        actions.onDrag { it.withBand(it.edits.colorMixer[band].copy(hue = value)) }
     }
-    BandSlider(R.string.editor_saturation, values.saturation) { value ->
-        actions.onChange { it.withBand(it.edits.colorMixer[band].copy(saturation = value)) }
+    BandSlider(R.string.editor_saturation, values.saturation, actions.onDragEnd) { value ->
+        actions.onDrag { it.withBand(it.edits.colorMixer[band].copy(saturation = value)) }
     }
-    BandSlider(R.string.editor_luminance, values.luminance) { value ->
-        actions.onChange { it.withBand(it.edits.colorMixer[band].copy(luminance = value)) }
+    BandSlider(R.string.editor_luminance, values.luminance, actions.onDragEnd) { value ->
+        actions.onDrag { it.withBand(it.edits.colorMixer[band].copy(luminance = value)) }
     }
     TextButton(onClick = { actions.onChange { it.resetColors() } }, enabled = !mixer.isIdentity) {
         Text(stringResource(R.string.editor_reset_colors))
@@ -626,7 +643,7 @@ internal fun ColorPanel(mixer: ColorMixer, band: ColorBand, actions: EditorActio
 }
 
 @Composable
-private fun BandSlider(title: Int, value: Double, onValue: (Double) -> Unit) {
+private fun BandSlider(title: Int, value: Double, onFinished: () -> Unit, onValue: (Double) -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 40.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -635,6 +652,7 @@ private fun BandSlider(title: Int, value: Double, onValue: (Double) -> Unit) {
         Slider(
             value = value.toFloat(),
             onValueChange = { onValue(it.toDouble()) },
+            onValueChangeFinished = onFinished,
             valueRange = -1f..1f,
             modifier = Modifier.weight(1f).height(40.dp),
         )

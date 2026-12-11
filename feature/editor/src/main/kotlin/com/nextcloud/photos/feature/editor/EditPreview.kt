@@ -101,7 +101,7 @@ internal fun rememberRetouched(source: Bitmap?, edits: PhotoEdits): Bitmap? {
  * (no bitmap per slider step), on the CPU on a smaller copy before. With [cropping] the picture is shown without its
  * crop, under a frame that is dragged. The masks of [maskLookups] (found on [source]) are turned and cropped with the
  * picture; [highlightedMask] is tinted over it (the Masks tool, as iOS). [overlay] lies over the picture as shown (the
- * Erase tool's brush).
+ * Erase tool's brush). A drag of the frame calls [onCrop] while it moves and [onCropEnd] when it is let go.
  */
 @Composable
 internal fun EditPreview(
@@ -110,6 +110,7 @@ internal fun EditPreview(
     cropping: Boolean,
     onCrop: (CropRect) -> Unit,
     modifier: Modifier = Modifier,
+    onCropEnd: () -> Unit = {},
     maskLookups: Map<MaskKey, EditMasks.Lookup> = emptyMap(),
     highlightedMask: MaskKey? = null,
     overlay: (@Composable () -> Unit)? = null,
@@ -160,6 +161,7 @@ internal fun EditPreview(
                     pictureWidth = geometry.width.toDouble(),
                     pictureHeight = geometry.height.toDouble(),
                     onCrop = onCrop,
+                    onCropEnd = onCropEnd,
                     width = width,
                     height = height,
                 )
@@ -297,12 +299,14 @@ private fun CropFrame(
     pictureWidth: Double,
     pictureHeight: Double,
     onCrop: (CropRect) -> Unit,
+    onCropEnd: () -> Unit,
     width: Dp,
     height: Dp,
 ) {
     val current by rememberUpdatedState(crop)
     val lockedNow by rememberUpdatedState(locked)
     val update by rememberUpdatedState(onCrop)
+    val end by rememberUpdatedState(onCropEnd)
     val description = stringResource(R.string.editor_crop_frame)
     val slop = with(LocalDensity.current) { TOUCH_SLOP.toPx() }
     val handle = with(LocalDensity.current) { HANDLE_LENGTH.toPx() }
@@ -320,6 +324,8 @@ private fun CropFrame(
                         grabbed = hit(start, position, Size(size.width.toFloat(), size.height.toFloat()), slop)
                         total = Offset.Zero
                     },
+                    onDragEnd = { end() },
+                    onDragCancel = { end() },
                     onDrag = { change, amount ->
                         change.consume()
                         total += amount

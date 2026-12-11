@@ -156,7 +156,8 @@ internal fun MasksPanel(state: EditorUiState, lookups: Map<MaskKey, EditMasks.Lo
         selected = state.maskAdjustment,
         value = { mask[it] },
         onSelect = { adjustment -> actions.onChange { it.withMaskAdjustment(adjustment) } },
-        onValue = { value -> actions.onChange { it.withMaskValue(value) } },
+        onValue = { value -> actions.onDrag { it.withMaskValue(value) } },
+        onValueFinished = actions.onDragEnd,
     )
 }
 
