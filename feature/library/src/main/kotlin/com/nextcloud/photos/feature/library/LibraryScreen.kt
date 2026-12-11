@@ -857,6 +857,8 @@ internal fun describe(
         else -> resources.getString(R.string.library_tile_photo, date)
     }
     val favorite = if (entry.favorite) ", " + resources.getString(R.string.library_tile_favorite) else ""
+    val copies = entry.allFileIds.size
+    val stack = if (copies > 1) ", " + resources.getQuantityString(R.plurals.library_tile_stack, copies, copies) else ""
     val offline = if (entry.availableOffline) ", " + resources.getString(R.string.library_tile_offline) else ""
     val device = when (entry.device) {
         null -> ""
@@ -864,7 +866,7 @@ internal fun describe(
         DeviceBackup.UPLOADING -> ", " + resources.getString(R.string.library_tile_backing_up)
         DeviceBackup.FAILED -> ", " + resources.getString(R.string.library_tile_backup_failed)
     }
-    return text + favorite + offline + device
+    return text + favorite + stack + offline + device
 }
 
 /** "1 minute, 5 seconds" in the device's language. */

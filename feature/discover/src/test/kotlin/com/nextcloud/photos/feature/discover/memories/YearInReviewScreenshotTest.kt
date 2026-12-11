@@ -21,6 +21,7 @@ import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.domain.films.GeoPoint
 import com.nextcloud.photos.core.domain.films.YearInReview
 import com.nextcloud.photos.core.domain.films.YearReviewItem
+import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.feature.discover.places.PlaceCovers
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -129,6 +130,7 @@ class YearInReviewScreenshotTest {
     fun intro() {
         show(0)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -136,36 +138,42 @@ class YearInReviewScreenshotTest {
     fun introDark() {
         show(0, darkTheme = true)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun busiestDay() {
         show(page(YearInReview.Card.BUSIEST_DAY))
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun topMonth() {
         show(page(YearInReview.Card.TOP_MONTH))
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun travel() {
         show(page(YearInReview.Card.TRAVEL))
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun people() {
         show(page(YearInReview.Card.PEOPLE))
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun bestOf() {
         show(page(YearInReview.Card.BEST_OF))
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test

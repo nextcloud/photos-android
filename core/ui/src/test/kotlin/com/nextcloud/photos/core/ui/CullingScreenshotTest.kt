@@ -26,6 +26,7 @@ import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.model.CullingCommand
 import com.nextcloud.photos.core.model.CullingFlag
 import com.nextcloud.photos.core.model.CullingMark
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,6 +44,7 @@ class CullingScreenshotTest {
     private fun capture(darkTheme: Boolean = false, content: @Composable () -> Unit) {
         compose.setContent { PhotosTheme(darkTheme = darkTheme) { content() } }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Composable

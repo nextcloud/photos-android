@@ -39,6 +39,7 @@ import com.nextcloud.photos.core.domain.map.PhotoCluster
 import com.nextcloud.photos.core.domain.map.PhotoClusterIndex
 import com.nextcloud.photos.core.model.Place
 import com.nextcloud.photos.core.model.Places
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -97,6 +98,7 @@ class PlacesScreenshotTest {
     fun placesByCountry() {
         list(darkTheme = false)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -104,12 +106,14 @@ class PlacesScreenshotTest {
     fun placesByCountryDark() {
         list(darkTheme = true)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun placesWithoutCountriesByCount() {
         list(darkTheme = false, grouped = false)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -118,6 +122,7 @@ class PlacesScreenshotTest {
             PlacesScreen(PlacesUiState(loaded = true), covers, onOpen = {}, onRefresh = {})
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -187,6 +192,7 @@ class PlacesScreenshotTest {
     fun mapWithClusteredMarkers() {
         map(mapState(), darkTheme = false)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -194,18 +200,21 @@ class PlacesScreenshotTest {
     fun mapWithClusteredMarkersDark() {
         map(mapState(), darkTheme = true)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun mapWithTimeRange() {
         map(mapState(range = 4..9), darkTheme = false, timeRange = true)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun mapWithoutGeotaggedPhotos() {
         map(MapUiState(loaded = true), darkTheme = false)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test

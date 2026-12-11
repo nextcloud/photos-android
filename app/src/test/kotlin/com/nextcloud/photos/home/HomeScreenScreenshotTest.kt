@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.core.testing.testAccount
 import org.junit.Rule
 import org.junit.Test
@@ -48,5 +49,6 @@ class HomeScreenScreenshotTest {
             }
         }
         composeRule.onRoot().captureRoboImage()
+        composeRule.checkAccessibility()
     }
 }

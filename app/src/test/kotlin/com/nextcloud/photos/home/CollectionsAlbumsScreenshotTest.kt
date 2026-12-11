@@ -19,6 +19,7 @@ import com.nextcloud.photos.core.model.AlbumCollaborator
 import com.nextcloud.photos.core.model.AlbumCover
 import com.nextcloud.photos.core.model.AlbumOwner
 import com.nextcloud.photos.core.model.FolderView
+import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.feature.albums.AlbumCovers
 import com.nextcloud.photos.feature.albums.AlbumsUiState
 import org.junit.Rule
@@ -114,6 +115,7 @@ class CollectionsAlbumsScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test

@@ -14,6 +14,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.domain.search.SearchDates
 import com.nextcloud.photos.core.model.SearchFilter
+import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import org.junit.Rule
 import org.junit.Test
@@ -37,6 +38,7 @@ class SearchScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -46,6 +48,11 @@ class SearchScreenshotTest {
 
     @Test
     fun noResults() = capture(SearchUiState(filters = madrid, searched = true))
+
+    /** Font scale 200 % (SPEC §6.5): the chips scroll sideways next to the count. */
+    @Test
+    @Config(fontScale = 2.0f)
+    fun noResultsLargeFont() = capture(SearchUiState(filters = madrid, searched = true))
 
     @Test
     @Config(qualifiers = "+night")

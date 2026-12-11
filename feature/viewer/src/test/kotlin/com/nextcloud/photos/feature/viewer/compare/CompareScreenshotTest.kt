@@ -26,6 +26,7 @@ import com.nextcloud.photos.core.model.CullingFlag
 import com.nextcloud.photos.core.model.CullingMark
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
+import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.core.ui.CullingUiState
 import com.nextcloud.photos.feature.viewer.ViewerImage
 import org.junit.Rule
@@ -79,6 +80,7 @@ class CompareScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     /** A tall window: one above the other. */

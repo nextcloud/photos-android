@@ -23,6 +23,7 @@ import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.PhotoExif
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -78,12 +79,14 @@ class InfoPaneScreenshotTest {
     fun widePane() {
         show(dark = false)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun widePaneDark() {
         show(dark = true)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test

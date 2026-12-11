@@ -26,6 +26,7 @@ import com.nextcloud.photos.core.domain.memories.MemoriesSnapshot
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.MemoryKind
+import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.feature.discover.places.PlaceCovers
 import com.nextcloud.photos.feature.discover.prompts.PromptWeekUi
@@ -97,6 +98,7 @@ class MemoriesScreenshotTest {
     fun strip() {
         strip(darkTheme = false)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -104,6 +106,7 @@ class MemoriesScreenshotTest {
     fun stripDark() {
         strip(darkTheme = true)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     private fun screen(darkTheme: Boolean) = content(darkTheme) {
@@ -114,6 +117,16 @@ class MemoriesScreenshotTest {
     fun memoriesScreen() {
         screen(darkTheme = false)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+    }
+
+    /** Font scale 200 % (SPEC §6.5). */
+    @Test
+    @Config(fontScale = 2.0f)
+    fun memoriesScreenLargeFont() {
+        screen(darkTheme = false)
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -121,6 +134,7 @@ class MemoriesScreenshotTest {
     fun memoriesScreenDark() {
         screen(darkTheme = true)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     private fun entry(id: Long) = TimelineEntry(
@@ -184,6 +198,7 @@ class MemoriesScreenshotTest {
             MemoriesScreen(MemoriesUiState(MemoriesSnapshot(), loaded = true), covers, MemoryCardActions())
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     private fun header(darkTheme: Boolean) = content(darkTheme) {
@@ -194,6 +209,7 @@ class MemoriesScreenshotTest {
     fun memoryHeader() {
         header(darkTheme = false)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -201,6 +217,7 @@ class MemoriesScreenshotTest {
     fun memoryHeaderDark() {
         header(darkTheme = true)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test

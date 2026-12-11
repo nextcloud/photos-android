@@ -8,4 +8,6 @@
 <resources>
     <!-- The photo grid's RecyclerView, found by the benchmarks (TIMELINE_GRID_TAG) -->
     <item name="timeline_grid" type="id" />
+    <!-- The custom accessibility action ids a tile has (TileAction.kt) -->
+    <item name="tile_accessibility_actions" type="id" />
 </resources>

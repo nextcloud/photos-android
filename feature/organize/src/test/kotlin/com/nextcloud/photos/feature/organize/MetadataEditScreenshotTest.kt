@@ -20,6 +20,7 @@ import com.nextcloud.photos.core.model.MetadataEdit
 import com.nextcloud.photos.core.model.MetadataEditMode
 import com.nextcloud.photos.core.model.MetadataEditResult
 import com.nextcloud.photos.core.model.MetadataProblem
+import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.feature.organize.MetadataEditFixtures.state
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -57,6 +58,7 @@ class MetadataEditScreenshotTest {
         show(state.copy(date = DateForm(hours = 2, minutes = -15)))
         compose.onNodeWithText("Apply").assertIsEnabled()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -64,6 +66,7 @@ class MetadataEditScreenshotTest {
         show(state)
         compose.onNodeWithText("Apply").assertIsNotEnabled()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -71,6 +74,7 @@ class MetadataEditScreenshotTest {
     fun dateZoneDark() {
         show(state.copy(date = DateForm(zone = "Asia/Tokyo"), writesIntoFiles = true), dark = true)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -80,6 +84,7 @@ class MetadataEditScreenshotTest {
         compose.onNodeWithText("Use this place").performClick()
         assertEquals(48.8566, chosen!!.latitude!!, 0.0)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -87,6 +92,7 @@ class MetadataEditScreenshotTest {
         show(state.copy(mode = MetadataEditMode.PLACE, place = PlaceForm(latitude = 48.8566, longitude = 2.3522)))
         compose.onNodeWithText("Sets the place of 3 items. 1 of them had another one.").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -106,11 +112,13 @@ class MetadataEditScreenshotTest {
         )
         compose.onNodeWithText("Undo").assertIsEnabled()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun progress() {
         show(state.copy(progress = EditProgress(2, 3)))
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 }

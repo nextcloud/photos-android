@@ -436,6 +436,8 @@
         <item quantity="other">Reading camera data: %1$s of %2$s photos</item>
     </plurals>
     <!-- A bar of a chart for TalkBack: "35 mm, 120 photos". -->
+    <!-- TalkBack action on a bar of the time of day chart -->
+    <string name="insights_open_photos">Show photos</string>
     <plurals name="insights_bar">
         <item quantity="one">%1$s, %2$s photo</item>
         <item quantity="other">%1$s, %2$s photos</item>

@@ -51,6 +51,7 @@ import com.nextcloud.photos.feature.library.grid.GridScrollRequest
 import com.nextcloud.photos.feature.library.grid.GridZoom
 import com.nextcloud.photos.feature.library.grid.LazyTimelineGrid
 import com.nextcloud.photos.feature.library.grid.LocalLazyGridTiles
+import com.nextcloud.photos.feature.library.grid.TileAction
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import com.nextcloud.photos.feature.library.grid.TimelineGrid
 import com.nextcloud.photos.feature.library.grid.rememberHeaderLabels
@@ -172,6 +173,7 @@ internal fun LibraryPhotos(
                 },
                 alwaysSelecting = state.picking,
                 marks = marks,
+                tileActions = { photo -> tileActions(photo, state, resources, selection, requestDelete) },
             )
             menu?.let { request ->
                 PhotoMenu(request, state, onOpenPhoto, selection, requestDelete, onDismiss = { menu = null })
@@ -327,6 +329,42 @@ internal class LibraryCommands(
     private fun done(action: () -> Unit): Boolean {
         action()
         return true
+    }
+}
+
+/**
+ * TalkBack's actions on a tile (SPEC §6.5): select, and outside a selection favourite, share and delete on the photo
+ * alone (as its context menu); device photos (SPEC §7.18.7) only select.
+ */
+internal fun tileActions(
+    photo: GridItem.Photo,
+    state: LibraryUiState,
+    resources: android.content.res.Resources,
+    selection: SelectionActions,
+    requestDelete: () -> Unit,
+): List<TileAction> {
+    val id = photo.entry.fileId
+    val selected = id in state.selection
+    val select = TileAction(
+        resources.getString(if (selected) R.string.library_menu_deselect else R.string.library_menu_select),
+    ) { selection.onChange(if (selected) state.selection - id else state.selection + id) }
+    if (state.selection.isNotEmpty() || state.picking || photo.entry.isOnDevice) return listOf(select)
+    val alone = { action: () -> Unit ->
+        selection.onChange(setOf(id))
+        action()
+    }
+    return buildList {
+        add(select)
+        if (photo.entry.isInOwnFiles) {
+            val favorite = if (photo.entry.favorite) R.string.library_unfavorite else R.string.library_favorite
+            add(TileAction(resources.getString(favorite)) { alone(selection.onFavorite) })
+        }
+        selection.onShare?.let { share ->
+            add(TileAction(resources.getString(R.string.library_share)) { alone(share) })
+        }
+        if (photo.entry.isInOwnFiles) {
+            add(TileAction(resources.getString(R.string.library_delete)) { alone(requestDelete) })
+        }
     }
 }
 

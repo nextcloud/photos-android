@@ -17,6 +17,7 @@ import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.PhotoExif
 import com.nextcloud.photos.core.model.Tag
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -68,6 +69,7 @@ class InfoScreenshotTest {
         compose.onNodeWithText("2012", substring = true).assertExists()
         compose.onNodeWithText("(UTC+02:00)", substring = true).assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     private val tags = listOf(Tag(1, "Beach"), Tag(2, "Dog", userAssignable = false), Tag(3, "Lyon 2012"))
@@ -77,6 +79,7 @@ class InfoScreenshotTest {
             PhotosTheme(darkTheme = darkTheme) { Surface { InfoContent(item, ExifState.Failed, tags = tags) } }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     // Tall enough for the tags under the file's rows.
@@ -103,6 +106,7 @@ class InfoScreenshotTest {
         compose.mainClock.advanceTimeBy(FRAME_MS)
         compose.onNodeWithText("Camera").assertDoesNotExist()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     private companion object {

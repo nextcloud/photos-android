@@ -21,6 +21,7 @@ import com.nextcloud.photos.core.model.BackupSettings
 import com.nextcloud.photos.core.model.BackupStatus
 import com.nextcloud.photos.core.model.DateSubfolders
 import com.nextcloud.photos.core.model.DeviceFolder
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -200,6 +201,7 @@ class BackupScreenshotTest {
     private fun capture(dark: Boolean = false, content: @Composable () -> Unit) {
         composeRule.setContent { PhotosTheme(darkTheme = dark) { content() } }
         composeRule.onRoot().captureRoboImage()
+        composeRule.checkAccessibility()
     }
 
     private companion object {

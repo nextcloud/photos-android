@@ -16,6 +16,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
@@ -32,6 +33,7 @@ import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.MemoryKind
 import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.core.network.CertificateDetails
+import com.nextcloud.photos.core.testing.checkTvAccessibility
 import com.nextcloud.photos.core.testing.testAccount
 import com.nextcloud.photos.tv.home.TvHomeActions
 import com.nextcloud.photos.tv.home.TvHomeScreen
@@ -129,6 +131,7 @@ class TvScreenshotTest {
     fun loginAddress() {
         show { TvLoginScreen(TvLoginUiState(address = "cloud.example.com"), null, TvLoginActions()) }
         compose.onRoot().captureRoboImage()
+        compose.checkTvAccessibility()
     }
 
     @Test
@@ -137,6 +140,7 @@ class TvScreenshotTest {
         show { TvLoginScreen(TvLoginUiState(step = step), null, TvLoginActions()) }
         compose.onNodeWithText("2. Log in to cloud.example.com and allow access").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkTvAccessibility()
     }
 
     @Test
@@ -159,6 +163,7 @@ class TvScreenshotTest {
         compose.onNodeWithText("Trust").pressOk()
         assertTrue(trusted == true)
         compose.onRoot().captureRoboImage()
+        compose.checkTvAccessibility()
     }
 
     @Test
@@ -166,6 +171,7 @@ class TvScreenshotTest {
         show { TvHomeScreen(home, TvHomeActions()) }
         compose.onNodeWithText("3 years ago").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkTvAccessibility()
     }
 
     @Test
@@ -174,13 +180,15 @@ class TvScreenshotTest {
         show { TvHomeScreen(syncing, TvHomeActions()) }
         compose.onNodeWithText("Getting your photos…").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkTvAccessibility()
     }
 
     @Test
     fun albumsTab() {
         show { TvHomeScreen(home, TvHomeActions(), initialTab = 1) }
-        compose.onNodeWithText("Lisbon 2025").assertExists()
+        compose.onNodeWithContentDescription("Lisbon 2025, 48 photos").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkTvAccessibility()
     }
 
     @Test
@@ -190,6 +198,7 @@ class TvScreenshotTest {
         compose.onNodeWithText("Log out").pressOk()
         compose.onNodeWithText("Log out of this TV?").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkTvAccessibility()
         compose.onNodeWithText("Log out").pressOk()
         assertTrue(loggedOut)
     }

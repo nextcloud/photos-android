@@ -20,6 +20,7 @@ import com.nextcloud.photos.core.model.FaceBox
 import com.nextcloud.photos.core.model.Person
 import com.nextcloud.photos.core.model.PersonCover
 import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,6 +69,7 @@ class PeopleScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -107,6 +109,7 @@ class PeopleScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -137,6 +140,7 @@ class PeopleScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test

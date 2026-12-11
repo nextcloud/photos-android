@@ -25,6 +25,7 @@ import com.nextcloud.photos.core.domain.places.ThenAndNowSpot
 import com.nextcloud.photos.core.model.MapArea
 import com.nextcloud.photos.core.model.Place
 import com.nextcloud.photos.core.model.Places
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -86,24 +87,28 @@ class ThenAndNowScreenshotTest {
             )
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun allSpots() {
         content { ThenAndNowListScreen(state, covers, onOpenSpot = {}, onBack = {}) }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun noSpots() {
         content { ThenAndNowListScreen(ThenAndNowUiState(loaded = true), covers, onOpenSpot = {}, onBack = {}) }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun spot() {
         content { ThenAndNowSpotScreen(state.spots[0], emptyMap(), covers, noActions, onBack = {}) }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -111,6 +116,7 @@ class ThenAndNowScreenshotTest {
     fun spotDark() {
         content(darkTheme = true) { ThenAndNowSpotScreen(state.spots[0], emptyMap(), covers, noActions, onBack = {}) }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     /** A year opens its photo with the year's area; "All photos from here" the whole spot's. */
@@ -140,5 +146,6 @@ class ThenAndNowScreenshotTest {
             TimeLapsePlayer(state.spots[0], emptyMap(), covers, onClose = {}, startAt = 2.3, animate = false)
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 }

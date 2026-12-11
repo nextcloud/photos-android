@@ -26,6 +26,7 @@ import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.MemoryKind
 import com.nextcloud.photos.core.model.TimelineEntry
+import com.nextcloud.photos.core.testing.checkTvAccessibility
 import com.nextcloud.photos.tv.browse.TvCollection
 import com.nextcloud.photos.tv.browse.TvGridScreen
 import com.nextcloud.photos.tv.browse.TvViewer
@@ -100,6 +101,7 @@ class TvBrowseScreenshotTest {
         compose.onNodeWithText("3 years ago").assertExists()
         compose.onNodeWithText("Dec 10, 2023").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkTvAccessibility()
     }
 
     @Test
@@ -119,6 +121,7 @@ class TvBrowseScreenshotTest {
         compose.onNodeWithText("3 of 9").assertExists()
         compose.onNodeWithText("Lisbon").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkTvAccessibility()
         // The next one is a video: the centre button plays it.
         compose.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
         compose.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }

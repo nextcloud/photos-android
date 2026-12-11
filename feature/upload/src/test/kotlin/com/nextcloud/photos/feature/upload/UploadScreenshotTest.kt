@@ -15,6 +15,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.model.UploadSummary
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -105,5 +106,6 @@ class UploadScreenshotTest {
     private fun capture(darkTheme: Boolean = false, content: @Composable () -> Unit) {
         composeRule.setContent { PhotosTheme(darkTheme = darkTheme) { Surface { content() } } }
         composeRule.onRoot().captureRoboImage()
+        composeRule.checkAccessibility()
     }
 }

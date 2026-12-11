@@ -17,6 +17,7 @@ import com.nextcloud.photos.core.domain.sharing.PublicLinkAvailability
 import com.nextcloud.photos.core.model.AlbumCollaborator
 import com.nextcloud.photos.core.model.AlbumCollaborator.Type
 import com.nextcloud.photos.core.model.AlbumSharing
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,6 +52,7 @@ class AlbumShareScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test

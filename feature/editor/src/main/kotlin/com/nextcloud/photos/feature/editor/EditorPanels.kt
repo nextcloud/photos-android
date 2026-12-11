@@ -109,6 +109,7 @@ internal const val THUMBNAIL_TAG = "editor-thumbnail"
 private const val THUMBNAIL_PIXELS = 160
 private val THUMBNAIL_SIZE = 72.dp
 private val SWATCH_SIZE = 28.dp
+private val SWATCH_TARGET = 48.dp
 private val POINT_SIZE = 7.dp
 private val POINT_SLOP = 22.dp
 
@@ -572,21 +573,18 @@ private fun point(position: Offset, width: Float, height: Float) = CurvePoint(
 @Composable
 internal fun ColorPanel(mixer: ColorMixer, band: ColorBand, actions: EditorActions) {
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.Center,
     ) {
         ColorBand.entries.forEach { entry ->
             val name = stringResource(entry.title)
             val changed = stringResource(R.string.editor_band_changed)
             val swatch = Color.hsv(entry.hue.toFloat(), SWATCH_SATURATION, SWATCH_VALUE)
             val ring = if (entry == band) MaterialTheme.colorScheme.onSurface else Color.Transparent
+            // A touch target of 48 dp around the swatch (SPEC §6.5); eight of them fit a phone's width.
             Box(
                 Modifier
-                    .size(SWATCH_SIZE + 8.dp)
-                    .border(2.dp, ring, CircleShape)
-                    .padding(4.dp)
-                    .clip(CircleShape)
-                    .background(swatch)
+                    .size(SWATCH_TARGET)
                     .selectable(selected = entry == band, role = Role.Tab) {
                         actions.onChange { it.withColorBand(entry) }
                     }
@@ -594,10 +592,20 @@ internal fun ColorPanel(mixer: ColorMixer, band: ColorBand, actions: EditorActio
                         contentDescription = name
                         if (!mixer[entry].isIdentity) stateDescription = changed
                     },
-                contentAlignment = Alignment.TopEnd,
+                contentAlignment = Alignment.Center,
             ) {
-                if (!mixer[entry].isIdentity) {
-                    Box(Modifier.size(6.dp).clip(CircleShape).background(Color.White))
+                Box(
+                    Modifier
+                        .size(SWATCH_SIZE + 8.dp)
+                        .border(2.dp, ring, CircleShape)
+                        .padding(4.dp)
+                        .clip(CircleShape)
+                        .background(swatch),
+                    contentAlignment = Alignment.TopEnd,
+                ) {
+                    if (!mixer[entry].isIdentity) {
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(Color.White))
+                    }
                 }
             }
         }

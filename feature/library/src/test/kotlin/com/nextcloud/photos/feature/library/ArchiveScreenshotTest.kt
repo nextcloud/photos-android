@@ -21,6 +21,7 @@ import com.nextcloud.photos.core.domain.timeline.Grouping
 import com.nextcloud.photos.core.domain.timeline.TimelineSections
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineEntry
+import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.core.ui.LockedMessage
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import org.junit.Assert.assertEquals
@@ -100,11 +101,13 @@ class ArchiveScreenshotTest {
             PhotosTheme { Surface { LockedMessage("Archive is locked", action = StateAction("Unlock") {}) } }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     private fun capture(state: LibraryUiState, darkTheme: Boolean = false) {
         setContent(state, darkTheme)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     private fun setContent(

@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.domain.tv.TvLoginLink
+import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.core.testing.testAccount
 import org.junit.Rule
 import org.junit.Test
@@ -49,5 +50,6 @@ class TvSetupScreenshotTest {
     fun allowInTheBrowser() {
         show(TvSetupStep.Opened)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 }

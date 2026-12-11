@@ -21,6 +21,7 @@ import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumCover
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineEntry
+import com.nextcloud.photos.core.testing.checkTvAccessibility
 import com.nextcloud.photos.core.testing.testAccount
 import com.nextcloud.photos.tv.home.TvHomeActions
 import com.nextcloud.photos.tv.home.TvHomeScreen
@@ -79,6 +80,7 @@ class TvSlideshowScreenshotTest {
         show { TvSlideshow(playlist("Lisbon 2024", "May 1 – 6, 2024", photos), 5, autoPlay = false) }
         compose.onNodeWithText("Lisbon 2024").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkTvAccessibility()
     }
 
     @Test
@@ -107,6 +109,7 @@ class TvSlideshowScreenshotTest {
         show { TvHomeScreen(state, TvHomeActions()) }
         compose.onNodeWithText("Family slideshow").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkTvAccessibility()
     }
 
     @Test
@@ -121,5 +124,6 @@ class TvSlideshowScreenshotTest {
         show { TvHomeScreen(state, TvHomeActions(), initialTab = 2) }
         compose.onNodeWithText("Time per photo: 10 seconds").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkTvAccessibility()
     }
 }

@@ -19,6 +19,7 @@ import androidx.wear.compose.material3.TimeSource
 import androidx.wear.compose.material3.TimeText
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.model.WatchDigest
+import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.wear.ui.WatchApp
 import org.junit.Rule
 import org.junit.Test
@@ -54,6 +55,16 @@ class WatchAppScreenshotTest {
         show(TestPhotos.digest)
         compose.onNodeWithText("3 years ago").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+    }
+
+    /** The watch's largest font size (SPEC §6.5). */
+    @Test
+    @Config(fontScale = 2.0f)
+    fun photoOfTheDayLargeFont() {
+        show(TestPhotos.digest)
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -63,6 +74,7 @@ class WatchAppScreenshotTest {
         compose.waitForIdle()
         compose.onNodeWithText("On this day").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -74,6 +86,7 @@ class WatchAppScreenshotTest {
         compose.onNodeWithText("2 of 3").assertExists()
         compose.onNodeWithText("5 years ago").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -85,6 +98,7 @@ class WatchAppScreenshotTest {
         }
         compose.onNodeWithText("Favourites").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -92,11 +106,13 @@ class WatchAppScreenshotTest {
         show(WatchDigest(TestPhotos.today.toEpochDay(), locked = true))
         compose.onNodeWithText("App lock is on. Your photos are not shown on the watch.").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun beforeTheFirstDigestItAsksForThePhone() {
         show(null)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 }

@@ -15,6 +15,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.domain.cardimport.CardGroup
 import com.nextcloud.photos.core.domain.cardimport.CardItem
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -100,5 +101,6 @@ class CardImportTest {
     private fun capture(darkTheme: Boolean = false, content: @Composable () -> Unit) {
         composeRule.setContent { PhotosTheme(darkTheme = darkTheme) { Surface { content() } } }
         composeRule.onRoot().captureRoboImage()
+        composeRule.checkAccessibility()
     }
 }

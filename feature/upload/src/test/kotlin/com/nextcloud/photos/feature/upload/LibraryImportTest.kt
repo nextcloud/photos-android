@@ -23,6 +23,7 @@ import com.nextcloud.photos.core.domain.libraryimport.ImportPlan
 import com.nextcloud.photos.core.domain.libraryimport.ImportSkipReason
 import com.nextcloud.photos.core.domain.libraryimport.ImportSourceKind
 import com.nextcloud.photos.core.model.MediaKind
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -129,6 +130,7 @@ class LibraryImportTest {
     private fun capture(darkTheme: Boolean = false, content: @Composable () -> Unit) {
         composeRule.setContent { PhotosTheme(darkTheme = darkTheme) { Surface { content() } } }
         composeRule.onRoot().captureRoboImage()
+        composeRule.checkAccessibility()
     }
 
     private companion object {

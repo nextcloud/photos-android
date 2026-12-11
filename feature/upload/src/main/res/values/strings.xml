@@ -202,4 +202,6 @@
     <string name="library_import_stopped_login">Import stopped: log in again, then import the same files to continue.</string>
     <string name="library_import_stopped_space">Import stopped: there is not enough free space on this device.</string>
     <string name="library_import_stopped_other">Import stopped: a file can’t be read. Import the same files again to continue.</string>
+    <!-- TalkBack label of the uploads screen's menu button -->
+    <string name="uploads_more">More options</string>
 </resources>

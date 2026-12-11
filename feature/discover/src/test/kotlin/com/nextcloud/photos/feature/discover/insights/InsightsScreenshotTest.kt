@@ -18,6 +18,7 @@ import com.nextcloud.photos.core.domain.insights.InsightsSummary
 import com.nextcloud.photos.core.domain.insights.PhotoInsights
 import com.nextcloud.photos.core.model.CullingFlag
 import com.nextcloud.photos.core.model.CullingMark
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -69,6 +70,7 @@ class InsightsScreenshotTest {
     private fun capture(state: InsightsState?, darkTheme: Boolean = false) {
         compose.setContent { PhotosTheme(darkTheme = darkTheme) { InsightsScreen(state, { _, _ -> }, {}) } }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     private fun summary(rows: List<InsightsRow>): InsightsSummary = PhotoInsights.summarize(rows.asSequence())
