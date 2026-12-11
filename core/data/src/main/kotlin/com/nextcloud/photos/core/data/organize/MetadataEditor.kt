@@ -98,6 +98,15 @@ class MetadataEditor(
         }
     }
 
+    /** The camera names ("Nikon D700") of the photos whose EXIF the index has read, for the rename tab's `{camera}`. */
+    suspend fun cameras(account: Account, fileIds: List<Long>): Map<Long, String> {
+        val captures = captures(account, library.items(account.id, fileIds))
+        return captures.mapNotNull { (id, capture) ->
+            capture.camera?.camera?.takeIf(String::isNotBlank)?.let { id to it }
+        }
+            .toMap()
+    }
+
     /** Why [item] can't be changed on this server, or null. */
     fun problem(item: MediaItem, account: Account, writesIntoFiles: Boolean): MetadataProblem? = when {
         !MetadataEditing.canEdit(item, account.userId) -> MetadataProblem.READ_ONLY

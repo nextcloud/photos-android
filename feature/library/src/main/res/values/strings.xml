@@ -80,6 +80,8 @@
     <string name="library_adjust_date">Adjust date and time…</string>
     <!-- Selection menu: change where the selected photos were taken (SPEC §7.16) -->
     <string name="library_set_location">Set location…</string>
+    <!-- Selection menu: rename the selected files with a pattern -->
+    <string name="library_rename">Rename…</string>
     <string name="library_make_offline">Make available offline</string>
     <string name="library_remove_offline">Remove from offline</string>
     <plurals name="library_selected">

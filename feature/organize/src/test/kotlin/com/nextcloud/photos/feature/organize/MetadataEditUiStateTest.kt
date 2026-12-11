@@ -10,6 +10,7 @@ import com.nextcloud.photos.core.model.MetadataEditMode
 import com.nextcloud.photos.feature.organize.MetadataEditFixtures.state
 import com.nextcloud.photos.feature.organize.MetadataEditFixtures.wall
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -17,6 +18,27 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 
 class MetadataEditUiStateTest {
+    @Test
+    fun renameNamesFollowThePatternAndSkipWhatCantBeRenamed() {
+        val bobs = state.photos.last().let { it.copy(item = it.item.copy(permissions = "RGD")) }
+        val renaming = state.copy(
+            mode = MetadataEditMode.RENAME,
+            photos = state.photos.dropLast(1) + bobs,
+            rename = RenameForm("Trip {counter:2}", start = 7),
+            existingNames = mapOf("/Photos" to setOf("Trip 08.jpg")),
+        )
+
+        assertEquals(1, renaming.skipped)
+        // Oldest first (photo 3, 10:12 in Berlin, was taken with photo 1); "Trip 08.jpg" belongs to another file.
+        assertEquals(mapOf(1L to "Trip 07.jpg", 2L to "Trip 09.jpg", 3L to "Trip 08 (2).jpg"), renaming.newNames)
+        assertTrue(renaming.hasChanges)
+        assertTrue(renaming.edits.isEmpty())
+        // Names that stay are no change.
+        assertFalse(renaming.copy(rename = RenameForm("{name}")).hasChanges)
+        assertEquals("Trip {date}", withToken("Trip", "{date}"))
+        assertEquals("{date}", withToken("", "{date}"))
+    }
+
     @Test
     fun nothingChangesUntilTheFormDoes() {
         assertTrue(state.edits.isEmpty())

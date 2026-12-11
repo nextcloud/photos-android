@@ -10,6 +10,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -123,6 +125,27 @@ class MetadataEditScreenshotTest {
         val search = PlaceSearch(query = "Lisbon", online = true, failed = true)
         show(state.copy(mode = MetadataEditMode.PLACE, placeSearch = search), dark = true)
         compose.onNodeWithText("Places could not be searched. Check the connection and try again.").assertExists()
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+    }
+
+    @Test
+    fun rename() {
+        var form: RenameForm? = null
+        val bobs = state.photos.last().let { it.copy(item = it.item.copy(permissions = "RGD")) }
+        show(
+            state.copy(
+                mode = MetadataEditMode.RENAME,
+                photos = state.photos.dropLast(1) + bobs,
+                rename = RenameForm("Lisbon {counter}"),
+            ),
+            MetadataEditActions(onRename = { form = it }),
+        )
+        compose.onNodeWithText("Lisbon 001.jpg").assertExists()
+        compose.onNodeWithText("Can't be renamed").assertExists()
+        compose.onNodeWithText("Apply").assertIsEnabled()
+        compose.onAllNodesWithText("Date").onLast().performClick()
+        assertEquals("Lisbon {counter} {date}", form?.pattern)
         compose.onRoot().captureRoboImage()
         compose.checkAccessibility()
     }

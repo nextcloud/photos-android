@@ -56,6 +56,20 @@ class FakeFileOperations : FileOperations {
         moves += source to target
     }
 
+    /** Renames as source, target and the If-Match ETag. */
+    val renames = mutableListOf<Triple<String, String, String?>>()
+
+    /** ETags the server no longer has: a rename with one fails with 412. */
+    val changedEtags = mutableSetOf<String>()
+
+    override suspend fun rename(credentials: ClientCredentials, source: String, target: String, ifMatch: String?) {
+        failure?.let { throw it }
+        if (target in taken || ifMatch in changedEtags) {
+            throw NetworkException(NetworkFailure.OTHER, httpStatus = HTTP_PRECONDITION_FAILED)
+        }
+        renames += Triple(source, target, ifMatch)
+    }
+
     override suspend fun copy(credentials: ClientCredentials, source: String, target: String) {
         failure?.let { throw it }
         if (target in taken) throw NetworkException(NetworkFailure.OTHER, httpStatus = HTTP_PRECONDITION_FAILED)

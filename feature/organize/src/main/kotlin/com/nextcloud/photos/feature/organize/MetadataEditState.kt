@@ -8,18 +8,31 @@ package com.nextcloud.photos.feature.organize
 
 import com.nextcloud.photos.core.domain.organize.DateAdjustment
 import com.nextcloud.photos.core.domain.organize.PhotoCapture
+import com.nextcloud.photos.core.domain.organize.RenameItem
+import com.nextcloud.photos.core.domain.organize.RenamePattern
 import com.nextcloud.photos.core.domain.timeline.Capture
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MetadataEdit
 import com.nextcloud.photos.core.model.MetadataEditMode
 import com.nextcloud.photos.core.model.MetadataEditResult
+import com.nextcloud.photos.core.model.MetadataEditing
 import com.nextcloud.photos.core.model.MetadataProblem
+import com.nextcloud.photos.core.model.Places
 import java.time.LocalDateTime
 import java.time.ZoneId
 
 /** A photo in the sheet: what the index knows about it, and why it can't be changed (null: it can). */
-data class EditablePhoto(val item: MediaItem, val photo: PhotoCapture, val problem: MetadataProblem? = null) {
+data class EditablePhoto(
+    val item: MediaItem,
+    val photo: PhotoCapture,
+    val problem: MetadataProblem? = null,
+    /** The camera's name ("Nikon D700") where the index has its EXIF, for `{camera}`. */
+    val camera: String? = null,
+) {
     val hasLocation: Boolean get() = item.latitude != null && item.longitude != null
+
+    /** The rename tab may rename it (SPEC §7.16, as iOS `canRename`). */
+    val renamable: Boolean get() = MetadataEditing.canRename(item)
 }
 
 /**
@@ -82,6 +95,9 @@ data class PlaceSearch(
     val failed: Boolean = false,
 )
 
+/** The rename tab (as iOS `RenameFixForm`): a pattern with tokens and the counter's first value. */
+data class RenameForm(val pattern: String = RenamePattern.DEFAULT, val start: Int = 1)
+
 /** How far a batch change got: done of total. */
 data class EditProgress(val done: Int, val total: Int)
 
@@ -96,6 +112,9 @@ data class MetadataEditUiState(
     val date: DateForm = DateForm(),
     val place: PlaceForm = PlaceForm(),
     val placeSearch: PlaceSearch = PlaceSearch(),
+    val rename: RenameForm = RenameForm(),
+    /** The names of the files in the photos' folders as the index knows them, by folder. */
+    val existingNames: Map<String, Set<String>> = emptyMap(),
     val progress: EditProgress? = null,
     val result: MetadataEditResult? = null,
     val undoing: Boolean = false,
@@ -115,7 +134,27 @@ data class MetadataEditUiState(
         }
 
     /** How many of the photos the current tab would skip, and why it is said under the tab. */
-    val skipped: Int get() = photos.count { it.problem != null }
+    val skipped: Int
+        get() = if (mode ==
+            MetadataEditMode.RENAME
+        ) {
+            photos.count { !it.renamable }
+        } else {
+            photos.count { it.problem != null }
+        }
+
+    /** The rename tab's new names by file id, only those that differ from the name now. */
+    val newNames: Map<Long, String>
+        get() {
+            val renamable = photos.filter { it.renamable }
+            val names = RenamePattern(rename.pattern, rename.start)
+                .names(renamable.map { it.renameItem(deviceZone) }, existingNames)
+            val current = renamable.associate { it.item.fileId to it.item.name }
+            return names.filter { (id, name) -> current[id] != name }
+        }
+
+    /** Apply has something to do on the current tab. */
+    val hasChanges: Boolean get() = if (mode == MetadataEditMode.RENAME) newNames.isNotEmpty() else edits.isNotEmpty()
 
     val zone: ZoneId? get() = date.zone?.let { runCatching { ZoneId.of(it) }.getOrNull() }
 
@@ -143,6 +182,8 @@ data class MetadataEditUiState(
             }
 
             MetadataEditMode.PLACE -> placeEdits()
+
+            MetadataEditMode.RENAME -> emptyList()
         }
 
     private fun placeEdits(): List<MetadataEdit> {
@@ -164,6 +205,17 @@ data class MetadataEditUiState(
         val edit = adjustment.edit(photo.photo, deviceZone) ?: return before to null
         return before to Capture(edit.captureTime ?: before.instant, edit.captureOffset)
     }
+
+    private fun EditablePhoto.renameItem(zone: ZoneId) = RenameItem(
+        fileId = item.fileId,
+        name = item.name,
+        directory = item.path.substringBeforeLast('/', ""),
+        instant = photo.capture(zone).instant,
+        wallClock = photo.wallClock(zone),
+        place = item.place,
+        country = item.placeCountry?.let { runCatching { Places.countryName(it) }.getOrNull() },
+        camera = camera,
+    )
 
     private companion object {
         const val SECONDS_PER_DAY = 86_400L
