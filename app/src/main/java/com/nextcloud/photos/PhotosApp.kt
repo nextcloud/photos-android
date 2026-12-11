@@ -148,6 +148,7 @@ import com.nextcloud.photos.images.rememberLazyGridTiles
 import com.nextcloud.photos.images.rememberMemoryCovers
 import com.nextcloud.photos.images.rememberPersonCovers
 import com.nextcloud.photos.images.rememberPlaceCovers
+import com.nextcloud.photos.images.rememberPreviewBitmaps
 import com.nextcloud.photos.images.rememberTileImageLoader
 import com.nextcloud.photos.images.rememberTrashPreviews
 import com.nextcloud.photos.images.rememberViewerImage
@@ -430,10 +431,11 @@ private fun SignedInApp(
         backStack.add(photoRoute(fileId, album, folder))
     }
     // Places (SPEC §7.8): the map, place covers, and the viewer paging through a place's or a map area's photos.
-    val places = remember(placeCovers, backStack) {
-        PlacesSlots(MapLibrePhotoMap, placeCovers) { fileId, selection ->
+    val previewBitmaps = rememberPreviewBitmaps(state.current, imageLoader)
+    val places = remember(placeCovers, backStack, previewBitmaps) {
+        PlacesSlots(MapLibrePhotoMap, placeCovers, bitmaps = previewBitmaps, onOpenPhoto = { fileId, selection ->
             backStack.add(ViewerRoute(fileId, map = selection.encode()))
-        }
+        })
     }
     // "Show in folder" (FS-3): the viewer closes and Collections opens the photo's folder with the photo marked; the
     // folders need the Photos app (FS-1).

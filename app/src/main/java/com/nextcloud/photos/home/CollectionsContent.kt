@@ -16,6 +16,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.Memory
+import com.nextcloud.photos.core.ui.video.PreviewBitmaps
 import com.nextcloud.photos.feature.albums.AlbumAddPhotosButton
 import com.nextcloud.photos.feature.albums.AlbumCardActions
 import com.nextcloud.photos.feature.albums.AlbumCovers
@@ -253,6 +254,7 @@ fun CollectionDetail(
             ThenAndNowRoute(
                 spotId = open.spot,
                 covers = places.covers,
+                bitmaps = places.bitmaps,
                 actions = ThenAndNowActions(
                     onOpenSpot = { onOpen(OpenCollection.ThenAndNow(it)) },
                     onOpenPhoto = { fileId, area -> places.onOpenPhoto(fileId, MapSelection.OfArea(area)) },
@@ -394,6 +396,8 @@ class PlacesSlots(
     val surface: PhotoMapSurface,
     val covers: PlaceCovers,
     val onOpenPhoto: (fileId: Long, selection: MapSelection) -> Unit,
+    /** Previews as bitmaps for the videos made on the device (the time-lapse's "Export video…"). */
+    val bitmaps: PreviewBitmaps? = null,
 )
 
 /**

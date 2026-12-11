@@ -17,6 +17,7 @@ import coil3.toBitmap
 import com.nextcloud.android.common.ui.image.model.NextcloudPreviewRequest
 import com.nextcloud.android.common.ui.image.model.PreviewSize
 import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.ui.video.PreviewBitmaps
 import com.nextcloud.photos.feature.viewer.film.FilmPictures
 
 /**
@@ -35,6 +36,34 @@ fun rememberFilmImages(account: Account, imageLoader: ImageLoader): FilmPictures
                         serverUrl = account.serverUrl,
                         fileId = item.fileId,
                         etag = item.etag,
+                        size = if (maxPixels > PreviewSize.LARGE.pixels) PreviewSize.FULL else PreviewSize.LARGE,
+                        mimeFallback = false,
+                    ),
+                )
+                .size(maxPixels)
+                .allowHardware(false)
+                .build()
+            (imageLoader.execute(request) as? SuccessResult)?.image?.toBitmap()
+        }
+    }
+}
+
+/**
+ * Previews as software bitmaps for videos drawn on a canvas (the time-lapse of "Then and now", the year in review's
+ * cards): the 1024 preview, or the 4096 one for larger pictures, through the app's image cache.
+ */
+@Composable
+fun rememberPreviewBitmaps(account: Account, imageLoader: ImageLoader): PreviewBitmaps {
+    val context = LocalContext.current.applicationContext
+    return remember(account.id, account.serverUrl, imageLoader) {
+        PreviewBitmaps { fileId, etag, maxPixels ->
+            val request = ImageRequest.Builder(context)
+                .data(
+                    NextcloudPreviewRequest(
+                        accountKey = account.id.value,
+                        serverUrl = account.serverUrl,
+                        fileId = fileId,
+                        etag = etag,
                         size = if (maxPixels > PreviewSize.LARGE.pixels) PreviewSize.FULL else PreviewSize.LARGE,
                         mimeFallback = false,
                     ),

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Button
@@ -73,6 +74,10 @@ import com.nextcloud.photos.core.domain.places.ThenAndNow
 import com.nextcloud.photos.core.domain.places.ThenAndNowSpot
 import com.nextcloud.photos.core.domain.places.TimeLapsePlan
 import com.nextcloud.photos.core.model.MapArea
+import com.nextcloud.photos.core.ui.video.PreviewBitmaps
+import com.nextcloud.photos.core.ui.video.VideoExportDialog
+import com.nextcloud.photos.core.ui.video.VideoExportState
+import com.nextcloud.photos.core.ui.video.VideoExportViewModel
 import com.nextcloud.photos.feature.discover.R
 
 /** "Then and now" of Places (TN-3): all spots, or one spot when [spotId] is given. */
@@ -83,12 +88,35 @@ fun ThenAndNowRoute(
     actions: ThenAndNowActions,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    bitmaps: PreviewBitmaps? = null,
     viewModel: ThenAndNowViewModel = hiltViewModel(),
+    export: VideoExportViewModel = hiltViewModel(key = "time-lapse-$spotId"),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val exportState by export.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val fallback = stringResource(R.string.then_and_now_this_place)
     val spot = remember(spotId, state) { spotId?.let(state::spot) }
     if (spotId != null && spot != null) {
-        ThenAndNowSpotScreen(spot, state.etags, covers, actions, onBack, modifier)
+        // "Export video…" (as iOS): the time-lapse once through as a video to share or keep.
+        val onExport = bitmaps?.let { loader ->
+            {
+                export.start(TimeLapseVideo.title(spot, fallback)) { output, progress ->
+                    TimeLapseVideo.of(spot, state.etags, loader).write(context, output, progress)
+                }
+            }
+        }
+        ThenAndNowSpotScreen(
+            spot,
+            state.etags,
+            covers,
+            actions,
+            onBack,
+            modifier,
+            onExportVideo = onExport,
+            exporting = exportState is VideoExportState.Running,
+        )
+        VideoExportDialog(export)
     } else if (spotId != null && !state.loaded) {
         // The spot shows once the photos are read (from the viewer, not the list first).
         return
@@ -237,6 +265,8 @@ fun ThenAndNowSpotScreen(
     actions: ThenAndNowActions,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onExportVideo: (() -> Unit)? = null,
+    exporting: Boolean = false,
 ) {
     var playing by rememberSaveable { mutableStateOf(false) }
     Scaffold(
@@ -280,6 +310,12 @@ fun ThenAndNowSpotScreen(
                 Button(onClick = { playing = true }, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Outlined.PlayArrow, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
                     Text(stringResource(R.string.then_and_now_play))
+                }
+                onExportVideo?.let { export ->
+                    OutlinedButton(onClick = export, enabled = !exporting, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Outlined.Movie, contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                        Text(stringResource(R.string.then_and_now_export_video))
+                    }
                 }
                 OutlinedButton(
                     onClick = { actions.onOpenArea(ThenAndNow.area(spot)) },
