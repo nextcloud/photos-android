@@ -26,8 +26,11 @@ import com.nextcloud.photos.feature.albums.AlbumHeader
 import com.nextcloud.photos.feature.albums.AlbumMenu
 import com.nextcloud.photos.feature.albums.AlbumsViewModel
 import com.nextcloud.photos.feature.discover.cleanup.CleanUpRoute
+import com.nextcloud.photos.feature.discover.family.FamilyReviewRoute
+import com.nextcloud.photos.feature.discover.family.FamilySetupRoute
 import com.nextcloud.photos.feature.discover.folders.FolderImages
 import com.nextcloud.photos.feature.discover.insights.InsightsRoute
+import com.nextcloud.photos.feature.discover.memories.FamilySlots
 import com.nextcloud.photos.feature.discover.memories.MemoriesRoute
 import com.nextcloud.photos.feature.discover.memories.MemoryCovers
 import com.nextcloud.photos.feature.discover.memories.PromptSlots
@@ -149,6 +152,15 @@ fun CollectionDetail(
     when (open) {
         // The sticker book (SPEC §8).
         OpenCollection.Stickers -> StickerBookRoute(onBack = onBack)
+
+        // The family library (SPEC §8): its suggestions from the card in Memories, and its options.
+        OpenCollection.FamilyReview -> FamilyReviewRoute(
+            thumbnails = places?.covers ?: PlaceCovers.None,
+            onBack = onBack,
+            onOptions = { onOpen(OpenCollection.FamilyOptions) },
+        )
+
+        OpenCollection.FamilyOptions -> FamilySetupRoute(covers = personCovers, onBack = onBack)
 
         // Insights (SPEC §7.8); a bar's photos open on top of it, in the library's grid.
         OpenCollection.Insights -> InsightsRoute(
@@ -290,6 +302,7 @@ fun CollectionDetail(
             onBack = onBack,
             onOpenYear = memoryActions?.onOpenYear,
             prompts = places?.let { slots -> PromptSlots(slots.covers) { onOpen(OpenCollection.Album(it)) } },
+            family = places?.let { slots -> FamilySlots(slots.covers) { onOpen(OpenCollection.FamilyReview) } },
         )
 
         is OpenCollection.Memory -> if (memoryActions != null) {

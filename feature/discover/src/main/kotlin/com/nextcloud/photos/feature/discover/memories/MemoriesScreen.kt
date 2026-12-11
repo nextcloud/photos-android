@@ -67,6 +67,9 @@ import com.nextcloud.photos.core.ui.MediaActionsViewModel
 import com.nextcloud.photos.core.ui.memories.memoryAlbumTitle
 import com.nextcloud.photos.core.ui.memories.memoryTitle
 import com.nextcloud.photos.feature.discover.R
+import com.nextcloud.photos.feature.discover.family.FamilySuggestionActions
+import com.nextcloud.photos.feature.discover.family.FamilySuggestionCard
+import com.nextcloud.photos.feature.discover.family.FamilySuggestionsViewModel
 import com.nextcloud.photos.feature.discover.places.PlaceCovers
 import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptActions
 import com.nextcloud.photos.feature.discover.prompts.WeeklyPromptCard
@@ -104,6 +107,7 @@ fun MemoriesRoute(
     selectedId: String? = null,
     onOpenYear: ((Int) -> Unit)? = null,
     prompts: PromptSlots? = null,
+    family: FamilySlots? = null,
     viewModel: MemoriesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -116,6 +120,24 @@ fun MemoriesRoute(
         selectedId = selectedId,
         onOpenYear = onOpenYear,
         prompt = prompts?.let { slots -> { WeeklyPromptRoute(slots) } },
+        family = family?.let { slots -> { FamilyCardRoute(slots) } },
+    )
+}
+
+/** The family library's pictures and where Review opens (SPEC §8). */
+class FamilySlots(val thumbnails: PlaceCovers, val onReview: () -> Unit)
+
+@Composable
+private fun FamilyCardRoute(slots: FamilySlots, viewModel: FamilySuggestionsViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    FamilySuggestionCard(
+        state = state,
+        thumbnails = slots.thumbnails,
+        actions = FamilySuggestionActions(
+            onApply = viewModel::apply,
+            onDismiss = viewModel::dismiss,
+            onReview = slots.onReview,
+        ),
     )
 }
 
@@ -157,6 +179,7 @@ fun MemoriesScreen(
     selectedId: String? = null,
     onOpenYear: ((Int) -> Unit)? = null,
     prompt: (@Composable () -> Unit)? = null,
+    family: (@Composable () -> Unit)? = null,
 ) {
     Scaffold(
         modifier = modifier,
@@ -192,6 +215,8 @@ fun MemoriesScreen(
         ) {
             // The weekly photo prompt, or its invitation, at the top (as iOS).
             prompt?.let { card -> item(key = "prompt", span = { GridItemSpan(maxLineSpan) }) { card() } }
+            // The family library's newest suggestion, under the prompt (as iOS).
+            family?.let { card -> item(key = "family", span = { GridItemSpan(maxLineSpan) }) { card() } }
             section(R.string.memories_on_this_day, snapshot.onThisDay, covers, actions, selectedId)
             section(R.string.memories_year_in_review, listOfNotNull(snapshot.recap), covers, actions, selectedId)
             if (onOpenYear != null) reviewYears(snapshot.reviewYears, snapshot.recap == null, onOpenYear)
