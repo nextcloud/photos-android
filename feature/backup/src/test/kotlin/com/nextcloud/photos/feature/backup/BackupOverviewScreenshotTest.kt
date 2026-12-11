@@ -25,6 +25,7 @@ import com.nextcloud.photos.core.model.BackupSettings
 import com.nextcloud.photos.core.model.BackupState
 import com.nextcloud.photos.core.model.BackupStatus
 import com.nextcloud.photos.core.model.UploadError
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -275,6 +276,7 @@ class BackupOverviewScreenshotTest {
     private fun capture(dark: Boolean = false, content: @Composable () -> Unit) {
         composeRule.setContent { PhotosTheme(darkTheme = dark) { content() } }
         composeRule.onRoot().captureRoboImage()
+        composeRule.checkAccessibility()
     }
 
     private companion object {

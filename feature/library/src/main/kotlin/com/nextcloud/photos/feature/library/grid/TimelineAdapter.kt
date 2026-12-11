@@ -32,6 +32,7 @@ class TimelineAdapter(
     private val onPhotoLongClick: (GridItem.Photo, position: Int) -> Unit = { _, _ -> },
     private val onHeaderClick: (GridItem.Header) -> Unit = {},
     private val onPhotoCheck: (GridItem.Photo) -> Unit = {},
+    private val tileActions: (GridItem.Photo) -> List<TileAction> = { emptyList() },
 ) : ListAdapter<GridItem, RecyclerView.ViewHolder>(
     AsyncDifferConfig.Builder(Diff).setBackgroundThreadExecutor(diffExecutor).build(),
 ) {
@@ -137,6 +138,7 @@ class TimelineAdapter(
                 holder.view.bindSelection(selectionMode, getItem(position).stableId in selection)
                 holder.view.hasCursor = fileId == cursor
                 holder.view.alpha = if (fileId == hidden) 0f else 1f
+                holder.view.bindTileActions(photo, tileActions)
             }
             if (PAYLOAD_MARK in payloads) {
                 bindMark(holder.view, fileId)
@@ -169,6 +171,7 @@ class TimelineAdapter(
                     device = entry.device,
                 )
                 view.contentDescription = describe(item)
+                view.bindTileActions(item, tileActions)
                 view.setOnClickListener { onPhotoClick(item, holder.bindingAdapterPosition) }
                 view.setOnLongClickListener {
                     onPhotoLongClick(item, holder.bindingAdapterPosition)

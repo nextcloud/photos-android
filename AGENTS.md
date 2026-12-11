@@ -99,6 +99,9 @@ files in `.github/workflows/` here; change them in android-config). Every PR get
 - MVVM with one-way data flow: one `StateFlow<UiState>` per screen, and stateless composables with previews.
 - `core/model` and `core/domain` are pure Kotlin with no Android dependencies. Features don't depend on each other.
 - Tests: hand-written fakes first, MockK only where a fake is impractical, Turbine for Flows, Roborazzi for screenshots.
+  Every screenshot test also runs the accessibility checks (`compose.checkAccessibility()` from core/testing, Google's
+  Accessibility Test Framework through Roborazzi; `checkTvAccessibility()` on TV): labels, 48 dp touch targets,
+  contrast. Suppress a finding only with a comment why; key screens have a 200 % font scale test.
 - No magic numbers. Use named constants. detekt and Spotless must pass.
 - Strings only in `app/src/main/res/values/strings.xml` (or the module's `values/strings.xml`), counts as `<plurals>`.
   Never edit `values-*` translations; the Nextcloud translation bot pulls them from Transifex along `.tx/config`. A new

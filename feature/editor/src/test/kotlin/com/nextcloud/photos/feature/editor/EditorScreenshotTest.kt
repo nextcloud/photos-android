@@ -42,6 +42,7 @@ import com.nextcloud.photos.core.domain.editing.RetouchStroke
 import com.nextcloud.photos.core.editing.RecipeRenderer
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -104,6 +105,7 @@ class EditorScreenshotTest {
         )
         show(state, EditorActions(onChange = { state = it(state) }))
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
         compose.onNodeWithText("Contrast").performClick()
         assertEquals(Adjustment.CONTRAST, state.adjustment)
     }
@@ -117,6 +119,7 @@ class EditorScreenshotTest {
         )
         show(state, EditorActions(onChange = { state = it(state) }))
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
         compose.onNodeWithContentDescription("Rotate Right").performClick()
         assertEquals(1, state.edits.rotation)
     }
@@ -131,6 +134,7 @@ class EditorScreenshotTest {
             ),
         )
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -140,6 +144,7 @@ class EditorScreenshotTest {
             "This photo was edited with a newer version of Nextcloud Photos. Saving replaces that edit.",
         ).assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -149,6 +154,7 @@ class EditorScreenshotTest {
         show(state, EditorActions(onChange = { state = it(state) }))
         awaitThumbnails(PhotoFilter.entries.size)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
         compose.onNodeWithText("Noir").performScrollTo().performClick()
         assertEquals(PhotoFilter.NOIR, state.edits.filter)
     }
@@ -166,6 +172,7 @@ class EditorScreenshotTest {
         show(state, EditorActions(onChange = { state = it(state) }))
         awaitThumbnails(state.presets.size)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
         compose.onNodeWithText("Matte").performScrollTo().performClick()
         assertEquals(0.9, state.edits[Adjustment.SATURATION], 0.0)
         // The vignette was part of the look the preset replaced.
@@ -182,6 +189,7 @@ class EditorScreenshotTest {
         )
         show(state)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -196,6 +204,7 @@ class EditorScreenshotTest {
         )
         show(state)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     /** The Erase tool with a removal: the brush, Restore All, the offered people and the hint. */
@@ -214,6 +223,7 @@ class EditorScreenshotTest {
         show(state)
         settle()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     /** Without object picking (F-Droid), a tap erases a dot of the brush's size. */
@@ -253,6 +263,7 @@ class EditorScreenshotTest {
             compose.onAllNodesWithTag(MASK_TINT_TAG, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
         compose.onNodeWithText("Contrast").performClick()
         assertEquals(Adjustment.CONTRAST, state.maskAdjustment)
         compose.onNodeWithText("Delete Mask").performClick()
@@ -274,6 +285,7 @@ class EditorScreenshotTest {
             compose.onAllNodesWithText("This device", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     /** Without masks: the hint; Add Mask offers the kinds this device finds. */
@@ -282,6 +294,7 @@ class EditorScreenshotTest {
         var state = EditorUiState(loaded = true, tool = EditorTool.MASKS, maskTargets = setOf(MaskTarget.SKY))
         show(state, EditorActions(onChange = { state = it(state) }))
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
         compose.onNodeWithText("Add Mask").performClick()
         // Only the sky in a build without subject segmentation.
         compose.onNodeWithText("Subject").assertDoesNotExist()

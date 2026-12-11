@@ -24,6 +24,7 @@ import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.MemoryKind
+import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.feature.viewer.ViewerImage
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -89,6 +90,7 @@ class MemorySlideshowScreenshotTest {
     fun titleCard() {
         show(darkTheme = false, slide = 0, controls = false)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -96,12 +98,14 @@ class MemorySlideshowScreenshotTest {
     fun titleCardDark() {
         show(darkTheme = true, slide = 0, controls = false)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun photoWithControls() {
         show(darkTheme = false, slide = 2, controls = true)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -109,6 +113,7 @@ class MemorySlideshowScreenshotTest {
     fun photoWithControlsDark() {
         show(darkTheme = true, slide = 2, controls = true)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test

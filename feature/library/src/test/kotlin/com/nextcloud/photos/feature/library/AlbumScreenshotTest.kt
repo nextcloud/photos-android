@@ -21,6 +21,7 @@ import com.nextcloud.photos.core.domain.timeline.TimelineSections
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.TimelineEntry
+import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import org.junit.Rule
 import org.junit.Test
@@ -69,12 +70,15 @@ class AlbumScreenshotTest {
                     onOpenPhoto = {},
                     onBack = {},
                     // The album menu (rename, delete) comes from feature/albums.
-                    actions = { IconButton(onClick = {}) { Icon(Icons.Default.MoreVert, contentDescription = null) } },
+                    actions = {
+                        IconButton(onClick = {}) { Icon(Icons.Default.MoreVert, contentDescription = "More options") }
+                    },
                     selection = SelectionActions(onAddToAlbum = {}, onRemoveFromAlbum = {}),
                 )
             }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -108,6 +112,7 @@ class AlbumScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     /** The Library's selection with "Add to album" (AL-4); Save moves to the overflow. */
@@ -127,5 +132,6 @@ class AlbumScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 }

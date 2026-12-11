@@ -122,7 +122,9 @@ private fun UploadsMenu(uploads: List<Upload>, actions: UploadsActions) {
     val anyFailed = uploads.any { it.state == UploadState.FAILED }
     val anyActive = uploads.any { !it.state.finished }
     if (!anyFinished && !anyActive) return
-    IconButton(onClick = { open = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = null) }
+    IconButton(onClick = { open = true }) {
+        Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.uploads_more))
+    }
     DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
         if (anyFailed) {
             DropdownMenuItem(text = { Text(stringResource(R.string.uploads_retry_failed)) }, onClick = {

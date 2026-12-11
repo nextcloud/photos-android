@@ -31,6 +31,7 @@ import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.MemoryKind
+import com.nextcloud.photos.core.testing.checkAccessibility
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -155,6 +156,7 @@ class MemoryFilmScreenshotTest {
     fun titleCard() {
         show(state(), { 1.5 })
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -162,12 +164,14 @@ class MemoryFilmScreenshotTest {
     fun titleCardDark() {
         show(state(), { 1.5 }, darkTheme = true)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun landscapePhotoWithControls() {
         show(state(), { it.middleOf(FilmContent.Shot(0)) }, controls = true)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -175,24 +179,28 @@ class MemoryFilmScreenshotTest {
     fun landscapePhotoWithControlsDark() {
         show(state(), { it.middleOf(FilmContent.Shot(0)) }, darkTheme = true, controls = true)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun portraitPhotoOverItsBlur() {
         show(state(), { it.middleOf(FilmContent.Shot(1)) })
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun blackAndWhite() {
         show(state(FilmStyle.BLACK_AND_WHITE), { it.middleOf(FilmContent.Shot(0)) })
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun superEight() {
         show(state(FilmStyle.SUPER_EIGHT), { it.middleOf(FilmContent.Shot(0)) })
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -204,6 +212,7 @@ class MemoryFilmScreenshotTest {
             }
         })
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -211,6 +220,7 @@ class MemoryFilmScreenshotTest {
         show(state(), { it.duration })
         compose.onNodeWithText("Play again").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test

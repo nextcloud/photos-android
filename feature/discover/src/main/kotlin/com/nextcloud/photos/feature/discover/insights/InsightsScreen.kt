@@ -8,6 +8,7 @@ package com.nextcloud.photos.feature.discover.insights
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,16 +46,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -291,9 +297,15 @@ private fun <K> BarChart(
 ) {
     val top = bars.maxOf { it.count }.coerceAtLeast(1)
     InsightsCard(title) {
+        val openLabel = stringResource(R.string.insights_open_photos)
+        val density = LocalDensity.current
         Row(
-            Modifier.fillMaxWidth().height(CHART_HEIGHT).horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 8.dp),
+            Modifier
+                .fillMaxWidth()
+                .height(CHART_HEIGHT)
+                .horizontalScroll(rememberScrollState())
+                .then(if (compact) Modifier.compactTaps(bars, density, label, onOpen) else Modifier),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) HOUR_GAP else 8.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
             bars.forEach { bar ->
@@ -304,11 +316,30 @@ private fun <K> BarChart(
                         .width(if (compact) HOUR_WIDTH else BAR_WIDTH)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(4.dp))
-                        .clickable(enabled = bar.count > 0) { onOpen(filter, text) }
-                        .clearAndSetSemantics {
-                            contentDescription = description
-                            role = Role.Button
-                        },
+                        .then(
+                            if (compact) {
+                                // 24 hours are too narrow to tap one by one (SPEC §6.5: 48 dp): the chart takes the
+                                // taps, TalkBack opens an hour through its action.
+                                Modifier.clearAndSetSemantics {
+                                    contentDescription = description
+                                    if (bar.count > 0) {
+                                        customActions = listOf(
+                                            CustomAccessibilityAction(openLabel) {
+                                                onOpen(filter, text)
+                                                true
+                                            },
+                                        )
+                                    }
+                                }
+                            } else {
+                                Modifier
+                                    .clickable(enabled = bar.count > 0) { onOpen(filter, text) }
+                                    .clearAndSetSemantics {
+                                        contentDescription = description
+                                        role = Role.Button
+                                    }
+                            },
+                        ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Bottom,
                 ) {
@@ -357,6 +388,23 @@ private fun <K> BarChart(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+/** Taps on a compact chart open the bar under the finger, the nearest one in the gaps. */
+private fun <K> Modifier.compactTaps(
+    bars: List<InsightsBar<K>>,
+    density: Density,
+    label: (K) -> Pair<String, InsightsFilter>,
+    onOpen: (InsightsFilter, String) -> Unit,
+): Modifier = pointerInput(bars) {
+    val step = with(density) { (HOUR_WIDTH + HOUR_GAP).toPx() }
+    detectTapGestures { position ->
+        val bar = bars.getOrNull((position.x / step).toInt()) ?: return@detectTapGestures
+        if (bar.count > 0) {
+            val (text, filter) = label(bar.key)
+            onOpen(filter, text)
         }
     }
 }
@@ -436,4 +484,5 @@ private val BAR_THICKNESS = 8.dp
 private val CHART_HEIGHT = 160.dp
 private val BAR_WIDTH = 60.dp
 private val HOUR_WIDTH = 10.dp
+private val HOUR_GAP = 2.dp
 private val LABEL_SPACE = 20.dp

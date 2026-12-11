@@ -28,6 +28,7 @@ import com.nextcloud.photos.core.model.PushTransportKind
 import com.nextcloud.photos.core.model.ServerFeatures
 import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.core.notifications.daily.PhotoOfTheDayConfig
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -302,5 +303,6 @@ class SettingsScreenshotTest {
     private fun capture(darkTheme: Boolean = false, content: @Composable () -> Unit) {
         composeRule.setContent { PhotosTheme(darkTheme = darkTheme) { content() } }
         composeRule.onRoot().captureRoboImage()
+        composeRule.checkAccessibility()
     }
 }

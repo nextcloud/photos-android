@@ -24,6 +24,7 @@ import com.nextcloud.photos.core.domain.cleanup.BestShot
 import com.nextcloud.photos.core.domain.cleanup.Cleanup
 import com.nextcloud.photos.core.domain.cleanup.Duplicates
 import com.nextcloud.photos.core.domain.cleanup.SimilarShots
+import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.feature.discover.folders.FolderImages
 import org.junit.Rule
 import org.junit.Test
@@ -133,6 +134,7 @@ class CleanUpScreenshotTest {
             PhotosTheme(darkTheme = darkTheme) { Surface { content() } }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test

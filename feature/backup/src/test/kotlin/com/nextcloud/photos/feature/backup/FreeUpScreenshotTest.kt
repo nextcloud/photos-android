@@ -28,6 +28,7 @@ import com.nextcloud.photos.core.model.FreeUpKeepReason
 import com.nextcloud.photos.core.model.FreeUpPlan
 import com.nextcloud.photos.core.model.FreeUpProgress
 import com.nextcloud.photos.core.model.FreeUpTally
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -180,6 +181,7 @@ class FreeUpScreenshotTest {
     private fun capture(dark: Boolean = false, content: @Composable () -> Unit) {
         composeRule.setContent { PhotosTheme(darkTheme = dark) { content() } }
         composeRule.onRoot().captureRoboImage()
+        composeRule.checkAccessibility()
     }
 
     private companion object {

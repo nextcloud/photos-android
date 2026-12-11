@@ -128,6 +128,7 @@ fun TimelineGrid(
     pointer: GridPointer = GridPointer(),
     alwaysSelecting: Boolean = false,
     marks: Map<Long, CullingMark> = emptyMap(),
+    tileActions: (GridItem.Photo) -> List<TileAction> = { emptyList() },
 ) {
     val colors = GridColors(
         placeholder = MaterialTheme.colorScheme.surfaceVariant.toArgb(),
@@ -139,6 +140,7 @@ fun TimelineGrid(
     val currentOnColumns = rememberUpdatedState(onColumnsChange)
     val currentOnClick = rememberUpdatedState(onPhotoClick)
     val currentDescribe = rememberUpdatedState(describe)
+    val currentTileActions = rememberUpdatedState(tileActions)
     val currentOnSelection = rememberUpdatedState(onSelectionChange)
     val currentOnPinchOut = rememberUpdatedState(zoom.onPinchOut)
     val labels = rememberHeaderLabels()
@@ -166,6 +168,7 @@ fun TimelineGrid(
                 onPinchOut = { fileId, focusY -> currentOnPinchOut.value?.invoke(fileId, focusY) ?: false },
             ).also {
                 it.scrollPosition = scrollPosition
+                it.tileActions = { photo -> currentTileActions.value(photo) }
                 zoom.controller?.layout = it
                 locator.layout = it
             }
@@ -267,7 +270,11 @@ internal class TimelineGridLayout(
         onPhotoLongClick = { photo, position -> startDragSelection(photo, position) },
         onHeaderClick = { header -> toggleSection(header) },
         onPhotoCheck = { photo -> onSelectionChange(adapter.toggled(photo.entry.fileId)) },
+        tileActions = { photo -> tileActions(photo) },
     )
+
+    /** TalkBack's actions on a tile (SPEC §6.5). */
+    var tileActions: (GridItem.Photo) -> List<TileAction> = { emptyList() }
 
     /** The photo a Shift-click selects from: the last one clicked, or the keyboard cursor (SPEC §6.6). */
     private var anchor: Long? = null

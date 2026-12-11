@@ -68,6 +68,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -242,7 +243,8 @@ private fun Offer(state: FreeUpState, thumbnail: DeviceThumbnail, actions: FreeU
             pluralStringResource(R.plurals.free_up_ready, candidates.size, candidates.size),
             style = MaterialTheme.typography.bodyLarge,
         )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        // A preview for the eyes; TalkBack gets "Review photos" below, which does the same (SPEC §6.5).
+        LazyRow(Modifier.clearAndSetSemantics {}, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             items(candidates.take(STRIP), key = { it.mediaStoreId }) { candidate ->
                 Box(
                     Modifier

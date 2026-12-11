@@ -25,6 +25,7 @@ import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.designsystem.StateAction
 import com.nextcloud.photos.core.model.TrashedItem
 import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.core.ui.LockedMessage
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -148,6 +149,7 @@ class RecentlyDeletedScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -178,11 +180,13 @@ class RecentlyDeletedScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     private fun capture(state: RecentlyDeletedUiState, darkTheme: Boolean = false) {
         setContent(state, darkTheme)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     private fun setContent(state: RecentlyDeletedUiState, darkTheme: Boolean = false) {

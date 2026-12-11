@@ -28,6 +28,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.data.cast.CastDevice
 import com.nextcloud.photos.core.data.cast.CastState
 import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -73,6 +74,7 @@ class CastButtonScreenshotTest {
         compose.onNodeWithContentDescription("Connecting to Living room TV").assertExists()
         compose.onNodeWithContentDescription("Casting to Living room TV").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -100,6 +102,7 @@ class CastButtonScreenshotTest {
         picker(CastState.Available(devices))
         compose.onNodeWithText("Kitchen display").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -108,6 +111,7 @@ class CastButtonScreenshotTest {
         picker(CastState.NoDevices, darkTheme = true)
         compose.onNodeWithText("Looking for devices on your network…").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -115,5 +119,6 @@ class CastButtonScreenshotTest {
         picker(CastState.Connected("Living room TV", "s"))
         compose.onNodeWithText("Stop casting").assertExists()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 }

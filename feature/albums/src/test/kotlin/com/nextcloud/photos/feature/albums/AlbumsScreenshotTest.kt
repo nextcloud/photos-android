@@ -18,6 +18,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,12 +47,18 @@ class AlbumsScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     private val loaded = AlbumsUiState(available = true, albums = TestAlbums, loaded = true)
 
     @Test
     fun albums() = cards(loaded, selected = 1)
+
+    /** Font scale 200 % (SPEC §6.5). */
+    @Test
+    @Config(fontScale = 2.0f)
+    fun albumsLargeFont() = cards(loaded)
 
     @Test
     @Config(qualifiers = "+night")
@@ -72,6 +79,7 @@ class AlbumsScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test

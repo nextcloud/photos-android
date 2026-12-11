@@ -33,6 +33,7 @@ import com.nextcloud.photos.core.domain.places.GeoCoordinate
 import com.nextcloud.photos.core.domain.places.LocatedItem
 import com.nextcloud.photos.core.domain.places.TravelHistory
 import com.nextcloud.photos.core.model.MapArea
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -121,6 +122,7 @@ class TravelScreenshotTest {
     fun travel() {
         content { TravelScreen(state, fakeMap, covers, TravelActions(), onBack = {}) }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -130,30 +132,35 @@ class TravelScreenshotTest {
             TravelScreen(state.copy(trip = history.trips.first().id), fakeMap, covers, TravelActions(), onBack = {})
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun aYear() {
         content { TravelScreen(state.copy(year = 2023), fakeMap, covers, TravelActions(), onBack = {}) }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun empty() {
         content { TravelScreen(TravelUiState(loaded = true), fakeMap, covers, TravelActions(), onBack = {}) }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun countries() {
         content { CountriesScreen(state, onBack = {}) }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun card() {
         content { TravelCard(state, onOpen = {}) }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     /** A place opens its photos, a trip is picked and then opens its photos. */

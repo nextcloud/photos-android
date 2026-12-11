@@ -25,6 +25,7 @@ import com.nextcloud.photos.core.model.AlbumCover
 import com.nextcloud.photos.core.model.AlbumOwner
 import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
 import com.nextcloud.photos.core.model.AlbumSortOrder
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -78,6 +79,7 @@ class AlbumHeaderScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -114,6 +116,7 @@ class AlbumHeaderScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test

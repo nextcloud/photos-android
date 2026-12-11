@@ -60,4 +60,6 @@ dependencies {
     implementation(libs.androidx.concurrent.futures.ktx)
     implementation(libs.play.services.wearable)
     implementation(libs.kotlinx.coroutines.android)
+
+    testImplementation(projects.core.testing)
 }

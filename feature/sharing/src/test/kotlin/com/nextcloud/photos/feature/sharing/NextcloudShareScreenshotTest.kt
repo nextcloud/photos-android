@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.google.android.apps.common.testing.accessibility.framework.checks.SpeakableTextPresentCheck
 import com.nextcloud.android.common.ui.network.model.NetworkResult
 import com.nextcloud.android.common.ui.share.model.api.icon.Icon
 import com.nextcloud.android.common.ui.share.model.api.permission.Permission
@@ -22,6 +23,8 @@ import com.nextcloud.android.common.ui.share.model.api.user.User
 import com.nextcloud.android.common.ui.share.repository.MockShareRepository
 import com.nextcloud.android.common.ui.share.repository.ShareRepository
 import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.testing.accessibilityCheck
+import com.nextcloud.photos.core.testing.checkAccessibility
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Rule
 import org.junit.Test
@@ -69,6 +72,8 @@ class NextcloudShareScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
+        // android-common's ShareTrailingIcon (the chevron of each share) has no label yet (android-common#1152).
+        compose.checkAccessibility(accessibilityCheck(SpeakableTextPresentCheck::class.java))
     }
 
     @Test

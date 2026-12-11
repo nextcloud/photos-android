@@ -131,7 +131,18 @@ Legend: ✅ implemented and verified against a real server · 🟡 implemented, 
   and adds the viewer job; Baseline Profile generator opens the viewer through the same helper; the shipped profile is regenerated from today's app (40 000 rules, CI emulator). Not verified on a
   Pixel 7a class phone yet (CI emulators render in software, far above every frame budget; the viewer took 420 ms from disk and 255 ms from memory there); no startup profile (needs
   a minified release)
-- ⬜ Accessibility audit (§6.5)
+- 🟡 Accessibility audit (§6.5): every Roborazzi screenshot test (phone, TV, Wear, widgets' configuration) also runs
+  Google's Accessibility Test Framework (`checkAccessibility()` in core/testing via `roborazzi-accessibility-check`;
+  Compose's `enableAccessibilityChecks()` does nothing on Robolectric): labels, touch targets, contrast, on every root
+  (dialogs too). Fixed: photo tiles get TalkBack actions (select, favourite, share, delete; device photos only select)
+  and say "stack of N copies"; TV photo and album cards have labels (cards were silent or read "♥"); the time of day
+  chart in Insights takes taps on the whole chart (hours were 10 dp wide) with a TalkBack action per hour; the editor's
+  colour swatches have 48 dp targets; the Uploads menu button has a label; the Free up space preview strip is hidden
+  from TalkBack (the "Review photos" button does the same); the card import's "New items only" row is 48 dp. Accepted:
+  45 dp tiles at nine columns (the user's densest zoom), touch target sizes on TV (D-pad), zoom transition frames, and
+  the unlabelled chevrons of android-common's share screen (`ShareTrailingIcon`, android-common#1152). 200 % font scale
+  screenshots added for albums, search, memories and the watch (library, settings, backup, home had them). Not
+  automated: TalkBack traversal order on a device
 - 🟡 Translations (§6.5): `.tx/config` with one Transifex resource per module with strings (`android-photos` for the
   app, `android-photos-<module>` for the others, the language map of notes-android), for the Nextcloud translation bot
   (nextcloud/docker-ci, "plain" Android handler). After each pull the bot runs `scripts/metadata/generate_metadata.py`:

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -80,6 +81,7 @@ class DropScreenshotTest {
             }
         }
         composeRule.onRoot().captureRoboImage()
+        composeRule.checkAccessibility()
     }
 
     private fun capture(hint: DropHint, darkTheme: Boolean) {
@@ -106,6 +108,7 @@ class DropScreenshotTest {
             }
         }
         composeRule.onRoot().captureRoboImage()
+        composeRule.checkAccessibility()
     }
 
     private companion object {

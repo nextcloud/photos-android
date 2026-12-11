@@ -18,6 +18,7 @@ import com.nextcloud.photos.core.model.AlbumOwner
 import com.nextcloud.photos.core.model.WidgetConfig
 import com.nextcloud.photos.core.model.WidgetInterval
 import com.nextcloud.photos.core.model.WidgetSource
+import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.core.testing.testAccount
 import com.nextcloud.photos.widgets.config.WidgetConfigActions
 import com.nextcloud.photos.widgets.config.WidgetConfigScreen
@@ -62,12 +63,14 @@ class WidgetConfigScreenshotTest {
     fun photoFrame() {
         show(state)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
     fun photoFrameDark() {
         show(state, dark = true)
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -81,5 +84,6 @@ class WidgetConfigScreenshotTest {
         assertEquals(WidgetSource.Album(2, "Family", shared = true), chosen)
         compose.onNodeWithText("Every hour").assertDoesNotExist()
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 }

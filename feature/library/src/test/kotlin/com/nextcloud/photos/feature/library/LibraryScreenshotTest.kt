@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.google.android.apps.common.testing.accessibility.framework.checks.TouchTargetSizeCheck
 import com.nextcloud.photos.core.data.library.SyncStatus
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.domain.timeline.Grouping
@@ -24,6 +25,8 @@ import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.core.network.NetworkFailure.UNREACHABLE
+import com.nextcloud.photos.core.testing.accessibilityCheck
+import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.core.ui.CullingUiState
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
 import org.junit.Rule
@@ -260,6 +263,12 @@ class LibraryScreenshotTest {
     ) {
         compose.setContent { Screen(state, darkTheme, fixedFilter, selection) }
         compose.onRoot().captureRoboImage()
+        if (state.columns < NINE_COLUMNS) {
+            compose.checkAccessibility()
+        } else {
+            // Nine columns on a phone make tiles of 45 dp: the densest zoom is the user's choice, a pinch undoes it.
+            compose.checkAccessibility(accessibilityCheck(TouchTargetSizeCheck::class.java))
+        }
     }
 
     @Composable
@@ -285,6 +294,7 @@ class LibraryScreenshotTest {
     }
 
     private companion object {
+        const val NINE_COLUMNS = 9
         val DURATIONS = mapOf(3 to 42_000L, 10 to 3_903_000L)
     }
 }

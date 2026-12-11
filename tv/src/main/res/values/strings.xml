@@ -92,4 +92,13 @@
     <string name="tv_log_out_title">Log out of this TV?</string>
     <!-- %1$s: the server's address -->
     <string name="tv_log_out_message">The TV\'s access to %1$s is revoked and everything the app keeps on the TV is removed.</string>
+    <!-- TalkBack label of a photo card; %1$s: the date, for example 3 March 2025 -->
+    <string name="tv_card_photo">Photo, %1$s</string>
+    <string name="tv_card_video">Video, %1$s</string>
+    <!-- %1$s: the length, for example 0:42; %2$s: the date -->
+    <string name="tv_card_video_duration">Video, %1$s, %2$s</string>
+    <!-- %1$s: the label above -->
+    <string name="tv_card_favorite">%1$s, favourite</string>
+    <!-- TalkBack label of an album card; %1$s: the album's name, %2$s: its number of photos, for example 12 photos -->
+    <string name="tv_album_card">%1$s, %2$s</string>
 </resources>

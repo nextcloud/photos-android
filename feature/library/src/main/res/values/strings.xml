@@ -46,6 +46,11 @@
     <string name="library_tile_not_backed_up">not backed up</string>
     <string name="library_tile_backing_up">backing up</string>
     <string name="library_tile_backup_failed">not backed up, the upload failed</string>
+    <!-- TalkBack, appended to a tile's description: a stack (TL-6) of a photo and its copies -->
+    <plurals name="library_tile_stack">
+        <item quantity="one">stack of %d copy</item>
+        <item quantity="other">stack of %d copies</item>
+    </plurals>
     <string name="library_back_up_now">Back up now</string>
     <!-- Selection menu: change when the selected photos were taken (SPEC §7.16) -->
     <string name="library_adjust_date">Adjust date and time…</string>

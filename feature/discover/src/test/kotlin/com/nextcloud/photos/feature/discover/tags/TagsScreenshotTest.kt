@@ -18,6 +18,7 @@ import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.model.Tag
 import com.nextcloud.photos.core.model.TagCover
 import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.feature.discover.folders.FolderImages
 import org.junit.Rule
 import org.junit.Test
@@ -52,6 +53,7 @@ class TagsScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
@@ -92,6 +94,7 @@ class TagsScreenshotTest {
             }
         }
         compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
     }
 
     @Test
