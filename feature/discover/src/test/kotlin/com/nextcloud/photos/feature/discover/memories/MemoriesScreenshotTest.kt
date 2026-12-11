@@ -27,12 +27,15 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.data.extras.WeeklyPromptConfig
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.domain.extras.WeeklyPrompts
+import com.nextcloud.photos.core.domain.memories.BirthdayMemory
 import com.nextcloud.photos.core.domain.memories.MemoriesSnapshot
 import com.nextcloud.photos.core.domain.places.GeoCoordinate
 import com.nextcloud.photos.core.domain.places.ThenAndNowSpot
+import com.nextcloud.photos.core.model.ContactBirthday
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.MemoryKind
+import com.nextcloud.photos.core.model.PersonBirthday
 import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.feature.discover.places.PlaceCovers
@@ -286,6 +289,61 @@ class MemoriesScreenshotTest {
         content(darkTheme = false) {
             WeeklyPromptCard(WeeklyPromptUiState(), thumbnails, WeeklyPromptActions())
         }
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+    }
+
+    private val birthdaySnapshot = MemoriesSnapshot(
+        birthdays = listOf(
+            BirthdayMemory(
+                PersonBirthday("Anna", ContactBirthday("a", "Anna Schmidt", "Anna", month = 12, day = 11, year = 2018)),
+                memory(
+                    "birthday-a",
+                    MemoryKind.Birthday("Anna"),
+                    LocalDate.of(2023, 12, 9),
+                    LocalDate.of(2025, 12, 12),
+                    1,
+                    14,
+                ),
+            ),
+            BirthdayMemory(
+                PersonBirthday("Ben", ContactBirthday("b", "Ben Weber", "Ben", month = 3, day = 2)),
+                memory(
+                    "birthday-b",
+                    MemoryKind.Birthday("Ben"),
+                    LocalDate.of(2024, 3, 1),
+                    LocalDate.of(2025, 3, 4),
+                    2,
+                    6,
+                ),
+            ),
+        ),
+    )
+
+    private fun birthdays(darkTheme: Boolean, onOpen: (Memory) -> Unit = {}) = content(darkTheme) {
+        MemoriesScreen(
+            MemoriesUiState(birthdaySnapshot, loaded = true, today = LocalDate.of(2026, 12, 11)),
+            covers,
+            MemoryCardActions(onOpen = onOpen),
+            onBack = {},
+        )
+    }
+
+    /** People's birthdays from Contacts (as iOS §22.3): "Anna turns 8 today" on the day, then the Birthdays section. */
+    @Test
+    fun birthdays() {
+        var opened: Memory? = null
+        birthdays(darkTheme = false) { opened = it }
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+        compose.onNodeWithText("Anna turns 8 today").performClick()
+        assertEquals("birthday-a", opened?.id)
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun birthdaysDark() {
+        birthdays(darkTheme = true)
         compose.onRoot().captureRoboImage()
         compose.checkAccessibility()
     }

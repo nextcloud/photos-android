@@ -190,6 +190,9 @@
     <string name="settings_wallpaper_summary">Changes daily to a photo of “%1$s” · %2$s</string>
     <string name="settings_wallpaper_stop">Stop</string>
     <!-- Family library row (SPEC §8, as iOS §16.7.2) -->
+    <!-- Settings › Privacy: read birthdays from the user's Nextcloud Contacts for birthday memories and reminders -->
+    <string name="settings_birthdays">Birthdays from Contacts</string>
+    <string name="settings_birthdays_summary">Birthdays of the people in your photos from your Nextcloud contacts, for memories and a reminder on the day. Turning this off deletes the birthdays read.</string>
     <string name="settings_family_library">Family library</string>
     <string name="settings_family_library_summary">Suggests your photos of family members and of days you spent together for a shared family folder.</string>
     <string name="settings_family_library_off">Off</string>

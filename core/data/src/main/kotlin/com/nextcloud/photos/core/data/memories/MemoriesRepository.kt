@@ -9,7 +9,9 @@ package com.nextcloud.photos.core.data.memories
 import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.library.LibraryDatabases
 import com.nextcloud.photos.core.data.library.LibraryRepository
+import com.nextcloud.photos.core.data.people.ContactBirthdays
 import com.nextcloud.photos.core.database.library.MemoryRow
+import com.nextcloud.photos.core.domain.memories.Birthdays
 import com.nextcloud.photos.core.domain.memories.Memories
 import com.nextcloud.photos.core.domain.memories.MemoriesSnapshot
 import com.nextcloud.photos.core.domain.memories.MemoryCandidate
@@ -17,6 +19,7 @@ import com.nextcloud.photos.core.domain.timeline.CaptureTime
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.MemoryKind
+import com.nextcloud.photos.core.model.PersonBirthday
 import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.core.model.TimelineFilter
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +29,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import java.time.Clock
@@ -49,14 +53,36 @@ class MemoriesRepository @Inject constructor(
     private val library: LibraryRepository,
     private val albums: AlbumRepository,
     private val clock: Clock,
+    /** The people's birthdays from Contacts (§7.9); null in tests that do not need them. */
+    private val birthdays: ContactBirthdays? = null,
 ) {
-    /** On this day, the year in review and the trips of the library. [zone] is this device's time zone. */
+    /**
+     * On this day, the year in review, the trips and the people's birthdays of the library. [zone] is this device's
+     * time zone.
+     */
     fun memories(account: AccountId, zone: ZoneId = ZoneId.systemDefault()): Flow<MemoriesSnapshot> = combine(
         databases.get(account).mediaDao().observeMemoryRows().distinctUntilChanged(),
         days(zone),
-    ) { rows, today -> snapshot(rows, today, zone) }
+        birthdaySources(account),
+    ) { rows, today, people -> snapshot(rows, today, zone, people) }
         .flowOn(Dispatchers.Default)
         .distinctUntilChanged()
+
+    /** Who has a birthday, and the photos of each named person. */
+    private fun birthdaySources(account: AccountId): Flow<BirthdaySources> {
+        val source = birthdays ?: return flowOf(BirthdaySources())
+        return combine(
+            source.personBirthdays(account),
+            databases.get(account).contactBirthdayDao().observePersonPhotos().distinctUntilChanged(),
+        ) { people, photos ->
+            BirthdaySources(people, photos.groupBy({ it.name }, { it.fileId }))
+        }
+    }
+
+    private data class BirthdaySources(
+        val people: List<PersonBirthday> = emptyList(),
+        val photos: Map<String, List<Long>> = emptyMap(),
+    )
 
     /** One memory by its id; null once it is gone (another day, photos deleted). */
     fun memory(account: AccountId, id: String, zone: ZoneId = ZoneId.systemDefault()): Flow<Memory?> =
@@ -89,7 +115,12 @@ class MemoriesRepository @Inject constructor(
         return MemoryAlbumResult(id, albumName, result.added, result.notOwn)
     }
 
-    private fun snapshot(rows: List<MemoryRow>, today: LocalDate, zone: ZoneId): MemoriesSnapshot {
+    private fun snapshot(
+        rows: List<MemoryRow>,
+        today: LocalDate,
+        zone: ZoneId,
+        people: BirthdaySources,
+    ): MemoriesSnapshot {
         val candidates = rows.map { row ->
             val capture = CaptureTime.resolve(row.captureTime, row.localTime, row.captureOffset, zone)
             MemoryCandidate(row.fileId, capture.instant, capture.offset, row.favorite, row.place)
@@ -100,6 +131,13 @@ class MemoriesRepository @Inject constructor(
             memory.copy(coverEtag = cover?.etag.orEmpty(), coverBlurHash = cover?.blurHash)
         }
         val snapshot = Memories.compute(candidates, today, zone)
+        val byFile = candidates.associateBy { it.fileId }
+        val birthdayMemories = Birthdays.memories(
+            people.people,
+            { person -> people.photos[person].orEmpty().mapNotNull { byFile[it] } },
+            today,
+            zone,
+        )
         val recapYear = (snapshot.recap?.kind as? MemoryKind.YearRecap)?.year
         val pastYears = candidates.groupingBy { it.day(zone).year }.eachCount()
             .filter { (year, count) -> year != recapYear && count >= Memories.RECAP_MINIMUM }.keys.sortedDescending()
@@ -108,6 +146,7 @@ class MemoriesRepository @Inject constructor(
             recap = snapshot.recap?.let(withCover),
             trips = snapshot.trips.map(withCover),
             pastRecaps = pastYears.mapNotNull { Memories.yearRecap(candidates, zone, it)?.let(withCover) },
+            birthdays = birthdayMemories.map { it.copy(memory = withCover(it.memory)) },
         )
     }
 

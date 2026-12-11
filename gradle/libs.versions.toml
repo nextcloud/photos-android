@@ -10,10 +10,10 @@ androidCommon = "691376eba5442c1bd3f256274235a27543810dff"
 # #2230 (albums), #2231 (upload), #2232 (album sharing), #2233 (shared file read/write with ETag), #2234 (backup
 # lookups by time and folder), #2235 (adding to albums shared with the user), #2236 (folders and shared with
 # you), #2237 (trash bin), #2238 (system tags), #2239 (places), #2240 (people from Recognize), #2241 (web
-# push), #2243 (photo metadata edit), #2244 (file version labels), #2247 (shared folders and copy) and #2248
-# (file id lookups), combined on the branch
+# push), #2243 (photo metadata edit), #2244 (file version labels), #2247 (shared folders and copy), #2248
+# (file id lookups) and #2249 (contact birthdays), combined on the branch
 # integration/photos-android for JitPack until they are merged (issue #12)
-androidLibrary = "d33eb99903588679c8115b58fb0c5db894746f28"
+androidLibrary = "4921003aa7ee845628bfd604b6fa0b961550751d"
 singleSignOn = "1.3.5"
 
 # Build

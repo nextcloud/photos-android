@@ -30,6 +30,9 @@ enum class NotificationChannelId(val id: String) {
 
     /** The weekly photo prompt's weekend reminder, a local notification of the app (SPEC §8, as iOS §16.7.3). */
     WEEKLY_PROMPT("weekly_prompt"),
+
+    /** A person's birthday from Contacts, at 9:00 on the day, a local notification of the app (§7.9, iOS §22.3). */
+    BIRTHDAYS("birthdays"),
 }
 
 /**

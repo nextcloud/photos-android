@@ -41,6 +41,13 @@
     <string name="memories_on_this_day">On this day</string>
     <string name="memories_year_in_review">Year in review</string>
     <string name="memories_trips">Trips</string>
+    <!-- Memories: heading of the people's birthday memories (from Nextcloud Contacts) -->
+    <string name="memories_birthdays">Birthdays</string>
+    <!-- Memories: the card on a person's birthday -->
+    <string name="memories_birthday_today">Today is %1$s\'s birthday</string>
+    <!-- Memories: the card on a person's birthday when the year of birth is known, e.g. "Anna turns 7 today" -->
+    <string name="memories_birthday_turns">%1$s turns %2$d today</string>
+    <string name="memories_birthday_look_back">Look back at their birthdays and send them a photo.</string>
     <string name="memories_empty_title">No memories yet</string>
     <string name="memories_empty_message">Memories appear as your library grows.</string>
     <string name="memories_gone_title">This memory is gone</string>

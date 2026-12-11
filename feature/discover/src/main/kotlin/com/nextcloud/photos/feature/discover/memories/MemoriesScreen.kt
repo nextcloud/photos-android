@@ -214,7 +214,7 @@ fun MemoriesScreen(
         },
     ) { padding ->
         val snapshot = state.snapshot
-        if (state.loaded && snapshot.isEmpty) {
+        if (state.loaded && snapshot.isEmpty && snapshot.birthdays.isEmpty()) {
             StateMessage(
                 icon = Icons.Outlined.AutoAwesome,
                 title = stringResource(R.string.memories_empty_title),
@@ -240,6 +240,8 @@ fun MemoriesScreen(
             section(R.string.memories_trips, snapshot.trips, covers, actions, selectedId)
             // Places photographed over the years (as iOS, after the trips); nothing without such places.
             thenAndNow?.let { row -> item(key = "then-and-now", span = { GridItemSpan(maxLineSpan) }) { row() } }
+            // The people's birthdays from Contacts (as iOS, after Then and now).
+            birthdays(snapshot.birthdays, state.today, covers, actions, selectedId)
         }
     }
 }
@@ -457,5 +459,5 @@ fun memoryCount(memory: Memory): String =
     pluralStringResource(R.plurals.memories_items, memory.items.size, memory.items.size)
 
 private val CARD_MIN = 240.dp
-private const val CARD_RATIO = 4f / 3f
+internal const val CARD_RATIO = 4f / 3f
 private const val AUDIO = "audio/*"

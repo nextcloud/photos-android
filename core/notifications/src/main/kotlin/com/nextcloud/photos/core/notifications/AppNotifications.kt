@@ -139,6 +139,26 @@ class AppNotifications @Inject constructor(@param:ApplicationContext private val
         manager.notify(tag(account.id), WEEKLY_PROMPT_ID, builder.build())
     }
 
+    /**
+     * Shows the birthday reminder of [person] (SPEC §7.9, as iOS §22.3): tapping it opens the person; one per contact
+     * ([uid]), with the account's other notifications. With app lock on, [title] says only "A birthday today".
+     */
+    fun showBirthday(account: Account, uid: String, person: String, title: String, text: String) {
+        if (!allowed()) return
+        createChannels()
+        val id = BIRTHDAY_ID_BASE - Math.floorMod(uid.hashCode(), BIRTHDAY_ID_RANGE)
+        val builder = NotificationCompat.Builder(context, NotificationChannelId.BIRTHDAYS.id)
+            .setSmallIcon(R.drawable.ic_notification_photos)
+            .setContentTitle(title)
+            .setAutoCancel(true)
+            .setContentIntent(openIntent(DeepLinks.url(DeepLink.Person(person), account), id))
+        if (text.isNotEmpty()) {
+            builder.setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text))
+        }
+        @Suppress("MissingPermission") // allowed() checked it
+        manager.notify(tag(account.id), id, builder.build())
+    }
+
     /** Removes the notifications [ids] of [account], read or removed on another device. */
     fun cancel(account: AccountId, ids: List<Int>) = ids.forEach { manager.cancel(tag(account), it) }
 
@@ -167,6 +187,10 @@ class AppNotifications @Inject constructor(@param:ApplicationContext private val
         /** The weekly prompt's id among the account's notifications. */
         const val WEEKLY_PROMPT_ID = -2
 
+        /** Birthday reminders take ids from here down, one per contact. */
+        private const val BIRTHDAY_ID_BASE = -1000
+        private const val BIRTHDAY_ID_RANGE = 1_000_000
+
         /** Tag of an account's server notifications. */
         fun tag(account: AccountId) = "push:${account.value}"
 
@@ -191,6 +215,8 @@ class AppNotifications @Inject constructor(@param:ApplicationContext private val
                     R.string.notification_channel_weekly_prompt to
                         R.string.notification_channel_weekly_prompt_description
                     ),
+            NotificationChannelId.BIRTHDAYS to
+                (R.string.notification_channel_birthdays to R.string.notification_channel_birthdays_description),
         )
     }
 }

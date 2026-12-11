@@ -49,10 +49,12 @@ fun SettingsRoute(
     viewModel: SettingsViewModel = hiltViewModel(),
     prompts: WeeklyPromptSettingsViewModel = hiltViewModel(),
     family: FamilyLibraryRowViewModel = hiltViewModel(),
+    birthdaysViewModel: BirthdaysRowViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val promptState by prompts.state.collectAsStateWithLifecycle()
     val familyFolder by family.folderName.collectAsStateWithLifecycle()
+    val birthdaysEnabled by birthdaysViewModel.enabled.collectAsStateWithLifecycle()
     val wallpaper = LocalWallpaperRotation.current
     val rotation by remember(wallpaper) { wallpaper?.config ?: flowOf(null) }.collectAsStateWithLifecycle(null)
     val context = LocalContext.current
@@ -126,6 +128,7 @@ fun SettingsRoute(
         ),
         wallpaper = rotation?.let { config -> WallpaperRow(config.albumName, config.target) { wallpaper?.stop() } },
         family = onOpenFamily?.let { FamilyLibraryRow(familyFolder, it) },
+        birthdays = BirthdaysRow(birthdaysEnabled, birthdaysViewModel::setEnabled),
         modifier = modifier,
     )
 }

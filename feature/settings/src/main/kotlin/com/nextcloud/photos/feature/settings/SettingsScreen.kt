@@ -89,6 +89,7 @@ fun SettingsScreen(
     prompts: WeeklyPromptRow? = null,
     wallpaper: WallpaperRow? = null,
     family: FamilyLibraryRow? = null,
+    birthdays: BirthdaysRow? = null,
 ) {
     var themeDialog by rememberSaveable { mutableStateOf(false) }
     var timeoutDialog by rememberSaveable { mutableStateOf(false) }
@@ -220,6 +221,7 @@ fun SettingsScreen(
         }
         sectionHeader(R.string.settings_section_privacy)
         appLockItems(state.settings, appLock, onTimeout = { timeoutDialog = true }) { noScreenLockDialog = true }
+        birthdays?.let { birthdays(it) }
         sectionHeader(R.string.settings_section_advanced)
         item {
             ListItem(

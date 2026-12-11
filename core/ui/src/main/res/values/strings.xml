@@ -78,6 +78,8 @@
     <!-- Title of the year recap memory, for example "2025 in review" -->
     <string name="memory_year_in_review">%1$s in review</string>
     <!-- A range of dates: first day – last day -->
+    <!-- Title of a memory: a person's photos around their birthdays over the years, e.g. "Anna's birthday" -->
+    <string name="memory_birthday">%1$s\'s birthday</string>
     <string name="memory_date_range">%1$s – %2$s</string>
     <!-- App lock (SPEC §7.25) -->
     <string name="app_lock_prompt_title">Unlock Nextcloud Photos</string>
