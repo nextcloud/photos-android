@@ -45,6 +45,7 @@ import com.nextcloud.photos.core.domain.editing.PhotoFilter
 import com.nextcloud.photos.core.domain.editing.RetouchPoint
 import com.nextcloud.photos.core.domain.editing.RetouchStroke
 import com.nextcloud.photos.core.editing.RecipeRenderer
+import com.nextcloud.photos.core.editing.SaveProblem
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.testing.checkAccessibility

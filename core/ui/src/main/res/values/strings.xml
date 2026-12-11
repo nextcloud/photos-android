@@ -136,4 +136,20 @@
     <string name="guest_end">End Guest Mode</string>
     <string name="guest_mode">Guest Mode</string>
     <string name="guest_close">Close</string>
+    <!-- Edit preset: richer colours -->
+    <string name="preset_vivid">Vivid</string>
+    <!-- Edit preset: warmer colours -->
+    <string name="preset_warm">Warm</string>
+    <!-- Edit preset: cooler colours -->
+    <string name="preset_cool">Cool</string>
+    <!-- Edit preset: lifted blacks, softer colours -->
+    <string name="preset_matte">Matte</string>
+    <!-- Edit preset: black and white -->
+    <string name="preset_black_and_white">Black &amp; White</string>
+    <!-- Edit preset: darker, richer sky -->
+    <string name="preset_dramatic_sky">Dramatic Sky</string>
+    <!-- Edit preset: brighter subject, calmer background -->
+    <string name="preset_portrait">Portrait Pop</string>
+    <!-- Edit preset: noise reduction and lifted shadows -->
+    <string name="preset_night">Clean Night</string>
 </resources>

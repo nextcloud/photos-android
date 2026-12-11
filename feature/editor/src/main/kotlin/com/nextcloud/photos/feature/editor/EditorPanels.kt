@@ -84,7 +84,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.scale
-import com.nextcloud.photos.core.domain.editing.BuiltInPreset
 import com.nextcloud.photos.core.domain.editing.ColorBand
 import com.nextcloud.photos.core.domain.editing.ColorMixer
 import com.nextcloud.photos.core.domain.editing.CurveChannel
@@ -95,6 +94,7 @@ import com.nextcloud.photos.core.domain.editing.PhotoFilter
 import com.nextcloud.photos.core.domain.editing.ToneCurve
 import com.nextcloud.photos.core.domain.editing.ToneCurves
 import com.nextcloud.photos.core.editing.RecipeRenderer
+import com.nextcloud.photos.core.ui.presetName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
@@ -362,20 +362,6 @@ private fun PresetNameDialog(onSave: (String) -> Unit, onDismiss: () -> Unit) {
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.editor_cancel)) } },
     )
-}
-
-/** A preset's name: the built-in ones in the user's language (by id, as iOS), the user's as they named them. */
-@Composable
-internal fun presetName(preset: EditPreset): String = when (preset.builtIn) {
-    BuiltInPreset.VIVID -> stringResource(R.string.editor_preset_vivid)
-    BuiltInPreset.WARM -> stringResource(R.string.editor_preset_warm)
-    BuiltInPreset.COOL -> stringResource(R.string.editor_preset_cool)
-    BuiltInPreset.MATTE -> stringResource(R.string.editor_preset_matte)
-    BuiltInPreset.BLACK_AND_WHITE -> stringResource(R.string.editor_preset_black_and_white)
-    BuiltInPreset.DRAMATIC_SKY -> stringResource(R.string.editor_preset_dramatic_sky)
-    BuiltInPreset.PORTRAIT -> stringResource(R.string.editor_preset_portrait)
-    BuiltInPreset.NIGHT -> stringResource(R.string.editor_preset_night)
-    null -> preset.name
 }
 
 /**

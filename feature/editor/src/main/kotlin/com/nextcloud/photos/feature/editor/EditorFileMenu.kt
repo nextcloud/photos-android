@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.nextcloud.photos.core.editing.SaveProblem
 
 /**
  * Copy Edits and Paste Edits (as iOS's More menu): the look of this edit for other photos, and the look copied here

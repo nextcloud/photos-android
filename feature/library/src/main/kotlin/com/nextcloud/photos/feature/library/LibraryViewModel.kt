@@ -34,11 +34,15 @@ import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.data.tags.CullingRepository
 import com.nextcloud.photos.core.data.tags.TagRepository
 import com.nextcloud.photos.core.domain.backup.DeviceTimeline
+import com.nextcloud.photos.core.domain.editing.EditPreset
+import com.nextcloud.photos.core.domain.editing.EditRecipe
 import com.nextcloud.photos.core.domain.insights.InsightsFilter
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.domain.timeline.Grouping
 import com.nextcloud.photos.core.domain.timeline.TimelineSections
 import com.nextcloud.photos.core.domain.zoom.LibrarySummary
+import com.nextcloud.photos.core.editing.LookBatch
+import com.nextcloud.photos.core.editing.LookBatchResult
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.Album
@@ -59,6 +63,7 @@ import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.feature.library.grid.groupingFor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -121,6 +126,12 @@ data class LibraryUiState(
     val pasted: PastedEdits? = null,
     /** Copy Edits took a look: Paste Edits is offered for a selection (SPEC §7.16, as iOS's grid menu). */
     val canPasteEdits: Boolean = false,
+    /** The presets "Apply Preset" offers for a selection (SPEC §7.16): built-in ones, then the user's. */
+    val presets: List<EditPreset> = emptyList(),
+    /** A look being written into files ("Apply Edits to the File"), with Cancel; null otherwise. */
+    val lookProgress: LookProgress? = null,
+    /** The last look on a selection that wrote files, while its snackbar shows. */
+    val lookResult: LookBatchResult? = null,
     /** The id of the memory shown, when this is a memory's photos (SPEC §7.12 ME-4). */
     val memoryId: String? = null,
     /** That memory; null while loading and once it is gone (another day, its photos deleted). */
@@ -294,6 +305,7 @@ class LibraryViewModel @Inject constructor(
     private val smartAlbums: SmartAlbumStore,
     private val looks: EditLooks,
     private val culling: CullingRepository,
+    private val lookBatch: LookBatch,
 ) : ViewModel() {
 
     private val online = network.online
@@ -302,6 +314,9 @@ class LibraryViewModel @Inject constructor(
     private val deleted = MutableStateFlow<DeletedNotice?>(null)
     private val archived = MutableStateFlow<ArchivedNotice?>(null)
     private val pasted = MutableStateFlow<PastedEdits?>(null)
+    private val lookProgress = MutableStateFlow<LookProgress?>(null)
+    private val lookResult = MutableStateFlow<LookBatchResult?>(null)
+    private var lookJob: Job? = null
     private val archive = MutableStateFlow(savedState[KEY_ARCHIVE] ?: false)
     private val tagId = MutableStateFlow<Long?>(savedState[KEY_TAG])
     private val personId = MutableStateFlow<Long?>(savedState[KEY_PERSON])
@@ -520,6 +535,10 @@ class LibraryViewModel @Inject constructor(
             if (account == null) flowOf(false to 0) else library.sharedCount(account.id).map { true to it }
         }
 
+    private val presets = account.flatMapLatest { account ->
+        if (account == null) flowOf(emptyList()) else lookBatch.presets(account.id)
+    }
+
     val state: StateFlow<LibraryUiState> = combine(account, filter, columns, items, syncStatus) {
             account,
             filter,
@@ -558,6 +577,8 @@ class LibraryViewModel @Inject constructor(
         state.copy(archive = archive, archived = archived)
     }.combine(combine(pasted, looks.clipboard, ::Pair)) { state, (pasted, look) ->
         state.copy(pasted = pasted, canPasteEdits = look != null)
+    }.combine(combine(presets, lookProgress, lookResult, ::Triple)) { state, (presets, progress, result) ->
+        state.copy(presets = presets, lookProgress = progress, lookResult = result)
     }.combine(memoryId.combine(memory, ::Pair)) { state, (id, memory) ->
         state.copy(memoryId = id, memory = memory)
     }.combine(combine(tagId, tag, ::Pair)) { state, (tagId, tag) ->
@@ -841,15 +862,54 @@ class LibraryViewModel @Inject constructor(
      * crop, turns and removed objects; stacks with all their copies, videos left out; with Undo.
      */
     fun pasteEditsOnSelection() {
+        looks.clipboard.value?.let(::applyLook)
+    }
+
+    /** Apply Preset ▸ on the selection (SPEC §7.16, as iOS's grid menu): the preset's look, as Paste Edits. */
+    fun applyPresetOnSelection(preset: EditPreset) {
+        applyLook(preset.recipe)
+    }
+
+    /**
+     * Gives the selection's photos [look]; with "Apply Edits to the File" on, the files it can be written into get it
+     * written, with progress and Cancel (as iOS `PhotoTaskModel.applyLook`).
+     */
+    private fun applyLook(look: EditRecipe) {
         val account = state.value.account ?: return
-        val look = looks.clipboard.value ?: return
+        if (lookJob?.isActive == true) return
         val ids = selectedPhotos().filter { it.entry.kind == MediaKind.IMAGE }.flatMap { it.entry.allFileIds }
         setSelection(emptySet())
         if (ids.isEmpty()) return
-        viewModelScope.launch {
-            val result = looks.paste(account, library.items(account.id, ids), look)
-            if (result.count > 0) pasted.value = result
+        lookJob = viewModelScope.launch {
+            try {
+                val result = lookBatch.apply(account, library.items(account.id, ids), look) { done, total ->
+                    lookProgress.value = LookProgress(done, total)
+                }
+                when {
+                    result.written > 0 || result.failed > 0 -> lookResult.value = result
+                    result.pasted.count > 0 -> pasted.value = result.pasted
+                }
+            } finally {
+                lookProgress.value = null
+            }
         }
+    }
+
+    /** Stops writing a look into files; the files written so far keep it. */
+    fun cancelLook() {
+        lookJob?.cancel()
+    }
+
+    /** Undo of a look that also wrote files: the photos that got it as a recipe get their edit back. */
+    fun undoLook() {
+        val result = lookResult.value ?: return
+        val account = state.value.account ?: return
+        lookResult.value = null
+        if (result.pasted.count > 0) viewModelScope.launch { looks.undo(account, result.pasted) }
+    }
+
+    fun dismissLookResult() {
+        lookResult.value = null
     }
 
     fun undoPaste() {

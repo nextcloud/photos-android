@@ -20,6 +20,7 @@ import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.albums.AlbumSortOrders
 import com.nextcloud.photos.core.data.editing.EditLibrary
 import com.nextcloud.photos.core.data.editing.EditLooks
+import com.nextcloud.photos.core.data.editing.EditPresetLibrary
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.folders.FolderRepository
 import com.nextcloud.photos.core.data.library.ArchiveRepository
@@ -38,6 +39,9 @@ import com.nextcloud.photos.core.data.tags.CullingRepository
 import com.nextcloud.photos.core.data.tags.TagRepository
 import com.nextcloud.photos.core.data.trash.TrashRepository
 import com.nextcloud.photos.core.domain.media.ByteSource
+import com.nextcloud.photos.core.editing.EditedFileSaver
+import com.nextcloud.photos.core.editing.EditorSettings
+import com.nextcloud.photos.core.editing.LookBatch
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.BackupLedgerItem
@@ -97,6 +101,12 @@ class LibraryTestEnvironment {
     val smartAlbums = SmartAlbumStore(AccountStorage(context), credentials, sharedFiles, Clock.systemUTC())
     val edits = EditLibrary(AccountStorage(context), credentials, sharedFiles, Clock.systemUTC())
     val looks = EditLooks(edits, Clock.systemUTC())
+
+    // MockK: writing a look into files renders originals and uploads them (EditedFileSaver's own tests cover that).
+    val fileSaver = mockk<EditedFileSaver>(relaxed = true)
+    val editorSettings = EditorSettings(context)
+    val presets = EditPresetLibrary(AccountStorage(context), credentials, sharedFiles, Clock.systemUTC())
+    val lookBatch = LookBatch(looks, fileSaver, editorSettings, presets)
     val recentSearches = RecentSearchStore(AccountStorage(context))
     val searchRequests = SearchRequests()
     val paletteRecents = PaletteRecentStore(AccountStorage(context))

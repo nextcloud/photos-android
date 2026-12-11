@@ -10,6 +10,8 @@ plugins {
 
 dependencies {
     implementation(projects.core.data)
+    // Paste Edits and presets on a selection write into the files with "Apply Edits to the File" (SPEC §7.16).
+    implementation(projects.core.editing)
     implementation(projects.core.backup)
     implementation(projects.core.ui)
     implementation(projects.core.network)

@@ -91,6 +91,7 @@ import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.designsystem.StateAction
 import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.designsystem.ThemePreviews
+import com.nextcloud.photos.core.domain.editing.EditPreset
 import com.nextcloud.photos.core.domain.timeline.CaptureTime
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.model.Album
@@ -325,6 +326,10 @@ fun LibraryRoute(
             onPasteEdits = viewModel::pasteEditsOnSelection,
             onUndoPaste = viewModel::undoPaste,
             onPastedDismissed = viewModel::dismissPasted,
+            onApplyPreset = viewModel::applyPresetOnSelection,
+            onCancelLook = viewModel::cancelLook,
+            onUndoLook = viewModel::undoLook,
+            onLookResultDismissed = viewModel::dismissLookResult,
             fileIds = viewModel::selectedFileIds,
             onCompare = LocalCompareLauncher.current?.let { launcher -> launcher::open },
             onCollage = LocalCollageLauncher.current?.let { launcher ->
@@ -464,6 +469,12 @@ data class SelectionActions(
     val onPasteEdits: (() -> Unit)? = null,
     val onUndoPaste: () -> Unit = {},
     val onPastedDismissed: () -> Unit = {},
+    /** "Apply Preset ▸" on the selection (SPEC §7.16); null where it is not offered. */
+    val onApplyPreset: ((EditPreset) -> Unit)? = null,
+    /** Cancel while a look is written into files ("Apply Edits to the File"). */
+    val onCancelLook: () -> Unit = {},
+    val onUndoLook: () -> Unit = {},
+    val onLookResultDismissed: () -> Unit = {},
     /** "Compare" for 2–4 photos (SPEC §7.8), by the tiles' file ids; null where it is not offered. */
     val onCompare: ((fileIds: List<Long>) -> Unit)? = null,
     /** "Create collage" for 1–12 photos (SPEC §8), by the tiles' file ids; null where it is not offered. */
@@ -496,6 +507,7 @@ fun LibraryScreen(
     UndoSnackbars(state, selection, snackbar)
     val rejected = state.rejected
     if (rejected != null && ratings != null) DeleteRejectedDialog(rejected, ratings)
+    state.lookProgress?.let { LookProgressDialog(it, selection.onCancelLook) }
     selection.culling?.let { CullingProblemDialog(it.state.problem, it.onDismissProblem) }
     BackHandler(enabled = state.selection.isNotEmpty()) { selection.onClear() }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -762,7 +774,8 @@ private fun SelectionBar(state: LibraryUiState, actions: SelectionActions, reque
                     Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.library_delete))
                 }
             }
-            OverflowMenu(overflowEntries(state, actions, selectedPhotos)) { submenu, onSubmenu, close ->
+            val presets = actions.onApplyPreset?.let { apply -> PresetMenu(state.presets, apply) }
+            OverflowMenu(overflowEntries(state, actions, selectedPhotos), presets) { submenu, onSubmenu, close ->
                 CullingMenuSection(actions.culling, selectedPhotos, submenu, onSubmenu) { command ->
                     close()
                     actions.culling?.onApply?.invoke(command, actions.fileIds())
@@ -822,6 +835,7 @@ private fun overflowEntries(
 @Composable
 private fun OverflowMenu(
     entries: List<Pair<Int, () -> Unit>>,
+    presets: PresetMenu? = null,
     extra: @Composable (
         submenu: CullingSubmenu?,
         onSubmenu: (CullingSubmenu?) -> Unit,
@@ -830,17 +844,30 @@ private fun OverflowMenu(
 ) {
     var open by remember { mutableStateOf(false) }
     var submenu by remember { mutableStateOf<CullingSubmenu?>(null) }
+    var presetsOpen by remember { mutableStateOf(false) }
     val close = {
         open = false
         submenu = null
+        presetsOpen = false
     }
     Box {
         IconButton(onClick = { open = true }) {
             Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.library_more))
         }
         DropdownMenu(expanded = open, onDismissRequest = close) {
+            if (presetsOpen && presets != null) {
+                PresetSubmenu(presets.presets, onBack = { presetsOpen = false }) { preset ->
+                    close()
+                    presets.onApply(preset)
+                }
+                return@DropdownMenu
+            }
             if (submenu == null) {
                 entries.forEach { (label, action) ->
+                    if (label == APPLY_PRESET) {
+                        if (presets != null) ApplyPresetEntry { presetsOpen = true }
+                        return@forEach
+                    }
                     DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
                         close()
                         action()

@@ -21,6 +21,7 @@ import com.nextcloud.photos.core.domain.editing.MaskTarget
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
 import com.nextcloud.photos.core.domain.editing.PhotoFilter
 import com.nextcloud.photos.core.domain.editing.ToneCurve
+import com.nextcloud.photos.core.editing.SaveProblem
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray

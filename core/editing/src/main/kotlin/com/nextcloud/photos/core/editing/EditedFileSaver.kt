@@ -4,7 +4,7 @@
  * SPDX-FileCopyrightText: 2026 Nextcloud GmbH and Nextcloud contributors
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
-package com.nextcloud.photos.feature.editor
+package com.nextcloud.photos.core.editing
 
 import android.content.Context
 import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
@@ -18,7 +18,6 @@ import com.nextcloud.photos.core.data.media.Originals
 import com.nextcloud.photos.core.data.upload.UploadedMedia
 import com.nextcloud.photos.core.domain.editing.EditedFiles
 import com.nextcloud.photos.core.domain.editing.PhotoEdits
-import com.nextcloud.photos.core.editing.EditedFile
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.MediaItem
@@ -85,18 +84,29 @@ class EditedFileSaver @Inject constructor(
     /**
      * Replaces the file of [item] with [edits] rendered on it, only the version the app knows (`If-Match`). The
      * original is named first (nothing is replaced when the server cannot), and the photo's recipe is removed
-     * afterwards: the edit is part of the file now.
+     * afterwards: the edit is part of the file now. [syncAfter] false leaves the library's sync to the caller (a
+     * selection syncs once at its end).
      */
-    suspend fun overwrite(account: Account, item: MediaItem, edits: PhotoEdits): SaveProblem? {
+    suspend fun overwrite(
+        account: Account,
+        item: MediaItem,
+        edits: PhotoEdits,
+        syncAfter: Boolean = true,
+    ): SaveProblem? {
         overwriteProblem(item)?.let { return it }
         return attempt(account, "overwrite") { client, dir ->
             val rendered = render(account, item, edits, File(dir, item.name))
             if (!kept.keep(client, item.fileId)) return@attempt SaveProblem.VERSIONS_UNAVAILABLE
             files.replace(client, item.path, rendered, JPEG, ifMatch = item.etag, modifiedAt = item.modifiedTime)
             this.edits.revert(account, item.fileId)
-            sync.sync(account, SyncReason.SYNC_NOW)
+            if (syncAfter) sync.sync(account, SyncReason.SYNC_NOW)
             null
         }
+    }
+
+    /** Syncs the library after files were changed (by [overwrite] with `syncAfter = false`). */
+    suspend fun syncChanged(account: Account) {
+        sync.sync(account, SyncReason.SYNC_NOW)
     }
 
     /**
