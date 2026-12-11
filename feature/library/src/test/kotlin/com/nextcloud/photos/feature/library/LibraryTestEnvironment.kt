@@ -34,6 +34,7 @@ import com.nextcloud.photos.core.data.search.PaletteRecentStore
 import com.nextcloud.photos.core.data.search.RecentSearchStore
 import com.nextcloud.photos.core.data.search.SearchRequests
 import com.nextcloud.photos.core.data.search.SmartAlbumStore
+import com.nextcloud.photos.core.data.tags.CullingRepository
 import com.nextcloud.photos.core.data.tags.TagRepository
 import com.nextcloud.photos.core.data.trash.TrashRepository
 import com.nextcloud.photos.core.domain.media.ByteSource
@@ -69,10 +70,10 @@ class LibraryTestEnvironment {
     val databases = LibraryDatabases(context, AccountStorage(context))
     private val features = object : ServerFeaturesRepository {
         override fun observe(id: AccountId): Flow<ServerFeatures?> =
-            flowOf(ServerFeatures("33.0.0", photos = PhotosConfig()))
+            flowOf(ServerFeatures("33.0.0", systemTags = true, photos = PhotosConfig()))
 
         override suspend fun refresh(account: Account, force: Boolean): Result<ServerFeatures> =
-            Result.success(ServerFeatures("33.0.0", photos = PhotosConfig()))
+            Result.success(ServerFeatures("33.0.0", systemTags = true, photos = PhotosConfig()))
     }
     private val credentials = AccountCredentialsProvider(accounts)
 
@@ -86,6 +87,7 @@ class LibraryTestEnvironment {
     val outbox = Outbox(databases, credentials, files, albumService, { }, Clock.systemUTC(), tagService)
     val archives = ArchiveRepository(outbox, features)
     val tags = TagRepository(databases, credentials, tagService, outbox, Clock.systemUTC())
+    val culling = CullingRepository(databases, credentials, tagService, outbox, features)
     val peopleService = FakePeopleService()
     val people = PeopleRepository(databases, credentials, peopleService, Clock.systemUTC())
     val trash = FakeTrashService()

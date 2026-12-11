@@ -15,6 +15,30 @@
     <string name="library_filter_photos">Photos</string>
     <string name="library_filter_videos">Videos</string>
     <string name="library_filter_favorites">Favourites</string>
+    <!-- The Library's filter button while a ratings filter is on. -->
+    <string name="library_filter_active">Show, filtered</string>
+    <string name="library_filter_clear_all">Clear all filters</string>
+    <!-- Ratings and flags in the Library's filter menu (SPEC §7.8, as iOS) -->
+    <string name="library_ratings_menu">Ratings and flags</string>
+    <string name="library_culling_picks">Picks</string>
+    <string name="library_culling_unflagged">Unflagged</string>
+    <string name="library_culling_hide_rejected">Hide rejected</string>
+    <string name="library_culling_rejected">Rejected</string>
+    <string name="library_culling_unrated">Unrated</string>
+    <plurals name="library_culling_stars_or_more">
+        <item quantity="one">%d star or more</item>
+        <item quantity="other">%d stars or more</item>
+    </plurals>
+    <string name="library_culling_auto_advance">Auto-advance after rating</string>
+    <string name="library_delete_rejected">Delete rejected…</string>
+    <plurals name="library_delete_rejected_title">
+        <item quantity="one">Delete %d rejected item?</item>
+        <item quantity="other">Delete %d rejected items?</item>
+    </plurals>
+    <string name="library_delete_rejected_message">They move to Recently deleted. Photos someone picked are not deleted.</string>
+    <string name="library_no_rejected_title">No rejected photos</string>
+    <string name="library_no_rejected_message">Press X on a photo to reject it. Rejected photos can be deleted together when you are done.</string>
+    <string name="library_ok">OK</string>
     <string name="library_loading">Loading your library…</string>
     <plurals name="library_loading_count">
         <item quantity="one">Loading your library — %d item</item>

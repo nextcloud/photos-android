@@ -21,6 +21,9 @@ import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.BackupLedgerItem
 import com.nextcloud.photos.core.model.BackupState
+import com.nextcloud.photos.core.model.CullingCommand
+import com.nextcloud.photos.core.model.CullingFilter
+import com.nextcloud.photos.core.model.CullingFlag
 import com.nextcloud.photos.core.model.DeviceBackup
 import com.nextcloud.photos.core.model.DeviceMediaIds
 import com.nextcloud.photos.core.model.FolderView
@@ -95,6 +98,7 @@ class LibraryViewModelTest {
                     env.people,
                     env.smartAlbums,
                     env.looks,
+                    env.culling,
                 )
             }
         },
@@ -114,6 +118,50 @@ class LibraryViewModelTest {
             if (predicate(state)) return state
         }
     }
+
+    /** "Ratings and flags" (SPEC §7.8, as iOS): Picks, Hide rejected and "Delete rejected…" with its confirmation. */
+    @Test
+    fun ratingsFilterAndDeleteRejected() = runTest {
+        env.server.put(remotePhoto(1), remotePhoto(2), remotePhoto(3), remotePhoto(4))
+        val viewModel = viewModel()
+        viewModel.state.test {
+            awaitUntil { it.photoCount == 4 && !it.sync.running }
+            env.culling.apply(account, CullingCommand.Flag(CullingFlag.PICK), listOf(1))
+            env.culling.apply(account, CullingCommand.Flag(CullingFlag.REJECT), listOf(2, 3))
+            env.culling.apply(account, CullingCommand.Rate(4), listOf(4))
+
+            viewModel.setCullingFilter(CullingFilter.Picks)
+            assertEquals(listOf(1L), awaitUntil { it.photoCount == 1 }.photoIds())
+            viewModel.setCullingFilter(CullingFilter.NotRejected)
+            assertEquals(setOf(1L, 4L), awaitUntil { it.photoCount == 2 }.photoIds().toSet())
+            viewModel.setCullingFilter(CullingFilter.Rating(4))
+            assertEquals(listOf(4L), awaitUntil { it.photoCount == 1 && it.culling is CullingFilter.Rating }.photoIds())
+
+            viewModel.requestDeleteRejected()
+            val prompt = awaitUntil { it.rejected != null }.rejected as RejectedPrompt.Confirm
+            assertEquals(setOf(2L, 3L), prompt.fileIds.toSet())
+            viewModel.confirmDeleteRejected()
+            assertEquals(2, awaitUntil { it.deleted != null }.deleted?.count)
+
+            viewModel.setCullingFilter(CullingFilter.All)
+            assertEquals(
+                setOf(1L, 4L),
+                awaitUntil {
+                    it.photoCount == 2 && it.culling == CullingFilter.All
+                }.photoIds().toSet(),
+            )
+            viewModel.requestDeleteRejected()
+            assertEquals(
+                RejectedPrompt.NoneRejected,
+                awaitUntil {
+                    it.rejected == RejectedPrompt.NoneRejected
+                }.rejected,
+            )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private fun LibraryUiState.photoIds() = items.filterIsInstance<GridItem.Photo>().map { it.entry.fileId }
 
     @Test
     fun tilesOnScreenGetTheirVideoDuration() = runTest {
