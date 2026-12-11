@@ -12,6 +12,7 @@ import com.nextcloud.photos.core.data.accounts.AccountHealth
 import com.nextcloud.photos.core.data.cleanup.SimilarScheduler
 import com.nextcloud.photos.core.data.editing.EditLibrary
 import com.nextcloud.photos.core.data.editing.EditPresetLibrary
+import com.nextcloud.photos.core.data.editing.OrphanRecipeCleanup
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.offline.OfflineScheduler
 import com.nextcloud.photos.core.data.tags.TagSync
@@ -89,6 +90,8 @@ class LibrarySync @Inject constructor(
     private val presets: EditPresetLibrary? = null,
     /** Compares new photos for similar shots, in the background while charging (SPEC §7.15); null in tests. */
     private val similar: SimilarScheduler? = null,
+    /** Removes the recipes of photos deleted for good after a sync of the whole library (SPEC §7.16); null in tests. */
+    private val orphans: OrphanRecipeCleanup? = null,
 ) {
     private val statuses = MutableStateFlow<Map<AccountId, SyncStatus>>(emptyMap())
     private val locks = ConcurrentHashMap<AccountId, Mutex>()
@@ -111,11 +114,14 @@ class LibrarySync @Inject constructor(
                 presets?.start(account)
                 offline?.librarySynced(account.id)
                 similar?.schedule(account.id)
+                // Only a sync that walked the whole library can tell which photos are gone (as iOS).
+                if (result.getOrDefault(false)) orphans?.afterFullSync(account)
             }
-        }
+        }.map { }
     }
 
-    private suspend fun syncIndex(account: Account, reason: SyncReason): Result<Unit> =
+    /** One sync of the index; true when it walked the whole library (every timeline folder read or reconciled). */
+    private suspend fun syncIndex(account: Account, reason: SyncReason): Result<Boolean> =
         locks.getOrPut(account.id) { Mutex() }.withLock {
             update(account.id) { it.copy(running = true, failure = null) }
             val result = runCatching { health.guard(account) { syncAll(account, reason) } }
@@ -132,7 +138,7 @@ class LibrarySync @Inject constructor(
             result
         }
 
-    private suspend fun syncAll(account: Account, reason: SyncReason) {
+    private suspend fun syncAll(account: Account, reason: SyncReason): Boolean {
         // The timeline folders can change on the server (web app, other devices): read them again, at most hourly
         // unless the user asked for the sync.
         features.refresh(account, force = reason == SyncReason.PULL_TO_REFRESH)
@@ -152,10 +158,11 @@ class LibrarySync @Inject constructor(
             }
         }
         val context = SyncContext(account.id, db, credentials, config, reason)
-        roots.forEach { root -> syncRoot(context, root) }
+        return roots.map { root -> syncRoot(context, root) }.all { it }
     }
 
-    private suspend fun syncRoot(context: SyncContext, root: String) {
+    /** Syncs one timeline folder; true when it was read in full or reconciled (a walk through all of it). */
+    private suspend fun syncRoot(context: SyncContext, root: String): Boolean {
         val stateDao = context.db.syncStateDao()
         val state = stateDao.get(root) ?: SyncStateEntity(root, null, null, null, null, null, null)
         // Read the folder ETag before fetching: a change made during the sync is then seen by the next one.
@@ -173,7 +180,7 @@ class LibrarySync @Inject constructor(
                     cursorFileIds = null,
                 ),
             )
-            return
+            return true
         }
         val changed = etagBefore != state.rootEtag
         if (changed) {
@@ -182,7 +189,7 @@ class LibrarySync @Inject constructor(
             favoritesCheck(context, root)
         }
         val reconcile = reconciliationDue(context.reason, changed, now, state.lastReconciliation)
-        if (reconcile) reconcile(context, root)
+        val walked = reconcile && reconcile(context, root)
         stateDao.upsert(
             state.copy(
                 rootEtag = etagBefore,
@@ -190,6 +197,7 @@ class LibrarySync @Inject constructor(
                 lastReconciliation = if (reconcile) now else state.lastReconciliation,
             ),
         )
+        return walked
     }
 
     private fun reconciliationDue(reason: SyncReason, changed: Boolean, now: Long, last: Long?): Boolean {
@@ -240,7 +248,7 @@ class LibrarySync @Inject constructor(
      * Lists everything again and removes what is gone. A listing that lacks more than half of an index of more than
      * 20 items is not applied (an unmounted storage looks like a mass delete, iOS §5.4.4).
      */
-    private suspend fun reconcile(context: SyncContext, root: String) {
+    private suspend fun reconcile(context: SyncContext, root: String): Boolean {
         val generation = clock.millis()
         var listed = 0
         pages(context, root, IndexQuery.All) { page -> listed += store(context, root, page, generation) }
@@ -251,10 +259,11 @@ class LibrarySync @Inject constructor(
         val missing = known - listed
         if (known > MASS_DELETE_MIN_ITEMS && missing * 2 > known) {
             PhotosLog.w(TAG, "Reconciliation skipped: $missing of $known items missing")
-            return
+            return false
         }
         val removed = dao.deleteNotSeenSince(root, generation)
         if (removed > 0) PhotosLog.i(TAG, "Reconciliation removed $removed items")
+        return true
     }
 
     private suspend fun pages(

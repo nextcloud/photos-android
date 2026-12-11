@@ -75,6 +75,14 @@ data class MemoryRow(
 @Suppress("TooManyFunctions") // the queries of the media index
 @Dao
 interface MediaDao {
+    /** Which of [fileIds] the index has (at most 500 at a time). */
+    @Query("SELECT file_id FROM media WHERE file_id IN (:fileIds)")
+    suspend fun indexedFileIds(fileIds: List<Long>): List<Long>
+
+    /** The most recently changed file of the user's own files in the index (orphaned recipes' canary). */
+    @Query("SELECT file_id FROM media WHERE path NOT LIKE 'dav:%' ORDER BY modified_time DESC LIMIT 1")
+    suspend fun newestOwnFileId(): Long?
+
     /**
      * The timeline, newest first by the server's capture time (TL-1); the repository corrects it with the EXIF read
      * later (TL-2). Hidden Live Photo videos are never listed. Archived items (found below `/.archive`, SPEC §7.13)
