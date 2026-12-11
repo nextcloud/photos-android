@@ -112,6 +112,27 @@ interface AlbumItemDao {
     @Query("SELECT file_id FROM album_item WHERE album_id = :albumId")
     suspend fun fileIds(albumId: Long): List<Long>
 
+    /**
+     * The album members that are not in the index (others' photos in shared albums, own photos outside the timeline
+     * folders), once each with the titles and ids of their albums, for search (SR-3, as iOS `albumOnlyMatches`).
+     */
+    @Query(
+        """
+        SELECT i.file_id, MAX(i.capture_time) AS capture_time, i.kind, i.mime_type, i.etag, i.width, i.height,
+            MAX(i.favorite) AS favorite, i.live_photo_peer, i.blur_hash, i.path, i.has_preview,
+            NULL AS duration_ms, NULL AS motion_length, NULL AS local_time, NULL AS capture_offset,
+            EXISTS(SELECT 1 FROM offline_file o WHERE o.file_id = i.file_id) AS available_offline,
+            EXISTS(SELECT 1 FROM offline_pin op WHERE op.kind = 'FILE' AND op.target_id = i.file_id)
+                AS offline_pinned,
+            i.name, i.place, group_concat(a.name, char(31)) AS titles, group_concat(a.id) AS album_ids
+        FROM album_item i JOIN album a ON a.id = i.album_id
+        WHERE a.deleted = 0 AND i.is_live_photo_video = 0 AND i.path NOT LIKE '$ARCHIVE_ROOT/%'
+            AND i.file_id NOT IN (SELECT file_id FROM media)
+        GROUP BY i.file_id
+        """,
+    )
+    fun observeAlbumOnly(): Flow<List<AlbumOnlyRow>>
+
     @Query("SELECT * FROM album_item WHERE album_id = :albumId AND file_id IN (:fileIds)")
     suspend fun items(albumId: Long, fileIds: List<Long>): List<AlbumItemEntity>
 
