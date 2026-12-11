@@ -344,14 +344,15 @@ data class FilmPlan(
 
 /**
  * A shot of an index item (as iOS `FilmShot(MediaItem)`): videos play for their [durationMs] (the longest clip while
- * it is unknown); a Live Photo plays its motion only when [hasMotion]; [day] is where it was taken (TL-2).
+ * it is unknown); a Live Photo or an Android motion photo plays its motion when [hasMotion] (its motion file is
+ * there); [day] is where it was taken (TL-2).
  */
 fun MediaItem.filmShot(day: LocalDate, durationMs: Long?, hasMotion: Boolean): FilmShot {
     val kind = when {
         this.kind == MediaKind.VIDEO ->
             FilmShotKind.Video(durationMs?.let { it / MILLIS_PER_SECOND } ?: FilmPlan.LONGEST_CLIP)
 
-        isLivePhoto && hasMotion -> FilmShotKind.LivePhoto(FilmPlan.LIVE_MOTION)
+        hasMotion -> FilmShotKind.LivePhoto(FilmPlan.LIVE_MOTION)
 
         else -> FilmShotKind.Photo
     }
