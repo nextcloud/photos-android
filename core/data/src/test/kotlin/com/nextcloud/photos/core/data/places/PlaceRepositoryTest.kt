@@ -194,4 +194,15 @@ class PlaceRepositoryTest {
         assertEquals(listOf(3L), early.map { it.fileId })
         assertTrue(library.countryTimeline(account.id, MapSelection.OfCountry("ES")).first().isEmpty())
     }
+
+    @Test
+    fun placesAreFoundByNameInTheIndex() = runTest {
+        val found = places.knownPlaces(account.id, "lis")
+
+        assertEquals(listOf("Lisbon"), found.map { it.name })
+        assertEquals(2, found.single().count)
+        assertEquals("PT", found.single().countryCode)
+        assertEquals(38.725, found.single().coordinate.latitude, 1e-9)
+        assertTrue(places.knownPlaces(account.id, "x").isEmpty())
+    }
 }

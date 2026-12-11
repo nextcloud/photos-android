@@ -19,6 +19,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.action.ViewActions.click
@@ -107,7 +108,8 @@ class MetadataEditTest {
             compose.waitUntilAtLeastOneExists(hasText("Use this place"), TIMEOUT)
             // The test map's centre is Paris.
             compose.waitUntilAtLeastOneExists(hasText("Use this place") and isEnabled(), TIMEOUT)
-            compose.onNode(hasText("Use this place")).performClick()
+            // The place search sits above the map: on small screens the button is below the fold.
+            compose.onNode(hasText("Use this place")).performScrollTo().performClick()
             applyAndClose()
             eventually(SERVER_TIMEOUT) {
                 val position = TestServer.photoMetadata(name).second

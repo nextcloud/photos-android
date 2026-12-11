@@ -96,6 +96,38 @@ class MetadataEditScreenshotTest {
     }
 
     @Test
+    fun placeSearch() {
+        var chosen: PlaceResult? = null
+        val search = PlaceSearch(
+            query = "lis",
+            online = true,
+            known = listOf(PlaceResult("Lisbon", 38.72, -9.13, countryCode = "PT", photos = 42)),
+            found = listOf(
+                PlaceResult("Lisboa", 38.7223, -9.1393, detail = "Lisbon, Portugal"),
+                PlaceResult("Lisbon", 44.0, -70.1, detail = "Maine, United States"),
+            ),
+        )
+        show(
+            state.copy(mode = MetadataEditMode.PLACE, placeSearch = search),
+            MetadataEditActions(onPlaceChosen = { chosen = it }),
+        )
+        compose.onNodeWithText("Lisbon, Portugal").performClick()
+        assertEquals("Lisboa", chosen?.name)
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun placeSearchFailedDark() {
+        val search = PlaceSearch(query = "Lisbon", online = true, failed = true)
+        show(state.copy(mode = MetadataEditMode.PLACE, placeSearch = search), dark = true)
+        compose.onNodeWithText("Places could not be searched. Check the connection and try again.").assertExists()
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+    }
+
+    @Test
     fun result() {
         show(
             state.copy(

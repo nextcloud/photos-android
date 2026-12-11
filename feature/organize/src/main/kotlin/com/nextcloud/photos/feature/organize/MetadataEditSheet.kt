@@ -72,6 +72,9 @@ fun MetadataEditSheet(
                 onMode = viewModel::setMode,
                 onDate = viewModel::setDate,
                 onPlace = viewModel::setPlace,
+                onPlaceQuery = viewModel::setPlaceQuery,
+                onPlaceSearch = viewModel::searchPlace,
+                onPlaceChosen = viewModel::choosePlace,
                 onApply = viewModel::apply,
                 onUndo = { viewModel.undo(onDismiss) },
                 onClose = onDismiss,
@@ -86,6 +89,9 @@ class MetadataEditActions(
     val onMode: (MetadataEditMode) -> Unit = {},
     val onDate: (DateForm) -> Unit = {},
     val onPlace: (PlaceForm) -> Unit = {},
+    val onPlaceQuery: (String) -> Unit = {},
+    val onPlaceSearch: () -> Unit = {},
+    val onPlaceChosen: (PlaceResult) -> Unit = {},
     val onApply: () -> Unit = {},
     val onUndo: () -> Unit = {},
     val onClose: () -> Unit = {},
@@ -136,7 +142,7 @@ fun MetadataEditContent(
                 LazyColumn(Modifier.fillMaxWidth().testTag(FORM_TAG)) {
                     when (state.mode) {
                         MetadataEditMode.DATE -> dateForm(state, actions.onDate)
-                        MetadataEditMode.PLACE -> placeForm(state, actions.onPlace, map)
+                        MetadataEditMode.PLACE -> placeForm(state, actions, map)
                     }
                     item(key = "notes") { Notes(state) }
                 }
