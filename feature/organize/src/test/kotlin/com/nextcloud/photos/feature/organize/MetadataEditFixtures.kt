@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.feature.organize
 
+import com.nextcloud.photos.core.domain.organize.GeoTrack
 import com.nextcloud.photos.core.domain.organize.PhotoCapture
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
@@ -45,6 +46,13 @@ internal object MetadataEditFixtures {
             PhotoCapture(4, wall + 2 * HOUR, null, null),
             MetadataProblem.READ_ONLY,
         ),
+    )
+
+    /** A walk in Lisbon from 08:00 to 08:30 UTC, a point every 10 minutes. */
+    val track = GeoTrack.of(
+        (0..3).map { step ->
+            GeoTrack.Point((wall - 72 * 60 + step * 600L) * 1000, 38.70 + step * 0.01, -9.14 + step * 0.01)
+        },
     )
 
     val state = MetadataEditUiState(loaded = true, photos = photos, deviceZone = berlin)

@@ -7,9 +7,12 @@
 package com.nextcloud.photos.feature.organize
 
 import com.nextcloud.photos.core.domain.organize.DateAdjustment
+import com.nextcloud.photos.core.domain.organize.GeoTagger
+import com.nextcloud.photos.core.domain.organize.GeoTrack
 import com.nextcloud.photos.core.domain.organize.PhotoCapture
 import com.nextcloud.photos.core.domain.organize.RenameItem
 import com.nextcloud.photos.core.domain.organize.RenamePattern
+import com.nextcloud.photos.core.domain.organize.TrackPhoto
 import com.nextcloud.photos.core.domain.timeline.Capture
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MetadataEdit
@@ -33,6 +36,9 @@ data class EditablePhoto(
 
     /** The rename tab may rename it (SPEC §7.16, as iOS `canRename`). */
     val renamable: Boolean get() = MetadataEditing.canRename(item)
+
+    /** The photo as the GPS track tab matches it: by the instant it was taken. */
+    fun trackPhoto(zone: ZoneId) = TrackPhoto(item.fileId, photo.capture(zone).instant, item.latitude, item.longitude)
 }
 
 /**
@@ -98,6 +104,36 @@ data class PlaceSearch(
 /** The rename tab (as iOS `RenameFixForm`): a pattern with tokens and the counter's first value. */
 data class RenameForm(val pattern: String = RenamePattern.DEFAULT, val start: Int = 1)
 
+/**
+ * The GPS track tab (as iOS `TrackGeotagForm`): the track read from GPX or KML files, the camera clock's correction in
+ * minutes (the suggestion: the correction that puts the most photos on the track), the largest time difference, and
+ * only photos without a location (default).
+ */
+data class TrackForm(
+    val track: GeoTrack? = null,
+    val fileNames: List<String> = emptyList(),
+    /** Files without a track with times. */
+    val unreadable: List<String> = emptyList(),
+    val offsetMinutes: Int = 0,
+    val suggestedMinutes: Int? = null,
+    val toleranceMinutes: Int = DEFAULT_TOLERANCE_MINUTES,
+    val onlyMissing: Boolean = true,
+) {
+    companion object {
+        const val DEFAULT_TOLERANCE_MINUTES = 5
+
+        /** iOS's choices for the largest time difference. */
+        val TOLERANCES = listOf(1, 2, 5, 15, 30, 60)
+
+        /** ±14 hours in quarter hours. */
+        const val MAX_OFFSET_MINUTES = 14 * 60
+        const val OFFSET_STEP_MINUTES = 15
+    }
+}
+
+/** A file chosen for the GPS track tab: its name and content. */
+class TrackFile(val name: String, val bytes: ByteArray)
+
 /** How far a batch change got: done of total. */
 data class EditProgress(val done: Int, val total: Int)
 
@@ -113,6 +149,7 @@ data class MetadataEditUiState(
     val place: PlaceForm = PlaceForm(),
     val placeSearch: PlaceSearch = PlaceSearch(),
     val rename: RenameForm = RenameForm(),
+    val track: TrackForm = TrackForm(),
     /** The names of the files in the photos' folders as the index knows them, by folder. */
     val existingNames: Map<String, Set<String>> = emptyMap(),
     val progress: EditProgress? = null,
@@ -184,6 +221,26 @@ data class MetadataEditUiState(
             MetadataEditMode.PLACE -> placeEdits()
 
             MetadataEditMode.RENAME -> emptyList()
+
+            MetadataEditMode.TRACK -> trackMatches.map {
+                MetadataEdit(it.fileId, latitude = it.latitude, longitude = it.longitude)
+            }
+        }
+
+    /** The photos the track tab looks at: the ones that can be changed, without a location unless asked. */
+    val trackPool: List<EditablePhoto>
+        get() = if (track.onlyMissing) editable.filterNot { it.hasLocation } else editable
+
+    /** Where the track puts the photos of [trackPool]. */
+    val trackMatches: List<GeoTagger.Match>
+        get() {
+            val recorded = track.track ?: return emptyList()
+            return GeoTagger.match(
+                trackPool.map { it.trackPhoto(deviceZone) },
+                recorded,
+                offset = track.offsetMinutes * SECONDS_PER_MINUTE,
+                tolerance = track.toleranceMinutes * SECONDS_PER_MINUTE,
+            )
         }
 
     private fun placeEdits(): List<MetadataEdit> {

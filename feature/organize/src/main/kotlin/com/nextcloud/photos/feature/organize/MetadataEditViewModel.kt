@@ -13,6 +13,8 @@ import com.nextcloud.photos.core.data.organize.FileRenamer
 import com.nextcloud.photos.core.data.organize.MetadataEditor
 import com.nextcloud.photos.core.data.places.PlaceNameLookup
 import com.nextcloud.photos.core.data.places.PlaceRepository
+import com.nextcloud.photos.core.domain.organize.GeoTagger
+import com.nextcloud.photos.core.domain.organize.GeoTrack
 import com.nextcloud.photos.core.domain.places.KnownPlace
 import com.nextcloud.photos.core.domain.places.KnownPlaces
 import com.nextcloud.photos.core.logging.PhotosLog
@@ -21,6 +23,7 @@ import com.nextcloud.photos.core.model.MetadataEditMode
 import com.nextcloud.photos.core.model.MetadataEditResult
 import com.nextcloud.photos.core.model.MetadataProblem
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,6 +31,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -39,6 +43,7 @@ import javax.inject.Inject
  * Undo.
  */
 @HiltViewModel
+@Suppress("TooManyFunctions") // one per thing the sheet does
 class MetadataEditViewModel @Inject constructor(
     private val accounts: AccountRepository,
     private val editor: MetadataEditor,
@@ -167,6 +172,44 @@ class MetadataEditViewModel @Inject constructor(
     }
     fun setRename(form: RenameForm) = ui.update { it.copy(rename = form) }
 
+    fun setTrack(form: TrackForm) = ui.update { it.copy(track = form) }
+
+    /**
+     * GPX or KML files chosen for the GPS track tab: they make one track; the camera clock correction that puts the
+     * most photos on it is suggested and set (as iOS). Files without a track with times are named.
+     */
+    fun loadTrack(files: List<TrackFile>) {
+        if (files.isEmpty()) return
+        viewModelScope.launch {
+            val read = withContext(Dispatchers.Default) {
+                files.map { file -> file.name to runCatching { GeoTrack.parse(file.bytes) }.getOrNull() }
+            }
+            val tracks = read.mapNotNull { it.second }
+            val unreadable = read.filter { it.second == null }.map { it.first }
+            if (tracks.isEmpty()) {
+                ui.update { it.copy(track = it.track.copy(unreadable = unreadable)) }
+                return@launch
+            }
+            val merged = GeoTrack.merged(tracks)
+            val state = ui.value
+            val photos = state.editable.map { it.trackPhoto(state.deviceZone) }
+            val suggested = withContext(Dispatchers.Default) {
+                GeoTagger.suggestedOffset(photos, merged, state.track.toleranceMinutes * SECONDS_PER_MINUTE)
+            }?.let { (it / SECONDS_PER_MINUTE).toInt() }
+            ui.update {
+                it.copy(
+                    track = it.track.copy(
+                        track = merged,
+                        fileNames = read.filter { file -> file.second != null }.map { file -> file.first },
+                        unreadable = unreadable,
+                        suggestedMinutes = suggested,
+                        offsetMinutes = suggested ?: it.track.offsetMinutes,
+                    ),
+                )
+            }
+        }
+    }
+
     fun apply() {
         val state = ui.value
         if (state.progress != null || state.result != null) return
@@ -230,14 +273,15 @@ class MetadataEditViewModel @Inject constructor(
         photos = count,
     )
 
-    private companion object {
-        const val TAG = "MetadataEdit"
-    }
-
     private fun MetadataEditResult.withSkipped(photos: List<EditablePhoto>): MetadataEditResult {
         val named = problems.map { it.first }.toSet()
         return copy(
             problems = problems + photos.filter { it.item.name !in named }.map { it.item.name to it.problem!! },
         )
+    }
+
+    private companion object {
+        const val TAG = "MetadataEdit"
+        const val SECONDS_PER_MINUTE = 60L
     }
 }

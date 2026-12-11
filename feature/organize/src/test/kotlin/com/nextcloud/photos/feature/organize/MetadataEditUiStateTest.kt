@@ -40,6 +40,24 @@ class MetadataEditUiStateTest {
     }
 
     @Test
+    fun theTrackPlacesTheEditablePhotosTakenWhileItWasRecorded() {
+        val tracking = state.copy(mode = MetadataEditMode.TRACK, track = TrackForm(MetadataEditFixtures.track))
+
+        // Photo 1 has a location already; 2 (08:24 UTC) and 3 (10:12 in Berlin, 08:12 UTC) lie between two points of
+        // the track; 4 is Bob's.
+        assertEquals(listOf(2L, 3L), tracking.trackPool.map { it.item.fileId })
+        val edits = tracking.edits.associateBy { it.fileId }
+        assertEquals(setOf(2L, 3L), edits.keys)
+        assertEquals(38.724, edits.getValue(2).latitude!!, 0.0001)
+        assertEquals(38.712, edits.getValue(3).latitude!!, 0.0001)
+        // All photos: photo 1 (08:12 UTC) too; a clock an hour off puts them all off the track.
+        val all = tracking.copy(track = tracking.track.copy(onlyMissing = false))
+        assertEquals(setOf(1L, 2L, 3L), all.edits.map { it.fileId }.toSet())
+        assertTrue(all.copy(track = all.track.copy(offsetMinutes = 60)).edits.isEmpty())
+        assertTrue(tracking.copy(track = TrackForm()).edits.isEmpty())
+    }
+
+    @Test
     fun nothingChangesUntilTheFormDoes() {
         assertTrue(state.edits.isEmpty())
         assertEquals(1, state.skipped)
