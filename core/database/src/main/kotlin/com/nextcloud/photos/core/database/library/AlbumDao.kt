@@ -125,6 +125,10 @@ interface AlbumItemDao {
     @Query("SELECT * FROM album_item WHERE file_id IN (:fileIds)")
     suspend fun itemsOfFiles(fileIds: List<Long>): List<AlbumItemEntity>
 
+    /** Which of [fileIds] are in an album the app knows (at most 500 at a time). */
+    @Query("SELECT DISTINCT file_id FROM album_item WHERE file_id IN (:fileIds)")
+    suspend fun albumFileIds(fileIds: List<Long>): List<Long>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertItems(items: List<AlbumItemEntity>)
 

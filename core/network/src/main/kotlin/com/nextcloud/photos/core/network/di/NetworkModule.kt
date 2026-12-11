@@ -7,9 +7,11 @@
 package com.nextcloud.photos.core.network.di
 
 import com.nextcloud.photos.core.network.AlbumService
+import com.nextcloud.photos.core.network.FileIdLookupService
 import com.nextcloud.photos.core.network.FileOperations
 import com.nextcloud.photos.core.network.FileVersionService
 import com.nextcloud.photos.core.network.LibraryAlbumService
+import com.nextcloud.photos.core.network.LibraryFileIdLookupService
 import com.nextcloud.photos.core.network.LibraryFileOperations
 import com.nextcloud.photos.core.network.LibraryFileVersionService
 import com.nextcloud.photos.core.network.LibraryLinkShareService
@@ -41,6 +43,7 @@ import dagger.hilt.components.SingletonComponent
 
 @Module
 @InstallIn(SingletonComponent::class)
+@Suppress("TooManyFunctions") // one binding per service of the server
 abstract class NetworkModule {
     @Binds
     abstract fun photoIndexService(impl: LibraryPhotoIndexService): PhotoIndexService
@@ -53,6 +56,9 @@ abstract class NetworkModule {
 
     @Binds
     abstract fun trashService(impl: LibraryTrashService): TrashService
+
+    @Binds
+    abstract fun fileIdLookupService(impl: LibraryFileIdLookupService): FileIdLookupService
 
     @Binds
     abstract fun fileVersionService(impl: LibraryFileVersionService): FileVersionService

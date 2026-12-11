@@ -9,11 +9,13 @@ package com.nextcloud.photos.core.data.editing
 import com.nextcloud.photos.core.data.accounts.AccountCredentialsProvider
 import com.nextcloud.photos.core.data.accounts.AccountStorage
 import com.nextcloud.photos.core.domain.editing.EditRecipe
+import com.nextcloud.photos.core.domain.editing.OrphanRecipes
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.isDemo
 import com.nextcloud.photos.core.network.ClientCredentials
+import com.nextcloud.photos.core.network.FileIdLookupService
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.SharedFileService
 import kotlinx.coroutines.CancellationException
@@ -48,6 +50,17 @@ sealed interface StoredEdit {
     /** Written by a newer app version: shown as the original, and not overwritten without asking (EDIT-FORMAT §3.1). */
     data class NewerFormat(val version: Int) : StoredEdit
 }
+
+/** What one look for orphaned recipes did (as iOS `EditLibrary.OrphanReport`). */
+data class OrphanReport(
+    /** Not looked at: the last look was less than a day ago. */
+    val skipped: Boolean = false,
+    /** Recipes whose photo the index does not know. */
+    val candidates: Int = 0,
+    /** Recipes seen orphaned, waiting for the grace period. */
+    val waiting: Int = 0,
+    val removed: Set<Long> = emptySet(),
+)
 
 /**
  * The edit recipes of each account (SPEC §7.16, as iOS `EditLibrary`): kept on the device and synced with the
@@ -98,8 +111,17 @@ class EditLibrary(
         val generation: Int = 0,
     )
 
+    /**
+     * @param orphans recipes whose photo was found gone for good, with when (epoch seconds) that was first seen
+     * @param orphansCheckedAt the last look for orphaned recipes that got an answer (epoch seconds)
+     */
     @Serializable
-    internal data class Stored(val entries: Map<Long, Entry> = emptyMap(), val folderEtag: String? = null)
+    internal data class Stored(
+        val entries: Map<Long, Entry> = emptyMap(),
+        val folderEtag: String? = null,
+        val orphans: Map<Long, Long> = emptyMap(),
+        val orphansCheckedAt: Long? = null,
+    )
 
     private class AccountEdits(stored: Stored) {
         var stored = stored
@@ -196,6 +218,98 @@ class EditLibrary(
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
                 PhotosLog.d(TAG, "Edits not synced", e)
             }
+        }
+    }
+
+    /**
+     * Removes the recipes of photos deleted for good (as iOS `EditLibrary.removeOrphans`, rules in [OrphanRecipes]):
+     * at most once a day, only recipes the server has and this device has nothing pending for, whose photo [indexed]
+     * does not know, that [lookup] finds neither in the user's files nor in the trash bin, at two looks at least 30
+     * days apart. Every search also asks for [canary], a file of the index; when it is not found, or anything fails,
+     * nothing is removed and the marks stay. A recipe is deleted with `If-Match` of the version this device knows,
+     * so one another device changed meanwhile stays.
+     */
+    @Suppress("ReturnCount")
+    suspend fun removeOrphans(
+        account: Account,
+        lookup: FileIdLookupService,
+        canary: Long,
+        indexed: suspend (Set<Long>) -> Set<Long>,
+    ): OrphanReport {
+        val now = clock.instant().epochSecond
+        val edits = edits(account.id)
+        if (!OrphanRecipes.isDue(edits.stored.orphansCheckedAt, now)) return OrphanReport(skipped = true)
+        return edits.syncing.withLock {
+            try {
+                lookOrphans(account, lookup, canary, indexed, now)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+                PhotosLog.w(TAG, "Orphaned edits not looked at", e)
+                OrphanReport()
+            }
+        }
+    }
+
+    private suspend fun lookOrphans(
+        account: Account,
+        lookup: FileIdLookupService,
+        canary: Long,
+        indexed: suspend (Set<Long>) -> Set<Long>,
+        now: Long,
+    ): OrphanReport {
+        val stored = edits(account.id).stored
+        val settled = stored.entries.filterValues { it.pending == null && it.serverEtag != null }.keys
+        val candidates = settled - indexed(settled)
+        val plan = if (candidates.isEmpty()) {
+            OrphanRecipes.Plan()
+        } else {
+            val client = credentials.credentials(account)
+            val existing = existing(lookup, client, candidates, canary)
+            val trashed = if ((candidates - existing).isEmpty()) emptySet() else lookup.trashed(client)
+            OrphanRecipes.plan(candidates, existing, trashed, stored.orphans, now)
+        }
+        val removed = plan.remove.sorted().filter { deleteOrphan(account, it) }.toSet()
+        change(account.id) { current ->
+            var result = current
+            removed.filter { result.entries[it]?.pending == null }.forEach { result = result.without(it) }
+            result.copy(
+                orphans = plan.marks,
+                orphansCheckedAt = now,
+                // The folder changed: the next pull lists it again.
+                folderEtag = if (removed.isEmpty()) result.folderEtag else null,
+            )
+        }
+        if (removed.isNotEmpty()) PhotosLog.i(TAG, "Removed ${removed.size} edit recipes of photos deleted for good")
+        return OrphanReport(candidates = candidates.size, waiting = plan.marks.size, removed = removed)
+    }
+
+    /** Which of [candidates] the server finds in the user's files; fails when a search misses the [canary]. */
+    private suspend fun existing(
+        lookup: FileIdLookupService,
+        client: ClientCredentials,
+        candidates: Set<Long>,
+        canary: Long,
+    ): Set<Long> = candidates.sorted().chunked(FileIdLookupService.MAX_IDS - 1).flatMap { chunk ->
+        val found = lookup.existing(client, chunk + canary)
+        check(canary in found) { "The search did not find the canary" }
+        found.intersect(chunk.toSet())
+    }.toSet()
+
+    /**
+     * Deletes the orphaned recipe of [fileId] on the server, only the version this device knows; false when it is
+     * pending here or another device changed it meanwhile (it is looked at again from the start).
+     */
+    private suspend fun deleteOrphan(account: Account, fileId: Long): Boolean {
+        val entry = edits(account.id).stored.entries[fileId] ?: return false
+        val etag = entry.serverEtag
+        if (entry.pending != null || etag == null) return false
+        return try {
+            files.delete(credentials.credentials(account), EditRecipe.path(fileId), etag)
+            true
+        } catch (e: NetworkException) {
+            if (e.httpStatus != HTTP_PRECONDITION_FAILED) throw e
+            false
         }
     }
 
