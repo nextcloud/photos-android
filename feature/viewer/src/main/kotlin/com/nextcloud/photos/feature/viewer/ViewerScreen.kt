@@ -100,6 +100,7 @@ import com.nextcloud.photos.core.ui.CullingSubmenu
 import com.nextcloud.photos.core.ui.CullingSubmenuItems
 import com.nextcloud.photos.core.ui.CullingViewModel
 import com.nextcloud.photos.core.ui.LocalMetadataEditLauncher
+import com.nextcloud.photos.core.ui.LocalStickerLauncher
 import com.nextcloud.photos.core.ui.OfflineBanner
 import com.nextcloud.photos.core.ui.ProvidePaletteSelection
 import com.nextcloud.photos.core.ui.rememberMediaActions
@@ -220,6 +221,7 @@ private fun ViewerContent(
         onOpenWith = { item: MediaItem -> media.openWith(item.fileId) }.takeIf { media.canShare },
         // "Use as" (VW-7A) hands the original to another app, like "Open with".
         onUseAs = { item: MediaItem -> media.useAs(item.fileId) }.takeIf { media.canShare },
+        onSticker = LocalStickerLauncher.current?.let { sticker -> { item: MediaItem -> sticker.open(item.fileId) } },
         onShareViaNextcloud = onShareViaNextcloud?.let { share ->
             { item: MediaItem -> share(item.fileId) }
         },
@@ -544,6 +546,8 @@ internal class ViewerFileActions(
     val culling: ViewerCulling? = null,
     /** "Use as…" (VW-7A): wallpaper, contact photo; null where sharing to other apps is turned off. */
     val onUseAs: ((MediaItem) -> Unit)? = null,
+    /** "Make sticker" (SPEC §8); null where it is not offered. */
+    val onSticker: ((MediaItem) -> Unit)? = null,
 )
 
 /** Close, favourite, info and delete over the photo (VW-3). */

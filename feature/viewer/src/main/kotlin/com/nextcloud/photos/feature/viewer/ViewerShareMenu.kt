@@ -57,6 +57,16 @@ internal fun ShareMenuItems(item: MediaItem, files: ViewerFileActions, onDone: (
             },
         )
     }
+    // Stickers (SPEC §8): photos only.
+    files.onSticker?.takeIf { item.kind == MediaKind.IMAGE }?.let { sticker ->
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.viewer_make_sticker)) },
+            onClick = {
+                onDone()
+                sticker(item)
+            },
+        )
+    }
 }
 
 /** "Share as link" for the viewer's photo (SH-4); not where sharing to other apps is turned off. */

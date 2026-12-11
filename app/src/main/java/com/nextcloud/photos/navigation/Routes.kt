@@ -139,6 +139,10 @@ data class MapPhotosRoute(val selection: String) : Route
 @Serializable
 data class CompareRoute(val fileIds: List<Long>) : Route
 
+/** "Make sticker" for a photo (SPEC §8). */
+@Serializable
+data class StickerRoute(val fileId: Long) : Route
+
 /** The collage editor (SPEC §8): selected photos, an album's ([albumId]) or a memory's ([memoryId]) as a card. */
 @Serializable
 data class CollageRoute(
