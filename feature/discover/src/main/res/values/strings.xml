@@ -545,4 +545,6 @@
         <item quantity="one">%d photo could not be added. It is suggested again later.</item>
         <item quantity="other">%d photos could not be added. They are suggested again later.</item>
     </plurals>
+    <!-- A person's menu (SPEC §8, as iOS): stickers of the person's face from their photos. -->
+    <string name="people_sticker_pack">Make sticker pack</string>
 </resources>

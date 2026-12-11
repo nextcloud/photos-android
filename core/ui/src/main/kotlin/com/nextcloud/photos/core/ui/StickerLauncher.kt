@@ -15,3 +15,11 @@ fun interface StickerLauncher {
 
 /** The app's [StickerLauncher]; null where stickers are not available (previews, tests). */
 val LocalStickerLauncher = staticCompositionLocalOf<StickerLauncher?> { null }
+
+/** Opens "Make sticker pack" (SPEC §8) for a named person; the app shows it over the screen. */
+fun interface StickerPackLauncher {
+    fun open(person: String)
+}
+
+/** The app's [StickerPackLauncher]; null where sticker packs are not available (previews, tests). */
+val LocalStickerPackLauncher = staticCompositionLocalOf<StickerPackLauncher?> { null }

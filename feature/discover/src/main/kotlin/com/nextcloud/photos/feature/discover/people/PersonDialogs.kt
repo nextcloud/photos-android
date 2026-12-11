@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.nextcloud.photos.core.model.Person
+import com.nextcloud.photos.core.ui.LocalStickerPackLauncher
 import com.nextcloud.photos.feature.discover.R
 
 /** Names or renames a person (PE-3); [error] says why the last name was refused. */
@@ -249,7 +250,12 @@ fun PersonMenu(state: PersonUiState, viewModel: PersonViewModel) {
                 viewModel.setHidden(!person.hidden)
             },
             R.string.people_remove_menu to { viewModel.open(PersonDialog.Remove) },
-        )
+        ).toMutableList()
+        // "Make sticker pack" (SPEC §8, as iOS): for a named person, before Remove.
+        val stickers = LocalStickerPackLauncher.current
+        if (stickers != null && !person.unnamed) {
+            items.add(items.lastIndex, R.string.people_sticker_pack to { stickers.open(person.name) })
+        }
         items.forEach { (label, action) ->
             DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {
                 open = false
