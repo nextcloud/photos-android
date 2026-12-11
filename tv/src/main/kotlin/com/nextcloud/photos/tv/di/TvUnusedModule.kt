@@ -19,8 +19,9 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 
 /**
- * The TV is read-only and has no search or clean-up (SPEC §9): the phone's workers for on-device labels and similar
- * photos are in the shared data layer, so they get inputs that make them do nothing.
+ * The TV is read-only and has no clean-up or on-device labels (SPEC §9; its search reads the index only): the phone's
+ * workers for on-device labels and similar photos are in the shared data layer, so they get inputs that make them do
+ * nothing.
  */
 @Module
 @InstallIn(SingletonComponent::class)

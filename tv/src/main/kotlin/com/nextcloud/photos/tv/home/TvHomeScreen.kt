@@ -62,6 +62,9 @@ sealed interface TvTarget {
 
     /** "Show All" of a photo shelf. */
     data class All(val shelf: TvShelf) : TvTarget
+
+    /** The results of a search, its chips as `SearchFilter.encode` writes them. */
+    data class Search(val filters: String) : TvTarget
 }
 
 enum class TvShelf { FAVORITES, RECENT }
@@ -84,12 +87,18 @@ data class TvHomeActions(
 private enum class TvTab(val title: Int) {
     HOME(R.string.tv_tab_home),
     ALBUMS(R.string.tv_tab_albums),
+    SEARCH(R.string.tv_tab_search),
     SETTINGS(R.string.tv_tab_settings),
 }
 
-/** The TV's main screen (SPEC §9, as iOS TV-2): tabs Home, Albums and Settings. */
+/** The TV's main screen (SPEC §9, as iOS TV-2): tabs Home, Albums, Search (not on iOS) and Settings. */
 @Composable
-fun TvHomeScreen(state: TvHomeUiState, actions: TvHomeActions, initialTab: Int = 0) {
+fun TvHomeScreen(
+    state: TvHomeUiState,
+    actions: TvHomeActions,
+    initialTab: Int = 0,
+    search: @Composable () -> Unit = {},
+) {
     var tab by rememberSaveable { mutableIntStateOf(initialTab) }
     Column(Modifier.fillMaxSize().padding(top = 24.dp)) {
         TabRow(selectedTabIndex = tab, modifier = Modifier.padding(horizontal = EDGE.dp)) {
@@ -106,6 +115,7 @@ fun TvHomeScreen(state: TvHomeUiState, actions: TvHomeActions, initialTab: Int =
             when (TvTab.entries[tab]) {
                 TvTab.HOME -> Home(state, actions)
                 TvTab.ALBUMS -> Albums(state, actions)
+                TvTab.SEARCH -> search()
                 TvTab.SETTINGS -> Settings(state, actions)
             }
         }

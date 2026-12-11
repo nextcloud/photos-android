@@ -25,6 +25,7 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.OutlinedButton
 import androidx.tv.material3.Text
 import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.SearchFilter
 import com.nextcloud.photos.tv.browse.TvCollectionViewModel
 import com.nextcloud.photos.tv.browse.TvGridScreen
 import com.nextcloud.photos.tv.browse.TvVideoPlayer
@@ -36,6 +37,9 @@ import com.nextcloud.photos.tv.home.TvHomeActions
 import com.nextcloud.photos.tv.home.TvHomeScreen
 import com.nextcloud.photos.tv.home.TvHomeViewModel
 import com.nextcloud.photos.tv.home.TvTarget
+import com.nextcloud.photos.tv.search.TvSearchActions
+import com.nextcloud.photos.tv.search.TvSearchScreen
+import com.nextcloud.photos.tv.search.TvSearchViewModel
 import com.nextcloud.photos.tv.slideshow.TvSlideshow
 import com.nextcloud.photos.tv.slideshow.TvSlideshowSource
 import com.nextcloud.photos.tv.slideshow.TvSlideshowViewModel
@@ -85,7 +89,25 @@ fun TvNavigation(
                     onSwitchAccount = home::switchAccount,
                     onAddAccount = onAddAccount,
                 ),
-            )
+            ) {
+                val search: TvSearchViewModel = hiltViewModel()
+                val searchState by search.state.collectAsStateWithLifecycle()
+                TvSearchScreen(
+                    searchState,
+                    TvSearchActions(
+                        onQueryChange = search::setQuery,
+                        onCommit = search::commit,
+                        onAdd = search::addAll,
+                        onSearch = search::search,
+                        onRemove = search::remove,
+                        onClear = search::clear,
+                        onOpen = { chips, fileId ->
+                            stack += TvRoute.Viewer(TvTarget.Search(SearchFilter.encode(chips)), fileId)
+                        },
+                        onPlay = { chips -> stack += TvRoute.Slideshow(TvTarget.Search(SearchFilter.encode(chips))) },
+                    ),
+                )
+            }
         }
 
         is TvRoute.Grid -> saved.SaveableStateProvider("grid-${top.target}") {

@@ -18,6 +18,7 @@ import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.Memory
+import com.nextcloud.photos.core.model.SearchFilter
 import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.tv.home.TvShelf
@@ -106,6 +107,9 @@ class TvCollectionViewModel @Inject constructor(
         is TvTarget.Photo -> shelf(account, target.shelf).map {
             TvCollection(TvTarget.All(target.shelf), photos = it, loaded = true)
         }
+
+        is TvTarget.Search -> library.searchTimeline(account.id, SearchFilter.decode(target.filters).orEmpty())
+            .map { TvCollection(target, photos = it, loaded = true) }
     }
 
     private fun shelf(account: Account, shelf: TvShelf): Flow<List<TimelineEntry>> = when (shelf) {

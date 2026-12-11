@@ -196,7 +196,7 @@ class TvScreenshotTest {
     @Test
     fun settingsAndLogOut() {
         var loggedOut = false
-        show { TvHomeScreen(home, TvHomeActions(onLogOut = { loggedOut = true }), initialTab = 2) }
+        show { TvHomeScreen(home, TvHomeActions(onLogOut = { loggedOut = true }), initialTab = 3) }
         compose.onNodeWithText("Log out").pressOk()
         compose.onNodeWithText("Log out of this TV?").assertExists()
         compose.onRoot().captureRoboImage()
@@ -214,7 +214,7 @@ class TvScreenshotTest {
             TvHomeScreen(
                 two,
                 TvHomeActions(onSwitchAccount = { shown = it }, onAddAccount = { adding = true }),
-                initialTab = 2,
+                initialTab = 3,
             )
         }
         compose.onNodeWithContentDescription("User 1 on cloud.example.com, shown now").assertExists()
