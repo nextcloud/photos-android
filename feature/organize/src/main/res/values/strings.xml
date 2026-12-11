@@ -17,6 +17,8 @@
     <string name="organize_tab_place">Place</string>
     <!-- Tab of the sheet: the file names -->
     <string name="organize_tab_name">Name</string>
+    <!-- Tab of the sheet: places from a GPS track (GPX or KML file) -->
+    <string name="organize_tab_track">Track</string>
     <string name="organize_cancel">Cancel</string>
     <!-- Writes the change to the photos -->
     <string name="organize_apply">Apply</string>
@@ -109,6 +111,43 @@
     <!-- Rename tab preview: this file can't be renamed (shared with the user without permission) -->
     <string name="organize_cannot_rename">Can\'t be renamed</string>
     <string name="organize_problem_name_taken">Another file in the folder already has this name.</string>
+    <!-- GPS track tab: section with the track file -->
+    <string name="organize_track">GPS track</string>
+    <string name="organize_track_choose">Choose GPX or KML file…</string>
+    <string name="organize_track_choose_other">Choose another file…</string>
+    <!-- GPS track tab: points of the track, its start (date and time) and end (time) -->
+    <plurals name="organize_track_points">
+        <item quantity="one">%1$d point · %2$s – %3$s</item>
+        <item quantity="other">%1$d points · %2$s – %3$s</item>
+    </plurals>
+    <!-- GPS track tab: files that were not read as a track, by name -->
+    <string name="organize_track_unreadable">No track with times in %1$s.</string>
+    <string name="organize_track_footer">Export the track from your sports watch, bike computer, GPS logger or an app like Strava or Komoot. The photos get the position the track had when they were taken.</string>
+    <!-- GPS track tab: section with the clock correction and how close a photo must be to the track -->
+    <string name="organize_track_matching">Matching</string>
+    <!-- GPS track tab: button that sets the suggested camera clock correction, for example "+2 h" -->
+    <string name="organize_track_use_suggestion">Use the suggested correction (%1$s)</string>
+    <string name="organize_track_tolerance">Largest time difference</string>
+    <!-- Choice of the largest time difference in minutes -->
+    <string name="organize_minutes_short">%1$d min</string>
+    <string name="organize_track_matching_footer">If the camera\'s clock was off or set to another time zone, correct it here; the suggestion is the correction that places the most photos on the track.</string>
+    <string name="organize_track_photos">Photos</string>
+    <!-- GPS track tab: %1$d photos of %2$d found a position on the track -->
+    <plurals name="organize_track_on_track">
+        <item quantity="one">%1$d of %2$d item on the track</item>
+        <item quantity="other">%1$d of %2$d items on the track</item>
+    </plurals>
+    <!-- GPS track tab: a photo's position from the track and the seconds to the nearest track point -->
+    <string name="organize_track_match">%1$s · %2$d s</string>
+    <string name="organize_track_not_on">Not on the track</string>
+    <!-- GPS track tab: the camera clock needs no correction -->
+    <string name="organize_track_clock_correct">Correct</string>
+    <!-- Camera clock correction: sign (+ or −) and minutes -->
+    <string name="organize_offset_minutes">%1$s%2$d min</string>
+    <!-- Camera clock correction: sign (+ or −) and hours -->
+    <string name="organize_offset_hours">%1$s%2$d h</string>
+    <!-- Camera clock correction: sign (+ or −), hours and minutes -->
+    <string name="organize_offset_hours_minutes">%1$s%2$d h %3$d min</string>
     <string name="organize_into_files">This server can\'t store dates and places separately: they are written into the photos, and the previous versions stay in the version history.</string>
     <plurals name="organize_skipped">
         <item quantity="one">%d item can\'t be changed and will be skipped.</item>

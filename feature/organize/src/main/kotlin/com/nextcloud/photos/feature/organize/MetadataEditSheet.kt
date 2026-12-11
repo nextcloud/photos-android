@@ -60,6 +60,7 @@ fun MetadataEditSheet(
     onDismiss: () -> Unit,
     viewModel: MetadataEditViewModel = hiltViewModel(),
     map: LocationPickerMap = MapLibreLocationPicker,
+    trackMap: TrackMap = MapLibreTrackMap,
 ) {
     LaunchedEffect(fileIds, mode) { viewModel.open(fileIds, mode) }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -76,11 +77,14 @@ fun MetadataEditSheet(
                 onPlaceSearch = viewModel::searchPlace,
                 onPlaceChosen = viewModel::choosePlace,
                 onRename = viewModel::setRename,
+                onTrack = viewModel::setTrack,
+                onTrackFiles = viewModel::loadTrack,
                 onApply = viewModel::apply,
                 onUndo = { viewModel.undo(onDismiss) },
                 onClose = onDismiss,
             ),
             map = map,
+            trackMap = trackMap,
         )
     }
 }
@@ -95,6 +99,8 @@ class MetadataEditActions(
     val onPlaceSearch: () -> Unit = {},
     val onPlaceChosen: (PlaceResult) -> Unit = {},
     val onRename: (RenameForm) -> Unit = {},
+    val onTrack: (TrackForm) -> Unit = {},
+    val onTrackFiles: (List<TrackFile>) -> Unit = {},
     val onApply: () -> Unit = {},
     val onUndo: () -> Unit = {},
     val onClose: () -> Unit = {},
@@ -107,6 +113,7 @@ fun MetadataEditContent(
     actions: MetadataEditActions,
     modifier: Modifier = Modifier,
     map: LocationPickerMap = MapLibreLocationPicker,
+    trackMap: TrackMap = MapLibreTrackMap,
 ) {
     Column(modifier.fillMaxWidth()) {
         Header(state, actions)
@@ -146,12 +153,18 @@ fun MetadataEditContent(
                         onClick = { actions.onMode(MetadataEditMode.RENAME) },
                         text = { Text(stringResource(R.string.organize_tab_name)) },
                     )
+                    Tab(
+                        selected = state.mode == MetadataEditMode.TRACK,
+                        onClick = { actions.onMode(MetadataEditMode.TRACK) },
+                        text = { Text(stringResource(R.string.organize_tab_track)) },
+                    )
                 }
                 LazyColumn(Modifier.fillMaxWidth().testTag(FORM_TAG)) {
                     when (state.mode) {
                         MetadataEditMode.DATE -> dateForm(state, actions.onDate)
                         MetadataEditMode.PLACE -> placeForm(state, actions, map)
                         MetadataEditMode.RENAME -> renameForm(state, actions.onRename)
+                        MetadataEditMode.TRACK -> trackForm(state, actions, trackMap)
                     }
                     item(key = "notes") { Notes(state) }
                 }

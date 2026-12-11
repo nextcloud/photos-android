@@ -51,7 +51,9 @@ class MetadataEditScreenshotTest {
         Locale.setDefault(Locale.US)
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Berlin"))
         compose.setContent {
-            PhotosTheme(darkTheme = dark) { Surface { MetadataEditContent(state, actions, map = map) } }
+            PhotosTheme(darkTheme = dark) {
+                Surface { MetadataEditContent(state, actions, map = map, trackMap = PlainTrackMap) }
+            }
         }
     }
 
@@ -146,6 +148,37 @@ class MetadataEditScreenshotTest {
         compose.onNodeWithText("Apply").assertIsEnabled()
         compose.onAllNodesWithText("Date").onLast().performClick()
         assertEquals("Lisbon {counter} {date}", form?.pattern)
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+    }
+
+    @Test
+    fun track() {
+        var form: TrackForm? = null
+        show(
+            state.copy(
+                mode = MetadataEditMode.TRACK,
+                track = TrackForm(MetadataEditFixtures.track, listOf("Walk.gpx")),
+            ),
+            MetadataEditActions(onTrack = { form = it }),
+        )
+        compose.onNodeWithText("Choose another file…").assertExists()
+        compose.onNodeWithText("Use the suggested correction (+1 h)").assertDoesNotExist()
+        compose.onNodeWithText("15 min").performClick()
+        assertEquals(15, form?.toleranceMinutes)
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun trackChooseDark() {
+        show(
+            state.copy(mode = MetadataEditMode.TRACK, track = TrackForm(unreadable = listOf("notes.txt"))),
+            dark = true,
+        )
+        compose.onNodeWithText("Choose GPX or KML file…").assertExists()
+        compose.onNodeWithText("No track with times in notes.txt.").assertExists()
         compose.onRoot().captureRoboImage()
         compose.checkAccessibility()
     }

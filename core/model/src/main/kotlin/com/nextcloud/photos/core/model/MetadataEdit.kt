@@ -99,5 +99,8 @@ object MetadataEditing {
     private const val MOVE_PERMISSION = 'V'
 }
 
-/** What the metadata sheet opens on (SPEC §7.16): the capture date and time, the place, or the file names. */
-enum class MetadataEditMode { DATE, PLACE, RENAME }
+/**
+ * What the metadata sheet opens on (SPEC §7.16): the capture date and time, the place, the file names, or places from a
+ * GPS track.
+ */
+enum class MetadataEditMode { DATE, PLACE, RENAME, TRACK }
