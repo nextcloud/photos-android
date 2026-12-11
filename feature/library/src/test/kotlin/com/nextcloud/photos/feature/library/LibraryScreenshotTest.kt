@@ -7,8 +7,13 @@
 package com.nextcloud.photos.feature.library
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.google.android.apps.common.testing.accessibility.framework.checks.TouchTargetSizeCheck
@@ -16,6 +21,7 @@ import com.nextcloud.photos.core.data.library.SyncStatus
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.domain.timeline.Grouping
 import com.nextcloud.photos.core.domain.timeline.TimelineSections
+import com.nextcloud.photos.core.model.CullingFilter
 import com.nextcloud.photos.core.model.CullingFlag
 import com.nextcloud.photos.core.model.CullingMark
 import com.nextcloud.photos.core.model.DeviceBackup
@@ -29,6 +35,7 @@ import com.nextcloud.photos.core.testing.accessibilityCheck
 import com.nextcloud.photos.core.testing.checkAccessibility
 import com.nextcloud.photos.core.ui.CullingUiState
 import com.nextcloud.photos.feature.library.grid.TileImageLoader
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -232,6 +239,64 @@ class LibraryScreenshotTest {
         LibraryUiState(items = items, loaded = true, selection = setOf(100L, 99L)),
         selection = rated(),
     )
+
+    /** The filter menu's "Ratings and flags" (SPEC §7.8, as iOS): the choices, auto-advance and "Delete rejected…". */
+    @Test
+    fun ratingsFilterMenu() {
+        var chosen: CullingFilter? = null
+        val ratings = LibraryRatings(CullingFilter.NotRejected, available = true, onFilter = { chosen = it })
+        compose.setContent {
+            PhotosTheme {
+                LibraryScreen(
+                    state = LibraryUiState(
+                        items = items,
+                        loaded = true,
+                        sync = synced,
+                        culling = CullingFilter.NotRejected,
+                    ),
+                    images = TileImageLoader.None,
+                    onFilter = {},
+                    onColumns = {},
+                    onRefresh = {},
+                    onOpenPhoto = {},
+                    ratings = ratings,
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("Show, filtered").performClick()
+        compose.onNodeWithText("Ratings and flags").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Hide rejected").assertExists()
+        compose.onNode(isPopup()).captureRoboImage()
+        compose.checkAccessibility()
+        compose.onNodeWithText("Picks").performClick()
+        assertEquals(CullingFilter.Picks, chosen)
+    }
+
+    /** "Delete rejected…" asks first. */
+    @Test
+    fun deleteRejectedConfirmation() {
+        compose.setContent {
+            PhotosTheme {
+                LibraryScreen(
+                    state = LibraryUiState(
+                        items = items,
+                        loaded = true,
+                        sync = synced,
+                        rejected = RejectedPrompt.Confirm(listOf(98L, 96L)),
+                    ),
+                    images = TileImageLoader.None,
+                    onFilter = {},
+                    onColumns = {},
+                    onRefresh = {},
+                    onOpenPhoto = {},
+                    ratings = LibraryRatings(CullingFilter.All, available = true),
+                )
+            }
+        }
+        compose.onNode(isDialog()).captureRoboImage()
+        compose.checkAccessibility()
+    }
 
     private fun rated() = SelectionActions(
         culling = GridCulling(

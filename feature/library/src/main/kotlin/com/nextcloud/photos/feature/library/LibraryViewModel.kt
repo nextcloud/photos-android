@@ -31,6 +31,7 @@ import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.people.PeopleRepository
 import com.nextcloud.photos.core.data.search.SmartAlbumStore
 import com.nextcloud.photos.core.data.settings.SettingsRepository
+import com.nextcloud.photos.core.data.tags.CullingRepository
 import com.nextcloud.photos.core.data.tags.TagRepository
 import com.nextcloud.photos.core.domain.backup.DeviceTimeline
 import com.nextcloud.photos.core.domain.insights.InsightsFilter
@@ -42,6 +43,8 @@ import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
+import com.nextcloud.photos.core.model.CullingFilter
+import com.nextcloud.photos.core.model.CullingMark
 import com.nextcloud.photos.core.model.DeviceMediaIds
 import com.nextcloud.photos.core.model.Folder
 import com.nextcloud.photos.core.model.FolderPaths
@@ -128,6 +131,10 @@ data class LibraryUiState(
     val smartAlbumId: String? = null,
     /** The bar of Insights shown, when this is its photos (SPEC §7.8), as `InsightsFilter.encode` gives it. */
     val insights: String? = null,
+    /** The Library's ratings and flags filter (SPEC §7.8). */
+    val culling: CullingFilter = CullingFilter.All,
+    /** "Delete rejected…" waiting for its confirmation. */
+    val rejected: RejectedPrompt? = null,
 ) {
     /** A folder's, a memory's, the map's or a person's photos: the app gives the title, actions and empty state. */
     val slotted: Boolean
@@ -219,6 +226,43 @@ sealed interface LibraryBanner {
 /** "N items deleted" or "N items removed from the album" with Undo (SPEC §7.3, AL-5). */
 data class DeletedNotice(val count: Int, val pending: PendingDelete, val fromAlbum: Boolean = false)
 
+/** "Delete rejected…" (SPEC §7.8): the rejected photos to delete after a confirmation, or that there are none. */
+sealed interface RejectedPrompt {
+    data object NoneRejected : RejectedPrompt
+
+    data class Confirm(val fileIds: List<Long>) : RejectedPrompt
+}
+
+/** The ratings filter kept across process death (SPEC §7.8). */
+internal object LibraryCulling {
+    private const val RATING = "rating:"
+
+    fun encode(filter: CullingFilter): String = when (filter) {
+        CullingFilter.All -> "all"
+        CullingFilter.Picks -> "picks"
+        CullingFilter.Rejected -> "rejected"
+        CullingFilter.Unflagged -> "unflagged"
+        CullingFilter.NotRejected -> "notRejected"
+        is CullingFilter.Rating -> RATING + filter.atLeast
+        CullingFilter.Unrated -> "unrated"
+    }
+
+    fun decode(value: String?): CullingFilter = when {
+        value == null -> CullingFilter.All
+
+        value.startsWith(RATING) -> value.removePrefix(RATING).toIntOrNull()?.let(CullingFilter::Rating)
+            ?: CullingFilter.All
+
+        else -> listOf(
+            CullingFilter.Picks,
+            CullingFilter.Rejected,
+            CullingFilter.Unflagged,
+            CullingFilter.NotRejected,
+            CullingFilter.Unrated,
+        ).firstOrNull { encode(it) == value } ?: CullingFilter.All
+    }
+}
+
 /** "N items archived" or "N items unarchived" with Undo (SPEC §7.13). */
 data class ArchivedNotice(val pending: PendingArchive) {
     val count: Int get() = pending.count
@@ -249,6 +293,7 @@ class LibraryViewModel @Inject constructor(
     private val people: PeopleRepository,
     private val smartAlbums: SmartAlbumStore,
     private val looks: EditLooks,
+    private val culling: CullingRepository,
 ) : ViewModel() {
 
     private val online = network.online
@@ -262,6 +307,10 @@ class LibraryViewModel @Inject constructor(
     private val personId = MutableStateFlow<Long?>(savedState[KEY_PERSON])
 
     private val filter = MutableStateFlow(savedState[KEY_FILTER] ?: TimelineFilter.ALL)
+
+    /** The Library's ratings and flags filter (SPEC §7.8, as iOS's "Ratings and Flags" menu). */
+    private val cullingFilter = MutableStateFlow(LibraryCulling.decode(savedState[KEY_CULLING]))
+    private val rejected = MutableStateFlow<RejectedPrompt?>(null)
     private val albumId = MutableStateFlow<Long?>(savedState[KEY_ALBUM])
     private val pickerAlbum = MutableStateFlow<Long?>(savedState[KEY_PICKER])
     private val folderSource = MutableStateFlow(
@@ -322,6 +371,7 @@ class LibraryViewModel @Inject constructor(
         .combine(personId) { query, person -> query.copy(person = person) }
         .combine(smartAlbumId) { query, smart -> query.copy(smartAlbum = smart) }
         .combine(insights) { query, insights -> query.copy(insights = insights) }
+        .combine(cullingFilter) { query, culling -> query.copy(culling = culling) }
         // Most column changes keep the grouping (days or months): the timeline stays as it is.
         .distinctUntilChanged()
         .flatMapLatest { query ->
@@ -361,11 +411,19 @@ class LibraryViewModel @Inject constructor(
                         ?.let { library.insightsTimeline(account.id, it) } ?: flowOf(emptyList())
 
                     // The device's photos that are not backed up yet stand among the server's (SPEC §7.18.7).
-                    else -> combine(
+                    query.culling == CullingFilter.All -> combine(
                         library.timeline(account.id, query.filter, query.stack),
                         device.library(account.id),
                     ) { server, device ->
                         DeviceTimeline.merge(server, device, query.filter, ZoneId.systemDefault())
+                    }
+
+                    // Rated or flagged as chosen (SPEC §7.8): the server's photos only, as their marks are there.
+                    else -> combine(
+                        library.timeline(account.id, query.filter, query.stack),
+                        culling.marks(account.id),
+                    ) { server, marks ->
+                        server.filter { query.culling.matches(marks[it.fileId] ?: CullingMark.NONE) }
                     }
                 }
                 entries.map { entries ->
@@ -512,6 +570,8 @@ class LibraryViewModel @Inject constructor(
         state.copy(smartAlbumId = smart)
     }.combine(insights) { state, insights ->
         state.copy(insights = insights)
+    }.combine(combine(cullingFilter, rejected, ::Pair)) { state, (culling, rejected) ->
+        state.copy(culling = culling, rejected = rejected)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState())
 
     /** Tiles on screen whose header is read: video duration badge, motion photos (SPEC §6.4). */
@@ -613,6 +673,44 @@ class LibraryViewModel @Inject constructor(
     fun setFilter(value: TimelineFilter) {
         savedState[KEY_FILTER] = value
         filter.value = value
+    }
+
+    /** Shows only the photos rated or flagged as [value] (SPEC §7.8); [CullingFilter.All] shows all again. */
+    fun setCullingFilter(value: CullingFilter) {
+        savedState[KEY_CULLING] = LibraryCulling.encode(value)
+        cullingFilter.value = value
+    }
+
+    /**
+     * "Delete rejected…" (SPEC §7.8, as iOS): every rejected photo of the library that the user may delete, after a
+     * confirmation; "No rejected photos" when there is none. Pick wins over Rejected, as in the filter.
+     */
+    fun requestDeleteRejected() {
+        val account = state.value.account ?: return
+        viewModelScope.launch {
+            val marks = culling.marks(account.id).first()
+            val ids = marks.filter { (_, mark) -> CullingFilter.Rejected.matches(mark) }.keys.toList()
+            val deletable = library.items(account.id, ids)
+                .filter { it.isInOwnFiles && it.permissions?.contains(DELETE_PERMISSION) != false }
+                .map { it.fileId }
+            rejected.value = if (deletable.isEmpty()) RejectedPrompt.NoneRejected else RejectedPrompt.Confirm(deletable)
+        }
+    }
+
+    /** Moves the rejected photos asked about to the server's trash, with Undo. */
+    fun confirmDeleteRejected() {
+        val account = state.value.account ?: return
+        val prompt = rejected.value as? RejectedPrompt.Confirm
+        rejected.value = null
+        if (prompt == null) return
+        viewModelScope.launch {
+            val pending = outbox.delete(account.id, prompt.fileIds)
+            deleted.value = DeletedNotice(prompt.fileIds.size, pending)
+        }
+    }
+
+    fun dismissDeleteRejected() {
+        rejected.value = null
     }
 
     fun setColumns(value: Int) {
@@ -824,6 +922,7 @@ class LibraryViewModel @Inject constructor(
         val person: Long? = null,
         val smartAlbum: String? = null,
         val insights: String? = null,
+        val culling: CullingFilter = CullingFilter.All,
     )
 
     private data class ContentSource(
@@ -836,6 +935,8 @@ class LibraryViewModel @Inject constructor(
 
     private companion object {
         const val KEY_FILTER = "filter"
+        const val KEY_CULLING = "culling"
+        const val DELETE_PERMISSION = 'D'
         const val KEY_COLUMNS = "columns"
         const val KEY_ALBUM = "album"
         const val KEY_PICKER = "picker"

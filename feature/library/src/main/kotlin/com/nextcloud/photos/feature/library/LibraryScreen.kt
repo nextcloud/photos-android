@@ -22,13 +22,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Clear
 import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Download
@@ -39,11 +42,16 @@ import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.PhotoAlbum
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -86,6 +94,8 @@ import com.nextcloud.photos.core.designsystem.ThemePreviews
 import com.nextcloud.photos.core.domain.timeline.CaptureTime
 import com.nextcloud.photos.core.domain.timeline.GridItem
 import com.nextcloud.photos.core.model.Album
+import com.nextcloud.photos.core.model.CullingFilter
+import com.nextcloud.photos.core.model.CullingTags
 import com.nextcloud.photos.core.model.DeviceBackup
 import com.nextcloud.photos.core.model.LibraryZoomLevel
 import com.nextcloud.photos.core.model.MapSelection
@@ -188,6 +198,16 @@ fun LibraryRoute(
         onAddPhotos = onAddPhotos,
         images = tiles,
         onFilter = viewModel::setFilter,
+        ratings = LibraryRatings(
+            filter = state.culling,
+            available = cullingState.available,
+            autoAdvance = cullingState.autoAdvance,
+            onFilter = viewModel::setCullingFilter,
+            onAutoAdvance = culling::setAutoAdvance,
+            onDeleteRejected = viewModel::requestDeleteRejected,
+            onConfirmDeleteRejected = viewModel::confirmDeleteRejected,
+            onDismissDeleteRejected = viewModel::dismissDeleteRejected,
+        ),
         onColumns = viewModel::setColumns,
         onRefresh = viewModel::refresh,
         onOpenPhoto = onOpenPhoto,
@@ -471,8 +491,11 @@ fun LibraryScreen(
     onAddPhotos: (() -> Unit)? = null,
     folderSlots: FolderSlots = FolderSlots(),
     timelineHeader: @Composable () -> Unit = {},
+    ratings: LibraryRatings? = null,
 ) {
     UndoSnackbars(state, selection, snackbar)
+    val rejected = state.rejected
+    if (rejected != null && ratings != null) DeleteRejectedDialog(rejected, ratings)
     selection.culling?.let { CullingProblemDialog(it.state.problem, it.onDismissProblem) }
     BackHandler(enabled = state.selection.isNotEmpty()) { selection.onClear() }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -491,7 +514,7 @@ fun LibraryScreen(
             if (state.selection.isNotEmpty()) {
                 SelectionBar(state, selection, requestDelete)
             } else {
-                LibraryTopBar(state, fixedFilter, onBack, onFilter, actions, folderSlots.title)
+                LibraryTopBar(state, fixedFilter, onBack, onFilter, actions, folderSlots.title, ratings)
             }
         },
     ) { padding ->
@@ -633,6 +656,7 @@ private fun LibraryTopBar(
     onFilter: (TimelineFilter) -> Unit,
     actions: @Composable () -> Unit,
     folderTitle: String? = null,
+    ratings: LibraryRatings? = null,
 ) {
     val album = state.album
     TopAppBar(
@@ -669,7 +693,7 @@ private fun LibraryTopBar(
         actions = {
             // Only the Library itself has filters: not a collection, an album, a folder, the archive or a memory.
             val source = album != null || state.slotted || state.archive || state.tagId != null
-            if (fixedFilter == null && !source) FilterMenu(state.filter, onFilter)
+            if (fixedFilter == null && !source) FilterMenu(state.filter, onFilter, ratings)
             actions()
         },
     )
@@ -946,26 +970,6 @@ private fun updatedText(epochSecond: Long): String {
             R.string.library_updated_at,
             DateUtils.getRelativeTimeSpanString(millis, now, DateUtils.MINUTE_IN_MILLIS),
         )
-    }
-}
-
-@Composable
-private fun FilterMenu(filter: TimelineFilter, onFilter: (TimelineFilter) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    IconButton(onClick = { open = true }) {
-        Icon(Icons.Outlined.FilterList, contentDescription = stringResource(R.string.library_filter))
-    }
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-        TimelineFilter.entries.forEach { option ->
-            DropdownMenuItem(
-                text = { Text(stringResource(option.label())) },
-                leadingIcon = { RadioButton(selected = option == filter, onClick = null) },
-                onClick = {
-                    open = false
-                    onFilter(option)
-                },
-            )
-        }
     }
 }
 
