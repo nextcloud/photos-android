@@ -46,4 +46,22 @@
     <string name="weekly_prompt_text">This week: %1$s. %2$s</string>
     <!-- Shown on the lock screen instead of a notification's text -->
     <string name="notification_hidden">New notification</string>
+    <!-- The app's own daily On this day notification (when the server sends none) -->
+    <string name="on_this_day_reminder_title">On this day</string>
+    <!-- Text of the On this day notification, e.g. "3 years ago today · 14 photos" -->
+    <string name="on_this_day_reminder_body">%1$s · %2$s</string>
+    <plurals name="on_this_day_reminder_years_ago">
+        <item quantity="one">%d year ago today</item>
+        <item quantity="other">%d years ago today</item>
+    </plurals>
+    <plurals name="on_this_day_reminder_earlier_years">
+        <item quantity="one">This day in %d earlier year</item>
+        <item quantity="other">This day in %d earlier years</item>
+    </plurals>
+    <plurals name="on_this_day_reminder_photos">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
+    <!-- On this day notification with app lock on: nothing about the photos -->
+    <string name="on_this_day_reminder_locked">Memories from this day are waiting for you.</string>
 </resources>

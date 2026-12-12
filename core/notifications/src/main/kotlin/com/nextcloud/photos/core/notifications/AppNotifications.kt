@@ -120,6 +120,39 @@ class AppNotifications @Inject constructor(@param:ApplicationContext private val
     }
 
     /**
+     * Shows the app's own On this day notification (ME-1, for servers that send none): [picture] large when
+     * expanded, none with app lock on. Tapping it opens On this day; it goes with the account's other notifications.
+     */
+    fun showOnThisDay(account: Account, title: String, text: String, picture: Bitmap?) {
+        if (!allowed()) return
+        createChannels()
+        val channel = NotificationChannelId.ON_THIS_DAY.id
+        val builder = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification_photos)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setAutoCancel(true)
+            .setShowWhen(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(
+                NotificationCompat.Builder(context, channel)
+                    .setSmallIcon(R.drawable.ic_notification_photos)
+                    .setContentTitle(title)
+                    .setContentText(context.getString(R.string.on_this_day_reminder_locked))
+                    .build(),
+            )
+            .setContentIntent(openIntent(DeepLinks.url(DeepLink.OnThisDay(), account), ON_THIS_DAY_ID))
+        if (picture != null) {
+            builder.setLargeIcon(picture)
+                .setStyle(NotificationCompat.BigPictureStyle().bigPicture(picture).bigLargeIcon(null as Bitmap?))
+        } else {
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(text))
+        }
+        @Suppress("MissingPermission") // allowed() checked it
+        manager.notify(tag(account.id), ON_THIS_DAY_ID, builder.build())
+    }
+
+    /**
      * Shows the weekly photo prompt's reminder (SPEC §8): the theme and its hint, no photo, so app lock needs no other
      * text (as iOS). Tapping it opens Memories (On this day's list, with the prompt's card); it goes with the
      * account's other notifications.
@@ -186,6 +219,9 @@ class AppNotifications @Inject constructor(@param:ApplicationContext private val
 
         /** The weekly prompt's id among the account's notifications. */
         const val WEEKLY_PROMPT_ID = -2
+
+        /** The app's own On this day notification's id among the account's notifications. */
+        const val ON_THIS_DAY_ID = -3
 
         /** Birthday reminders take ids from here down, one per contact. */
         private const val BIRTHDAY_ID_BASE = -1000
