@@ -28,7 +28,6 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.Base64
 
 /**
  * Recently deleted (SPEC §7.14) and the archive (§7.13) against a real Nextcloud from scripts/test-server.sh; skipped
@@ -39,6 +38,9 @@ class TrashArchiveServerIntegrationTest {
     private val serverUrl: String? = System.getProperty("photos.testServer")?.takeIf { it.isNotBlank() }
     private val folder = "/Photos/TrashTest${System.nanoTime()}"
     private val http = OkHttpClient()
+
+    /** A valid 16 × 16 JPEG (made with GD), so the server can make the trash bin's previews of it. */
+    private val tinyJpeg = requireNotNull(javaClass.getResourceAsStream("/media/tiny_16.jpg")).readBytes()
     private lateinit var trash: LibraryTrashService
     private lateinit var files: LibraryFileOperations
     private lateinit var index: LibraryPhotoIndexService
@@ -125,13 +127,7 @@ class TrashArchiveServerIntegrationTest {
     }
 
     private fun upload(path: String, type: String = "image/jpeg") {
-        val body = if (type ==
-            "image/jpeg"
-        ) {
-            Base64.getDecoder().decode(TINY_JPEG).toRequestBody()
-        } else {
-            "notes".toRequestBody()
-        }
+        val body = if (type == "image/jpeg") tinyJpeg.toRequestBody() else "notes".toRequestBody()
         val request = Request.Builder().url(davUrl(path)).put(body).header("Content-Type", type).auth().build()
         http.newCall(request).execute().use { assertTrue(it.code in 200..299) }
     }
@@ -156,13 +152,5 @@ class TrashArchiveServerIntegrationTest {
         const val HTTP_NOT_FOUND = 404
         const val PREVIEW_SIZE = 256
         const val PAGE = 100
-
-        /** A 16 × 16 JPEG, so the server can make previews. */
-        const val TINY_JPEG =
-            "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNy" +
-                "wtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09P" +
-                "T09PT09PT09PT09PT09PT09PT0//wAARCAAQABADASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEA" +
-                "EAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABQb/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMB" +
-                "AAIRAxEAPwCUAQpH/9k="
     }
 }

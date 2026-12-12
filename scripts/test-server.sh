@@ -5,7 +5,12 @@
 # Starts a throw-away Nextcloud (Docker, SQLite, Photos app included) for the integration tests (SPEC §14) and waits
 # until it is ready. Login: admin / admin. Never expose this server to a network.
 #
-#   scripts/test-server.sh [start|stop] [port]
+#   scripts/test-server.sh [start|stop|reset] [port]
+#
+# reset: throws the server away and starts a clean one. Do this when the integration tests fail on a server that has
+# run for a while: tests and manual checks change its state (for example a rewritten /Photos/Frog.jpg loses its EXIF
+# metadata, or a geotagged photo's place is not named), and ServerIntegrationTest (EXIF, capture offsets),
+# AlbumServerIntegrationTest and PlaceServerIntegrationTest then fail although the app is fine.
 #
 # Also starts an HTTPS proxy with a self-signed certificate (Caddy) on port 8443, for the certificate trust tests.
 #
@@ -29,10 +34,10 @@ NETWORK=photos-android-test
 TLS_PORT=${TLS_PORT:-8443}
 TLS_HOST=${TLS_HOST:-127.0.0.1}
 
-if [ "$ACTION" = "stop" ]; then
+if [ "$ACTION" = "stop" ] || [ "$ACTION" = "reset" ]; then
     docker rm -f "$NAME" "$PROXY" "$PUSH" >/dev/null 2>&1 || true
     docker network rm "$NETWORK" >/dev/null 2>&1 || true
-    exit 0
+    [ "$ACTION" = "stop" ] && exit 0
 fi
 
 docker network inspect "$NETWORK" >/dev/null 2>&1 || docker network create "$NETWORK" >/dev/null
@@ -119,4 +124,4 @@ until curl -fsk "https://127.0.0.1:$TLS_PORT/status.php" >/dev/null 2>&1; do
     sleep 1
 done
 
-echo "Ready: $URL and https://127.0.0.1:$TLS_PORT (self-signed) (admin / admin), push sink http://127.0.0.1:$PUSH_PORT. Stop with: scripts/test-server.sh stop"
+echo "Ready: $URL and https://127.0.0.1:$TLS_PORT (self-signed) (admin / admin), push sink http://127.0.0.1:$PUSH_PORT. Stop with: scripts/test-server.sh stop, start clean with: scripts/test-server.sh reset"
