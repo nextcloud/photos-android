@@ -51,6 +51,7 @@ import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.FolderView
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.ui.OfflineBanner
+import com.nextcloud.photos.feature.albums.AlbumActivityRow
 import com.nextcloud.photos.feature.albums.AlbumCardActions
 import com.nextcloud.photos.feature.albums.AlbumCovers
 import com.nextcloud.photos.feature.albums.AlbumDropTarget
@@ -186,7 +187,12 @@ fun CollectionsScreen(
                         )
                     }
                 }
+                // What is new in shared albums (SH-9): a row while something is.
+                item(key = "album-activity", span = fullWidth) {
+                    AlbumActivityRow(onOpenAlbum = { onOpen(OpenCollection.Album(it)) })
+                }
                 // Albums other users shared with the user (SH-3); own photos can be dropped onto them too.
+
                 sharedAlbumsSection(
                     state = albums,
                     covers = covers,

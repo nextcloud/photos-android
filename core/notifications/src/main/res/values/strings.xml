@@ -64,4 +64,18 @@
     </plurals>
     <!-- On this day notification with app lock on: nothing about the photos -->
     <string name="on_this_day_reminder_locked">Memories from this day are waiting for you.</string>
+    <!-- Activity in shared albums (SH-9), a local notification -->
+    <string name="shared_album_activity_title">New in shared albums</string>
+    <plurals name="shared_album_activity_albums">
+        <item quantity="one">Something new in %d album</item>
+        <item quantity="other">Something new in %d albums</item>
+    </plurals>
+    <!-- %1$s shared the album %2$s with the user -->
+    <string name="shared_album_activity_shared_by">%1$s shared “%2$s” with you</string>
+    <string name="shared_album_activity_shared">“%s” was shared with you</string>
+    <!-- %1$d new photos in the album %2$s -->
+    <plurals name="shared_album_activity_added">
+        <item quantity="one">%1$d new photo in “%2$s”</item>
+        <item quantity="other">%1$d new photos in “%2$s”</item>
+    </plurals>
 </resources>

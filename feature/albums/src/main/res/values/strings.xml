@@ -149,4 +149,18 @@
     <string name="album_filters_failed">Your Nextcloud can’t be reached. The filters were not changed.</string>
     <!-- Album header: the album has smart filters; %s lists them, e.g. "Smart filters: Lisbon · 2025" -->
     <string name="album_filters_header">Smart filters: %s</string>
+    <!-- Activity in shared albums (SH-9): the row in Collections and its list -->
+    <string name="album_activity_title">New in shared albums</string>
+    <plurals name="album_activity_albums">
+        <item quantity="one">%d album</item>
+        <item quantity="other">%d albums</item>
+    </plurals>
+    <string name="album_activity_mark_seen">Mark all as seen</string>
+    <!-- A shared album is new; %s is who shared it -->
+    <string name="album_activity_shared_by">%s shared this album with you</string>
+    <string name="album_activity_shared">Shared with you</string>
+    <plurals name="album_activity_added">
+        <item quantity="one">%d new photo</item>
+        <item quantity="other">%d new photos</item>
+    </plurals>
 </resources>

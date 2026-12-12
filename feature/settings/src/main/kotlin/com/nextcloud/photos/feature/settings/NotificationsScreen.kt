@@ -99,6 +99,7 @@ fun NotificationsRoute(
         },
         onPhotoOfTheDayTime = viewModel::setPhotoOfTheDayTime,
         modifier = modifier,
+        sharedAlbums = { SharedAlbumsSwitchRoute() },
     )
 }
 
@@ -114,6 +115,8 @@ fun NotificationsScreen(
     modifier: Modifier = Modifier,
     onPhotoOfTheDay: (Boolean) -> Unit = {},
     onPhotoOfTheDayTime: (Int) -> Unit = {},
+    /** The "Shared albums" switch (SH-9), with its own state. */
+    sharedAlbums: (@Composable () -> Unit)? = null,
 ) {
     var pickTime by rememberSaveable { mutableStateOf(false) }
     SettingsPage(title = stringResource(R.string.notifications_title), onBack = onBack, modifier = modifier) {
@@ -160,6 +163,7 @@ fun NotificationsScreen(
             }
         }
         photoOfTheDay(state, onPhotoOfTheDay, onPickTime = { pickTime = true })
+        sharedAlbums?.let { switch -> item(key = "shared-albums") { switch() } }
         sectionHeader(R.string.notifications_section_push)
         item {
             ListItem(

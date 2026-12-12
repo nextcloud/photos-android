@@ -115,6 +115,10 @@ interface AlbumItemDao {
     @Query("SELECT * FROM album_item WHERE album_id = :albumId AND file_id IN (:fileIds)")
     suspend fun items(albumId: Long, fileIds: List<Long>): List<AlbumItemEntity>
 
+    /** How many photos each album holds here, queued adds included (SH-9). */
+    @Query("SELECT album_id, COUNT(*) AS count FROM album_item GROUP BY album_id")
+    suspend fun counts(): List<AlbumItemCount>
+
     /** How many of the album's photos its smart filters pulled in (AL-6). */
     @Query("SELECT COUNT(*) FROM album_item WHERE album_id = :albumId AND origin = 'filters'")
     fun observeFilteredCount(albumId: Long): Flow<Int>
@@ -149,3 +153,6 @@ interface AlbumItemDao {
     @Query("UPDATE album_item SET favorite = :favorite WHERE file_id IN (:fileIds)")
     suspend fun setFavorite(fileIds: List<Long>, favorite: Boolean)
 }
+
+/** An album's number of photos here. */
+data class AlbumItemCount(@androidx.room.ColumnInfo(name = "album_id") val albumId: Long, val count: Int)

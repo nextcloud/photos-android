@@ -221,6 +221,8 @@ class SettingsScreenshotTest {
             onOpenCategories = {},
             onOnThisDay = {},
             onChooseProvider = {},
+            // Activity in shared albums (SH-9), on by default.
+            sharedAlbums = { SharedAlbumsSwitch(enabled = true, onChange = {}) },
         )
     }
 

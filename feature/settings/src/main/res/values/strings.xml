@@ -155,6 +155,8 @@
     <string name="notifications_on_this_day">On this day</string>
     <string name="notifications_on_this_day_summary">A daily notification when you have photos from this day in earlier years. Stored on your server.</string>
     <string name="notifications_on_this_day_on_device_summary">At 9:00 when you have photos from this day in earlier years. Your server doesn\'t send this notification, so the app does, on this device.</string>
+    <string name="notifications_shared_albums">Shared albums</string>
+    <string name="notifications_shared_albums_summary">When photos are added to albums shared with you or by you, or an album is shared with you. The app checks every 15 minutes.</string>
     <string name="notifications_photo_of_the_day">Photo of the day</string>
     <string name="notifications_photo_of_the_day_summary">Every day at this time, a photo taken on this day in an earlier year, or one of your favorites. Archived photos are never shown; with app lock on, the notification doesn\'t show the photo.</string>
     <string name="notifications_photo_of_the_day_denied">Notifications are turned off for Nextcloud Photos in the system settings.</string>

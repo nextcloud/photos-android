@@ -19,6 +19,7 @@ import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.upload.UploadedMedia
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AlbumAddResult
+import com.nextcloud.photos.core.model.AlbumCollaborator
 import com.nextcloud.photos.core.model.AlbumFilters
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
@@ -257,6 +258,29 @@ class AlbumRepositoryTest {
         assertEquals(listOf("add Lisbon /Photos/IMG_1 (edited).jpg"), server.calls.filter { it.startsWith("add") })
         // A photo in no album: nothing to add.
         assertEquals(0, albums.addCopy(account.id, 3, copy.copy(fileId = 42)))
+    }
+
+    /** SH-9: more photos in a shared album, a new shared album; not on the first listing, seen once opened. */
+    @Test
+    fun activityInSharedAlbums() = runTest {
+        val bob = AlbumCollaborator("bob", "Bob", AlbumCollaborator.Type.USER)
+        val trip = server.share("Trip", bob, listOf(albumFile(1)))
+        albums.refresh(account)
+        assertTrue("the first listing is the baseline", albums.activity(account.id).first().isEmpty())
+
+        server.shared.getValue(trip) += albumFile(2)
+        server.share("Porto", bob, listOf(albumFile(3)))
+        albums.refresh(account)
+
+        val activity = albums.activity(account.id).first().sortedBy { it.title }
+        assertEquals(listOf("Porto" to true, "Trip" to false), activity.map { it.title to it.newAlbum })
+        assertEquals(1, activity.single { it.title == "Trip" }.added)
+        assertEquals("Bob", activity.first().owner)
+        // Opening the album marks it seen.
+        albums.refreshContent(account, activity.single { it.title == "Trip" }.albumId)
+        assertEquals(listOf("Porto"), albums.activity(account.id).first().map { it.title })
+        albums.markActivitySeen(account.id)
+        assertTrue(albums.activity(account.id).first().isEmpty())
     }
 
     /** AL-6: the filters go to the server, the photos it adds come with them and cannot be removed. */
