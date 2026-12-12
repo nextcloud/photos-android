@@ -220,8 +220,8 @@ fun SettingsScreen(
             labelingItems(labeling, onRecognizeContent)
         }
         sectionHeader(R.string.settings_section_privacy)
-        appLockItems(state.settings, appLock, onTimeout = { timeoutDialog = true }) { noScreenLockDialog = true }
         birthdays?.let { birthdays(it) }
+        appLockItems(state.settings, appLock, onTimeout = { timeoutDialog = true }) { noScreenLockDialog = true }
         sectionHeader(R.string.settings_section_advanced)
         item {
             ListItem(
