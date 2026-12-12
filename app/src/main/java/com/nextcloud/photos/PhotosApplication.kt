@@ -24,6 +24,7 @@ import com.nextcloud.photos.core.editing.MaskSegmenter
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.notifications.PushCoordinator
 import com.nextcloud.photos.core.notifications.daily.PhotoOfTheDayScheduler
+import com.nextcloud.photos.core.notifications.onthisday.OnThisDayReminderScheduler
 import com.nextcloud.photos.images.AccountCallFactories
 import com.nextcloud.photos.images.ResizableDiskCache
 import com.nextcloud.photos.shortcuts.SystemSurfaces
@@ -80,6 +81,9 @@ class PhotosApplication :
     lateinit var photoOfTheDay: PhotoOfTheDayScheduler
 
     @Inject
+    lateinit var onThisDayReminder: OnThisDayReminderScheduler
+
+    @Inject
     lateinit var systemSurfaces: SystemSurfaces
 
     @Inject
@@ -129,6 +133,9 @@ class PhotosApplication :
         // The photo of the day (SPEC §8): planned when it is on and nothing is waiting.
         @OptIn(DelicateCoroutinesApi::class)
         GlobalScope.launch { photoOfTheDay.ensureScheduled() }
+        // The app's own On this day notification (ME-1), where the server sends none and the user turned it on.
+        @OptIn(DelicateCoroutinesApi::class)
+        GlobalScope.launch { onThisDayReminder.ensureScheduled() }
         // New app passwords and removed accounts need new HTTP clients for images.
         @OptIn(DelicateCoroutinesApi::class)
         GlobalScope.launch { accounts.accounts.collect { callFactories.forget() } }

@@ -211,6 +211,19 @@ class SettingsScreenshotTest {
         )
     }
 
+    /** The server sends no On this day notification, so the switch is the app's own (ME-1, SPEC §7.21). */
+    @Test
+    fun notificationsOnThisDayOnDevice() = capture {
+        NotificationsScreen(
+            state = NotificationsUiState(onThisDay = true, onThisDayOnDevice = true),
+            onBack = {},
+            onAllow = {},
+            onOpenCategories = {},
+            onOnThisDay = {},
+            onChooseProvider = {},
+        )
+    }
+
     /** The F-Droid build without a UnifiedPush distributor. */
     @Test
     @Config(qualifiers = "+night")

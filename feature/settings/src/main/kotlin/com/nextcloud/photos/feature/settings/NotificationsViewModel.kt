@@ -22,6 +22,7 @@ import com.nextcloud.photos.core.notifications.PushTransport
 import com.nextcloud.photos.core.notifications.daily.PhotoOfTheDayConfig
 import com.nextcloud.photos.core.notifications.daily.PhotoOfTheDayScheduler
 import com.nextcloud.photos.core.notifications.daily.PhotoOfTheDaySettings
+import com.nextcloud.photos.core.notifications.onthisday.OnThisDayReminderScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,8 +45,15 @@ data class NotificationsUiState(
     val availability: PushAvailability = PushAvailability.Ready(),
     val canChooseProvider: Boolean = false,
     val accounts: List<AccountPush> = emptyList(),
-    /** The server's On this day notification for the account shown; null where the server does not send it. */
+    /**
+     * The On this day notification for the account shown: the server's where it sends one, else the app's own
+     * ([onThisDayOnDevice]); null without an account.
+     */
     val onThisDay: Boolean? = null,
+    /** The On this day switch is the app's own notification on this device (the server sends none). */
+    val onThisDayOnDevice: Boolean = false,
+    /** Turning on the app's own On this day notification was refused by the permission question. */
+    val onThisDayDenied: Boolean = false,
     /** The app's own photo of the day (SPEC §8, as iOS §15.8.4), on this device. */
     val photoOfTheDay: PhotoOfTheDayConfig = PhotoOfTheDayConfig(),
     /** Turning on the photo of the day was refused by the permission question. */
@@ -63,13 +71,22 @@ class NotificationsViewModel @Inject constructor(
     private val coordinator: PushCoordinator,
     private val daily: PhotoOfTheDaySettings,
     private val dailyScheduler: PhotoOfTheDayScheduler,
+    private val onThisDayReminder: OnThisDayReminderScheduler,
 ) : ViewModel() {
 
     private val allowed = MutableStateFlow(notifications.allowed())
     private val dailyDenied = MutableStateFlow(false)
+    private val onThisDayDenied = MutableStateFlow(false)
 
+    /** The server's switch where it sends the notification, else the app's own (second: on this device). */
     private val onThisDayOfCurrent = accounts.currentAccount.flatMapLatest { account ->
-        if (account == null) flowOf(null) else onThisDay.enabled(account.id)
+        if (account == null) {
+            flowOf(null)
+        } else {
+            combine(onThisDay.enabled(account.id), onThisDayReminder.enabled) { server, local ->
+                server?.let { it to false } ?: (local to true)
+            }
+        }
     }
 
     private val pushState = combine(
@@ -87,16 +104,18 @@ class NotificationsViewModel @Inject constructor(
             accounts = all.filterNot { it.isDemo }.map { account ->
                 AccountPush(account.label, records[account.id]?.state ?: PushRegistrationState.PENDING)
             },
-            onThisDay = onThisDay,
+            onThisDay = onThisDay?.first,
+            onThisDayOnDevice = onThisDay?.second == true,
         )
     }
 
-    val state: StateFlow<NotificationsUiState> = combine(pushState, daily.config, dailyDenied) {
+    val state: StateFlow<NotificationsUiState> = combine(pushState, daily.config, dailyDenied, onThisDayDenied) {
             state,
             config,
             denied,
+            onThisDayRefused,
         ->
-        state.copy(photoOfTheDay = config, photoOfTheDayDenied = denied)
+        state.copy(photoOfTheDay = config, photoOfTheDayDenied = denied, onThisDayDenied = onThisDayRefused)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), NotificationsUiState())
 
     /** Back from the system settings or the permission question. */
@@ -104,9 +123,18 @@ class NotificationsViewModel @Inject constructor(
         allowed.value = notifications.allowed()
     }
 
-    fun setOnThisDay(enabled: Boolean) {
+    /**
+     * Turns the On this day notification on or off: the server's where it sends one, else the app's own, where
+     * [granted] is false when turning it on was refused by the permission question.
+     */
+    fun setOnThisDay(enabled: Boolean, granted: Boolean = true) {
         viewModelScope.launch {
-            accounts.currentAccount.first()?.let { onThisDay.set(it, enabled) }
+            if (state.value.onThisDayOnDevice) {
+                onThisDayDenied.value = enabled && !granted
+                onThisDayReminder.setEnabled(enabled && granted)
+            } else {
+                accounts.currentAccount.first()?.let { onThisDay.set(it, enabled) }
+            }
         }
     }
 

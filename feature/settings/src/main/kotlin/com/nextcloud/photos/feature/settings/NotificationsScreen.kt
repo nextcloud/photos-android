@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -70,6 +72,11 @@ fun NotificationsRoute(
         viewModel.refresh()
         viewModel.setPhotoOfTheDay(enabled = true, granted = granted)
     }
+    // The same for the app's own On this day notification.
+    val askForOnThisDay = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        viewModel.refresh()
+        viewModel.setOnThisDay(enabled = true, granted = granted)
+    }
     NotificationsScreen(
         state = state,
         onBack = onBack,
@@ -81,17 +88,14 @@ fun NotificationsRoute(
             }
         },
         onOpenCategories = { openNotificationSettings(context) },
-        onOnThisDay = viewModel::setOnThisDay,
+        onOnThisDay = { enabled ->
+            // The server's switch needs no permission here: the server sends it, the push asks for it.
+            val allowed = state.allowed || !state.onThisDayOnDevice
+            switchAsking(context, enabled, allowed, askForOnThisDay::launch, viewModel::setOnThisDay)
+        },
         onChooseProvider = { activity?.let(viewModel::chooseProvider) },
         onPhotoOfTheDay = { enabled ->
-            when {
-                !enabled || state.allowed -> viewModel.setPhotoOfTheDay(enabled)
-
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !context.notificationsTurnedOff() ->
-                    askForDaily.launch(Manifest.permission.POST_NOTIFICATIONS)
-
-                else -> viewModel.setPhotoOfTheDay(enabled = true, granted = false)
-            }
+            switchAsking(context, enabled, state.allowed, askForDaily::launch, viewModel::setPhotoOfTheDay)
         },
         onPhotoOfTheDayTime = viewModel::setPhotoOfTheDayTime,
         modifier = modifier,
@@ -137,7 +141,18 @@ fun NotificationsScreen(
             item {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.notifications_on_this_day)) },
-                    supportingContent = { Text(stringResource(R.string.notifications_on_this_day_summary)) },
+                    supportingContent = {
+                        Text(
+                            stringResource(
+                                when {
+                                    state.onThisDayDenied -> R.string.notifications_photo_of_the_day_denied
+                                    state.onThisDayOnDevice -> R.string.notifications_on_this_day_on_device_summary
+                                    else -> R.string.notifications_on_this_day_summary
+                                },
+                            ),
+                            color = if (state.onThisDayDenied) MaterialTheme.colorScheme.error else Color.Unspecified,
+                        )
+                    },
                     leadingContent = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
                     trailingContent = { Switch(checked = enabled, onCheckedChange = null) },
                     modifier = Modifier.toggleable(value = enabled, role = Role.Switch, onValueChange = onOnThisDay),
@@ -219,6 +234,27 @@ private fun PushRegistrationState.summary(transport: PushTransportKind) = when (
     PushRegistrationState.FILES_APP_ACCOUNT -> R.string.notifications_account_files_app
 
     PushRegistrationState.FAILED -> R.string.notifications_account_failed
+}
+
+/**
+ * Turns one of the app's own notifications on or off (as iOS): on asks for permission first where it is missing
+ * ([ask] with the permission), and where asking does nothing any more it stays off ([set] with granted false).
+ */
+private fun switchAsking(
+    context: Context,
+    enabled: Boolean,
+    allowed: Boolean,
+    ask: (String) -> Unit,
+    set: (enabled: Boolean, granted: Boolean) -> Unit,
+) {
+    when {
+        !enabled || allowed -> set(enabled, true)
+
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !context.notificationsTurnedOff() ->
+            ask(Manifest.permission.POST_NOTIFICATIONS)
+
+        else -> set(true, false)
+    }
 }
 
 private fun Activity.shouldShowRationale(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
