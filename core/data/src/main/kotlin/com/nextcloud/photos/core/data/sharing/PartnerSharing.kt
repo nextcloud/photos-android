@@ -27,11 +27,15 @@ import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.core.network.ReceivedShareService
 import com.nextcloud.photos.core.network.folders.FolderService
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -84,6 +88,9 @@ class PartnerSharing @Inject constructor(
     private val features: ServerFeaturesRepository,
     private val folderService: FolderService,
 ) {
+    /** Syncs started here outlive the screen that asked for them. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     fun settings(account: AccountId): Flow<PartnerSettings> = folders.settings(account)
 
     /** Folders shared with the user that can be added (people, groups and Teams of this server). */
@@ -126,8 +133,9 @@ class PartnerSharing @Inject constructor(
         val before = folders.settings(account.id).first().folders
         folders.update(account.id) { it.copy(folders = change(it.folders)) }
         if (folders.settings(account.id).first().folders.map { it.path }.toSet() != before.map { it.path }.toSet()) {
-            // Only that folder is read (a new root), or its photos leave the index (a root that left).
-            sync.sync(account, SyncReason.LAUNCH)
+            // Only that folder is read (a new root), or its photos leave the index (a root that left). Not tied to
+            // the screen: leaving Settings must not cancel it.
+            scope.launch { sync.sync(account, SyncReason.LAUNCH) }
         }
     }
 }
