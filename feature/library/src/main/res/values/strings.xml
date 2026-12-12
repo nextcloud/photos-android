@@ -18,6 +18,8 @@
     <!-- The Library's filter button while a ratings filter is on. -->
     <string name="library_filter_active">Show, filtered</string>
     <string name="library_filter_clear_all">Clear all filters</string>
+    <!-- Partner sharing (SH-8): leaves out the photos of folders others shared with the user -->
+    <string name="library_hide_partner_photos">Hide partner photos</string>
     <!-- Ratings and flags in the Library's filter menu (SPEC §7.8, as iOS) -->
     <string name="library_ratings_menu">Ratings and flags</string>
     <string name="library_culling_picks">Picks</string>
@@ -67,6 +69,8 @@
     <string name="library_tile_live">Live photo, %1$s</string>
     <string name="library_tile_favorite">favourite</string>
     <string name="library_tile_offline">available offline</string>
+    <!-- A photo in a folder a partner shared (SH-8); %s is the partner's name -->
+    <string name="library_tile_partner">shared by %s</string>
     <string name="library_tile_not_backed_up">not backed up</string>
     <string name="library_tile_backing_up">backing up</string>
     <string name="library_tile_backup_failed">not backed up, the upload failed</string>

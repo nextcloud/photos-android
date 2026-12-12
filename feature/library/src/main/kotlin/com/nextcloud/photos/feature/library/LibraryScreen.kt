@@ -208,6 +208,7 @@ fun LibraryRoute(
             onDeleteRejected = viewModel::requestDeleteRejected,
             onConfirmDeleteRejected = viewModel::confirmDeleteRejected,
             onDismissDeleteRejected = viewModel::dismissDeleteRejected,
+            partners = state.partnerPhotos?.let { LibraryPartnerPhotos(it, viewModel::setPartnerPhotosShown) },
         ),
         onColumns = viewModel::setColumns,
         onRefresh = viewModel::refresh,
@@ -942,13 +943,14 @@ internal fun describe(
     val copies = entry.allFileIds.size
     val stack = if (copies > 1) ", " + resources.getQuantityString(R.plurals.library_tile_stack, copies, copies) else ""
     val offline = if (entry.availableOffline) ", " + resources.getString(R.string.library_tile_offline) else ""
+    val partner = entry.partner?.let { ", " + resources.getString(R.string.library_tile_partner, it) }.orEmpty()
     val device = when (entry.device) {
         null -> ""
         DeviceBackup.NOT_BACKED_UP -> ", " + resources.getString(R.string.library_tile_not_backed_up)
         DeviceBackup.UPLOADING -> ", " + resources.getString(R.string.library_tile_backing_up)
         DeviceBackup.FAILED -> ", " + resources.getString(R.string.library_tile_backup_failed)
     }
-    return text + favorite + stack + offline + device
+    return text + favorite + stack + offline + partner + device
 }
 
 /** "1 minute, 5 seconds" in the device's language. */

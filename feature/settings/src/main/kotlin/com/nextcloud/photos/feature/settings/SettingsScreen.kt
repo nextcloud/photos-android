@@ -90,6 +90,7 @@ fun SettingsScreen(
     wallpaper: WallpaperRow? = null,
     family: FamilyLibraryRow? = null,
     birthdays: BirthdaysRow? = null,
+    onOpenPartnerSharing: (() -> Unit)? = null,
 ) {
     var themeDialog by rememberSaveable { mutableStateOf(false) }
     var timeoutDialog by rememberSaveable { mutableStateOf(false) }
@@ -134,6 +135,7 @@ fun SettingsScreen(
                 modifier = Modifier.clickable(onClick = onOpenTimelineFolders),
             )
         }
+        partnerSharing(onOpenPartnerSharing)
         item {
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_show_memories)) },

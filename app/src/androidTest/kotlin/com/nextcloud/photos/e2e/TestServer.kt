@@ -265,6 +265,29 @@ object TestServer {
         ).use { check(it.isSuccessful) { "PROPPATCH ${it.code}" } }
     }
 
+    /** bob shares his folder [folder] (made here, with his Frog.jpg) with [USER] (SH-8, partner sharing). */
+    fun shareFolderFromBob(folder: String) {
+        val home = "$url/remote.php/dav/files/$BOB/"
+        asBob(Request.Builder().url(home).header("Depth", "0").method("PROPFIND", null)).close()
+        asBob(Request.Builder().url(home + Uri.encode(folder)).method("MKCOL", null))
+            .use { check(it.isSuccessful) { "MKCOL ${it.code}" } }
+        asBob(
+            Request.Builder().url(home + "Photos/Frog.jpg")
+                .header("Destination", home + Uri.encode(folder) + "/Frog.jpg").method("COPY", null),
+        ).use { check(it.isSuccessful) { "COPY ${it.code}" } }
+        val form = "path=" + Uri.encode("/$folder") + "&shareType=0&shareWith=$USER&permissions=1"
+        asBob(
+            Request.Builder().url("$url/ocs/v2.php/apps/files_sharing/api/v1/shares")
+                .header("OCS-APIRequest", "true")
+                .post(form.toRequestBody("application/x-www-form-urlencoded".toMediaType())),
+        ).use { check(it.isSuccessful) { "Share ${it.code}" } }
+    }
+
+    /** bob deletes his folder [folder] (and so its share). */
+    fun deleteBobsFolder(folder: String) {
+        asBob(Request.Builder().url("$url/remote.php/dav/files/$BOB/" + Uri.encode(folder)).delete()).close()
+    }
+
     /** `nc:collaborators` of bob's album [name] (XML), for checks with `contains`. */
     fun bobsAlbumCollaborators(name: String): String = asBob(
         Request.Builder()

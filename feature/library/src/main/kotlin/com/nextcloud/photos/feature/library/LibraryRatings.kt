@@ -139,7 +139,12 @@ class LibraryRatings(
     val onDeleteRejected: () -> Unit = {},
     val onConfirmDeleteRejected: () -> Unit = {},
     val onDismissDeleteRejected: () -> Unit = {},
+    /** "Hide partner photos" (SH-8); null without partner folders. */
+    val partners: LibraryPartnerPhotos? = null,
 )
+
+/** Partner photos (SH-8) are [shown] in the Library; the filter menu's "Hide partner photos" changes it. */
+class LibraryPartnerPhotos(val shown: Boolean, val onShown: (Boolean) -> Unit)
 
 /**
  * The Library's filter menu (TL-1; SPEC §7.8 as iOS's `LibraryFilterMenu`): the kind of item and, where the server
@@ -188,6 +193,18 @@ internal fun FilterMenu(filter: TimelineFilter, onFilter: (TimelineFilter) -> Un
                 leadingIcon = { Icon(if (active) Icons.Filled.Star else Icons.Outlined.StarOutline, null) },
                 trailingIcon = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
                 onClick = { ratingsOpen = true },
+            )
+        }
+        // Partner sharing (SH-8, as iOS): the account's setting, also in Settings › Partner sharing.
+        ratings?.partners?.let { partners ->
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.library_hide_partner_photos)) },
+                leadingIcon = { Checkbox(checked = !partners.shown, onCheckedChange = null) },
+                onClick = {
+                    close()
+                    partners.onShown(!partners.shown)
+                },
             )
         }
         if (filter != TimelineFilter.ALL || active) {

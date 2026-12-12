@@ -31,6 +31,7 @@ import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.people.PeopleRepository
 import com.nextcloud.photos.core.data.search.SmartAlbumStore
 import com.nextcloud.photos.core.data.settings.SettingsRepository
+import com.nextcloud.photos.core.data.sharing.PartnerSharing
 import com.nextcloud.photos.core.data.tags.CullingRepository
 import com.nextcloud.photos.core.data.tags.TagRepository
 import com.nextcloud.photos.core.domain.backup.DeviceTimeline
@@ -146,6 +147,8 @@ data class LibraryUiState(
     val culling: CullingFilter = CullingFilter.All,
     /** "Delete rejected…" waiting for its confirmation. */
     val rejected: RejectedPrompt? = null,
+    /** Partner photos (SH-8) shown in the Library; null while the account has no partner folders. */
+    val partnerPhotos: Boolean? = null,
 ) {
     /** A folder's, a memory's, the map's or a person's photos: the app gives the title, actions and empty state. */
     val slotted: Boolean
@@ -306,6 +309,7 @@ class LibraryViewModel @Inject constructor(
     private val looks: EditLooks,
     private val culling: CullingRepository,
     private val lookBatch: LookBatch,
+    private val partners: PartnerSharing,
 ) : ViewModel() {
 
     private val online = network.online
@@ -352,6 +356,17 @@ class LibraryViewModel @Inject constructor(
     private val personContent = ContentLoader<Long>(viewModelScope, account) { account, id ->
         people.refreshContent(account, id)
     }
+
+    /** Whether partner photos show (SH-8); null without partner folders. */
+    private val partnerPhotos = account.flatMapLatest { account ->
+        if (account == null) {
+            flowOf(null)
+        } else {
+            partners.settings(account.id).map { settings ->
+                settings.showInLibrary.takeIf { settings.folders.isNotEmpty() }
+            }
+        }
+    }.distinctUntilChanged()
 
     private val stackSimilar = settings.settings.map { it.stackSimilar }.distinctUntilChanged()
 
@@ -429,7 +444,7 @@ class LibraryViewModel @Inject constructor(
 
                     // The device's photos that are not backed up yet stand among the server's (SPEC §7.18.7).
                     query.culling == CullingFilter.All -> combine(
-                        library.timeline(account.id, query.filter, query.stack),
+                        partners.applyTo(account.id, library.timeline(account.id, query.filter, query.stack)),
                         device.library(account.id),
                     ) { server, device ->
                         DeviceTimeline.merge(server, device, query.filter, ZoneId.systemDefault())
@@ -437,7 +452,7 @@ class LibraryViewModel @Inject constructor(
 
                     // Rated or flagged as chosen (SPEC §7.8): the server's photos only, as their marks are there.
                     else -> combine(
-                        library.timeline(account.id, query.filter, query.stack),
+                        partners.applyTo(account.id, library.timeline(account.id, query.filter, query.stack)),
                         culling.marks(account.id),
                     ) { server, marks ->
                         server.filter { query.culling.matches(marks[it.fileId] ?: CullingMark.NONE) }
@@ -595,6 +610,8 @@ class LibraryViewModel @Inject constructor(
         state.copy(insights = insights)
     }.combine(combine(cullingFilter, rejected, ::Pair)) { state, (culling, rejected) ->
         state.copy(culling = culling, rejected = rejected)
+    }.combine(partnerPhotos) { state, partnerPhotos ->
+        state.copy(partnerPhotos = partnerPhotos)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), LibraryUiState())
 
     /** Tiles on screen whose header is read: video duration badge, motion photos (SPEC §6.4). */
@@ -696,6 +713,11 @@ class LibraryViewModel @Inject constructor(
     fun setFilter(value: TimelineFilter) {
         savedState[KEY_FILTER] = value
         filter.value = value
+    }
+
+    /** "Hide partner photos" in the filter menu (SH-8): the account's setting, also in Settings › Partner sharing. */
+    fun setPartnerPhotosShown(shown: Boolean) {
+        viewModelScope.launch { account.first()?.let { partners.setShownInLibrary(it.id, shown) } }
     }
 
     /** Shows only the photos rated or flagged as [value] (SPEC §7.8); [CullingFilter.All] shows all again. */

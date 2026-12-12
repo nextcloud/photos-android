@@ -169,6 +169,7 @@ class TimelineAdapter(
                     duration = entry.durationMs?.let(DurationText::format),
                     offline = entry.availableOffline,
                     device = entry.device,
+                    partner = entry.partner != null,
                 )
                 view.contentDescription = describe(item)
                 view.bindTileActions(item, tileActions)
