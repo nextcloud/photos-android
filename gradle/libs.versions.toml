@@ -12,9 +12,9 @@ androidCommon = "691376eba5442c1bd3f256274235a27543810dff"
 # you), #2237 (trash bin), #2238 (system tags), #2239 (places), #2240 (people from Recognize), #2241 (web
 # push), #2243 (photo metadata edit), #2244 (file version labels), #2247 (shared folders and copy), #2248
 # (file id lookups), #2249 (contact birthdays), #2250 (album filters), #2251 (public albums), #2252 (shares on
-# NextcloudClient) and #2253 (SEARCH scope paths), combined on the branch integration/photos-android for JitPack
-# until they are merged (issue #12)
-androidLibrary = "072385c6b7d3f71fdec4f263a9e8368a6ba7b84c"
+# NextcloudClient), #2253 (SEARCH scope paths) and #2254 (backup lookup SEARCH scope paths), combined on the
+# branch integration/photos-android for JitPack until they are merged (issue #12)
+androidLibrary = "080c8bc53ea2829365b0304497cd78d11b0eacdc"
 singleSignOn = "1.3.5"
 
 # Build
