@@ -39,6 +39,8 @@ data class Album(
     val coverChosen: Boolean = false,
     val owner: AlbumOwner? = null,
     val collaborators: List<AlbumCollaborator> = emptyList(),
+    /** The album's smart filters (AL-6), as last read from the server. */
+    val filters: AlbumFilters = AlbumFilters(),
 ) {
     /** Another user shared it with the user (SH-3): photos can be added and the user's own removed, nothing else. */
     val sharedWithMe: Boolean get() = owner != null

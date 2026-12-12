@@ -42,7 +42,7 @@ import androidx.room.TypeConverters
         FamilyDecisionEntity::class,
         ContactBirthdayEntity::class,
     ],
-    version = 18,
+    version = 19,
     exportSchema = true,
     // 2: media_probe (video durations, motion photos); 3: media_capture (capture time zones, TL-2);
     // 4: album, album_item, outbox.album_id (AL-1, AL-2); 5: offline_pin, offline_file (available offline, §7.19);
@@ -76,6 +76,7 @@ import androidx.room.TypeConverters
         AutoMigration(from = 15, to = 16),
         AutoMigration(from = 16, to = 17),
         AutoMigration(from = 17, to = 18),
+        AutoMigration(from = 18, to = 19),
     ],
 )
 @TypeConverters(LibraryConverters::class)

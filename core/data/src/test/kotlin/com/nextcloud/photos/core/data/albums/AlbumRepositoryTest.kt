@@ -19,6 +19,7 @@ import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.data.upload.UploadedMedia
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AlbumAddResult
+import com.nextcloud.photos.core.model.AlbumFilters
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.core.testing.FakeAccountRepository
@@ -41,6 +42,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 
@@ -255,6 +257,30 @@ class AlbumRepositoryTest {
         assertEquals(listOf("add Lisbon /Photos/IMG_1 (edited).jpg"), server.calls.filter { it.startsWith("add") })
         // A photo in no album: nothing to add.
         assertEquals(0, albums.addCopy(account.id, 3, copy.copy(fileId = 42)))
+    }
+
+    /** AL-6: the filters go to the server, the photos it adds come with them and cannot be removed. */
+    @Test
+    fun smartFiltersAreSavedAndTheirPhotosStay() = runTest {
+        server.albums["Lisbon"] = mutableListOf(albumFile(1))
+        server.filtered = { if ("Lisbon" in it) listOf(albumFile(2)) else emptyList() }
+        albums.refresh(account)
+        val id = list().single().id
+        albums.refreshContent(account, id)
+        val filters = AlbumFilters(
+            dateRanges = listOf(AlbumFilters.DateRange(LocalDate.of(2025, 1, 1), LocalDate.of(2025, 1, 31))),
+            places = listOf("Lisbon"),
+        )
+
+        albums.setFilters(account, id, filters)
+
+        assertEquals(filters, list().single().filters)
+        assertEquals(1, albums.filteredCount(account.id, id).first())
+        assertEquals(setOf(1L, 2L), library.albumTimeline(account.id, id).first().map { it.fileId }.toSet())
+        assertEquals(listOf(1L), albums.removable(account.id, id, listOf(1, 2)))
+        // Read back by the next listing.
+        albums.refresh(account)
+        assertEquals(filters, list().single().filters)
     }
 
     @Test

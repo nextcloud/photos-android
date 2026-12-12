@@ -64,12 +64,14 @@ fun AlbumMenu(
     var open by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<AlbumDialog?>(null) }
     var sharing by rememberSaveable { mutableStateOf(false) }
+    var filters by rememberSaveable { mutableStateOf(false) }
     if (state.sharingAvailable && own) {
         IconButton(onClick = { sharing = true }) {
             Icon(Icons.Outlined.PersonAdd, contentDescription = stringResource(R.string.albums_share))
         }
     }
     if (sharing) AlbumShareSheet(albumId, onDismiss = { sharing = false })
+    FiltersSheet(filters, albumId) { filters = false }
     Box {
         IconButton(onClick = { open = true }) {
             Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.albums_menu))
@@ -81,6 +83,8 @@ fun AlbumMenu(
                     dialog = AlbumDialog.Edit(album)
                 })
             }
+            // Photos the server adds by dates, places or words (AL-6), own albums only.
+            FiltersItem(own, onClose = { open = false }) { filters = true }
             CollageItem(album, onClose = { open = false })
             // Only this album's photos for a guest, until the owner ends it (SPEC §8).
             GuestItem(album, onClose = { open = false }) { guest.prepareAlbum(album.id) }
@@ -194,6 +198,22 @@ private fun WallpaperItems(
 }
 
 /** A collage of the album's best photos with its title (SPEC §8). */
+/** The smart filters sheet (AL-6) while [open]. */
+@Composable
+private fun FiltersSheet(open: Boolean, albumId: Long, onDismiss: () -> Unit) {
+    if (open) AlbumFiltersRoute(albumId, onDismiss = onDismiss)
+}
+
+/** "Smart filters…" (AL-6), of own albums only. */
+@Composable
+private fun FiltersItem(own: Boolean, onClose: () -> Unit, onOpen: () -> Unit) {
+    if (!own) return
+    DropdownMenuItem(text = { Text(stringResource(R.string.album_filters_menu)) }, onClick = {
+        onClose()
+        onOpen()
+    })
+}
+
 @Composable
 private fun CollageItem(album: Album, onClose: () -> Unit) {
     val collage = LocalCollageLauncher.current?.takeIf { album.itemCount > 0 } ?: return

@@ -13,7 +13,7 @@ androidCommon = "691376eba5442c1bd3f256274235a27543810dff"
 # push), #2243 (photo metadata edit), #2244 (file version labels), #2247 (shared folders and copy), #2248
 # (file id lookups) and #2249 (contact birthdays), combined on the branch
 # integration/photos-android for JitPack until they are merged (issue #12)
-androidLibrary = "4921003aa7ee845628bfd604b6fa0b961550751d"
+androidLibrary = "900b272e2fb3b11334bedc8c595c2aa745c81dde"
 singleSignOn = "1.3.5"
 
 # Build

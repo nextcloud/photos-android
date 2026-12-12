@@ -48,6 +48,8 @@ data class RemoteAlbum(
     val lastModified: Long? = null,
     /** Users, groups and the public link it is shared with (SH-1, SH-2); for a shared album its owner (SH-3). */
     val collaborators: List<AlbumCollaborator> = emptyList(),
+    /** `nc:filters`: the smart filters as the JSON text the server stores (AL-6); null when it has none. */
+    val filters: String? = null,
 )
 
 /** A photo or video of an album (photos-server-api.md §6.2); times are epoch seconds. */
@@ -130,6 +132,12 @@ interface AlbumService {
      */
     suspend fun setCollaborators(credentials: ClientCredentials, album: String, collaborators: List<AlbumCollaborator>)
 
+    /**
+     * Sets the album's smart filters (AL-6): [filters] is the `nc:filters` JSON; the server adds the photos that match
+     * them. Own albums only.
+     */
+    suspend fun setFilters(credentials: ClientCredentials, album: String, filters: String)
+
     /** Users and groups whose name or id matches [query] (the server's autocomplete), without the user. */
     suspend fun searchSharees(credentials: ClientCredentials, query: String): List<AlbumCollaborator>
 }
@@ -201,6 +209,9 @@ class LibraryAlbumService @Inject constructor(
         UpdatePhotoAlbumRemoteOperation(album, collaborators = collaborators.map { c -> c.toLibrary() }).execute(it)
     }
 
+    override suspend fun setFilters(credentials: ClientCredentials, album: String, filters: String) =
+        write(credentials) { UpdatePhotoAlbumRemoteOperation(album, filters = filters).execute(it) }
+
     override suspend fun searchSharees(credentials: ClientCredentials, query: String): List<AlbumCollaborator> =
         call(credentials) { SearchPhotoAlbumShareesRemoteOperation(query).execute(it) }.mapNotNull { it.toModel() }
 
@@ -232,6 +243,7 @@ class LibraryAlbumService @Inject constructor(
         description = description,
         lastModified = lastModified,
         collaborators = collaborators.mapNotNull { it.toModel() },
+        filters = filters,
     )
 
     private fun PhotoAlbumItem.toRemote() = RemoteAlbumItem(

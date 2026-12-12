@@ -25,7 +25,7 @@ interface AlbumDao {
     @Query(
         """
         SELECT a.id, a.name, a.remote_name, a.location, a.description, a.last_modified, a.owner, a.owner_name,
-            a.collaborators,
+            a.collaborators, a.filters,
             CASE WHEN a.content_fetched_at IS NULL
                 THEN MAX(a.item_count, (SELECT COUNT(*) FROM album_item i WHERE i.album_id = a.id))
                 ELSE (SELECT COUNT(*) FROM album_item i WHERE i.album_id = a.id) END AS item_count,
@@ -114,6 +114,10 @@ interface AlbumItemDao {
 
     @Query("SELECT * FROM album_item WHERE album_id = :albumId AND file_id IN (:fileIds)")
     suspend fun items(albumId: Long, fileIds: List<Long>): List<AlbumItemEntity>
+
+    /** How many of the album's photos its smart filters pulled in (AL-6). */
+    @Query("SELECT COUNT(*) FROM album_item WHERE album_id = :albumId AND origin = 'filters'")
+    fun observeFilteredCount(albumId: Long): Flow<Int>
 
     /** Any album's row of each file, for files that are not in the index. */
     @Query("SELECT * FROM album_item WHERE file_id IN (:fileIds) GROUP BY file_id")
