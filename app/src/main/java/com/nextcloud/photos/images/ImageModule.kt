@@ -18,6 +18,7 @@ import com.nextcloud.photos.core.data.settings.SettingsRepository
 import com.nextcloud.photos.core.data.storage.PreviewCache
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.isDemo
+import com.nextcloud.photos.core.network.PublicAlbumService
 import com.nextcloud.photos.demo.DemoPreviews
 import dagger.Binds
 import dagger.Module
@@ -76,6 +77,7 @@ object ImageModule {
         @ApplicationContext context: Context,
         callFactories: AccountCallFactories,
         previews: ResizableDiskCache,
+        publicAlbums: PublicAlbumService,
     ): ImageLoader = NextcloudImageLoader.create(context, callFactories, File(context.cacheDir, PREVIEW_CACHE)) {
         diskCache { previews }
         // "Tap → viewer shows the preview" for the benchmarks and Perfetto traces (SPEC §13).
@@ -87,6 +89,8 @@ object ImageModule {
             add(DeviceThumbnailFetcher.Key)
             add(TrashPreviewFetcher.Factory(callFactories))
             add(TrashPreviewFetcher.Key)
+            add(PublicPreviewFetcher.Factory(publicAlbums))
+            add(PublicPreviewFetcher.Key)
         }
     }
 

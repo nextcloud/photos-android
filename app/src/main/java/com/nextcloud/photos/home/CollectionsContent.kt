@@ -11,9 +11,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.core.domain.sharing.PublicAlbumLink
 import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.ui.video.PreviewBitmaps
@@ -27,6 +29,7 @@ import com.nextcloud.photos.feature.albums.AlbumDropTarget
 import com.nextcloud.photos.feature.albums.AlbumHeader
 import com.nextcloud.photos.feature.albums.AlbumMenu
 import com.nextcloud.photos.feature.albums.AlbumsViewModel
+import com.nextcloud.photos.feature.albums.OpenPublicLinkDialog
 import com.nextcloud.photos.feature.discover.cleanup.CleanUpRoute
 import com.nextcloud.photos.feature.discover.family.FamilyReviewRoute
 import com.nextcloud.photos.feature.discover.family.FamilySetupRoute
@@ -76,10 +79,21 @@ fun CollectionsList(
     trashbin: Boolean = false,
     tags: Boolean = false,
     people: Boolean = false,
+    onOpenPublicAlbum: ((PublicAlbumLink) -> Unit)? = null,
     viewModel: AlbumsViewModel = hiltViewModel(),
 ) {
     val albums by viewModel.state.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<AlbumDialog?>(null) }
+    var openingLink by rememberSaveable { mutableStateOf(false) }
+    if (openingLink && onOpenPublicAlbum != null) {
+        OpenPublicLinkDialog(
+            onOpen = { link ->
+                openingLink = false
+                onOpenPublicAlbum(link)
+            },
+            onDismiss = { openingLink = false },
+        )
+    }
     CollectionsScreen(
         onOpen = onOpen,
         online = online,
@@ -91,6 +105,7 @@ fun CollectionsList(
         tags = tags,
         people = people,
         albumActivity = { AlbumActivityRow(onOpenAlbum = { onOpen(OpenCollection.Album(it)) }) },
+        onOpenPublicLink = onOpenPublicAlbum?.let { { openingLink = true } },
         albumActions = AlbumCardActions(
             onNew = { dialog = AlbumDialog.Create },
             onEdit = { dialog = AlbumDialog.Edit(it) },

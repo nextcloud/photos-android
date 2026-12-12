@@ -38,6 +38,7 @@ import com.nextcloud.photos.core.designsystem.NEXTCLOUD_BLUE
 import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.domain.links.DeepLink
 import com.nextcloud.photos.core.domain.links.DeepLinks
+import com.nextcloud.photos.core.domain.sharing.PublicAlbumLinks
 import com.nextcloud.photos.core.domain.shortcuts.AssistantFeature
 import com.nextcloud.photos.core.domain.shortcuts.AssistantFeatures
 import com.nextcloud.photos.core.model.ColorMode
@@ -200,9 +201,10 @@ class MainActivity : ComponentActivity() {
         if (intent.action == Intent.ACTION_VIEW && data.scheme == LOGIN_SCHEME && data.host == LOGIN_HOST) {
             loginLink = data.toString()
         }
-        if (intent.action == Intent.ACTION_VIEW && data.scheme.equals(DeepLinks.SCHEME, ignoreCase = true)) {
-            deepLink = data.toString()
-        }
+        // nc-photos:// links, and a public album's web link (SH-6); the manifest lets only those through.
+        val appLink = data.scheme.equals(DeepLinks.SCHEME, ignoreCase = true) ||
+            PublicAlbumLinks.parse(data.toString()) != null
+        if (intent.action == Intent.ACTION_VIEW && appLink) deepLink = data.toString()
     }
 
     /**

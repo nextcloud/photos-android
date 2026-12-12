@@ -39,6 +39,8 @@
     <string name="collection_videos">Videos</string>
     <!-- Collections: the section with what others share with the user (folders and albums) -->
     <string name="collections_shared">Shared</string>
+    <!-- Opens a public album by its link (SH-6) -->
+    <string name="collections_open_public_link">Open public link</string>
     <!-- Collections: the folders other users and group folders share with the user (FS-2) -->
     <string name="collections_shared_with_you">Shared with you</string>
     <!-- Collections: the section with tools such as the Folders view -->

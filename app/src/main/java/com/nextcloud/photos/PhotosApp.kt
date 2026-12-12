@@ -8,6 +8,7 @@ package com.nextcloud.photos
 
 import android.content.res.Resources
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,6 +37,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -61,6 +63,8 @@ import com.nextcloud.photos.core.designsystem.StateMessage
 import com.nextcloud.photos.core.domain.backup.BackupSummary
 import com.nextcloud.photos.core.domain.places.ThenAndNow
 import com.nextcloud.photos.core.domain.search.CommandPalette
+import com.nextcloud.photos.core.domain.sharing.PublicAlbumLink
+import com.nextcloud.photos.core.domain.sharing.PublicAlbumLinks
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.DeviceMediaIds
 import com.nextcloud.photos.core.model.FolderLocation
@@ -99,6 +103,8 @@ import com.nextcloud.photos.feature.albums.AlbumDialog
 import com.nextcloud.photos.feature.albums.AlbumDialogHost
 import com.nextcloud.photos.feature.albums.AlbumMessages
 import com.nextcloud.photos.feature.albums.AlbumsViewModel
+import com.nextcloud.photos.feature.albums.OpenPublicLinkDialog
+import com.nextcloud.photos.feature.albums.PublicAlbumScreenRoute
 import com.nextcloud.photos.feature.albums.QuickShareSheet
 import com.nextcloud.photos.feature.albums.albumSharingAvailable
 import com.nextcloud.photos.feature.discover.family.FamilySetupRoute
@@ -155,6 +161,7 @@ import com.nextcloud.photos.images.rememberMemoryCovers
 import com.nextcloud.photos.images.rememberPersonCovers
 import com.nextcloud.photos.images.rememberPlaceCovers
 import com.nextcloud.photos.images.rememberPreviewBitmaps
+import com.nextcloud.photos.images.rememberPublicAlbumImages
 import com.nextcloud.photos.images.rememberTileImageLoader
 import com.nextcloud.photos.images.rememberTrashPreviews
 import com.nextcloud.photos.images.rememberViewerImage
@@ -187,6 +194,7 @@ import com.nextcloud.photos.navigation.NotBackedUpListRoute
 import com.nextcloud.photos.navigation.NotificationsRoute
 import com.nextcloud.photos.navigation.PaletteCommand
 import com.nextcloud.photos.navigation.PostcardRoute
+import com.nextcloud.photos.navigation.PublicAlbumRoute
 import com.nextcloud.photos.navigation.Route
 import com.nextcloud.photos.navigation.ServerInfoRoute
 import com.nextcloud.photos.navigation.SettingsRoute
@@ -280,6 +288,8 @@ fun PhotosApp(
             AppUiState.SignedOut -> {
                 LaunchedEffect(loginLink) { if (loginLink != null) onLoginLinkConsumed() }
                 LoginScreen(onSignedIn = {}, loginLink = loginLink)
+                // A public album needs no account (SH-6): its link opens over the login.
+                PublicAlbumWithoutAccount(deepLink, onDeepLinkConsumed)
             }
 
             is AppUiState.SignedIn -> {
@@ -574,6 +584,9 @@ private fun SignedInApp(
                                                         tags = state.features?.systemTags == true,
                                                         // People (PE-2) where the server has Recognize.
                                                         people = state.features?.recognize == true,
+                                                        onOpenPublicAlbum = { link ->
+                                                            backStack.add(PublicAlbumRoute(link.serverUrl, link.token))
+                                                        },
                                                     )
                                                 },
                                                 detail = { open, onBack, onOpen ->
@@ -815,6 +828,14 @@ private fun SignedInApp(
                         EditorScreenRoute(
                             fileId = route.fileId,
                             images = editorImages,
+                            onClose = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<PublicAlbumRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
+                        PublicAlbumScreenRoute(
+                            serverUrl = route.serverUrl,
+                            token = route.token,
+                            images = rememberPublicAlbumImages(route.serverUrl, route.token, imageLoader),
                             onClose = { backStack.removeLastOrNull() },
                         )
                     }
@@ -1105,9 +1126,58 @@ private fun DeepLinks(link: LinkEntry, open: (LinkTarget) -> Unit) {
             confirmButton = { TextButton(onClick = links::dismissPrompt) { Text(stringResource(R.string.ok)) } },
         )
 
+        is LinkPrompt.PublicAlbum -> OpenPublicLinkDialog(
+            onOpen = links::openPublicAlbum,
+            onDismiss = links::dismissPrompt,
+            initial = current.link.url,
+        )
+
         null -> Unit
     }
 }
+
+/**
+ * A public album's link while no account is logged in (SH-6): shown in "Open public link" for the user to open (as
+ * iOS), then the album over the login; other links wait for a login.
+ */
+@Composable
+private fun PublicAlbumWithoutAccount(deepLink: String?, onDeepLinkConsumed: () -> Unit) {
+    var pending by rememberSaveable { mutableStateOf<String?>(null) }
+    var open by rememberSaveable(stateSaver = PublicAlbumLinkSaver) { mutableStateOf<PublicAlbumLink?>(null) }
+    LaunchedEffect(deepLink) {
+        val link = deepLink?.let(PublicAlbumLinks::parse) ?: return@LaunchedEffect
+        pending = link.url
+        onDeepLinkConsumed()
+    }
+    pending?.let { link ->
+        OpenPublicLinkDialog(
+            onOpen = {
+                pending = null
+                open = it
+            },
+            onDismiss = { pending = null },
+            initial = link,
+        )
+    }
+    open?.let { link ->
+        BackHandler { open = null }
+        PublicAlbumScreenRoute(
+            serverUrl = link.serverUrl,
+            token = link.token,
+            images = rememberPublicAlbumImages(
+                link.serverUrl,
+                link.token,
+                SingletonImageLoader.get(LocalPlatformContext.current),
+            ),
+            onClose = { open = null },
+        )
+    }
+}
+
+private val PublicAlbumLinkSaver = listSaver<PublicAlbumLink?, String>(
+    save = { link -> link?.let { listOf(it.serverUrl, it.token) }.orEmpty() },
+    restore = { values -> if (values.size == 2) PublicAlbumLink(values[0], values[1]) else null },
+)
 
 /** Closes everything over the main screen (its tabs), for example the viewer (FS-3, "Show in folder"). */
 internal fun MutableList<NavKey>.backToHome() {
@@ -1153,6 +1223,9 @@ internal fun MutableList<NavKey>.openLink(
             onTab(MainTab.COLLECTIONS)
             onCollection(OpenCollection.People)
         }
+
+        // Over the Library: Back returns to the app.
+        is LinkTarget.PublicAlbum -> add(PublicAlbumRoute(target.link.serverUrl, target.link.token))
     }
 }
 
@@ -1164,7 +1237,8 @@ private fun photoRoute(fileId: Long, album: Long?, folder: String? = null): Rout
 private fun isOverlay(key: NavKey?): Boolean =
     key is ViewerRoute || key is ShareViaNextcloudRoute || key is DevicePhotoRoute || key is SlideshowRoute ||
         key is EditorRoute || key is CompareRoute || key is CollageRoute ||
-        key is StickerRoute || key is StickerPackRoute || key is PostcardRoute || key is ThroughTheYearsRoute
+        key is StickerRoute || key is StickerPackRoute || key is PostcardRoute || key is ThroughTheYearsRoute ||
+        key is PublicAlbumRoute
 
 /** The backup screen from a backup notification or the Quick Settings tiles' long press (SPEC §7.18.6). */
 private fun MutableList<NavKey>.openBackupScreen(backup: BackupEntry) {

@@ -163,4 +163,31 @@
         <item quantity="one">%d new photo</item>
         <item quantity="other">%d new photos</item>
     </plurals>
+    <!-- Public album viewer (SH-6): opening a public album link without an account -->
+    <string name="public_album_open_link">Open public link</string>
+    <string name="public_album_link">Link</string>
+    <string name="public_album_link_placeholder">https://cloud.example.com/apps/photos/public/…</string>
+    <string name="public_album_link_invalid">This is not a link to a public album.</string>
+    <string name="public_album_link_footer">Public album links can be opened without an account.</string>
+    <string name="public_album_open">Open</string>
+    <string name="public_album_cancel">Cancel</string>
+    <string name="public_album_unencrypted_title">This link is not encrypted</string>
+    <!-- %s is the server, e.g. cloud.example.com -->
+    <string name="public_album_unencrypted_message">%s uses http:// instead of https://. The album and its photos would be sent unencrypted, and anyone on the network could see them.</string>
+    <string name="public_album_open_anyway">Open anyway</string>
+    <string name="public_album_close">Close</string>
+    <string name="public_album_back">Back</string>
+    <string name="public_album_unavailable">Link not available</string>
+    <!-- %s is the server, e.g. cloud.example.com -->
+    <string name="public_album_not_found">This album does not exist on %s, or its link was removed.</string>
+    <string name="public_album_unreachable">%s can’t be reached. Check your connection.</string>
+    <string name="public_album_untrusted">The certificate of %s is not trusted.</string>
+    <string name="public_album_failed">%s could not show this album.</string>
+    <string name="public_album_retry">Try again</string>
+    <!-- A photo of a public album for TalkBack; %s is its date -->
+    <string name="public_album_photo">Photo, %s</string>
+    <string name="public_album_video">Video, %s</string>
+    <string name="public_album_save">Save to device</string>
+    <string name="public_album_saved">Saved to this device</string>
+    <string name="public_album_save_failed">The photo could not be saved.</string>
 </resources>

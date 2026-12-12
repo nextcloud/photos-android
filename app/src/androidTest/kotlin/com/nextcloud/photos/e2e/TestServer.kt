@@ -209,6 +209,35 @@ object TestServer {
         return client.newCall(request).execute().use { it.body.string() }
     }
 
+    /**
+     * An album [name] with /Photos/[photo] and a public link (SH-6); returns the link's token. Delete it with
+     * [deleteAlbum].
+     */
+    fun publicAlbum(name: String, photo: String): String {
+        createAlbum(name)
+        val album = "$url/remote.php/dav/photos/$USER/albums/" + Uri.encode(name)
+        val copy = Request.Builder()
+            .url("$url/remote.php/dav/files/$USER/Photos/" + Uri.encode(photo))
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .header("Destination", album + "/" + Uri.encode(photo))
+            .method("COPY", null)
+            .build()
+        client.newCall(copy).execute().use { check(it.isSuccessful) { "COPY $photo: HTTP ${it.code}" } }
+        val link = Request.Builder()
+            .url(album)
+            .header("Authorization", Credentials.basic(USER, PASSWORD))
+            .method("PROPPATCH", PUBLIC_LINK.toRequestBody("application/xml".toMediaType()))
+            .build()
+        client.newCall(link).execute().close()
+        return Regex("<id>([^<]+)</id>").find(albumCollaborators(name))?.groupValues?.get(1)
+            ?: error("No public link for $name")
+    }
+
+    private const val PUBLIC_LINK =
+        """<?xml version="1.0"?><d:propertyupdate xmlns:d="DAV:" xmlns:nc="http://nextcloud.org/ns">""" +
+            """<d:set><d:prop><nc:collaborators>[{"id":"","type":3}]</nc:collaborators></d:prop></d:set>""" +
+            "</d:propertyupdate>"
+
     /** bob of scripts/test-server.sh, who shares albums with [USER] (SH-3). */
     private const val BOB = "bob"
     private const val BOB_PASSWORD = "bob-Photos-2026"
