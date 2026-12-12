@@ -70,6 +70,8 @@ import com.nextcloud.photos.feature.discover.R
 import com.nextcloud.photos.feature.discover.family.FamilySuggestionActions
 import com.nextcloud.photos.feature.discover.family.FamilySuggestionCard
 import com.nextcloud.photos.feature.discover.family.FamilySuggestionsViewModel
+import com.nextcloud.photos.feature.discover.people.PersonCovers
+import com.nextcloud.photos.feature.discover.people.ThroughTheYearsRowRoute
 import com.nextcloud.photos.feature.discover.places.PlaceCovers
 import com.nextcloud.photos.feature.discover.places.ThenAndNowRow
 import com.nextcloud.photos.feature.discover.places.ThenAndNowViewModel
@@ -114,6 +116,8 @@ fun MemoriesRoute(
     prompts: PromptSlots? = null,
     family: FamilySlots? = null,
     thenAndNow: ThenAndNowSlots? = null,
+    /** The people's faces for the "Through the years" row; no row without. */
+    people: PersonCovers? = null,
     viewModel: MemoriesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -128,6 +132,7 @@ fun MemoriesRoute(
         prompt = prompts?.let { slots -> { WeeklyPromptRoute(slots) } },
         family = family?.let { slots -> { FamilyCardRoute(slots) } },
         thenAndNow = thenAndNow?.let { slots -> { ThenAndNowRowRoute(slots) } },
+        throughTheYears = people?.let { covers -> { ThroughTheYearsRowRoute(covers, Modifier.padding(top = 16.dp)) } },
     )
 }
 
@@ -197,6 +202,7 @@ fun MemoriesScreen(
     prompt: (@Composable () -> Unit)? = null,
     family: (@Composable () -> Unit)? = null,
     thenAndNow: (@Composable () -> Unit)? = null,
+    throughTheYears: (@Composable () -> Unit)? = null,
 ) {
     Scaffold(
         modifier = modifier,
@@ -240,6 +246,10 @@ fun MemoriesScreen(
             section(R.string.memories_trips, snapshot.trips, covers, actions, selectedId)
             // Places photographed over the years (as iOS, after the trips); nothing without such places.
             thenAndNow?.let { row -> item(key = "then-and-now", span = { GridItemSpan(maxLineSpan) }) { row() } }
+            // A person's face across the years (as iOS, after Then and now).
+            throughTheYears?.let { row ->
+                item(key = "through-the-years", span = { GridItemSpan(maxLineSpan) }) { row() }
+            }
             // The people's birthdays from Contacts (as iOS, after Then and now).
             birthdays(snapshot.birthdays, state.today, covers, actions, selectedId)
         }

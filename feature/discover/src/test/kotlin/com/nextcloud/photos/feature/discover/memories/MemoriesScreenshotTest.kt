@@ -35,9 +35,14 @@ import com.nextcloud.photos.core.model.ContactBirthday
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.MemoryKind
+import com.nextcloud.photos.core.model.Person
 import com.nextcloud.photos.core.model.PersonBirthday
+import com.nextcloud.photos.core.model.PersonCover
 import com.nextcloud.photos.core.model.TimelineEntry
 import com.nextcloud.photos.core.testing.checkAccessibility
+import com.nextcloud.photos.feature.discover.people.PersonCovers
+import com.nextcloud.photos.feature.discover.people.ThroughTheYearsRow
+import com.nextcloud.photos.feature.discover.people.ThroughTheYearsRowState
 import com.nextcloud.photos.feature.discover.places.PlaceCovers
 import com.nextcloud.photos.feature.discover.places.ThenAndNowRow
 import com.nextcloud.photos.feature.discover.places.ThenAndNowUiState
@@ -234,6 +239,34 @@ class MemoriesScreenshotTest {
         compose.onNodeWithText("Rome · 2011 · 2022").performClick()
         assertEquals(1, seeAll)
         assertEquals(listOf("spot-Rome"), opened)
+    }
+
+    /** "Through the years" after Then and now (as iOS): the named people; without Recognize, what is needed. */
+    @Test
+    fun throughTheYearsRow() {
+        val faces = PersonCovers { cover, _, modifier ->
+            val color = colors[(cover.fileId % colors.size).toInt()]
+            Box(modifier.background(Brush.linearGradient(listOf(color.copy(alpha = 0.5f), color))))
+        }
+        val people = listOf("Anna", "Ben", "Clara").mapIndexed { index, name ->
+            Person(index + 1L, name, count = 40 - index, cover = PersonCover(index + 1L, "e"))
+        }
+        val opened = mutableListOf<String>()
+        content(darkTheme = false) {
+            Column {
+                ThroughTheYearsRow(
+                    ThroughTheYearsRowState(loaded = true, recognize = true, people = people),
+                    faces,
+                    onOpen = { opened += it },
+                    modifier = Modifier.padding(16.dp),
+                )
+                ThroughTheYearsRow(ThroughTheYearsRowState(loaded = true), faces, {}, Modifier.padding(16.dp))
+            }
+        }
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+        compose.onNodeWithContentDescription("Ben, Through the years").performClick()
+        assertEquals(listOf("Ben"), opened)
     }
 
     private fun entry(id: Long) = TimelineEntry(

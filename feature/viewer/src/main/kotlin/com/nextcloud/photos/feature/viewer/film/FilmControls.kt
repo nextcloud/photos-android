@@ -68,7 +68,10 @@ import com.nextcloud.photos.core.ui.KeyShortcuts
 import com.nextcloud.photos.feature.viewer.R
 import kotlin.math.roundToLong
 
-/** The film's controls: close, title, mute, style menu at the top; scrubber and transport at the bottom. */
+/**
+ * The film's controls: close, title, mute, style menu at the top; scrubber and transport at the bottom. [menu] takes
+ * the style menu's place (Through the years has its own).
+ */
 @Composable
 @Suppress("LongParameterList")
 internal fun FilmControls(
@@ -82,6 +85,7 @@ internal fun FilmControls(
     choice: FilmChoice,
     ownMusic: String?,
     actions: FilmActions,
+    menu: (@Composable () -> Unit)? = null,
 ) {
     val colors = IconButtonDefaults.iconButtonColors(contentColor = Color.White)
     Box(Modifier.fillMaxSize()) {
@@ -118,7 +122,7 @@ internal fun FilmControls(
                     Icon(Icons.Default.Share, stringResource(R.string.film_export))
                 }
             }
-            StyleMenu(choice, ownMusic, actions.onChoose)
+            if (menu != null) menu() else StyleMenu(choice, ownMusic, actions.onChoose)
         }
         if (ended) {
             Column(

@@ -276,4 +276,39 @@
     <string name="info_people">People</string>
     <!-- Info pane: a face in the photo whose person has no name, or that belongs to nobody -->
     <string name="info_unnamed_person">Unnamed person</string>
+    <!-- Through the years (as iOS §16.6): a person's face across the years as a film; menu item and film title -->
+    <string name="years_title">Through the years</string>
+    <!-- Through the years: shown while the photos are loaded and the faces lined up; %s is the name -->
+    <string name="years_loading">Lining up %s’s face across the years…</string>
+    <string name="years_no_recognize">Through the years needs face recognition on your Nextcloud: the Recognize app. Ask whoever runs your Nextcloud to install it; once people are recognized and named, their films appear here.</string>
+    <!-- Through the years: too few photos of the person over time; %s is the name -->
+    <string name="years_not_enough">There aren’t enough photos of %s across time yet. Through the years needs clear photos of their face from at least three different months.</string>
+    <string name="years_failed">The person’s photos can’t be read right now.</string>
+    <!-- Through the years: menu of speed and birthday -->
+    <string name="years_options">Options</string>
+    <!-- Through the years: how fast the faces change -->
+    <string name="years_speed">Speed</string>
+    <!-- Through the years: speed, about 1.6 s per face -->
+    <string name="years_speed_slow">Slow</string>
+    <!-- Through the years: speed, about a second per face -->
+    <string name="years_speed_normal">Normal</string>
+    <!-- Through the years: speed, about half a second per face -->
+    <string name="years_speed_fast">Fast</string>
+    <string name="years_add_birthday">Add birthday…</string>
+    <string name="years_change_birthday">Change birthday…</string>
+    <!-- Through the years: the person's birthday (title of the date picker) -->
+    <string name="years_birthday">Birthday</string>
+    <string name="years_birthday_save">Save</string>
+    <!-- Through the years: forgets the birthday given here -->
+    <string name="years_birthday_remove">Remove</string>
+    <!-- Through the years: the person's age under the date, e.g. "3 years old" -->
+    <plurals name="years_age_years">
+        <item quantity="one">%d year old</item>
+        <item quantity="other">%d years old</item>
+    </plurals>
+    <!-- Through the years: a baby's age under the date, e.g. "8 months old" -->
+    <plurals name="years_age_months">
+        <item quantity="one">%d month old</item>
+        <item quantity="other">%d months old</item>
+    </plurals>
 </resources>

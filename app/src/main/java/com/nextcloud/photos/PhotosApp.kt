@@ -83,6 +83,7 @@ import com.nextcloud.photos.core.ui.LocalPaletteSelections
 import com.nextcloud.photos.core.ui.LocalPostcardLauncher
 import com.nextcloud.photos.core.ui.LocalStickerLauncher
 import com.nextcloud.photos.core.ui.LocalStickerPackLauncher
+import com.nextcloud.photos.core.ui.LocalThroughTheYearsLauncher
 import com.nextcloud.photos.core.ui.LocalTileLocators
 import com.nextcloud.photos.core.ui.LocalWallpaperRotation
 import com.nextcloud.photos.core.ui.MetadataEditLauncher
@@ -90,6 +91,7 @@ import com.nextcloud.photos.core.ui.PaletteSelections
 import com.nextcloud.photos.core.ui.PostcardLauncher
 import com.nextcloud.photos.core.ui.StickerLauncher
 import com.nextcloud.photos.core.ui.StickerPackLauncher
+import com.nextcloud.photos.core.ui.ThroughTheYearsLauncher
 import com.nextcloud.photos.core.ui.TileLocators
 import com.nextcloud.photos.demo.LocalComposeGrid
 import com.nextcloud.photos.feature.albums.AddToAlbumSheet
@@ -193,6 +195,7 @@ import com.nextcloud.photos.navigation.SlideshowRoute
 import com.nextcloud.photos.navigation.StickerPackRoute
 import com.nextcloud.photos.navigation.StickerRoute
 import com.nextcloud.photos.navigation.StorageRoute
+import com.nextcloud.photos.navigation.ThroughTheYearsRoute
 import com.nextcloud.photos.navigation.TimelineFoldersRoute
 import com.nextcloud.photos.navigation.TvSetupRoute
 import com.nextcloud.photos.navigation.UploadsRoute
@@ -230,6 +233,7 @@ import com.nextcloud.photos.feature.upload.UploadsRoute as UploadsScreenRoute
 import com.nextcloud.photos.feature.viewer.ViewerRoute as ViewerScreenRoute
 import com.nextcloud.photos.feature.viewer.collage.CollageRoute as CollageScreenRoute
 import com.nextcloud.photos.feature.viewer.compare.CompareRoute as CompareScreenRoute
+import com.nextcloud.photos.feature.viewer.film.ThroughTheYearsRoute as ThroughTheYearsScreenRoute
 import com.nextcloud.photos.feature.viewer.postcard.PostcardRoute as PostcardScreenRoute
 import com.nextcloud.photos.feature.viewer.stickers.StickerPackRoute as StickerPackScreenRoute
 import com.nextcloud.photos.feature.viewer.stickers.StickerRoute as StickerScreenRoute
@@ -375,6 +379,10 @@ private fun SignedInApp(
     val stickerPackLauncher = remember(backStack) {
         StickerPackLauncher { person -> backStack.add(StickerPackRoute(person)) }
     }
+    // "Through the years" (SPEC §8) from a person's menu and Memories.
+    val throughTheYearsLauncher = remember(backStack) {
+        ThroughTheYearsLauncher { person -> backStack.add(ThroughTheYearsRoute(person)) }
+    }
     // Collages and cards (SPEC §8), over the screen they were made from.
     val collageLauncher = remember(backStack) {
         CollageLauncher { source ->
@@ -487,6 +495,7 @@ private fun SignedInApp(
         LocalPostcardLauncher provides postcardLauncher,
         LocalStickerLauncher provides stickerLauncher,
         LocalStickerPackLauncher provides stickerPackLauncher,
+        LocalThroughTheYearsLauncher provides throughTheYearsLauncher,
         // The info pane's faces, cut as the People view's covers (as iOS).
         LocalFaceImage provides remember(personCovers) {
             FaceImage { item, box, modifier ->
@@ -776,6 +785,13 @@ private fun SignedInApp(
                     }
                     entry<StickerPackRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
                         StickerPackScreenRoute(
+                            person = route.person,
+                            pictures = filmImages,
+                            onClose = { backStack.removeLastOrNull() },
+                        )
+                    }
+                    entry<ThroughTheYearsRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) { route ->
+                        ThroughTheYearsScreenRoute(
                             person = route.person,
                             pictures = filmImages,
                             onClose = { backStack.removeLastOrNull() },
@@ -1148,7 +1164,7 @@ private fun photoRoute(fileId: Long, album: Long?, folder: String? = null): Rout
 private fun isOverlay(key: NavKey?): Boolean =
     key is ViewerRoute || key is ShareViaNextcloudRoute || key is DevicePhotoRoute || key is SlideshowRoute ||
         key is EditorRoute || key is CompareRoute || key is CollageRoute ||
-        key is StickerRoute || key is StickerPackRoute || key is PostcardRoute
+        key is StickerRoute || key is StickerPackRoute || key is PostcardRoute || key is ThroughTheYearsRoute
 
 /** The backup screen from a backup notification or the Quick Settings tiles' long press (SPEC §7.18.6). */
 private fun MutableList<NavKey>.openBackupScreen(backup: BackupEntry) {

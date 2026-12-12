@@ -23,3 +23,11 @@ fun interface StickerPackLauncher {
 
 /** The app's [StickerPackLauncher]; null where sticker packs are not available (previews, tests). */
 val LocalStickerPackLauncher = staticCompositionLocalOf<StickerPackLauncher?> { null }
+
+/** Opens "Through the years" (SPEC §8) for a named person; the app shows it over the screen. */
+fun interface ThroughTheYearsLauncher {
+    fun open(person: String)
+}
+
+/** The app's [ThroughTheYearsLauncher]; null where the film is not available (previews, tests). */
+val LocalThroughTheYearsLauncher = staticCompositionLocalOf<ThroughTheYearsLauncher?> { null }

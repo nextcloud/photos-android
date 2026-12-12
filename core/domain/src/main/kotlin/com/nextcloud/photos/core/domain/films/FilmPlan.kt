@@ -303,6 +303,32 @@ data class FilmPlan(
             return FilmPlan(emptyList(), segments, rhythm, null)
         }
 
+        /**
+         * A time-lapse of [count] cards ("Through the years", as iOS `FilmPlan(timeLapse:)`): the first (the title)
+         * stays [firstHold] seconds, the last [lastHold], the others [hold]; each dissolves into the next over
+         * [crossfade] (at least 0.8 s out of the title).
+         */
+        fun ofTimeLapse(count: Int, hold: Double, crossfade: Double, firstHold: Double, lastHold: Double): FilmPlan {
+            var time = 0.0
+            val segments = (0 until count).map { index ->
+                val length = when (index) {
+                    0 -> firstHold
+                    count - 1 -> lastHold
+                    else -> hold
+                }
+                val fade = when (index) {
+                    0 -> 0.0
+                    1 -> max(crossfade, CARD_CROSSFADE)
+                    else -> crossfade
+                }
+                FilmSegment(FilmContent.Card(index), time, length, fade, index).also { time += length }
+            }.toMutableList()
+            if (segments.isNotEmpty()) {
+                segments[segments.lastIndex] = segments.last().let { it.copy(duration = it.duration + FADE) }
+            }
+            return FilmPlan(emptyList(), segments, FilmRhythm(hold, 0.0, isMusical = false), null)
+        }
+
         /** The pictures of a long memory: favourites first, then evenly through the rest, in the order taken. */
         fun select(shots: List<FilmShot>, limit: Int): List<FilmShot> {
             val sorted = shots.sortedBy { it.time }
