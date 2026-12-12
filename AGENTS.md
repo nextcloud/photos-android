@@ -59,7 +59,9 @@ photos.localAndroidCommon=../android-common
 
 **Real-server tests:** `scripts/test-server.sh` starts a throw-away Nextcloud 33 in Docker (admin / admin), then
 `./gradlew :core:network:testDebugUnitTest -Pphotos.testServer=http://127.0.0.1:8089 -Pphotos.testServerTls=https://127.0.0.1:8443`
-runs `ServerIntegrationTest` and `CertificateTrustIntegrationTest` (skipped without the properties).
+runs `ServerIntegrationTest` and `CertificateTrustIntegrationTest` (skipped without the properties). The server
+keeps what tests and manual checks change; if server tests fail on one that has run for a while (EXIF, capture
+offsets, albums, places), run `scripts/test-server.sh reset` (a clean server) before looking for a regression.
 
 **People (Recognize) tests:** `RECOGNIZE=1 scripts/test-server.sh` also installs the Recognize app and writes faces of two
 people into its tables (`scripts/recognize-faces.sh`, run it again to start over); `PeopleServerIntegrationTest` in
