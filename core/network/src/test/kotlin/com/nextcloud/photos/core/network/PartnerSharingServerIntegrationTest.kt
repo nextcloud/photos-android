@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.core.network
 
+import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nextcloud.photos.core.model.PhotosConfig
@@ -34,7 +35,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PartnerSharingServerIntegrationTest {
     private val serverUrl: String? = System.getProperty("photos.testServer")?.takeIf { it.isNotBlank() }
-    private val folder = "/Partner${System.nanoTime()}"
+    private val folder = "/Partner e2e ${System.nanoTime()}"
     private val http = OkHttpClient()
     private lateinit var shares: LibraryReceivedShareService
     private lateinit var index: LibraryPhotoIndexService
@@ -88,7 +89,7 @@ class PartnerSharingServerIntegrationTest {
 
     private fun asBob(method: String, path: String, body: ByteArray? = null) {
         val request = Request.Builder()
-            .url("$serverUrl/remote.php/dav/files/$BOB$path")
+            .url("$serverUrl/remote.php/dav/files/$BOB" + path.split('/').joinToString("/") { Uri.encode(it) })
             .header("Authorization", Credentials.basic(BOB, BOB_PASSWORD))
             .method(method, body?.toRequestBody())
             .build()
