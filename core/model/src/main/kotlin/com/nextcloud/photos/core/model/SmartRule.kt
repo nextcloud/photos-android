@@ -105,7 +105,22 @@ sealed interface SmartCondition {
     /** Picked, rejected or neither (`pick`, `reject`, `none`, as iOS `CullingFlag`). */
     data class Flag(val flag: CullingFlag) : SmartCondition
 
-    /** A condition this version cannot evaluate (camera, a newer one), kept as written. Never matches. */
+    /** The camera's make or model contains the text (case-insensitive; iOS SPEC §16.4, §22.3). */
+    data class Camera(val text: String) : SmartCondition
+
+    /** The lens model contains the text. */
+    data class Lens(val text: String) : SmartCondition
+
+    /** The focal length in mm, as the camera wrote it (inclusive bounds, either may be open). */
+    data class FocalLength(val min: Double?, val max: Double?) : SmartCondition
+
+    /** The aperture as an f-number (inclusive bounds, either may be open). */
+    data class Aperture(val min: Double?, val max: Double?) : SmartCondition
+
+    /** The ISO speed (inclusive bounds, either may be open). */
+    data class Iso(val min: Double?, val max: Double?) : SmartCondition
+
+    /** A condition this version cannot evaluate (a newer one), kept as written. Never matches. */
     data class Unsupported(val json: JsonElement) : SmartCondition
 
     @Suppress("CyclomaticComplexMethod") // one branch per kind of condition
@@ -141,6 +156,16 @@ sealed interface SmartCondition {
 
         is Flag -> typed("flag") { put(VALUE, flag.name.lowercase()) }
 
+        is Camera -> typed("camera") { put(VALUE, text) }
+
+        is Lens -> typed("lens") { put(VALUE, text) }
+
+        is FocalLength -> typed("focalLength") { bounds(min, max) }
+
+        is Aperture -> typed("aperture") { bounds(min, max) }
+
+        is Iso -> typed("iso") { bounds(min, max) }
+
         is Unsupported -> json
     }
 
@@ -149,6 +174,7 @@ sealed interface SmartCondition {
         private const val VALUE = "value"
         private const val DAYS = "days"
         private const val MIN = "min"
+        private const val MAX = "max"
 
         private fun typed(type: String, fill: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit) =
             buildJsonObject {
@@ -156,12 +182,25 @@ sealed interface SmartCondition {
                 fill()
             }
 
+        /** Bounds as Swift's `JSONEncoder` writes them: whole numbers without a fraction (`10`, `2.8`). */
+        private fun kotlinx.serialization.json.JsonObjectBuilder.bounds(min: Double?, max: Double?) {
+            min?.let { put(MIN, number(it)) }
+            max?.let { put(MAX, number(it)) }
+        }
+
+        private fun number(value: Double): JsonPrimitive =
+            if (value % 1.0 == 0.0 && value in WHOLE) JsonPrimitive(value.toLong()) else JsonPrimitive(value)
+
+        private val WHOLE = Long.MIN_VALUE.toDouble()..Long.MAX_VALUE.toDouble()
+
         @Suppress("CyclomaticComplexMethod") // one branch per kind of condition
         fun fromJson(json: JsonObject): SmartCondition {
             val type = (json[TYPE] as? JsonPrimitive)?.takeIf { it.isString }?.content
             val value = (json[VALUE] as? JsonPrimitive)?.takeIf { it.isString }?.content
             val days = (json[DAYS] as? JsonPrimitive)?.intOrNull
             val min = (json[MIN] as? JsonPrimitive)?.intOrNull
+            val lower = (json[MIN] as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull
+            val upper = (json[MAX] as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull
             val start = (json["start"] as? JsonPrimitive)?.doubleOrNull
             val end = (json["end"] as? JsonPrimitive)?.doubleOrNull
             return when {
@@ -170,6 +209,9 @@ sealed interface SmartCondition {
                 type == "withinLastDays" && days != null -> WithinLastDays(days)
                 type == "olderThanDays" && days != null -> OlderThanDays(days)
                 type == "rating" && min != null -> Rating(min)
+                type == "focalLength" -> FocalLength(lower, upper)
+                type == "aperture" -> Aperture(lower, upper)
+                type == "iso" -> Iso(lower, upper)
                 value == null -> null
                 type == "person" -> Person(value)
                 type == "place" -> Place(value)
@@ -179,6 +221,8 @@ sealed interface SmartCondition {
                 type == "folder" -> Folder(value)
                 type == "name" -> Name(value)
                 type == "text" -> Text(value)
+                type == "camera" -> Camera(value)
+                type == "lens" -> Lens(value)
                 type == "flag" -> CullingFlag.entries.firstOrNull { it.name.lowercase() == value }?.let(::Flag)
                 else -> null
             } ?: Unsupported(json)

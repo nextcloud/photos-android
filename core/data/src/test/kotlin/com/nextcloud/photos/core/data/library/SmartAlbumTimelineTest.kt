@@ -9,6 +9,8 @@ package com.nextcloud.photos.core.data.library
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.nextcloud.photos.core.data.accounts.AccountStorage
+import com.nextcloud.photos.core.database.library.CaptureCamera
+import com.nextcloud.photos.core.database.library.MediaCaptureEntity
 import com.nextcloud.photos.core.database.library.TagEntity
 import com.nextcloud.photos.core.database.library.TagMemberEntity
 import com.nextcloud.photos.core.domain.search.SearchDates
@@ -126,6 +128,41 @@ class SmartAlbumTimelineTest {
         assertEquals(listOf(1L), ids(c(SmartCondition.Flag(CullingFlag.PICK))))
         assertEquals(listOf(2L), ids(c(SmartCondition.Flag(CullingFlag.REJECT))))
         assertEquals(listOf(3L), ids(c(SmartCondition.Flag(CullingFlag.NONE))))
+    }
+
+    /** Camera conditions as iOS `SmartRuleEvaluator`: contains, inclusive bounds; no camera data, no match. */
+    @Test
+    fun cameraConditions() = runTest {
+        val db = databases.get(account)
+        db.mediaCaptureDao().store(
+            listOf(
+                MediaCaptureEntity(
+                    1,
+                    "e1",
+                    null,
+                    null,
+                    CaptureCamera("Fujifilm X100V", null, 23.0, 35.0, 2.0, 160, 1.0 / 500),
+                    facts = true,
+                ),
+                MediaCaptureEntity(
+                    3,
+                    "e3",
+                    null,
+                    null,
+                    CaptureCamera("Canon EOS R5", "RF50mm F1.2 L USM", 50.0, null, 1.2, 800, 1.0 / 250),
+                    facts = true,
+                ),
+            ),
+        )
+        assertEquals(listOf(1L), ids(c(SmartCondition.Camera("x100"))))
+        assertEquals(listOf(3L), ids(c(SmartCondition.Camera("canon"))))
+        assertEquals(listOf(3L), ids(c(SmartCondition.Lens("rf50"))))
+        assertEquals(listOf(1L), ids(c(SmartCondition.FocalLength(null, 23.0))))
+        assertEquals(listOf(3L, 1L), ids(c(SmartCondition.FocalLength(20.0, 50.0))))
+        assertEquals(listOf(3L), ids(c(SmartCondition.Aperture(null, 1.4))))
+        assertEquals(listOf(3L), ids(c(SmartCondition.Iso(400.0, null))))
+        // The video without camera data: not by a camera, but by "not" a camera.
+        assertEquals(listOf(3L, 2L), ids(SmartRule.Not(c(SmartCondition.Camera("fujifilm")))))
     }
 
     @Test

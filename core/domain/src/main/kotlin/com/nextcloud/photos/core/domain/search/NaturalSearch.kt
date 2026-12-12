@@ -18,7 +18,8 @@ import com.nextcloud.photos.core.model.SearchFilter
  *  2. a rating ("5 stars", "4+ stars", "★★★", "rated 3", "at least 4 stars", "three-star"; the last one counts),
  *  3. a media kind or favourites ("videos", "photos only", "no videos", "favourites"),
  *  4. a name the library knows: a person (also by first name when only one person has it, and "Anna's"), a place, a
- *     tag, an album (only next to the word "album"),
+ *     tag, an album (only next to the word "album"), a camera (also by its model alone, "x100v", when no other camera
+ *     has that model) or a lens (iOS SPEC §22.3),
  *  5. a filler word ("of", "at", "the", "photos"…), which is dropped.
  * The words that are left become one free-text chip, so plain text keeps working as before. A person comes first after
  * "with" or "of", a place after "in", "at" or "from".
@@ -200,7 +201,7 @@ object NaturalSearch {
 
     /** The names the library knows, by their first word. */
     private class NameIndex(vocabulary: SearchVocabulary) {
-        private enum class Kind { PERSON, PLACE, TAG, ALBUM }
+        private enum class Kind { PERSON, PLACE, TAG, ALBUM, CAMERA }
 
         private class Entry(val words: List<String>, val filter: SearchFilter, val kind: Kind)
 
@@ -224,6 +225,20 @@ object NaturalSearch {
             vocabulary.places.forEach { insert(it, SearchFilter.Place(it), Kind.PLACE) }
             vocabulary.tags.forEach { insert(it.name, it, Kind.TAG) }
             vocabulary.albums.forEach { insert(it.title, it, Kind.ALBUM) }
+            // A camera also by its model alone ("x100v", "eos r5"), when no other camera has that model name.
+            val models = mutableMapOf<List<String>, MutableList<String>>()
+            for (camera in vocabulary.cameras) {
+                insert(camera, SearchFilter.Camera(camera), Kind.CAMERA)
+                val words = words(camera)
+                if (words.size > 1) models.getOrPut(words.drop(1)) { mutableListOf() } += camera
+            }
+            for ((words, cameras) in models) {
+                if (cameras.size == 1) {
+                    byFirstWord.getOrPut(words.first()) { mutableListOf() } +=
+                        Entry(words, SearchFilter.Camera(cameras.single()), Kind.CAMERA)
+                }
+            }
+            vocabulary.lenses.forEach { insert(it, SearchFilter.Lens(it), Kind.CAMERA) }
         }
 
         private fun insert(name: String, filter: SearchFilter, kind: Kind) {
@@ -255,6 +270,7 @@ object NaturalSearch {
                 Kind.PERSON -> if (previous in personPrepositions) 0 else 1
                 Kind.PLACE -> if (previous in placePrepositions) 0 else 2
                 Kind.TAG -> THIRD
+                Kind.CAMERA -> FOURTH
             }
             val chosen = candidates.filter { it.words.size == longest }.minBy(::rank)
             // "summer album": the word "album" goes with it.
@@ -264,6 +280,7 @@ object NaturalSearch {
 
         private companion object {
             const val THIRD = 3
+            const val FOURTH = 4
         }
     }
 }
