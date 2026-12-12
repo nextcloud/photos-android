@@ -10,9 +10,14 @@ import com.nextcloud.photos.core.model.MotionVideo
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.nio.ByteBuffer
 
-/** The fixtures are a 228-byte JPEG with an XMP segment and a 1793-byte MP4 appended (2.5 s). */
+/**
+ * The fixtures are a 228-byte JPEG with an XMP segment and a 1793-byte MP4 appended (2.5 s); HEIC motion photos are
+ * made of boxes around the same MP4.
+ */
 class MotionPhotosTest {
     @Test
     fun motionPhotoWithContainerDirectory() = runTest {
@@ -46,6 +51,59 @@ class MotionPhotosTest {
         val videoStart = source.size - VIDEO_SIZE
         // Segment headers and the XMP, then 8 bytes where the video starts.
         assertEquals(listOf(videoStart until videoStart + 8), source.reads.filter { it.first >= videoStart })
+    }
+
+    /** A HEIC with its boxes (ftyp, meta, mdat) and the MP4 of the motion photo fixture in an `mpvd` box. */
+    private suspend fun heic(video: ByteArray?, boxed: Boolean = true, large: Boolean = false): ByteArray {
+        val boxes = box("ftyp", "heic\u0000\u0000\u0000\u0000mif1heic".toByteArray()) +
+            box("meta", ByteArray(META)) + box("mdat", ByteArray(MDAT))
+        val motion = when {
+            video == null -> ByteArray(0)
+            !boxed -> video
+            large -> largeBox("mpvd", video)
+            else -> box("mpvd", video)
+        }
+        return boxes + motion
+    }
+
+    private suspend fun fixtureVideo(): ByteArray {
+        val source = FakeByteSource.resource("motion_photo.jpg")
+        return source.read(source.size - VIDEO_SIZE, VIDEO_SIZE.toInt())
+    }
+
+    private fun box(type: String, payload: ByteArray): ByteArray =
+        ByteBuffer.allocate(BOX_HEADER + payload.size).putInt(BOX_HEADER + payload.size)
+            .put(type.toByteArray(Charsets.ISO_8859_1)).put(payload).array()
+
+    private fun largeBox(type: String, payload: ByteArray): ByteArray =
+        ByteBuffer.allocate(LARGE_HEADER + payload.size).putInt(1).put(type.toByteArray(Charsets.ISO_8859_1))
+            .putLong(LARGE_HEADER + payload.size.toLong()).put(payload).array()
+
+    @Test
+    fun heicWithTheVideoInAnMpvdBox() = runTest {
+        val bytes = heic(fixtureVideo())
+        val source = FakeByteSource(bytes)
+        val video = MotionPhotos.find(source)
+        assertEquals(MotionVideo(bytes.size - VIDEO_SIZE, VIDEO_SIZE), video)
+        // Box headers only, then 8 bytes where the video starts.
+        assertTrue(source.reads.all { it.last - it.first < LARGE_HEADER })
+        val large = heic(fixtureVideo(), large = true)
+        assertEquals(MotionVideo(large.size - VIDEO_SIZE, VIDEO_SIZE), MotionPhotos.find(FakeByteSource(large)))
+    }
+
+    @Test
+    fun heicWithTheVideoAppendedAfterItsBoxes() = runTest {
+        val bytes = heic(fixtureVideo(), boxed = false)
+        assertEquals(MotionVideo(bytes.size - VIDEO_SIZE, VIDEO_SIZE), MotionPhotos.find(FakeByteSource(bytes)))
+    }
+
+    @Test
+    fun heicWithoutVideoOrWithSomethingElseInTheBox() = runTest {
+        assertNull(MotionPhotos.find(FakeByteSource(heic(null))))
+        assertNull(MotionPhotos.find(FakeByteSource(heic(ByteArray(VIDEO_SIZE.toInt())))))
+        // A box larger than the file: broken, nothing found.
+        val broken = heic(fixtureVideo()).copyOf(META)
+        assertNull(MotionPhotos.find(FakeByteSource(broken)))
     }
 
     @Test
@@ -98,5 +156,9 @@ class MotionPhotosTest {
 
     private companion object {
         const val VIDEO_SIZE = 1793L
+        const val META = 100
+        const val MDAT = 400
+        const val BOX_HEADER = 8
+        const val LARGE_HEADER = 16
     }
 }
