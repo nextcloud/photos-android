@@ -290,8 +290,11 @@ internal class TimelineGridLayout(
     /** Its tiles for the tile ↔ viewer transition (SPEC §6.2). */
     val tiles = GridTiles(recycler, layoutManager, adapter)
     private val scrubber = DateScrubber(context, colors)
+    private val live = LiveZoom(recycler)
     private var columns = 0
     private var pinchAnchor: Int = RecyclerView.NO_POSITION
+
+    private var pinching = false
     private var handledScroll: GridScrollRequest? = null
 
     /** The id of the last [GridScrollRequest] the grid scrolled for. */
@@ -360,6 +363,8 @@ internal class TimelineGridLayout(
                 override fun onPinchBegin(focusX: Float, focusY: Float) {
                     accumulated = 1f
                     handedOver = false
+                    pinching = true
+                    live.begin(focusX, focusY)
                     val child = recycler.findChildViewUnder(focusX, focusY)
                     pinchAnchor = child?.let { recycler.getChildAdapterPosition(it) }
                         ?: layoutManager.findFirstVisibleItemPosition()
@@ -369,14 +374,18 @@ internal class TimelineGridLayout(
                     if (handedOver) return
                     accumulated *= scaleFactor
                     lastFocusY = focusY
+                    live.scaleBy(scaleFactor)
                     zoomBy(accumulated)
                 }
 
                 /** A quick pinch goes on by its speed: one more step when that carries it far enough (iOS §15.5). */
                 override fun onPinchEnd(scale: Float, velocity: Double) {
-                    if (handedOver) return
-                    val carried = LibraryZoomGesture.carried(scale.toDouble(), velocity)
-                    zoomBy(accumulated * exp(carried).toFloat())
+                    pinching = false
+                    if (!handedOver) {
+                        val carried = LibraryZoomGesture.carried(scale.toDouble(), velocity)
+                        zoomBy(accumulated * exp(carried).toFloat())
+                    }
+                    live.settle()
                 }
 
                 private var lastFocusY = 0f
@@ -387,6 +396,7 @@ internal class TimelineGridLayout(
                         // Out of the densest step: on to the days (SPEC §6.4, iOS §15.5).
                         handedOver = onPinchOut(photoIdAt(pinchAnchor), lastFocusY)
                         accumulated = 1f
+                        if (handedOver) live.settle()
                         return
                     }
                     val next = when {
@@ -537,6 +547,9 @@ internal class TimelineGridLayout(
         val request = scrollTo?.takeIf { it != handledScroll }
         handledScroll = scrollTo
         val anchorId = if (columnsChanged && columns != 0) anchorStableId() else null
+        // A step during the pinch: the new tiles come in at the size the old ones had on screen, under the fingers.
+        val step = pinching && columnsChanged && columns != 0
+        if (step) live.scaleBy(newColumns.toFloat() / columns)
         if (columnsChanged) {
             columns = newColumns
             layoutManager.spanCount = newColumns
@@ -557,7 +570,10 @@ internal class TimelineGridLayout(
                     scrollPosition.restore(layoutManager, items)
                 }
 
-                else -> anchorId?.let { scrollToPhoto(items, GridScrollRequest(it)) }
+                else -> anchorId?.let {
+                    val offset = if (step) recycler.pivotY.toInt() else null
+                    scrollToPhoto(items, GridScrollRequest(it, offsetPx = offset))
+                }
             }
         }
     }
@@ -622,5 +638,48 @@ internal class TimelineGridLayout(
         const val AUTOSCROLL_EDGE = 0.1f
         const val AUTOSCROLL_PX = 24
         const val ITEM_CACHE = 40
+    }
+}
+
+/**
+ * The live zoom while pinching (SPEC §6.4, as iOS and Google Photos): the grid follows the fingers around them, and a
+ * column step keeps the photos the size they are on screen (the new layout comes in scaled, then settles). Off with
+ * animations off.
+ */
+private class LiveZoom(private val view: android.view.View) {
+    private var scale = 1f
+
+    private val enabled: Boolean
+        get() = android.provider.Settings.Global.getFloat(
+            view.context.contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        ) > 0f
+
+    fun begin(focusX: Float, focusY: Float) {
+        view.animate().cancel()
+        view.pivotX = focusX
+        view.pivotY = focusY
+    }
+
+    /** Scales by [factor] around the fingers, within a little more than one column step either way. */
+    fun scaleBy(factor: Float) {
+        if (!enabled) return
+        scale = (scale * factor).coerceIn(1 / LIMIT, LIMIT)
+        view.scaleX = scale
+        view.scaleY = scale
+    }
+
+    /** The fingers are up: the grid settles at its size. */
+    fun settle() {
+        scale = 1f
+        if (view.scaleX == 1f && view.scaleY == 1f) return
+        view.animate().scaleX(1f).scaleY(1f).setDuration(SETTLE_MS).start()
+    }
+
+    private companion object {
+        /** A column step (1.25) and a little more. */
+        const val LIMIT = 1.25f * 1.15f
+        const val SETTLE_MS = 180L
     }
 }
