@@ -197,7 +197,6 @@ private fun WallpaperItems(
     }
 }
 
-/** A collage of the album's best photos with its title (SPEC §8). */
 /** The smart filters sheet (AL-6) while [open]. */
 @Composable
 private fun FiltersSheet(open: Boolean, albumId: Long, onDismiss: () -> Unit) {
@@ -214,6 +213,7 @@ private fun FiltersItem(own: Boolean, onClose: () -> Unit, onOpen: () -> Unit) {
     })
 }
 
+/** A collage of the album's best photos with its title (SPEC §8). */
 @Composable
 private fun CollageItem(album: Album, onClose: () -> Unit) {
     val collage = LocalCollageLauncher.current?.takeIf { album.itemCount > 0 } ?: return
