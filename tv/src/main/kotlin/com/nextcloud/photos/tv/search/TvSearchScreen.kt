@@ -192,6 +192,8 @@ fun chipLabel(chip: SearchFilter): String = when (chip) {
     SearchFilter.Videos -> stringResource(R.string.tv_search_chip_videos)
     SearchFilter.Photos -> stringResource(R.string.tv_search_chip_photos)
     is SearchFilter.Rating -> ratingChipLabel(LocalResources.current, chip.stars)
+    is SearchFilter.Camera -> chip.name
+    is SearchFilter.Lens -> chip.name
 }
 
 private const val COLUMNS = 4
