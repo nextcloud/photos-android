@@ -6,10 +6,12 @@
  */
 package com.nextcloud.photos.feature.upload
 
+import android.content.Context
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.data.upload.LibraryImportProgress
@@ -24,6 +26,7 @@ import com.nextcloud.photos.core.domain.libraryimport.ImportSkipReason
 import com.nextcloud.photos.core.domain.libraryimport.ImportSourceKind
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.testing.checkAccessibility
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -31,6 +34,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
+import java.util.Locale
 
 /** Import from other services (SPEC §7.18.9): the sheet's states and their screenshots. */
 @RunWith(AndroidJUnit4::class)
@@ -82,6 +89,32 @@ class LibraryImportTest {
         assertTrue(ready.canImport)
     }
 
+    /** The plain-text report (as photos-apple `ImportSourcesTests`): headline, counts, left out with examples. */
+    @Test
+    fun reportText() {
+        val resources = ApplicationProvider.getApplicationContext<Context>().resources
+        val date = ZonedDateTime.of(2026, 12, 12, 18, 30, 0, 0, ZoneOffset.UTC)
+        val stopped = finished.copy(processed = 52).failing("broken.jpg", "unreadable")
+        val text = ImportReport.text(resources, stopped, "/Photos", date, Locale.US)
+        val lines = text.lines()
+        assertEquals("Nextcloud Photos import report", lines[0])
+        assertTrue(lines[1], lines[1].startsWith("December 12, 2026"))
+        assertEquals("53 photos and videos · 2 albums · from 2014 to 2024", lines[3])
+        assertEquals("3 items were not imported (see below).", lines[4])
+        assertTrue(
+            text.contains("Uploaded: 41\nAlready on your Nextcloud: 12\nCopies in the exports, imported once: 2\n"),
+        )
+        assertTrue(text.contains("Destination: /Photos\n"))
+        assertTrue(text.contains("Sources\n- Google Photos: 40\n- iCloud Photos: 12\n- Instagram: 1\n"))
+        assertTrue(text.contains("- Deleted in the service: 3\n    IMG_0004.HEIC\n    old.jpg\n"))
+        assertTrue(text.contains("Not imported\n- Not reached yet"))
+        assertTrue(text.endsWith("- broken.jpg: unreadable\n"))
+        val clean = finished.copy(plan = plan.copy(skipped = mapOf(ImportSkipReason.DELETED to 3)))
+        val one = ImportReport.text(resources, clean, "/Photos", date, Locale.US)
+        assertTrue(one.contains("\nNothing lost.\n"))
+        assertFalse(one.contains("Not imported"))
+    }
+
     @Test
     fun start() = capture { LibraryImportSheet(LibraryImportState.Start(), LibraryImportActions()) }
 
@@ -115,6 +148,14 @@ class LibraryImportTest {
     @Config(qualifiers = "+night")
     fun welcomeHomeDark() = capture(darkTheme = true) {
         LibraryImportSheet(LibraryImportState.Importing(finished), LibraryImportActions())
+    }
+
+    /** Tall enough for the report's button under the counts. */
+    @Test
+    @Config(qualifiers = "w411dp-h1500dp-xxhdpi")
+    fun welcomeHomeWithReport() = capture {
+        val report = finished.copy(report = File("Import report 2026-12-12 18.30.txt"), destination = "/Photos")
+        LibraryImportSheet(LibraryImportState.Importing(report), LibraryImportActions())
     }
 
     @Test

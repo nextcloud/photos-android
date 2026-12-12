@@ -9,6 +9,7 @@ package com.nextcloud.photos.feature.upload
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
+import com.nextcloud.photos.core.data.upload.ImportReports
 import com.nextcloud.photos.core.data.upload.LibraryImportProgress
 import com.nextcloud.photos.core.data.upload.LibraryImports
 import com.nextcloud.photos.core.data.upload.UploadQueue
@@ -171,4 +172,7 @@ class LibraryImportViewModel @Inject constructor(
 abstract class LibraryImportModule {
     @Binds
     abstract fun exportSource(impl: DocumentExportSource): ExportSource
+
+    @Binds
+    abstract fun importReports(impl: ImportReportWriter): ImportReports
 }

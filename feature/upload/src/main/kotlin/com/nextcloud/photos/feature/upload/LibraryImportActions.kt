@@ -6,6 +6,8 @@
  */
 package com.nextcloud.photos.feature.upload
 
+import android.content.Context
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material3.AssistChip
@@ -45,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -52,12 +56,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.data.upload.LibraryImportProgress
 import com.nextcloud.photos.core.domain.libraryimport.ImportOptions
 import com.nextcloud.photos.core.domain.libraryimport.ImportPlan
 import com.nextcloud.photos.core.domain.libraryimport.ImportSkipReason
 import com.nextcloud.photos.core.domain.libraryimport.ImportSourceKind
+import java.io.File
 
 /** What the import sheet does. */
 data class LibraryImportActions(
@@ -68,12 +74,15 @@ data class LibraryImportActions(
     val onStop: () -> Unit = {},
     val onRestart: () -> Unit = {},
     val onClose: () -> Unit = {},
+    /** Shares the report of a finished import (as iOS's "Share Report…"). */
+    val onShareReport: (File) -> Unit = {},
 )
 
 /** The import sheet of [viewModel] while it is open, with the system's pickers for ZIP parts and folders. */
 @Composable
 fun LibraryImportHost(viewModel: LibraryImportViewModel) {
     val current by viewModel.state.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         viewModel.read(uris.map { it.toString() }, emptyList())
     }
@@ -92,6 +101,7 @@ fun LibraryImportHost(viewModel: LibraryImportViewModel) {
                 onStop = viewModel::stop,
                 onRestart = viewModel::restart,
                 onClose = viewModel::close,
+                onShareReport = { shareReport(context, it) },
             ),
         )
     }
@@ -129,7 +139,7 @@ fun LibraryImportSheet(state: LibraryImportState, actions: LibraryImportActions,
                 is LibraryImportState.Importing -> if (state.progress.isRunning) {
                     Running(state.progress)
                 } else {
-                    WelcomeHome(state.progress)
+                    WelcomeHome(state.progress, actions.onShareReport)
                 }
             }
         }
@@ -282,15 +292,7 @@ private fun Sources(sources: List<ImportSourceKind>) {
 }
 
 @Composable
-private fun sourceName(source: ImportSourceKind): String = stringResource(
-    when (source) {
-        ImportSourceKind.GOOGLE_PHOTOS -> R.string.library_import_source_google
-        ImportSourceKind.ICLOUD_PHOTOS -> R.string.library_import_source_icloud
-        ImportSourceKind.FACEBOOK -> R.string.library_import_source_facebook
-        ImportSourceKind.INSTAGRAM -> R.string.library_import_source_instagram
-        ImportSourceKind.FILES -> R.string.library_import_source_files
-    },
-)
+private fun sourceName(source: ImportSourceKind): String = stringResource(ImportReport.sourceName(source))
 
 @Composable
 private fun LeftOut(plan: ImportPlan) {
@@ -312,16 +314,7 @@ private fun LeftOut(plan: ImportPlan) {
 }
 
 @Composable
-private fun reasonText(reason: ImportSkipReason): String = stringResource(
-    when (reason) {
-        ImportSkipReason.DELETED -> R.string.library_import_skip_deleted
-        ImportSkipReason.MESSAGES -> R.string.library_import_skip_messages
-        ImportSkipReason.MISSING_FILE -> R.string.library_import_skip_missing
-        ImportSkipReason.UNSUPPORTED_TYPE -> R.string.library_import_skip_unsupported
-        ImportSkipReason.UNREADABLE_INDEX -> R.string.library_import_skip_unreadable
-        ImportSkipReason.LISTED_WITHOUT_FILE -> R.string.library_import_skip_listed
-    },
-)
+private fun reasonText(reason: ImportSkipReason): String = stringResource(ImportReport.reasonText(reason))
 
 @Composable
 private fun Option(label: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
@@ -367,7 +360,7 @@ private fun Running(progress: LibraryImportProgress) {
 }
 
 @Composable
-private fun WelcomeHome(progress: LibraryImportProgress) {
+private fun WelcomeHome(progress: LibraryImportProgress, onShareReport: (File) -> Unit) {
     val plan = progress.plan
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
@@ -432,6 +425,36 @@ private fun WelcomeHome(progress: LibraryImportProgress) {
         Line(stringResource(R.string.library_import_archived), progress.archived.toString())
         if (progress.failed > 0) Line(stringResource(R.string.library_import_failed_files), progress.failed.toString())
         LeftOut(plan)
+        progress.report?.let { report ->
+            OutlinedButton(
+                onClick = { onShareReport(report) },
+                modifier = Modifier.padding(top = 16.dp).align(Alignment.CenterHorizontally),
+            ) {
+                Icon(Icons.Outlined.Description, contentDescription = null)
+                Text(stringResource(R.string.library_import_report_share), Modifier.padding(start = 8.dp))
+            }
+            Text(
+                stringResource(R.string.library_import_report_uploaded_to, progress.destination),
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** Shares the report through the app's FileProvider ("<applicationId>.files", files/accounts/). */
+private fun shareReport(context: Context, report: File) {
+    val uri = runCatching { FileProvider.getUriForFile(context, context.packageName + PROVIDER_SUFFIX, report) }
+        .getOrNull() ?: return
+    val send = Intent(Intent.ACTION_SEND)
+        .setType(TEXT)
+        .putExtra(Intent.EXTRA_STREAM, uri)
+        .putExtra(Intent.EXTRA_SUBJECT, report.name)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    runCatching {
+        context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
 
@@ -473,5 +496,7 @@ private fun BottomBar(state: LibraryImportState, actions: LibraryImportActions) 
 }
 
 private const val ZIP = "application/zip"
+private const val TEXT = "text/plain"
+private const val PROVIDER_SUFFIX = ".files"
 private const val ALL = "*/*"
 private const val HERO = 64

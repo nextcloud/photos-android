@@ -204,4 +204,35 @@
     <string name="library_import_stopped_other">Import stopped: a file can’t be read. Import the same files again to continue.</string>
     <!-- TalkBack label of the uploads screen's menu button -->
     <string name="uploads_more">More options</string>
+    <!-- The plain-text report of a library import (as iOS): file name, %s is a date and time such as 2026-11-24 18.30 -->
+    <string name="library_import_report_file">Import report %s.txt</string>
+    <string name="library_import_report_title">Nextcloud Photos import report</string>
+    <string name="library_import_report_nothing_lost">Nothing lost.</string>
+    <plurals name="library_import_report_not_imported">
+        <item quantity="one">%d item was not imported (see below).</item>
+        <item quantity="other">%d items were not imported (see below).</item>
+    </plurals>
+    <plurals name="library_import_report_albums">
+        <item quantity="one">%d album</item>
+        <item quantity="other">%d albums</item>
+    </plurals>
+    <!-- Import report: the year of the photos, e.g. "from 2023" -->
+    <string name="library_import_report_year">from %s</string>
+    <!-- Import report: the years of the oldest and newest photo, e.g. "from 2004 to 2026" -->
+    <string name="library_import_report_years">from %1$s to %2$s</string>
+    <string name="library_import_report_uploaded">Uploaded: %d</string>
+    <string name="library_import_report_already_there">Already on your Nextcloud: %d</string>
+    <string name="library_import_report_copies">Copies in the exports, imported once: %d</string>
+    <string name="library_import_report_favorites">Favourites: %d</string>
+    <string name="library_import_report_captions">Captions kept as comments: %d</string>
+    <string name="library_import_report_metadata">Photos given back their date, place or caption: %d</string>
+    <string name="library_import_report_archived">Hidden photos put into the archive: %d</string>
+    <!-- Import report: the server folder, e.g. "Destination: /Photos" -->
+    <string name="library_import_report_destination">Destination: %s</string>
+    <string name="library_import_report_sources">Sources</string>
+    <string name="library_import_report_failed_heading">Not imported</string>
+    <string name="library_import_report_not_reached">Not reached yet (the import was stopped; import the same files again to continue): %d</string>
+    <string name="library_import_report_share">Share report…</string>
+    <!-- Import summary: where the uploaded report is; %s is a folder path -->
+    <string name="library_import_report_uploaded_to">The report is also in %s on your Nextcloud.</string>
 </resources>

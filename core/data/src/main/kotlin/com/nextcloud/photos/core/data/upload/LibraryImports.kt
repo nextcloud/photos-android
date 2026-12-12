@@ -70,6 +70,12 @@ data class LibraryImportProgress(
     val currentName: String? = null,
     /** Why the import stopped ([Phase.STOPPED]). */
     val stopReason: StopReason? = null,
+    /** Files that could not be imported: "name: why" (at most [MAX_FAILURES], as iOS). */
+    val failures: List<String> = emptyList(),
+    /** The server folder the import goes to. */
+    val destination: String = "",
+    /** The report file of a finished import (as iOS `writeReport`), kept in the account's folder; null before. */
+    val report: File? = null,
 ) {
     enum class Phase { RUNNING, FINISHED, CANCELLED, STOPPED }
 
@@ -84,7 +90,16 @@ data class LibraryImportProgress(
     /** Every photo of the exports is on its way, apart from what was left out on purpose (deleted, conversations). */
     val nothingLost: Boolean get() = notImported == 0
 
+    /** Notes that [name] could not be imported because of [why]. */
+    fun failing(name: String, why: String, count: Int = 1): LibraryImportProgress = copy(
+        failed = failed + count,
+        failures = if (failures.size < MAX_FAILURES) failures + "$name: $why" else failures,
+    )
+
     companion object {
+        /** At most this many failures are listed in the report (as iOS). */
+        const val MAX_FAILURES = 200
+
         val LOSS_REASONS = setOf(
             ImportSkipReason.MISSING_FILE,
             ImportSkipReason.LISTED_WITHOUT_FILE,
@@ -92,6 +107,15 @@ data class LibraryImportProgress(
             ImportSkipReason.UNSUPPORTED_TYPE,
         )
     }
+}
+
+/**
+ * Writes the plain-text report of a finished import (as iOS `LibraryImporter.writeReport`): kept in the account's
+ * folder and uploaded next to the photos. Bound where the texts are (feature/upload).
+ */
+fun interface ImportReports {
+    /** The report file of [progress] for [account], or null when it could not be written. */
+    suspend fun write(account: Account, progress: LibraryImportProgress, options: ImportOptions): File?
 }
 
 /**
@@ -114,6 +138,7 @@ class LibraryImports @Inject constructor(
     private val sources: UploadSources,
     private val albums: ImportAlbums,
     private val files: FileOperations,
+    private val reports: ImportReports,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutable = MutableStateFlow<LibraryImportProgress?>(null)
@@ -125,7 +150,7 @@ class LibraryImports @Inject constructor(
     /** Starts importing [plan] of [export] (which the import closes when it ends) into [account]. */
     fun start(account: Account, export: ExportFiles, plan: ImportPlan, options: ImportOptions) {
         job?.cancel()
-        mutable.value = LibraryImportProgress(plan)
+        mutable.value = LibraryImportProgress(plan, destination = options.destination)
         job = scope.launch {
             try {
                 run(account, export, plan, options)
@@ -152,12 +177,15 @@ class LibraryImports @Inject constructor(
         options: ImportOptions,
         zone: ZoneId = ZoneId.systemDefault(),
     ) {
-        mutable.value = LibraryImportProgress(plan)
+        mutable.value = LibraryImportProgress(plan, destination = options.destination)
         try {
             val run = Run(account, credentials.credentials(account), export, plan, options, zone)
             run.importAll()
             run.finish()
             update { it.copy(phase = LibraryImportProgress.Phase.FINISHED, currentName = null) }
+            mutable.value?.let { done -> reports.write(account, done, options) }?.let { file ->
+                update { it.copy(report = file) }
+            }
         } catch (e: CancellationException) {
             update { it.copy(phase = LibraryImportProgress.Phase.CANCELLED, currentName = null) }
             throw e
@@ -285,7 +313,7 @@ class LibraryImports @Inject constructor(
             } catch (e: IOException) {
                 PhotosLog.w(TAG, "Import: a file cannot be read", e)
                 journal = journal.with(item.id, FAILED)
-                update { it.copy(processed = it.processed + 1, failed = it.failed + 1) }
+                update { it.failing(item.name, e.message ?: e.javaClass.simpleName).copy(processed = it.processed + 1) }
                 null
             }
         }
@@ -370,6 +398,8 @@ class LibraryImports @Inject constructor(
             if (batch.isEmpty()) return
             val count = queue.enqueueImport(account.id, batch.map { it.second })
             batch.forEach { (item, _) -> journal = journal.with(item.id, QUEUED) }
+            // The queue leaves out files it cannot read; which ones is not known here.
+            val unreadable = batch.size - count
             val favorites = batch.count { it.second.actions?.favorite == true }
             val captions = batch.count { it.second.actions?.caption != null }
             val archived = batch.count { it.first.metadata.hidden && options.hiddenToArchive }
@@ -377,7 +407,12 @@ class LibraryImports @Inject constructor(
                 it.copy(
                     processed = it.processed + batch.size,
                     queued = it.queued + count,
-                    failed = it.failed + (batch.size - count),
+                    failed = it.failed + unreadable,
+                    failures = if (unreadable > 0 && it.failures.size < LibraryImportProgress.MAX_FAILURES) {
+                        it.failures + "$UNREADABLE: $unreadable"
+                    } else {
+                        it.failures
+                    },
                     favorites = it.favorites + favorites,
                     captions = it.captions + captions,
                     archived = it.archived + archived,
@@ -415,6 +450,9 @@ class LibraryImports @Inject constructor(
         private const val QUEUED = "queued"
         private const val DUPLICATE = "duplicate"
         private const val FAILED = "failed"
+
+        /** The failures' line for files the upload queue could not read (their names are not known here). */
+        private const val UNREADABLE = "Files the upload queue could not read"
         private const val SHIFT = 14 * 3600L
         private const val MARGIN = 2L
         private const val MINUTE = 60L
