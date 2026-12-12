@@ -329,7 +329,7 @@ fun MemoryFilm(
 
 /** The film's clock: while [playing] it advances with the display's frames and stops at the end. */
 @Composable
-private fun FilmClock(
+internal fun FilmClock(
     plan: FilmPlan?,
     playing: Boolean,
     time: () -> Double,
@@ -533,7 +533,7 @@ private fun currentShot(plan: FilmPlan, time: Double): Int? =
 
 /** The screen stays on while a film shows. */
 @Composable
-private fun KeepScreenOn() {
+internal fun KeepScreenOn() {
     val view = LocalView.current
     DisposableEffect(view) {
         view.keepScreenOn = true
@@ -541,7 +541,7 @@ private fun KeepScreenOn() {
     }
 }
 
-private fun touchExploration(context: Context): Boolean =
+internal fun touchExploration(context: Context): Boolean =
     (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager)?.isTouchExplorationEnabled ==
         true
 

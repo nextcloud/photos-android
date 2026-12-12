@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.nextcloud.photos.core.model.Person
 import com.nextcloud.photos.core.ui.LocalStickerPackLauncher
+import com.nextcloud.photos.core.ui.LocalThroughTheYearsLauncher
 import com.nextcloud.photos.feature.discover.R
 
 /** Names or renames a person (PE-3); [error] says why the last name was refused. */
@@ -255,6 +256,11 @@ fun PersonMenu(state: PersonUiState, viewModel: PersonViewModel) {
         val stickers = LocalStickerPackLauncher.current
         if (stickers != null && !person.unnamed) {
             items.add(items.lastIndex, R.string.people_sticker_pack to { stickers.open(person.name) })
+        }
+        // "Through the years" (SPEC §8, as iOS §16.6): a named person's face across the years, before Remove.
+        val years = LocalThroughTheYearsLauncher.current
+        if (years != null && !person.unnamed) {
+            items.add(items.lastIndex, R.string.people_through_the_years to { years.open(person.name) })
         }
         items.forEach { (label, action) ->
             DropdownMenuItem(text = { Text(stringResource(label)) }, onClick = {

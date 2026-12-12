@@ -591,4 +591,10 @@
     </plurals>
     <!-- A person's menu (SPEC §8, as iOS): stickers of the person's face from their photos. -->
     <string name="people_sticker_pack">Make sticker pack</string>
+    <!-- A person's face across the years as a film (menu item, as iOS) -->
+    <string name="people_through_the_years">Through the years</string>
+    <string name="years_row_needs_recognize">Watch the people you love grow up: Through the years needs face recognition (the Recognize app) on your Nextcloud.</string>
+    <string name="years_row_needs_names">Name people in People to watch them grow up through the years.</string>
+    <!-- A person in the Through the years row, for TalkBack, e.g. "Anna, Through the years" -->
+    <string name="years_row_person">%s, Through the years</string>
 </resources>

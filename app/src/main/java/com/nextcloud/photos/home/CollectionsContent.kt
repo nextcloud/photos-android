@@ -314,6 +314,7 @@ fun CollectionDetail(
                     onSeeAll = { onOpen(OpenCollection.ThenAndNow()) },
                 )
             },
+            people = personCovers,
         )
 
         is OpenCollection.Memory -> if (memoryActions != null) {
