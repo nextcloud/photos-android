@@ -93,6 +93,7 @@ import com.nextcloud.photos.core.model.FolderLocation
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.OfflineQuality
+import com.nextcloud.photos.core.model.PhotoFace
 import com.nextcloud.photos.core.ui.CompareLauncher
 import com.nextcloud.photos.core.ui.CullingFeedbackOverlay
 import com.nextcloud.photos.core.ui.CullingMarkPill
@@ -358,17 +359,31 @@ private fun ViewerWithInfo(
         produceState<ExifState>(ExifState.Loading, item.fileId, item.etag) { value = viewModel.exif(item) }.value
     }
     val tags = infoTags(infoItem, viewModel, onEditTags)
+    val faces = infoItem?.let { item ->
+        produceState(emptyList<PhotoFace>(), item.fileId) { value = viewModel.faces(item) }.value
+    }.orEmpty()
     val edits = infoEdits(infoItem, viewModel, LocalMetadataEditLauncher.current)
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wide = maxWidth >= EXPANDED_WIDTH
         val pane: (@Composable () -> Unit)? = if (wide && infoItem != null && exif != null) {
-            { InfoPane(infoItem, exif, onClose = { viewModel.showInfo(false) }, tags = tags, edits = edits) }
+            {
+                InfoPane(
+                    infoItem,
+                    exif,
+                    onClose = { viewModel.showInfo(false) },
+                    tags = tags,
+                    edits = edits,
+                    faces = faces,
+                )
+            }
         } else {
             null
         }
         ViewerInfoLayout(pane = pane, content = content)
         if (!wide && infoItem != null && exif != null) {
-            InfoSheet(infoItem, exif, onDismiss = { viewModel.showInfo(false) }, tags = tags, edits = edits)
+            InfoSheet(infoItem, exif, onDismiss = {
+                viewModel.showInfo(false)
+            }, tags = tags, edits = edits, faces = faces)
         }
     }
 }

@@ -6,16 +6,23 @@
  */
 package com.nextcloud.photos.feature.viewer
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.model.FaceBox
 import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.MediaKind
 import com.nextcloud.photos.core.model.PhotoExif
+import com.nextcloud.photos.core.model.PhotoFace
 import com.nextcloud.photos.core.model.Tag
 import com.nextcloud.photos.core.testing.checkAccessibility
 import org.junit.After
@@ -81,6 +88,39 @@ class InfoScreenshotTest {
         compose.onRoot().captureRoboImage()
         compose.checkAccessibility()
     }
+
+    private val faces = listOf(
+        PhotoFace(1, "Anna", FaceBox(0.1, 0.2, 0.15, 0.2)),
+        PhotoFace(7, null, FaceBox(0.4, 0.3, 0.1, 0.15)),
+        PhotoFace(2, "Bob with a long name", FaceBox(0.7, 0.2, 0.1, 0.15)),
+    )
+
+    /** Stand-in faces: a coloured disc per face. */
+    private val faceImages = FaceImage { _, box, modifier ->
+        Box(modifier.background(if (box.x < 0.5) Color(0xFFC9803B) else Color(0xFF3E6D8E)))
+    }
+
+    private fun capturePeople(darkTheme: Boolean) {
+        compose.setContent {
+            CompositionLocalProvider(LocalFaceImage provides faceImages) {
+                PhotosTheme(darkTheme = darkTheme) {
+                    Surface { InfoContent(item, ExifState.Failed, tags = InfoTags(tags), faces = faces) }
+                }
+            }
+        }
+        compose.onNodeWithContentDescription("Unnamed person").assertExists()
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+    }
+
+    /** The people Recognize found in the photo, above its tags (as iOS). */
+    @Test
+    @Config(qualifiers = "w411dp-h1100dp-xxhdpi")
+    fun withPeople() = capturePeople(darkTheme = false)
+
+    @Test
+    @Config(qualifiers = "w411dp-h1100dp-night-xxhdpi")
+    fun withPeopleDark() = capturePeople(darkTheme = true)
 
     // Tall enough for the tags under the file's rows.
     @Test

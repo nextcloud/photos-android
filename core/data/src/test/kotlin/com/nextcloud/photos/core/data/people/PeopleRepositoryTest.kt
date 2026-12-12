@@ -17,10 +17,12 @@ import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.library.toEntityForTest
 import com.nextcloud.photos.core.data.outbox.Outbox
 import com.nextcloud.photos.core.model.Account
+import com.nextcloud.photos.core.model.FaceBox
 import com.nextcloud.photos.core.model.NameProblem
 import com.nextcloud.photos.core.model.People
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
+import com.nextcloud.photos.core.network.people.RemoteDetection
 import com.nextcloud.photos.core.network.people.isNoAccess
 import com.nextcloud.photos.core.testing.FakeAccountRepository
 import com.nextcloud.photos.core.testing.FakeAlbumService
@@ -313,5 +315,25 @@ class PeopleRepositoryTest {
         assertTrue(service.requests.contains("create Carla"))
         assertTrue(library.personTimeline(account.id, People.UNASSIGNED_ID).first().isEmpty())
         assertEquals(listOf("Anna", "Carla"), people.people(account.id).first().map { it.name }.sorted())
+    }
+
+    @Test
+    fun theFacesOfAPhotoHaveTheNamesKnownHereLeftToRight() = runTest {
+        val anna = service.put("Anna", remotePhoto(1))
+        val unnamed = service.put("", remotePhoto(2))
+        people.refreshList(account)
+        people.rename(account, anna, "Anna Example")
+        service.detections["/Photos/IMG_1.jpg"] = listOf(
+            RemoteDetection(unnamed, unnamed.toString(), FaceBox(0.6, 0.1, 0.1, 0.1)),
+            RemoteDetection(null, null, FaceBox(0.9, 0.1, 0.1, 0.1)),
+            RemoteDetection(anna, "Anna", FaceBox(0.1, 0.1, 0.1, 0.1)),
+        )
+        index(1)
+        val item = library.item(account.id, 1).first()!!
+
+        val faces = people.faces(account, item)
+
+        assertEquals(listOf(anna, unnamed, null), faces.map { it.personId })
+        assertEquals(listOf("Anna Example", null, null), faces.map { it.name })
     }
 }

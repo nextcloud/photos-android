@@ -18,6 +18,7 @@ import com.nextcloud.photos.core.model.MediaItem
 import com.nextcloud.photos.core.model.NameProblem
 import com.nextcloud.photos.core.model.People
 import com.nextcloud.photos.core.model.Person
+import com.nextcloud.photos.core.model.PhotoFace
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.core.network.people.PeopleService
@@ -126,6 +127,22 @@ class PeopleRepository @Inject constructor(
         return StickerSubjects.packPhotos(items.values.toList(), faces).mapNotNull { id ->
             items[id]?.let { item -> faces[id]?.let { item to it } }
         }
+    }
+
+    /**
+     * The faces Recognize found in [item] (the info pane, as iOS `faces(in:)`), left to right; the names as known here
+     * (a rename shows at once), unnamed people and faces of nobody without a name. Needs the server; failures come as
+     * [NetworkException].
+     */
+    suspend fun faces(account: Account, item: MediaItem): List<PhotoFace> {
+        val detections = service.detections(credentials.credentials(account), item.path)
+        val known = databases.get(account.id).personDao().all().associateBy { it.id }
+        return detections.map { detection ->
+            val id = detection.clusterId
+            val name = (id?.let { known[it]?.name } ?: detection.title.takeIf { id != null })
+                ?.takeUnless { People.isUnnamed(it) || it.isBlank() }
+            PhotoFace(id, name, detection.box)
+        }.sortedBy { it.box.x }
     }
 
     /**

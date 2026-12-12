@@ -12,6 +12,7 @@ import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
 import com.nextcloud.photos.core.network.index.RemotePhoto
 import com.nextcloud.photos.core.network.people.PeopleService
+import com.nextcloud.photos.core.network.people.RemoteDetection
 import com.nextcloud.photos.core.network.people.RemoteFace
 import com.nextcloud.photos.core.network.people.RemotePerson
 
@@ -111,6 +112,14 @@ class FakePeopleService : PeopleService {
         val face = source.firstOrNull { it.childName == childName } ?: fail(NOT_FOUND)
         if (from == null) unassigned.remove(face) else faces[idOf(from)]?.remove(face)
         faces.getOrPut(target) { mutableListOf() } += face
+    }
+
+    /** Path → the faces Recognize found in that file. */
+    val detections = mutableMapOf<String, List<RemoteDetection>>()
+
+    override suspend fun detections(credentials: ClientCredentials, path: String): List<RemoteDetection> {
+        check("detections $path")
+        return detections[path].orEmpty()
     }
 
     private companion object {
