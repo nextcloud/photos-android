@@ -65,6 +65,7 @@ class LibraryImportsTest {
     private val albumNames = mutableMapOf<String, Long>()
     private val albumAdds = mutableListOf<Pair<Long, String>>()
     private var candidates = listOf<ServerMediaFile>()
+    private val reported = mutableListOf<LibraryImportProgress>()
     private lateinit var database: UploadsDatabase
     private lateinit var queue: UploadQueue
     private lateinit var imports: LibraryImports
@@ -107,6 +108,10 @@ class LibraryImportsTest {
             sources,
             albums,
             files,
+            { _, progress, _ ->
+                reported += progress
+                null
+            },
         )
         account =
             accounts.add(NewAccount.Own("https://cloud.example.com", "alice", "Alice", OwnCredentials("alice", "pw")))
@@ -170,6 +175,7 @@ class LibraryImportsTest {
         assertEquals(2, progress.queued)
         assertEquals(1, progress.metadataAdded)
         assertTrue(progress.nothingLost)
+        assertEquals("the report is written once, when it has finished", listOf(progress), reported)
         assertEquals(
             "the server's copy becomes a favourite",
             listOf("/Photos/2024/IMG_0001.HEIC" to true),
