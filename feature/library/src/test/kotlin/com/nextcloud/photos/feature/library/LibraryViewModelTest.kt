@@ -30,6 +30,7 @@ import com.nextcloud.photos.core.model.DeviceBackup
 import com.nextcloud.photos.core.model.DeviceMediaIds
 import com.nextcloud.photos.core.model.FolderView
 import com.nextcloud.photos.core.model.MediaItem
+import com.nextcloud.photos.core.model.ReceivedShare
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.network.NetworkException
 import com.nextcloud.photos.core.network.NetworkFailure
@@ -106,6 +107,7 @@ class LibraryViewModelTest {
                     env.looks,
                     env.culling,
                     env.lookBatch,
+                    env.partners,
                 )
             }
         },
@@ -164,6 +166,32 @@ class LibraryViewModelTest {
                     it.rejected == RejectedPrompt.NoneRejected
                 }.rejected,
             )
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    /** Partner sharing (SH-8): a received folder's photos join the Library with the partner's name, or are hidden. */
+    @Test
+    fun partnerPhotosAreMarkedAndCanBeHidden() = runTest {
+        env.server.put(remotePhoto(1), remotePhoto(2, path = "/Anna's photos/IMG_2.jpg"))
+        val anna = ReceivedShare("/Anna's photos", isFolder = true, shareType = 0, "anna", "Anna")
+        val viewModel = viewModel()
+        viewModel.state.test {
+            // Only the timeline folder at first.
+            assertEquals(listOf(1L), awaitUntil { it.photoCount == 1 && !it.sync.running }.photoIds())
+
+            env.partners.setIncluded(account, anna, included = true)
+            val marked = awaitUntil { it.photoCount == 2 && it.partnerPhotos == true }
+            val partner = marked.items.filterIsInstance<GridItem.Photo>().single { it.entry.fileId == 2L }.entry
+            assertEquals("Anna", partner.partner)
+
+            viewModel.setPartnerPhotosShown(false)
+            assertEquals(listOf(1L), awaitUntil { it.photoCount == 1 && it.partnerPhotos == false }.photoIds())
+
+            // Removed: its photos leave the index, the filter menu has no "Hide partner photos".
+            viewModel.setPartnerPhotosShown(true)
+            env.partners.setIncluded(account, anna, included = false)
+            assertEquals(listOf(1L), awaitUntil { it.photoCount == 1 && it.partnerPhotos == null }.photoIds())
             cancelAndIgnoreRemainingEvents()
         }
     }

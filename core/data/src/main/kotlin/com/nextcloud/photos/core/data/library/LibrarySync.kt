@@ -16,9 +16,11 @@ import com.nextcloud.photos.core.data.editing.OrphanRecipeCleanup
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.offline.OfflineScheduler
 import com.nextcloud.photos.core.data.people.ContactBirthdays
+import com.nextcloud.photos.core.data.sharing.PartnerFolders
 import com.nextcloud.photos.core.data.tags.TagSync
 import com.nextcloud.photos.core.database.library.LibraryDatabase
 import com.nextcloud.photos.core.database.library.SyncStateEntity
+import com.nextcloud.photos.core.domain.sharing.PartnerShares
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
@@ -34,6 +36,7 @@ import com.nextcloud.photos.core.network.index.PhotoIndexService
 import com.nextcloud.photos.core.network.index.RemotePhoto
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
@@ -63,6 +66,8 @@ data class SyncStatus(
  *   what is gone, at most every 10 minutes unless the user asked;
  * - rows of files with queued operations (outbox) are never overwritten;
  * - the timeline folders (TL-7) are read from the server before each sync; items of folders that left are removed;
+ * - folders others shared with the user that the user added (partner sharing, SH-8) are synced like timeline
+ *   folders, unless a timeline folder covers them;
  * - the archive folder `/.archive` (SPEC §7.13) is synced like a timeline folder after them, its items are the
  *   archived ones; below the other folders (a timeline folder "/") it is left out;
  * - the capture time zones of new photos are read afterwards ([CaptureOffsets], TL-2);
@@ -96,6 +101,8 @@ class LibrarySync @Inject constructor(
     private val orphans: OrphanRecipeCleanup? = null,
     /** Reads the birthdays from Contacts once a day after a sync (SPEC §7.9, as iOS §22.3); null in tests. */
     private val birthdays: ContactBirthdays? = null,
+    /** Folders others shared with the user that the user added to the Library (SH-8); null in tests. */
+    private val partners: PartnerFolders? = null,
 ) {
     private val statuses = MutableStateFlow<Map<AccountId, SyncStatus>>(emptyMap())
     private val locks = ConcurrentHashMap<AccountId, Mutex>()
@@ -154,7 +161,10 @@ class LibrarySync @Inject constructor(
         val db = databases.get(account.id)
         // Folders that left the timeline: forget their sync state and their items. Not on the defaults, which are
         // only a guess while the server's settings are unknown.
-        val roots = (config.sourceFolders + ArchivePaths.ROOT).distinct()
+        // Partner folders (SH-8) that no timeline folder covers are synced like one.
+        val partnerRoots = partners?.settings(account.id)?.first()
+            ?.let { PartnerShares.extraRoots(it, config.sourceFolders) }.orEmpty()
+        val roots = (config.sourceFolders + partnerRoots + ArchivePaths.ROOT).distinct()
         db.withTransaction {
             db.syncStateDao().deleteOtherRoots(roots)
             if (known != null) {

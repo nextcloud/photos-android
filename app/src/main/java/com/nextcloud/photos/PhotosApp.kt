@@ -193,6 +193,7 @@ import com.nextcloud.photos.navigation.MemoryRoute
 import com.nextcloud.photos.navigation.NotBackedUpListRoute
 import com.nextcloud.photos.navigation.NotificationsRoute
 import com.nextcloud.photos.navigation.PaletteCommand
+import com.nextcloud.photos.navigation.PartnerSharingRoute
 import com.nextcloud.photos.navigation.PostcardRoute
 import com.nextcloud.photos.navigation.PublicAlbumRoute
 import com.nextcloud.photos.navigation.Route
@@ -233,6 +234,7 @@ import com.nextcloud.photos.feature.login.tv.TvSetupRoute as TvSetupScreen
 import com.nextcloud.photos.feature.settings.AboutRoute as AboutScreenRoute
 import com.nextcloud.photos.feature.settings.AccountsRoute as AccountsScreenRoute
 import com.nextcloud.photos.feature.settings.NotificationsRoute as NotificationsScreenRoute
+import com.nextcloud.photos.feature.settings.PartnerSharingRoute as PartnerSharingScreenRoute
 import com.nextcloud.photos.feature.settings.ServerInfoRoute as ServerInfoScreenRoute
 import com.nextcloud.photos.feature.settings.SettingsRoute as SettingsScreenRoute
 import com.nextcloud.photos.feature.settings.StorageRoute as StorageScreenRoute
@@ -860,6 +862,7 @@ private fun SignedInApp(
                             onOpenNotifications = { openSettingsDetail(NotificationsRoute) },
                             onSetUpTv = { backStack.add(TvSetupRoute) },
                             onOpenFamily = { openSettingsDetail(FamilyLibraryRoute) },
+                            onOpenPartnerSharing = { openSettingsDetail(PartnerSharingRoute) },
                         )
                     }
                     entry<TvSetupRoute>(metadata = FullScreenOverlaySceneStrategy.overlay()) {
@@ -919,6 +922,12 @@ private fun SignedInApp(
                     }
                     entry<NotificationsRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
                         NotificationsScreenRoute(onBack = { backStack.removeLastOrNull() })
+                    }
+                    entry<PartnerSharingRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
+                        PartnerSharingScreenRoute(
+                            onBack = { backStack.removeLastOrNull() },
+                            onShareFolder = onShareFolder,
+                        )
                     }
                     entry<TimelineFoldersRoute>(metadata = ListDetailSceneStrategy.detailPane()) {
                         TimelineFoldersScreenRoute(onBack = { backStack.removeLastOrNull() })

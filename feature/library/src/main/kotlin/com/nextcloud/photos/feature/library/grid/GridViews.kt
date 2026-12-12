@@ -156,6 +156,9 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         visibility = GONE
     }
 
+    /** In a partner's folder (SH-8), left of the offline badge and the favourite heart. */
+    private val partnerBadge = endBadge(R.drawable.ic_tile_partner)
+
     /** A copy is on the device (SPEC §6.4, §7.19), left of the favourite heart. */
     private val offlineBadge = endBadge(R.drawable.ic_tile_offline)
     private val endBadges = LinearLayout(context).apply {
@@ -163,6 +166,7 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         layoutParams =
             LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END)
                 .apply { setMargins(dp(BADGE_MARGIN_DP), 0, dp(BADGE_MARGIN_DP), dp(BADGE_MARGIN_DP)) }
+        addView(partnerBadge)
         addView(offlineBadge)
         addView(favoriteBadge)
     }
@@ -265,6 +269,7 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
      * @param duration the video's duration as text ("0:42"), null while unknown or for photos
      * @param offline a copy is kept on the device (SPEC §7.19)
      * @param device a device photo's backup (SPEC §7.18.7), null for the server's files
+     * @param partner in a partner's folder (SH-8)
      */
     @Suppress("LongParameterList")
     fun bindBadges(
@@ -275,6 +280,7 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         duration: String? = null,
         offline: Boolean = false,
         device: DeviceBackup? = null,
+        partner: Boolean = false,
     ) {
         deviceBadge.visibility = if (device != null) VISIBLE else GONE
         deviceBadge.setImageResource(
@@ -292,6 +298,7 @@ class TileView(context: Context, colors: GridColors) : FrameLayout(context) {
         showDuration()
         favoriteBadge.visibility = if (favorite) VISIBLE else GONE
         offlineBadge.visibility = if (offline) VISIBLE else GONE
+        partnerBadge.visibility = if (partner) VISIBLE else GONE
     }
 
     /** The duration only fits on tiles of at least 64 dp; smaller ones keep the glyph (as iOS §17.2). */

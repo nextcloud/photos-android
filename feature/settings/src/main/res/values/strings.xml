@@ -199,4 +199,16 @@
     <string name="settings_family_library">Family library</string>
     <string name="settings_family_library_summary">Suggests your photos of family members and of days you spent together for a shared family folder.</string>
     <string name="settings_family_library_off">Off</string>
+    <!-- Partner sharing (SH-8): folders others shared with the user shown in the Library -->
+    <string name="settings_partner_sharing">Partner sharing</string>
+    <string name="settings_partner_sharing_summary">Show photos others share with you in your library</string>
+    <string name="partner_sharing_title">Partner sharing</string>
+    <string name="partner_sharing_shared_with_you">Folders shared with you</string>
+    <string name="partner_sharing_none">No one has shared a folder with you yet.</string>
+    <!-- %s is the folder, e.g. /Anna's photos -->
+    <string name="partner_sharing_stale">%s is no longer shared with you</string>
+    <string name="partner_sharing_remove">Remove</string>
+    <string name="partner_sharing_show_in_library">Show partner photos in the library</string>
+    <string name="partner_sharing_share_own">Share my photos with a partner…</string>
+    <string name="partner_sharing_footer">Photos in a folder someone shares with you appear in your library, marked with a badge. To share yours, share your photo folder with your partner; they turn it on in their app. Only this device shows them: nothing changes on the server or in the web app.</string>
 </resources>

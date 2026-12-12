@@ -42,6 +42,8 @@ data class TimelineEntry(
      * [fileId] is a [DeviceMediaIds] id. Null for the server's files.
      */
     val device: DeviceBackup? = null,
+    /** In a partner's folder (SH-8): the partner's name; the tile shows the partner badge. */
+    val partner: String? = null,
 ) {
     /** On this device only, not on the server (SPEC §7.18.7). */
     val isOnDevice: Boolean get() = device != null

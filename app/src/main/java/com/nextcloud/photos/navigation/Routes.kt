@@ -138,6 +138,10 @@ data class ShareViaNextcloudRoute(val fileId: Long, val name: String? = null) : 
 @Serializable
 data class PublicAlbumRoute(val serverUrl: String, val token: String) : Route
 
+/** Settings › Partner sharing (SH-8): folders others shared with the user, shown in the Library. */
+@Serializable
+data object PartnerSharingRoute : Route
+
 /** "Add photos" inside an album (AL-4): the library's own photos that are not in [albumId] yet, to pick. */
 @Serializable
 data class AddPhotosRoute(val albumId: Long) : Route

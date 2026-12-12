@@ -46,6 +46,7 @@ fun SettingsRoute(
     onOpenNotifications: () -> Unit = {},
     onSetUpTv: (() -> Unit)? = null,
     onOpenFamily: (() -> Unit)? = null,
+    onOpenPartnerSharing: (() -> Unit)? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
     prompts: WeeklyPromptSettingsViewModel = hiltViewModel(),
     family: FamilyLibraryRowViewModel = hiltViewModel(),
@@ -129,6 +130,7 @@ fun SettingsRoute(
         wallpaper = rotation?.let { config -> WallpaperRow(config.albumName, config.target) { wallpaper?.stop() } },
         family = onOpenFamily?.let { FamilyLibraryRow(familyFolder, it) },
         birthdays = BirthdaysRow(birthdaysEnabled, birthdaysViewModel::setEnabled),
+        onOpenPartnerSharing = onOpenPartnerSharing,
         modifier = modifier,
     )
 }

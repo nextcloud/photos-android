@@ -35,6 +35,8 @@ import com.nextcloud.photos.core.data.search.PaletteRecentStore
 import com.nextcloud.photos.core.data.search.RecentSearchStore
 import com.nextcloud.photos.core.data.search.SearchRequests
 import com.nextcloud.photos.core.data.search.SmartAlbumStore
+import com.nextcloud.photos.core.data.sharing.PartnerFolders
+import com.nextcloud.photos.core.data.sharing.PartnerSharing
 import com.nextcloud.photos.core.data.tags.CullingRepository
 import com.nextcloud.photos.core.data.tags.TagRepository
 import com.nextcloud.photos.core.data.trash.TrashRepository
@@ -46,7 +48,10 @@ import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.BackupLedgerItem
 import com.nextcloud.photos.core.model.PhotosConfig
+import com.nextcloud.photos.core.model.ReceivedShare
 import com.nextcloud.photos.core.model.ServerFeatures
+import com.nextcloud.photos.core.network.ClientCredentials
+import com.nextcloud.photos.core.network.ReceivedShareService
 import com.nextcloud.photos.core.testing.FakeAccountRepository
 import com.nextcloud.photos.core.testing.FakeAlbumService
 import com.nextcloud.photos.core.testing.FakeFileOperations
@@ -84,7 +89,9 @@ class LibraryTestEnvironment {
     // MockK: RemoteWipeService wraps android-library operations; these tests never get a 401.
     private val health = AccountHealth(accounts, credentials, mockk(relaxed = true))
     val repository = LibraryRepository(databases)
-    val sync = LibrarySync(databases, features, credentials, server, health, Clock.systemUTC())
+    val partnerFolders = PartnerFolders(context)
+    val sync =
+        LibrarySync(databases, features, credentials, server, health, Clock.systemUTC(), partners = partnerFolders)
     val albumService = FakeAlbumService()
     val tagService = FakeTagService()
     val files = FakeFileOperations()
@@ -113,6 +120,17 @@ class LibraryTestEnvironment {
     val albums = AlbumRepository(databases, credentials, albumService, { }, Clock.systemUTC(), covers)
     val folderService = FakeFolderService()
     val folders = FolderRepository(databases, credentials, folderService, server, features, Clock.systemUTC())
+    val receivedShares = mutableListOf<ReceivedShare>()
+    val partners = PartnerSharing(
+        partnerFolders,
+        object : ReceivedShareService {
+            override suspend fun sharedWithMe(credentials: ClientCredentials) = receivedShares.toList()
+        },
+        credentials,
+        sync,
+        features,
+        folderService,
+    )
     val settings = FakeSettingsRepository()
     val memories = MemoriesRepository(databases, repository, albums, Clock.systemUTC())
     val orders = AlbumSortOrders(settings, features, mockk(relaxed = true), credentials)
@@ -149,7 +167,10 @@ class LibraryTestEnvironment {
     suspend fun signIn(userId: String = "alice", server: String = "https://cloud.example.com"): Account =
         accounts.add(NewAccount.Own(server, userId, userId, OwnCredentials(userId, "pw")))
 
-    suspend fun cleanUp(account: Account) = databases.cleanUp(account.id)
+    suspend fun cleanUp(account: Account) {
+        partnerFolders.forget(account.id)
+        databases.cleanUp(account.id)
+    }
 }
 
 /** A file in memory. */

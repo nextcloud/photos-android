@@ -24,6 +24,7 @@ import com.nextcloud.photos.core.data.outbox.PendingArchive
 import com.nextcloud.photos.core.data.outbox.PendingDelete
 import com.nextcloud.photos.core.data.search.SmartAlbumStore
 import com.nextcloud.photos.core.data.settings.SettingsRepository
+import com.nextcloud.photos.core.data.sharing.PartnerSharing
 import com.nextcloud.photos.core.domain.insights.InsightsFilter
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.ArchivePaths
@@ -132,6 +133,7 @@ class ViewerViewModel @AssistedInject constructor(
     private val cast: TvCast,
     private val smartAlbums: SmartAlbumStore,
     private val edits: EditLibrary,
+    private val partners: PartnerSharing,
 ) : ViewModel() {
     private val archives get() = media.archives
 
@@ -217,7 +219,8 @@ class ViewerViewModel @AssistedInject constructor(
                     null -> flowOf(emptyList())
                 }
 
-                else -> library.timeline(account.id, TimelineFilter.ALL, stack)
+                // The Library's photos, partner photos (SH-8) left out while the Library hides them.
+                else -> partners.applyTo(account.id, library.timeline(account.id, TimelineFilter.ALL, stack))
             }
         }
 
