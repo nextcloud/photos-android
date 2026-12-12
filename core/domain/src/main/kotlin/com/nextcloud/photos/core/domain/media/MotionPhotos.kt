@@ -15,19 +15,73 @@ import com.nextcloud.photos.core.model.MotionVideo
  *   whose items lie one after the other from the end of the file, with `Item:Length` and `Item:Padding`;
  * - the older MicroVideo (Pixel 2–5 `MVIMG_` files): `GCamera:MicroVideoOffset`, the video's distance from the end.
  *
- * Only the JPEG segments up to the image data are read, plus 8 bytes where the video should start to check that an MP4
- * (`ftyp`) is really there.
+ * HEIC/HEIF motion photos (Pixel and Samsung with "High efficiency pictures"; Motion Photo 1.0 for HEIF) keep the
+ * MP4 in a top-level `mpvd` box after the image's boxes; one appended directly after the last box is found too.
+ *
+ * Only the JPEG segments up to the image data (or the HEIF's top-level box headers) are read, plus 8 bytes where the
+ * video should start to check that an MP4 (`ftyp`) is really there.
  */
 object MotionPhotos {
     /** The embedded video, or null for a photo without one (or a JPEG edited since, whose XMP no longer fits). */
     suspend fun find(source: ByteSource): MotionVideo? {
+        if (isIsoMedia(source)) return heifVideo(source)
         val xmp = xmp(source) ?: return null
         val video = parse(xmp, source.size) ?: return null
         val start = source.read(video.offset, MP4_CHECK)
-        val isMp4 = start.size == MP4_CHECK &&
-            String(start, Int.SIZE_BYTES, Int.SIZE_BYTES, Charsets.ISO_8859_1) == FTYP
+        val isMp4 = start.size == MP4_CHECK && start.type(Int.SIZE_BYTES) == FTYP
         return video.takeIf { isMp4 }
     }
+
+    /** An ISO base media file (HEIC, HEIF, AVIF, MP4): it starts with an `ftyp` box. */
+    private suspend fun isIsoMedia(source: ByteSource): Boolean {
+        val start = source.read(0, BOX_HEADER)
+        return start.size == BOX_HEADER && start.type(Int.SIZE_BYTES) == FTYP
+    }
+
+    /**
+     * The MP4 of a HEIF motion photo: the payload of a top-level `mpvd` box, or an MP4 (`ftyp`) appended after the last
+     * box. Only box headers are read; an MP4 file itself has neither, so it is no motion photo.
+     */
+    private suspend fun heifVideo(source: ByteSource): MotionVideo? {
+        var position = 0L
+        var index = 0
+        while (index < MAX_BOXES && position < source.size) {
+            val box = box(source, position) ?: break
+            // A second file starting here is the video appended without a box of its own.
+            if (index > 0 && box.type == FTYP) return MotionVideo(position, source.size - position)
+            if (box.type == MOTION_BOX) return mp4In(source, MotionVideo(box.payload, box.end - box.payload))
+            position = box.end
+            index++
+        }
+        return null
+    }
+
+    /** A top-level box: its [type], where its payload starts and where it ends. */
+    private class Box(val type: String, val payload: Long, val end: Long)
+
+    /** The box at [position]; null at the end of the file or where the size does not fit the file. */
+    private suspend fun box(source: ByteSource, position: Long): Box? {
+        val header = source.read(position, LARGE_BOX_HEADER)
+        if (header.size < BOX_HEADER) return null
+        val size = header.unsigned(0, Int.SIZE_BYTES)
+        val (headerSize, boxSize) = when {
+            size == 0L -> BOX_HEADER to source.size - position
+            size != 1L -> BOX_HEADER to size
+            header.size < LARGE_BOX_HEADER -> return null
+            else -> LARGE_BOX_HEADER to header.unsigned(BOX_HEADER, Long.SIZE_BYTES)
+        }
+        val fits = boxSize >= headerSize && position + boxSize <= source.size
+        return if (fits) Box(header.type(Int.SIZE_BYTES), position + headerSize, position + boxSize) else null
+    }
+
+    /** [video] when an MP4 (`ftyp`) starts there. */
+    private suspend fun mp4In(source: ByteSource, video: MotionVideo): MotionVideo? {
+        val start = source.read(video.offset, MP4_CHECK)
+        val isMp4 = start.size == MP4_CHECK && start.type(Int.SIZE_BYTES) == FTYP
+        return video.takeIf { isMp4 && it.length > 0 }
+    }
+
+    private fun ByteArray.type(index: Int) = String(this, index, Int.SIZE_BYTES, Charsets.ISO_8859_1)
 
     /** The XMP packet of a JPEG: the APP1 segment with Adobe's XMP name space, before the image data starts. */
     internal suspend fun xmp(source: ByteSource): String? {
@@ -130,6 +184,10 @@ object MotionPhotos {
     private const val MAX_SEGMENTS = 64
     private const val MP4_CHECK = 8
     private const val FTYP = "ftyp"
+    private const val MOTION_BOX = "mpvd"
+    private const val BOX_HEADER = 8
+    private const val LARGE_BOX_HEADER = 16
+    private const val MAX_BOXES = 64
     private const val MOTION_SEMANTIC = "MotionPhoto"
     private const val VIDEO_MIME = "video/"
     private val XMP_NAMESPACE = "http://ns.adobe.com/xap/1.0/\u0000".toByteArray(Charsets.ISO_8859_1)

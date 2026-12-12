@@ -71,7 +71,7 @@ class MediaProbes(
 
     /** The embedded video of a motion photo, read once per version of the photo; null for other photos. */
     suspend fun motionVideo(account: Account, item: MediaItem): MotionVideo? {
-        if (!isJpeg(item.mimeType) || account.isDemo) return null
+        if (!canHoldMotion(item.mimeType) || account.isDemo) return null
         val database = databases.get(account.id)
         val stored = database.mediaProbeDao().probes(listOf(item.fileId)).firstOrNull { it.etag == item.etag }
             ?: database.mediaDao().get(item.fileId)
@@ -117,7 +117,7 @@ class MediaProbes(
     }
 
     private fun isProbed(entity: MediaEntity) =
-        entity.kind == MediaKind.VIDEO.name || (isJpeg(entity.mimeType) && looksLikeMotionPhoto(entity.name))
+        entity.kind == MediaKind.VIDEO.name || (canHoldMotion(entity.mimeType) && looksLikeMotionPhoto(entity.name))
 
     private fun key(account: AccountId, entity: MediaEntity) = "${account.value}/${entity.fileId}/${entity.etag}"
 
@@ -126,14 +126,17 @@ class MediaProbes(
         private const val MAX_PARALLEL = 3
         private val MOTION_NAMES = listOf(
             Regex("^MVIMG_.*", RegexOption.IGNORE_CASE),
-            Regex(".*[._]MP\\.jpe?g$", RegexOption.IGNORE_CASE),
+            Regex(".*[._]MP\\.(jpe?g|heic|heif)$", RegexOption.IGNORE_CASE),
         )
 
-        private fun isJpeg(mimeType: String) = mimeType == "image/jpeg"
+        /** JPEG, and HEIC/HEIF (Motion Photo 1.0 keeps the video in an `mpvd` box there). */
+        private val MOTION_MIME_TYPES = setOf("image/jpeg", "image/heic", "image/heif")
+
+        private fun canHoldMotion(mimeType: String) = mimeType in MOTION_MIME_TYPES
 
         /**
-         * Names cameras give motion photos (Pixel `PXL_…MP.jpg`, older `MVIMG_…`): the grid reads only these. Others,
-         * for example Samsung's, are found when they are opened in the viewer.
+         * Names cameras give motion photos (Pixel `PXL_…MP.jpg` or `.HEIC`, older `MVIMG_…`): the grid reads only
+         * these. Others, for example Samsung's, are found when they are opened in the viewer.
          */
         fun looksLikeMotionPhoto(name: String): Boolean = MOTION_NAMES.any { it.matches(name) }
     }
