@@ -52,6 +52,8 @@ data class AlbumEntity(
      * `nc:collaborators` (`[{"id":"bob","label":"Bob","type":0}]`); empty when not shared or not read yet.
      */
     @ColumnInfo(defaultValue = "") val collaborators: String = "",
+    /** The album's smart filters (AL-6) as the JSON of `nc:filters`; empty without. */
+    @ColumnInfo(defaultValue = "") val filters: String = "",
 )
 
 /**
@@ -130,4 +132,6 @@ data class AlbumRow(
     @ColumnInfo(name = "owner_name") val ownerName: String? = null,
     /** [AlbumEntity.collaborators]. */
     val collaborators: String = "",
+    /** [AlbumEntity.filters]. */
+    val filters: String = "",
 )

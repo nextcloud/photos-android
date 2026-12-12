@@ -22,6 +22,7 @@ import com.nextcloud.photos.core.designsystem.PhotosTheme
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumCollaborator
 import com.nextcloud.photos.core.model.AlbumCover
+import com.nextcloud.photos.core.model.AlbumFilters
 import com.nextcloud.photos.core.model.AlbumOwner
 import com.nextcloud.photos.core.model.AlbumPhotosSortOrder
 import com.nextcloud.photos.core.model.AlbumSortOrder
@@ -31,6 +32,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
 
 /** An album's header (AL-2), the album list's sort menu (AL-1) and the photo order (AL-2), light and dark. */
 @RunWith(AndroidJUnit4::class)
@@ -75,6 +77,55 @@ class AlbumHeaderScreenshotTest {
             PhotosTheme(darkTheme = darkTheme) {
                 Surface {
                     AlbumHeader(album, TestCovers)
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+    }
+
+    private val filters = AlbumFilters(
+        dateRanges = listOf(AlbumFilters.DateRange(LocalDate.of(2025, 1, 10), LocalDate.of(2025, 1, 20))),
+        places = listOf("Lisbon", "Sintra"),
+        names = listOf("tram"),
+    )
+
+    /** An album with smart filters (AL-6): they show under the place. */
+    @Test
+    fun headerWithSmartFilters() = showHeader(lisbon.copy(filters = filters))
+
+    /** The smart filters sheet (AL-6): dates, places and words, how many photos they pulled in. */
+    @Test
+    fun smartFiltersSheet() {
+        compose.setContent {
+            PhotosTheme {
+                Surface {
+                    AlbumFiltersContent(
+                        AlbumFiltersUiState(albumId = 1, filters = filters, filtered = 12, names = true),
+                        onChange = {},
+                        onSave = {},
+                        onDismiss = {},
+                    )
+                }
+            }
+        }
+        compose.onRoot().captureRoboImage()
+        compose.checkAccessibility()
+    }
+
+    /** Saving failed (offline), dark; without name filters (Nextcloud 33, 34). */
+    @Test
+    @Config(qualifiers = "+night")
+    fun smartFiltersSheetFailedDark() {
+        compose.setContent {
+            PhotosTheme(darkTheme = true) {
+                Surface {
+                    AlbumFiltersContent(
+                        AlbumFiltersUiState(albumId = 1, filters = filters.copy(names = emptyList()), failed = true),
+                        onChange = {},
+                        onSave = {},
+                        onDismiss = {},
+                    )
                 }
             }
         }

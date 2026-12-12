@@ -128,4 +128,25 @@
     <string name="albums_quick_share_manage">The album is in your albums: change its photos or turn off the link with Share album, or delete it.</string>
     <string name="albums_quick_share_close">Done</string>
     <string name="albums_create_collage">Create collage</string>
+    <!-- Smart filters of an album (AL-6): menu item and sheet -->
+    <string name="album_filters_menu">Smart filters…</string>
+    <string name="album_filters_title">Smart filters</string>
+    <string name="album_filters_intro">Photos in your timeline folders that match are added to the album by your Nextcloud and stay in it. With several kinds of filter, a photo has to match each kind.</string>
+    <plurals name="album_filters_count">
+        <item quantity="one">%d photo of the album comes from these filters.</item>
+        <item quantity="other">%d photos of the album come from these filters.</item>
+    </plurals>
+    <string name="album_filters_dates">Dates</string>
+    <string name="album_filters_add_dates">Add dates</string>
+    <string name="album_filters_places">Places</string>
+    <string name="album_filters_add_place">Place, e.g. Lisbon</string>
+    <!-- Smart filters: words in the file name (and caption) -->
+    <string name="album_filters_names">Words in the name</string>
+    <string name="album_filters_add_name">Word, e.g. beach</string>
+    <string name="album_filters_add">Add</string>
+    <!-- Removes one value of a smart filter, e.g. "Remove Lisbon" -->
+    <string name="album_filters_remove">Remove %s</string>
+    <string name="album_filters_failed">Your Nextcloud can’t be reached. The filters were not changed.</string>
+    <!-- Album header: the album has smart filters; %s lists them, e.g. "Smart filters: Lisbon · 2025" -->
+    <string name="album_filters_header">Smart filters: %s</string>
 </resources>

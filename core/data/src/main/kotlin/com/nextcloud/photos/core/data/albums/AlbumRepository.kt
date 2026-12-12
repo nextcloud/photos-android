@@ -28,6 +28,7 @@ import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.AlbumAddResult
 import com.nextcloud.photos.core.model.AlbumCover
+import com.nextcloud.photos.core.model.AlbumFilters
 import com.nextcloud.photos.core.model.AlbumOwner
 import com.nextcloud.photos.core.model.AlbumSharing
 import com.nextcloud.photos.core.model.MediaPaths
@@ -149,6 +150,7 @@ class AlbumRepository @Inject constructor(
                 dateEnd = album.dateEnd,
                 lastModified = album.lastModified,
                 collaborators = encodeCollaborators(album.collaborators),
+                filters = album.filters.orEmpty(),
             )
             if (existing == null) {
                 if (current) dao.insert(updated)
@@ -242,6 +244,24 @@ class AlbumRepository @Inject constructor(
             db.albumItemDao().deleteItems(albumId, db.outboxDao().pendingDeleteFileIds())
             dao.update(album.copy(contentFetchedAt = clock.millis(), itemCount = items.size))
         }
+    }
+
+    /** How many of the album's photos its smart filters pulled in (AL-6). */
+    fun filteredCount(account: AccountId, albumId: Long): Flow<Int> =
+        databases.get(account).albumItemDao().observeFilteredCount(albumId).distinctUntilChanged()
+
+    /**
+     * Sets the smart filters of an own album (AL-6, as iOS `updateAlbum(filters:)`) on the server, then reads its
+     * photos again (the server adds the matching ones). Needs the server now: fails with a network error otherwise.
+     */
+    suspend fun setFilters(account: Account, albumId: Long, filters: AlbumFilters) {
+        val db = databases.get(account.id)
+        val album = db.albumDao().get(albumId)?.takeIf { it.owner == null } ?: return
+        val name = album.remoteName ?: return
+        val json = filters.encode()
+        service.setFilters(credentials.credentials(account), name, json)
+        db.albumDao().get(albumId)?.let { db.albumDao().update(it.copy(filters = json)) }
+        refreshContent(account, albumId)
     }
 
     /**
@@ -494,6 +514,7 @@ class AlbumRepository @Inject constructor(
         coverChosen = coverChosen,
         owner = owner?.let { AlbumOwner(it, ownerName ?: it) },
         collaborators = decodeCollaborators(collaborators),
+        filters = AlbumFilters.decode(filters),
     )
 
     companion object {

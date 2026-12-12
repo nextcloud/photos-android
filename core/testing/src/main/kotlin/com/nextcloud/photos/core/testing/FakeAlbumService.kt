@@ -26,6 +26,12 @@ class FakeAlbumService(var files: Map<String, RemoteAlbumItem> = emptyMap()) : A
     val descriptions = mutableMapOf<String, String>()
     val covers = mutableMapOf<String, Long>()
 
+    /** Smart filters (AL-6) per album, as their JSON. */
+    val filters = mutableMapOf<String, String>()
+
+    /** What the server adds for an album's filters: [filtered] is called with the filters' JSON. */
+    var filtered: (String) -> List<RemoteAlbumItem> = { emptyList() }
+
     /** Collaborators per album; a new link gets [nextLinkToken]. */
     val collaborators = mutableMapOf<String, List<AlbumCollaborator>>()
 
@@ -89,7 +95,16 @@ class FakeAlbumService(var files: Map<String, RemoteAlbumItem> = emptyMap()) : A
             coverFileId = covers[name]?.takeIf { it > 0 },
             description = descriptions[name],
             collaborators = collaborators[name].orEmpty(),
+            filters = filters[name],
         )
+    }
+
+    override suspend fun setFilters(credentials: ClientCredentials, album: String, filters: String) {
+        record("filters $album $filters")
+        val items = albums[album] ?: throw status(HTTP_NOT_FOUND)
+        this.filters[album] = filters
+        items.removeAll { it.origin == "filters" }
+        items += filtered(filters).map { it.copy(origin = "filters") }
     }
 
     override suspend fun album(credentials: ClientCredentials, album: String, shared: Boolean): RemoteAlbum {

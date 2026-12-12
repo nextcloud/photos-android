@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -78,6 +80,16 @@ fun AlbumHeader(album: Album, covers: AlbumCovers, modifier: Modifier = Modifier
                     )
                 }
                 if (album.location.isNotEmpty()) HeaderLine(Icons.Outlined.Place, album.location)
+                // Smart filters (AL-6): the photos they pull in stay in the album.
+                if (!album.filters.isEmpty) {
+                    val locale = LocalConfiguration.current.locales[0]
+                    val parts = album.filters.dateRanges.map { dateRange(it, locale) } + album.filters.places +
+                        album.filters.names.map { "“$it”" } + album.filters.tags
+                    HeaderLine(
+                        Icons.Outlined.FilterAlt,
+                        stringResource(R.string.album_filters_header, parts.joinToString(" · ")),
+                    )
+                }
                 val owner = album.owner
                 val shared =
                     sharedWith + listOfNotNull(stringResource(R.string.albums_public_link).takeIf { publicLink })
