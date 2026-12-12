@@ -11,6 +11,7 @@ import com.nextcloud.photos.core.data.cleanup.SimilarityPreviews
 import com.nextcloud.photos.core.data.labels.ContentRecognizer
 import com.nextcloud.photos.core.data.labels.LabelPreviews
 import com.nextcloud.photos.core.data.labels.Recognition
+import com.nextcloud.photos.core.data.people.BirthdayReminders
 import com.nextcloud.photos.core.domain.cleanup.GreyPicture
 import com.nextcloud.photos.core.model.Account
 import dagger.Module
@@ -32,6 +33,10 @@ object TvUnusedModule {
 
         override suspend fun recognize(picture: Bitmap): Recognition = Recognition(emptyList(), emptyList())
     }
+
+    /** The TV shows no notifications: birthdays read after a sync plan no reminders. */
+    @Provides
+    fun birthdayReminders(): BirthdayReminders = BirthdayReminders { }
 
     @Provides
     fun labelPreviews(): LabelPreviews = object : LabelPreviews {

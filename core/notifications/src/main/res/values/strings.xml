@@ -32,6 +32,14 @@
     <!-- With app lock on: no photo, date or place -->
     <string name="photo_of_the_day_locked">A photo from your library is waiting for you.</string>
     <string name="notification_channel_weekly_prompt">Weekly photo prompt</string>
+    <string name="notification_channel_birthdays">Birthdays</string>
+    <string name="notification_channel_birthdays_description">A reminder on the birthday of people in your photos, from your Nextcloud contacts</string>
+    <!-- Title of the birthday reminder notification, e.g. "Anna's birthday" -->
+    <string name="birthday_reminder_title">%s\'s birthday</string>
+    <!-- Text of the birthday reminder notification, on the day -->
+    <string name="birthday_reminder_text">It\'s %s\'s birthday today. Look back at their birthdays and send a photo?</string>
+    <!-- Birthday reminder while app lock is on: says nothing about whom -->
+    <string name="birthday_reminder_locked">A birthday today</string>
     <string name="notification_channel_weekly_prompt_description">A reminder of the week\'s theme two days before the week ends</string>
     <string name="weekly_prompt_title">Weekly photo prompt</string>
     <!-- %1$s is the theme, %2$s its hint, for example "This week: Hands. Hands at work, at rest, holding on." -->

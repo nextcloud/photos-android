@@ -10,6 +10,7 @@ import com.nextcloud.photos.core.domain.sharing.QuickShare
 import com.nextcloud.photos.core.domain.timeline.CaptureTime
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.model.MemoryKind
+import com.nextcloud.photos.core.model.PersonBirthday
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.abs
@@ -32,13 +33,21 @@ data class MemoryCandidate(
     fun day(zone: ZoneId): LocalDate = CaptureTime.localDate(instant, offset, zone)
 }
 
-/** The memories of a library at one moment: On this day, the year in review and the trips. */
+/** A person's birthday memory with the birthday it is about. */
+data class BirthdayMemory(val birthday: PersonBirthday, val memory: Memory)
+
+/** The memories of a library at one moment: On this day, the year in review, the trips and the birthdays. */
 data class MemoriesSnapshot(
     val onThisDay: List<Memory> = emptyList(),
     val recap: Memory? = null,
     val trips: List<Memory> = emptyList(),
     /** The recaps of the other years with enough photos, newest first: each year's review plays its film (§8). */
     val pastRecaps: List<Memory> = emptyList(),
+    /**
+     * The people's birthday memories ("Anna's birthday", as iOS §22.3), the next birthday first; only in Memories'
+     * Birthdays section, not in the strip.
+     */
+    val birthdays: List<BirthdayMemory> = emptyList(),
 ) {
     /** Years with a year in review (enough photos), newest first. */
     val reviewYears: List<Int>
@@ -54,6 +63,7 @@ data class MemoriesSnapshot(
     val strip: List<Memory> get() = all.take(Memories.STRIP_LIMIT)
 
     fun find(id: String): Memory? = all.firstOrNull { it.id == id } ?: pastRecaps.firstOrNull { it.id == id }
+        ?: birthdays.firstOrNull { it.memory.id == id }?.memory
 }
 
 /**

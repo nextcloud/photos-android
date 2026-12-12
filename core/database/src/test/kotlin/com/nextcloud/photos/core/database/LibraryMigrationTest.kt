@@ -16,6 +16,7 @@ import com.nextcloud.photos.core.database.library.BackupLedgerEntity
 import com.nextcloud.photos.core.database.library.BackupQueueSize
 import com.nextcloud.photos.core.database.library.BackupStateCount
 import com.nextcloud.photos.core.database.library.CaptureCamera
+import com.nextcloud.photos.core.database.library.ContactBirthdayEntity
 import com.nextcloud.photos.core.database.library.ContentLabelCounts
 import com.nextcloud.photos.core.database.library.ContentLabelEntity
 import com.nextcloud.photos.core.database.library.FamilyDecisionEntity
@@ -576,6 +577,33 @@ class LibraryMigrationTest {
             assertEquals(1, family.observeCount("dismissed").first())
             family.forgetAll()
             assertEquals(emptyList<Long>(), family.decidedFileIds())
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun version17To18KeepsTheIndexAndAddsContactBirthdays() = runTest {
+        helper.createDatabase(NAME, 17).use { db ->
+            db.execSQL(
+                """
+                INSERT INTO media (file_id, path, name, mime_type, kind, size, etag, modified_time, upload_time,
+                    capture_time, width, height, latitude, longitude, place, place_country, favorite, permissions,
+                    mount_type, owner_id, has_preview, blur_hash, live_photo_peer, is_live_photo_video, caption,
+                    source_root, sync_generation)
+                VALUES (1, '/Photos/a.jpg', 'a.jpg', 'image/jpeg', 'IMAGE', 10, 'e1', 100, NULL, 100, 400, 300,
+                    NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, 1, NULL, NULL, 0, NULL, '/Photos', 1)
+                """.trimIndent(),
+            )
+        }
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val database = Room.databaseBuilder(context, LibraryDatabase::class.java, NAME).build()
+        try {
+            assertEquals(listOf(1L), database.mediaDao().getAll(listOf(1)).map { it.fileId })
+            val birthdays = database.contactBirthdayDao()
+            assertEquals(emptyList<ContactBirthdayEntity>(), birthdays.all())
+            birthdays.replace(listOf(ContactBirthdayEntity("a", "Anna", "Anna", "Anni", 4, 12, 2018)))
+            assertEquals(listOf("Anna"), birthdays.all().map { it.name })
         } finally {
             database.close()
         }

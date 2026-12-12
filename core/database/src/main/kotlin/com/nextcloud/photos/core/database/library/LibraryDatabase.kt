@@ -40,8 +40,9 @@ import androidx.room.TypeConverters
         ContentLabelEntity::class,
         ContentLabelFtsEntity::class,
         FamilyDecisionEntity::class,
+        ContactBirthdayEntity::class,
     ],
-    version = 17,
+    version = 18,
     exportSchema = true,
     // 2: media_probe (video durations, motion photos); 3: media_capture (capture time zones, TL-2);
     // 4: album, album_item, outbox.album_id (AL-1, AL-2); 5: offline_pin, offline_file (available offline, §7.19);
@@ -55,7 +56,8 @@ import androidx.room.TypeConverters
     // 13: person, person_item (people from Recognize, PE-1…PE-5);
     // 14: media_similarity (perceptual hashes and best-shot signals for similar shots, §7.15);
     // 15: ml_label, ml_label_fts (on-device labels and text for search, SR-7);
-    // 17: family_decision (the family library's remembered decisions, §8)
+    // 17: family_decision (the family library's remembered decisions, §8);
+    // 18: contact_birthday (birthdays from Contacts, §7.9)
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
@@ -73,6 +75,7 @@ import androidx.room.TypeConverters
         AutoMigration(from = 14, to = 15),
         AutoMigration(from = 15, to = 16),
         AutoMigration(from = 16, to = 17),
+        AutoMigration(from = 17, to = 18),
     ],
 )
 @TypeConverters(LibraryConverters::class)
@@ -113,6 +116,8 @@ abstract class LibraryDatabase : RoomDatabase() {
     abstract fun yearReviewDao(): YearReviewDao
 
     abstract fun familyDao(): FamilyDao
+
+    abstract fun contactBirthdayDao(): ContactBirthdayDao
 
     companion object {
         const val FILE_NAME = "library.db"

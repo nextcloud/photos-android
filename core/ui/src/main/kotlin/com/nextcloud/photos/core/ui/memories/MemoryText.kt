@@ -21,7 +21,8 @@ import java.util.Locale
 
 /**
  * How memories are named (SPEC §7.12, as iOS `Memories.yearsAgoTitle`, `tripTitle` and `DateRangeLabel`): "3 years
- * ago", a trip's places ("Lisbon & Porto", else its dates), "2025 in review"; and the date line under the title.
+ * ago", a trip's places ("Lisbon & Porto", else its dates), "2025 in review", "Anna's birthday"; and the date line
+ * under the title.
  */
 object MemoryText {
     /** The memory's title in the device's language. */
@@ -36,6 +37,8 @@ object MemoryText {
 
         // The year as it is, without grouping ("2025", not "2,025").
         is MemoryKind.YearRecap -> resources.getString(R.string.memory_year_in_review, kind.year.toString())
+
+        is MemoryKind.Birthday -> resources.getString(R.string.memory_birthday, kind.person)
     }
 
     /** The dates under the title, or null when the title already is them (a trip without places). */

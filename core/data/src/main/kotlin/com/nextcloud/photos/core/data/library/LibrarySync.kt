@@ -15,6 +15,7 @@ import com.nextcloud.photos.core.data.editing.EditPresetLibrary
 import com.nextcloud.photos.core.data.editing.OrphanRecipeCleanup
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.offline.OfflineScheduler
+import com.nextcloud.photos.core.data.people.ContactBirthdays
 import com.nextcloud.photos.core.data.tags.TagSync
 import com.nextcloud.photos.core.database.library.LibraryDatabase
 import com.nextcloud.photos.core.database.library.SyncStateEntity
@@ -67,10 +68,11 @@ data class SyncStatus(
  * - the capture time zones of new photos are read afterwards ([CaptureOffsets], TL-2);
  * - then the offline files are brought in step: new versions downloaded, removed files deleted (SPEC §7.19);
  * - who has which tag is copied for search, at most every 30 minutes (SPEC §7.10, [TagSync]);
- * - and new photos are compared for similar shots in the background, while charging (SPEC §7.15, [SimilarScheduler]).
+ * - new photos are compared for similar shots in the background, while charging (SPEC §7.15, [SimilarScheduler]);
+ * - and the birthdays are read from Contacts once a day (SPEC §7.9, [ContactBirthdays]).
  */
 @Singleton
-@Suppress("LongParameterList") // the index and what follows a sync (offsets, offline, tags, edits, similar shots)
+@Suppress("LongParameterList") // the index and what follows a sync (offsets, offline, tags, edits, similar, birthdays)
 class LibrarySync @Inject constructor(
     private val databases: LibraryDatabases,
     private val features: ServerFeaturesRepository,
@@ -92,6 +94,8 @@ class LibrarySync @Inject constructor(
     private val similar: SimilarScheduler? = null,
     /** Removes the recipes of photos deleted for good after a sync of the whole library (SPEC §7.16); null in tests. */
     private val orphans: OrphanRecipeCleanup? = null,
+    /** Reads the birthdays from Contacts once a day after a sync (SPEC §7.9, as iOS §22.3); null in tests. */
+    private val birthdays: ContactBirthdays? = null,
 ) {
     private val statuses = MutableStateFlow<Map<AccountId, SyncStatus>>(emptyMap())
     private val locks = ConcurrentHashMap<AccountId, Mutex>()
@@ -114,6 +118,7 @@ class LibrarySync @Inject constructor(
                 presets?.start(account)
                 offline?.librarySynced(account.id)
                 similar?.schedule(account.id)
+                birthdays?.start(account)
                 // Only a sync that walked the whole library can tell which photos are gone (as iOS).
                 if (result.getOrDefault(false)) orphans?.afterFullSync(account)
             }
