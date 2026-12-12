@@ -134,6 +134,10 @@ data class SlideshowRoute(val memoryId: String, val tv: Boolean = false, val exp
 @Serializable
 data class ShareViaNextcloudRoute(val fileId: Long, val name: String? = null) : Route
 
+/** A public album (SH-6) by its link, without an account, over the screen it was opened from. */
+@Serializable
+data class PublicAlbumRoute(val serverUrl: String, val token: String) : Route
+
 /** "Add photos" inside an album (AL-4): the library's own photos that are not in [albumId] yet, to pick. */
 @Serializable
 data class AddPhotosRoute(val albumId: Long) : Route

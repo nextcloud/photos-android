@@ -6,6 +6,8 @@
  */
 package com.nextcloud.photos.core.domain.links
 
+import com.nextcloud.photos.core.domain.sharing.PublicAlbumLink
+import com.nextcloud.photos.core.domain.sharing.PublicAlbumLinks
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import java.io.ByteArrayOutputStream
@@ -50,6 +52,9 @@ sealed interface IncomingLink {
 
     /** No account on this device matches; [label] names the one the link asks for (`user@host`). */
     data class UnknownAccount(val label: String) : IncomingLink
+
+    /** A public album's web link (SH-6): it opens without an account, after the user saw where it leads. */
+    data class PublicAlbum(val link: PublicAlbumLink) : IncomingLink
 }
 
 /**
@@ -81,9 +86,13 @@ object DeepLinks {
 
     /**
      * What [url] means here: a route for the account shown ([current]), for another of [accounts], or for an account
-     * that is not logged in. Null for anything that is not a valid `nc-photos://` link.
+     * that is not logged in; or a public album's web link (`…/apps/photos/public/<token>`, SH-6). Null for anything
+     * else.
      */
-    fun resolve(url: String, accounts: List<Account>, current: AccountId?): IncomingLink? {
+    fun resolve(url: String, accounts: List<Account>, current: AccountId?): IncomingLink? =
+        PublicAlbumLinks.parse(url)?.let(IncomingLink::PublicAlbum) ?: resolveAppLink(url, accounts, current)
+
+    private fun resolveAppLink(url: String, accounts: List<Account>, current: AccountId?): IncomingLink? {
         val parsed = parse(url) ?: return null
         val user = parsed.user ?: return route(parsed.segments, parsed.query)?.let(IncomingLink::Open)
         val host = parsed.host.orEmpty()

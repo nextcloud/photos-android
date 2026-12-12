@@ -27,17 +27,24 @@ import javax.inject.Inject
  */
 class DeviceExport @Inject constructor(@param:ApplicationContext private val context: Context) {
 
-    suspend fun save(item: MediaItem, original: File): Uri = withContext(Dispatchers.IO) {
-        val video = item.kind == MediaKind.VIDEO
+    suspend fun save(item: MediaItem, original: File): Uri =
+        save(item.name, item.mimeType, item.captureTime, item.kind == MediaKind.VIDEO, original)
+
+    /** The same for a file that is not in the index (a public album's photo, SH-6). */
+    suspend fun save(name: String, mimeType: String, captureTime: Long, video: Boolean, original: File): Uri =
+        withContext(Dispatchers.IO) { insert(name, mimeType, captureTime, video, original) }
+
+    @Suppress("ThrowsCount") // MediaStore refuses the file, cannot write it, or the copy fails
+    private fun insert(name: String, mimeType: String, captureTime: Long, video: Boolean, original: File): Uri {
         val collection = if (video) {
             MediaStore.Video.Media.getContentUri(volume())
         } else {
             MediaStore.Images.Media.getContentUri(volume())
         }
         val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, item.name)
-            put(MediaStore.MediaColumns.MIME_TYPE, item.mimeType)
-            put(MediaStore.MediaColumns.DATE_TAKEN, item.captureTime * MILLIS)
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
+            put(MediaStore.MediaColumns.DATE_TAKEN, captureTime * MILLIS)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val base = if (video) Environment.DIRECTORY_MOVIES else Environment.DIRECTORY_PICTURES
                 put(MediaStore.MediaColumns.RELATIVE_PATH, "$base/$FOLDER")
@@ -56,7 +63,7 @@ class DeviceExport @Inject constructor(@param:ApplicationContext private val con
             resolver.delete(uri, null, null)
             throw e
         }
-        uri
+        return uri
     }
 
     private fun volume(): String = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

@@ -17,6 +17,7 @@ import com.nextcloud.photos.core.data.search.SearchRequests
 import com.nextcloud.photos.core.domain.links.DeepLink
 import com.nextcloud.photos.core.domain.links.DeepLinks
 import com.nextcloud.photos.core.domain.links.IncomingLink
+import com.nextcloud.photos.core.domain.sharing.PublicAlbumLink
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
@@ -57,6 +58,9 @@ sealed interface LinkTarget {
 
     /** The People view (PE-2): a person's link whose person is not known here. */
     data object People : LinkTarget
+
+    /** A public album (SH-6), after the user saw its link. */
+    data class PublicAlbum(val link: PublicAlbumLink) : LinkTarget
 }
 
 /** A question before a link opens (as iOS): another account's link, or one of an account that is not here. */
@@ -64,6 +68,9 @@ sealed interface LinkPrompt {
     data class SwitchAccount(val account: Account, val link: DeepLink) : LinkPrompt
 
     data class UnknownAccount(val label: String) : LinkPrompt
+
+    /** A public album's link (SH-6): shown in "Open public link" for the user to open (as iOS). */
+    data class PublicAlbum(val link: PublicAlbumLink) : LinkPrompt
 }
 
 /**
@@ -93,6 +100,8 @@ class DeepLinkViewModel @Inject constructor(
             val all = accounts.accounts.first()
             val current = accounts.currentAccount.first() ?: return@launch
             when (val incoming = DeepLinks.resolve(url, all, current.id)) {
+                is IncomingLink.PublicAlbum -> _prompt.value = LinkPrompt.PublicAlbum(incoming.link)
+
                 null -> PhotosLog.w(TAG, "Link not understood")
 
                 is IncomingLink.Open -> _target.value = target(current, incoming.link)
@@ -140,6 +149,12 @@ class DeepLinkViewModel @Inject constructor(
             val account = accounts.currentAccount.filter { it?.id == prompt.account.id }.first() ?: return@launch
             _target.value = target(account, prompt.link)
         }
+    }
+
+    /** The user opened the public album of [LinkPrompt.PublicAlbum] (perhaps after changing the link). */
+    fun openPublicAlbum(link: PublicAlbumLink) {
+        _prompt.value = null
+        _target.value = LinkTarget.PublicAlbum(link)
     }
 
     fun dismissPrompt() {

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderShared
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Insights
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.People
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.SavedSearch
@@ -90,6 +91,8 @@ fun CollectionsScreen(
     people: Boolean = false,
     /** "New in shared albums" (SH-9), with its own state; nothing in previews and tests. */
     albumActivity: (@Composable () -> Unit)? = null,
+    /** "Open public link" (SH-6); null: not offered. */
+    onOpenPublicLink: (() -> Unit)? = null,
 ) {
     val rows = listOf(
         Row(TimelineFilter.FAVORITES, R.string.collection_favorites, Icons.Outlined.FavoriteBorder),
@@ -200,6 +203,18 @@ fun CollectionsScreen(
                     dropTarget = albumDrops,
                     header = !folders,
                 )
+                // A public album's link (SH-6), from any server and without an account.
+                if (onOpenPublicLink != null) {
+                    item(key = "open-public-link", span = fullWidth) {
+                        if (!folders && !sharedAlbums) SectionTitle(stringResource(R.string.collections_shared))
+                        CollectionRow(
+                            label = R.string.collections_open_public_link,
+                            icon = Icons.Outlined.Link,
+                            selected = false,
+                            onClick = onOpenPublicLink,
+                        )
+                    }
+                }
                 // Utilities: Folders (FS-1, with the Photos app), the archive (SPEC §7.13, plain WebDAV, every server)
                 // and the trash bin (§7.14).
                 item(key = "utilities-header", span = fullWidth) {

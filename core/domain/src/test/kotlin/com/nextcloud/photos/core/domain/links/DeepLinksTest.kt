@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.core.domain.links
 
+import com.nextcloud.photos.core.domain.sharing.PublicAlbumLink
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.AccountKind
@@ -43,6 +44,20 @@ class DeepLinksTest {
         assertEquals(IncomingLink.Open(DeepLink.Search("red car")), open("nc-photos://search?q=red%20car"))
         assertEquals(IncomingLink.Open(DeepLink.Library), open("nc-photos://"))
         assertEquals(IncomingLink.Open(DeepLink.Photo(42)), open("NC-PHOTOS://Photo/42"))
+    }
+
+    @Test
+    fun publicAlbumLinksOpenWithoutAnAccount() {
+        assertEquals(
+            IncomingLink.PublicAlbum(PublicAlbumLink("https://other.example.org", "Ab12")),
+            open("https://other.example.org/index.php/apps/photos/public/Ab12"),
+        )
+        // Also on the server of an account: a public album is not the account's.
+        assertEquals(
+            IncomingLink.PublicAlbum(PublicAlbumLink("https://cloud.example.com", "Ab12")),
+            open("https://cloud.example.com/apps/photos/public/Ab12"),
+        )
+        assertNull(open("https://cloud.example.com/apps/photos/albums/Lisbon"))
     }
 
     @Test
