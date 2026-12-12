@@ -17,6 +17,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nextcloud.photos.core.model.MapSelection
 import com.nextcloud.photos.core.model.Memory
 import com.nextcloud.photos.core.ui.video.PreviewBitmaps
+import com.nextcloud.photos.feature.albums.AlbumActivityRow
 import com.nextcloud.photos.feature.albums.AlbumAddPhotosButton
 import com.nextcloud.photos.feature.albums.AlbumCardActions
 import com.nextcloud.photos.feature.albums.AlbumCovers
@@ -89,6 +90,7 @@ fun CollectionsList(
         trashbin = trashbin,
         tags = tags,
         people = people,
+        albumActivity = { AlbumActivityRow(onOpenAlbum = { onOpen(OpenCollection.Album(it)) }) },
         albumActions = AlbumCardActions(
             onNew = { dialog = AlbumDialog.Create },
             onEdit = { dialog = AlbumDialog.Edit(it) },

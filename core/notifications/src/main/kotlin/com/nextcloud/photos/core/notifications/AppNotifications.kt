@@ -24,6 +24,7 @@ import com.nextcloud.photos.core.domain.links.DeepLinks
 import com.nextcloud.photos.core.domain.push.PhotoNotification
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
+import com.nextcloud.photos.core.model.AlbumActivity
 import com.nextcloud.photos.core.model.NotificationChannelId
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
@@ -153,6 +154,25 @@ class AppNotifications @Inject constructor(@param:ApplicationContext private val
     }
 
     /**
+     * Shows what is new in shared albums (SH-9): a tap opens [single]'s album, or the app when several albums have
+     * news; it goes with the account's other notifications and replaces the previous one.
+     */
+    fun showSharedAlbums(account: Account, single: AlbumActivity?, title: String, text: String) {
+        if (!allowed()) return
+        createChannels()
+        val link = single?.remoteName?.let { DeepLink.Album(it, single.sharedWithMe) } ?: DeepLink.Library
+        val builder = NotificationCompat.Builder(context, NotificationChannelId.SHARED_ALBUMS.id)
+            .setSmallIcon(R.drawable.ic_notification_photos)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(openIntent(DeepLinks.url(link, account), SHARED_ALBUMS_ID))
+        @Suppress("MissingPermission") // allowed() checked it
+        manager.notify(tag(account.id), SHARED_ALBUMS_ID, builder.build())
+    }
+
+    /**
      * Shows the weekly photo prompt's reminder (SPEC §8): the theme and its hint, no photo, so app lock needs no other
      * text (as iOS). Tapping it opens Memories (On this day's list, with the prompt's card); it goes with the
      * account's other notifications.
@@ -219,6 +239,9 @@ class AppNotifications @Inject constructor(@param:ApplicationContext private val
 
         /** The weekly prompt's id among the account's notifications. */
         const val WEEKLY_PROMPT_ID = -2
+
+        /** The shared albums' activity's id among the account's notifications (SH-9). */
+        const val SHARED_ALBUMS_ID = -4
 
         /** The app's own On this day notification's id among the account's notifications. */
         const val ON_THIS_DAY_ID = -3

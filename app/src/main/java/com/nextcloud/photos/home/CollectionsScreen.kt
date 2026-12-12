@@ -88,6 +88,8 @@ fun CollectionsScreen(
     trashbin: Boolean = false,
     tags: Boolean = false,
     people: Boolean = false,
+    /** "New in shared albums" (SH-9), with its own state; nothing in previews and tests. */
+    albumActivity: (@Composable () -> Unit)? = null,
 ) {
     val rows = listOf(
         Row(TimelineFilter.FAVORITES, R.string.collection_favorites, Icons.Outlined.FavoriteBorder),
@@ -186,7 +188,10 @@ fun CollectionsScreen(
                         )
                     }
                 }
+                // What is new in shared albums (SH-9): a row while something is.
+                albumActivity?.let { row -> item(key = "album-activity", span = fullWidth) { row() } }
                 // Albums other users shared with the user (SH-3); own photos can be dropped onto them too.
+
                 sharedAlbumsSection(
                     state = albums,
                     covers = covers,

@@ -26,6 +26,7 @@ import com.nextcloud.photos.core.domain.sharing.SharedAlbums
 import com.nextcloud.photos.core.model.Account
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.Album
+import com.nextcloud.photos.core.model.AlbumActivity
 import com.nextcloud.photos.core.model.AlbumAddResult
 import com.nextcloud.photos.core.model.AlbumCover
 import com.nextcloud.photos.core.model.AlbumFilters
@@ -108,9 +109,12 @@ class AlbumRepository @Inject constructor(
                     val stale = albumChanges.get() != changesBefore ||
                         !db.outboxDao().pendingAlbumIds().toSet().containsAll(pendingBefore)
                     if (!stale || attempt >= MAX_LISTING_ATTEMPTS) {
+                        // What is new in shared albums (SH-9), from current listings only.
+                        val before = if (!stale) AlbumActivityRecorder.before(db) else null
                         // A stale listing only updates the albums it has: it neither adds nor removes any.
                         merge(db, remote, current = !stale)
                         mergeShared(db, shared, current = !stale)
+                        before?.let { AlbumActivityRecorder.record(db, it, remote, shared, clock.millis()) }
                     }
                     !stale
                 }
@@ -243,8 +247,31 @@ class AlbumRepository @Inject constructor(
             // Deletes still queued took their photos out of every album.
             db.albumItemDao().deleteItems(albumId, db.outboxDao().pendingDeleteFileIds())
             dao.update(album.copy(contentFetchedAt = clock.millis(), itemCount = items.size))
+            // The album was opened: what was new in it has been seen (SH-9).
+            db.albumActivityDao().markSeen(albumId)
         }
     }
+
+    /** What is new in shared albums and not seen yet (SH-9), newest first. */
+    fun activity(account: AccountId): Flow<List<AlbumActivity>> =
+        databases.get(account).albumActivityDao().observeUnseen().map { rows ->
+            rows.map {
+                AlbumActivity(
+                    id = it.id,
+                    albumId = it.albumId,
+                    title = it.title,
+                    owner = it.ownerName,
+                    added = it.added,
+                    newAlbum = it.isNewAlbum,
+                    detectedAt = it.detectedAt,
+                    remoteName = it.remoteName,
+                    sharedWithMe = it.owner != null,
+                )
+            }
+        }.distinctUntilChanged()
+
+    /** "Mark all as seen" (SH-9). */
+    suspend fun markActivitySeen(account: AccountId) = databases.get(account).albumActivityDao().markAllSeen()
 
     /** How many of the album's photos its smart filters pulled in (AL-6). */
     fun filteredCount(account: AccountId, albumId: Long): Flow<Int> =

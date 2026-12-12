@@ -23,6 +23,7 @@ import com.nextcloud.photos.core.editing.EditMasks
 import com.nextcloud.photos.core.editing.MaskSegmenter
 import com.nextcloud.photos.core.logging.PhotosLog
 import com.nextcloud.photos.core.notifications.PushCoordinator
+import com.nextcloud.photos.core.notifications.albums.SharedAlbumActivityScheduler
 import com.nextcloud.photos.core.notifications.daily.PhotoOfTheDayScheduler
 import com.nextcloud.photos.core.notifications.onthisday.OnThisDayReminderScheduler
 import com.nextcloud.photos.images.AccountCallFactories
@@ -84,6 +85,9 @@ class PhotosApplication :
     lateinit var onThisDayReminder: OnThisDayReminderScheduler
 
     @Inject
+    lateinit var sharedAlbumActivity: SharedAlbumActivityScheduler
+
+    @Inject
     lateinit var systemSurfaces: SystemSurfaces
 
     @Inject
@@ -136,6 +140,8 @@ class PhotosApplication :
         // The app's own On this day notification (ME-1), where the server sends none and the user turned it on.
         @OptIn(DelicateCoroutinesApi::class)
         GlobalScope.launch { onThisDayReminder.ensureScheduled() }
+        // New photos in shared albums (SH-9), looked for every 15 minutes.
+        sharedAlbumActivity.ensureScheduled()
         // New app passwords and removed accounts need new HTTP clients for images.
         @OptIn(DelicateCoroutinesApi::class)
         GlobalScope.launch { accounts.accounts.collect { callFactories.forget() } }
