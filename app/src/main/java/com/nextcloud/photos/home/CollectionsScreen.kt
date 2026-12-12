@@ -51,7 +51,6 @@ import com.nextcloud.photos.core.model.Album
 import com.nextcloud.photos.core.model.FolderView
 import com.nextcloud.photos.core.model.TimelineFilter
 import com.nextcloud.photos.core.ui.OfflineBanner
-import com.nextcloud.photos.feature.albums.AlbumActivityRow
 import com.nextcloud.photos.feature.albums.AlbumCardActions
 import com.nextcloud.photos.feature.albums.AlbumCovers
 import com.nextcloud.photos.feature.albums.AlbumDropTarget
@@ -89,6 +88,8 @@ fun CollectionsScreen(
     trashbin: Boolean = false,
     tags: Boolean = false,
     people: Boolean = false,
+    /** "New in shared albums" (SH-9), with its own state; nothing in previews and tests. */
+    albumActivity: @Composable () -> Unit = {},
 ) {
     val rows = listOf(
         Row(TimelineFilter.FAVORITES, R.string.collection_favorites, Icons.Outlined.FavoriteBorder),
@@ -189,7 +190,7 @@ fun CollectionsScreen(
                 }
                 // What is new in shared albums (SH-9): a row while something is.
                 item(key = "album-activity", span = fullWidth) {
-                    AlbumActivityRow(onOpenAlbum = { onOpen(OpenCollection.Album(it)) })
+                    albumActivity()
                 }
                 // Albums other users shared with the user (SH-3); own photos can be dropped onto them too.
 
