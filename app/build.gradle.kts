@@ -179,6 +179,10 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.serialization.json)
+    // Minimum versions of transitive dependencies (gradle/transitive.versions.toml)
+    constraints {
+        implementation(transitive.guava)
+    }
 
     // Chromecast (SPEC §7.2, §7.12) in the gplay and qa builds only
     for (flavor in listOf("gplay", "qa")) {
