@@ -67,6 +67,10 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.media3.datasource.okhttp)
+    // Minimum versions of transitive dependencies (gradle/transitive.versions.toml)
+    constraints {
+        implementation(transitive.guava)
+    }
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(projects.core.testing)
