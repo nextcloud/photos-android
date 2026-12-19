@@ -86,6 +86,7 @@ interface AlbumDao {
 
 /** The photos and videos of albums (SPEC §7.5). */
 @Dao
+@Suppress("TooManyFunctions") // an album's photos are read for the grid, the viewer, sharing and search
 interface AlbumItemDao {
     /**
      * The album's photos for the grid, newest first, with the index's state where the file is in it (favourite,
