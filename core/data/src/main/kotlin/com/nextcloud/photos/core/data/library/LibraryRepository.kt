@@ -318,12 +318,12 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
         }
 
     /**
-     * The places, named people, tags and albums the search suggests (SR-1). The rating and flag tags (SPEC §7.8) are
-     * left out, as on iOS: ratings have their own chip.
+     * The places, named people, tags, albums, cameras and lenses the search suggests (SR-1, iOS SPEC §22.3). The
+     * rating and flag tags (SPEC §7.8) are left out, as on iOS: ratings have their own chip.
      */
     fun searchVocabulary(account: AccountId): Flow<SearchVocabulary> {
         val dao = databases.get(account).searchDao()
-        return combine(dao.observePlaces(), dao.observePeople(), dao.observeTags(), dao.observeAlbums()) {
+        val names = combine(dao.observePlaces(), dao.observePeople(), dao.observeTags(), dao.observeAlbums()) {
                 places,
                 people,
                 tags,
@@ -335,6 +335,9 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
                 tags = tags.filter { CullingTags.meaning(it.name) == null }.map { SearchFilter.Tag(it.id, it.name) },
                 albums = albums.map { SearchFilter.Album(it.id, it.name) },
             )
+        }
+        return combine(names, dao.observeCameras(), dao.observeLenses()) { vocabulary, cameras, lenses ->
+            vocabulary.copy(cameras = cameras, lenses = lenses)
         }
     }
 

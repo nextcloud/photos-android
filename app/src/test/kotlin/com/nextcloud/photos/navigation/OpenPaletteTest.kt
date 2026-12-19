@@ -41,6 +41,10 @@ class OpenPaletteTest {
         assertEquals(OpenCollection.SmartAlbum("s1"), collection)
         open(CommandPalette.Action.Go(PaletteDestination.FAVORITES.name))
         assertEquals(OpenCollection.Filter(TimelineFilter.FAVORITES), collection)
+        open(CommandPalette.Action.Go(PaletteDestination.INSIGHTS.name))
+        assertEquals(OpenCollection.Insights, collection)
+        open(CommandPalette.Action.Go(PaletteDestination.CLEAN_UP.name))
+        assertEquals(OpenCollection.CleanUp, collection)
     }
 
     @Test
@@ -73,6 +77,9 @@ class OpenPaletteTest {
         assertFalse("go:free_up" in bare)
         assertFalse("command:newAlbum" in bare)
         assertTrue("go:library" in bare)
+        // From the index: on every server.
+        assertTrue("go:insights" in bare)
+        assertTrue("go:clean_up" in bare)
         assertTrue("command:upload" in bare)
         val full = ServerFeatures(serverVersion = "33.0.0", recognize = true, trashbin = true, photosDav = true)
         val all = paletteItems(full, backup = true, resources)

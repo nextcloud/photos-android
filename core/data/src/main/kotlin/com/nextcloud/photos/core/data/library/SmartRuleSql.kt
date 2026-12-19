@@ -17,8 +17,8 @@ import com.nextcloud.photos.core.model.SmartRule
 /**
  * The SQL of a smart album's rule (SR-5, as iOS `SmartRuleEvaluator`) over the timeline's files (not the archive), in
  * the album's order and up to its limit. Names compare case-insensitively; ratings and flags use the copied rating
- * tags (SPEC §7.8); conditions this version cannot evaluate
- * (camera details) match nothing.
+ * tags (SPEC §7.8); camera conditions the camera data Insights reads (`media_capture`, iOS `photoExif`), which
+ * photos not read yet do not have (no match, also under "not"); conditions of a newer version match nothing.
  */
 internal object SmartRuleSql {
     private const val MILLIS = 1000.0
@@ -134,7 +134,35 @@ internal object SmartRuleSql {
             args,
         ) ?: "1"
 
+        // As iOS: the camera's name ("Nikon D700", made of make and model) or the lens contains the text.
+        is SmartCondition.Camera -> known(contains(listOf("c.camera"), condition.text, args))
+
+        is SmartCondition.Lens -> known(contains(listOf("c.lens"), condition.text, args))
+
+        is SmartCondition.FocalLength -> known(between("c.focal_length", condition.min, condition.max, args))
+
+        is SmartCondition.Aperture -> known(between("c.aperture", condition.min, condition.max, args))
+
+        is SmartCondition.Iso -> known(between("c.iso", condition.min, condition.max, args))
+
         is SmartCondition.Unsupported -> "0"
+    }
+
+    /** A camera condition is false, not unknown, for photos without camera data, so that "not" finds them as iOS. */
+    private fun known(condition: String) = "COALESCE(c.facts = 1 AND $condition, 0)"
+
+    /** Inclusive bounds, either may be open; none: every photo with the value. */
+    private fun between(column: String, min: Double?, max: Double?, args: MutableList<Any>): String {
+        val parts = mutableListOf("$column IS NOT NULL")
+        min?.let {
+            args += it
+            parts += "$column >= ?"
+        }
+        max?.let {
+            args += it
+            parts += "$column <= ?"
+        }
+        return parts.joinToString(" AND ", "(", ")")
     }
 
     private fun mediaType(type: String): String = when (type) {

@@ -27,12 +27,15 @@ data class SearchVocabulary(
     val albums: List<SearchFilter.Album> = emptyList(),
     /** Words for the chips without a name, in the user's language ("favourites", "videos", "photos"). */
     val keywords: List<Pair<String, SearchFilter>> = emptyList(),
+    /** The cameras and lenses the library's photos were taken with, most used first (as iOS, iOS SPEC §22.3). */
+    val cameras: List<String> = emptyList(),
+    val lenses: List<String> = emptyList(),
 )
 
 /**
  * Suggestions for the typed text (SR-1, as iOS `SearchSuggestions.suggestions`): dates, keywords, places, people,
- * tags and albums, prefix matches before matches inside a name, at most [PER_GROUP] of each, and last the words
- * themselves.
+ * tags, albums, cameras (also by the model alone: "x100" finds "Fujifilm X100V") and lenses, prefix matches before
+ * matches inside a name, at most [PER_GROUP] of each, and last the words themselves.
  */
 object SearchSuggestions {
     const val PER_GROUP = 6
@@ -54,7 +57,18 @@ object SearchSuggestions {
             matches(vocabulary.people, folded) { it.name } +
             matches(vocabulary.tags, folded) { it.name } +
             matches(vocabulary.albums, folded) { it.title } +
+            cameraMatches(vocabulary.cameras, folded).map { SearchFilter.Camera(it) } +
+            matches(vocabulary.lenses, folded) { it }.map { SearchFilter.Lens(it) } +
             SearchFilter.Text(typed)
+    }
+
+    /** Cameras for the typed text: as [matches], and also by the model alone, after the make (as iOS). */
+    private fun cameraMatches(names: List<String>, folded: String): List<String> {
+        val direct = matches(names, folded) { it }
+        val byModel = names.filter { name ->
+            name !in direct && NaturalSearch.words(name).drop(1).any { it.startsWith(folded) }
+        }.sorted()
+        return (direct + byModel).take(PER_GROUP)
     }
 
     private fun <T> matches(items: List<T>, folded: String, name: (T) -> String): List<T> {

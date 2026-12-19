@@ -96,6 +96,23 @@ sealed interface SearchFilter {
         override val key: String get() = "rating:$stars"
     }
 
+    /**
+     * Taken with this camera, as Insights names it ("Fujifilm X100V", "iPhone 15 Pro"; SPEC §7.8, as iOS
+     * `SearchFilter.camera`, iOS SPEC §22.3).
+     */
+    @Serializable
+    @SerialName("camera")
+    data class Camera(val name: String) : SearchFilter {
+        override val key: String get() = "camera:$name"
+    }
+
+    /** Taken with this lens ("XF23mmF2 R WR"; as iOS `SearchFilter.lens`). */
+    @Serializable
+    @SerialName("lens")
+    data class Lens(val name: String) : SearchFilter {
+        override val key: String get() = "lens:$name"
+    }
+
     /** Narrows by what the photos are, not by typed words. */
     val structured: Boolean get() = this !is Text
 
