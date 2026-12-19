@@ -72,47 +72,14 @@ class FilmExporter(
         output: File,
         onProgress: (Float) -> Unit,
     ) {
-        val folder = output.parentFile ?: throw IOException("No folder for $output")
-        val frame = File(folder, "frame.png")
-        withContext(Dispatchers.IO) { blackFrame(frame) }
         val renderer = FilmRenderer(WIDTH, HEIGHT, plan.style)
         val clipFiles = clipFiles(plan, items)
         val frames = ExportFrames(plan, items, pictures, clipFiles)
-        val overlay = object : CanvasOverlay(true) {
-            override fun onDraw(canvas: Canvas, presentationTimeUs: Long) {
-                val time = presentationTimeUs / MICROS
+        val sound = music?.let(FilmVideo::music) ?: clipSound(plan, clipFiles)
+        try {
+            FilmVideo.write(context, plan.duration, output, sound, onProgress) { canvas, time ->
                 renderer.drawFrame(canvas, plan, time, frames.at(time), texts, frames.clipsAt(time))
             }
-        }
-        val durationMs = (plan.duration * MILLIS).toLong()
-        val video = EditedMediaItem.Builder(
-            MediaItem.Builder().setUri(Uri.fromFile(frame)).setImageDurationMs(durationMs).build(),
-        )
-            .setFrameRate(FRAME_RATE)
-            .setEffects(
-                Effects(
-                    ImmutableList.of(),
-                    ImmutableList.of<Effect>(
-                        Presentation.createForWidthAndHeight(WIDTH, HEIGHT, Presentation.LAYOUT_SCALE_TO_FIT),
-                        OverlayEffect(ImmutableList.of<TextureOverlay>(overlay)),
-                    ),
-                ),
-            )
-            .build()
-        val sequences = mutableListOf(EditedMediaItemSequence.Builder(video).build())
-        if (music != null) {
-            val sound = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(music))).setRemoveVideo(true).build()
-            sequences += EditedMediaItemSequence.Builder(sound).setIsLooping(true).build()
-        } else {
-            clipSound(plan, clipFiles)?.let { sequences += it }
-        }
-        val composition = Composition.Builder(sequences)
-            .setEffects(
-                Effects(ImmutableList.of<AudioProcessor>(FadeAudioProcessor(plan.duration)), ImmutableList.of()),
-            )
-            .build()
-        try {
-            withContext(Dispatchers.Main) { run(composition, output, onProgress) }
         } finally {
             frames.close()
         }
@@ -168,7 +135,82 @@ class FilmExporter(
         return if (any) builder.build() else null
     }
 
-    private suspend fun run(composition: Composition, output: File, onProgress: (Float) -> Unit) {
+    companion object {
+        const val WIDTH = 1920
+        const val HEIGHT = 1080
+        const val FRAME_RATE = 30
+        private const val MICROS = 1_000_000.0
+        private const val MILLIS = 1_000.0
+        private const val MIN_SOUND = 0.05
+        private const val TAG = "FilmExporter"
+    }
+}
+
+/**
+ * Writes a film whose every frame is drawn on a [Canvas] into an MP4 with Media3 Transformer (no Play Services needed):
+ * [FilmExporter.WIDTH] × [FilmExporter.HEIGHT], [FilmExporter.FRAME_RATE] fps, H.264 and AAC; a black still is the
+ * input and an overlay paints the whole frame over it. The memory films and "Through the years" share it.
+ */
+@OptIn(UnstableApi::class)
+internal object FilmVideo {
+    private const val MICROS = 1_000_000.0
+    private const val MILLIS = 1_000.0
+    private const val PERCENT = 100f
+    private const val PROGRESS_MS = 250L
+
+    /** The music, looped for as long as the film runs. */
+    fun music(file: File): EditedMediaItemSequence {
+        val sound = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(file))).setRemoveVideo(true).build()
+        return EditedMediaItemSequence.Builder(sound).setIsLooping(true).build()
+    }
+
+    /**
+     * Writes [duration] seconds to [output] (its folder also gets the input still), [draw] painting the frame at each
+     * time in seconds, with [sound] (faded in and out with the picture) or silent; [onProgress] gets 0…1.
+     * Cancelling the coroutine cancels the export.
+     */
+    suspend fun write(
+        context: Context,
+        duration: Double,
+        output: File,
+        sound: EditedMediaItemSequence?,
+        onProgress: (Float) -> Unit,
+        draw: (Canvas, Double) -> Unit,
+    ) {
+        val folder = output.parentFile ?: throw IOException("No folder for $output")
+        val frame = File(folder, "frame.png")
+        withContext(Dispatchers.IO) { blackFrame(frame) }
+        val overlay = object : CanvasOverlay(true) {
+            override fun onDraw(canvas: Canvas, presentationTimeUs: Long) {
+                draw(canvas, presentationTimeUs / MICROS)
+            }
+        }
+        val width = FilmExporter.WIDTH
+        val height = FilmExporter.HEIGHT
+        val video = EditedMediaItem.Builder(
+            MediaItem.Builder().setUri(Uri.fromFile(frame)).setImageDurationMs((duration * MILLIS).toLong()).build(),
+        )
+            .setFrameRate(FilmExporter.FRAME_RATE)
+            .setEffects(
+                Effects(
+                    ImmutableList.of(),
+                    ImmutableList.of<Effect>(
+                        Presentation.createForWidthAndHeight(width, height, Presentation.LAYOUT_SCALE_TO_FIT),
+                        OverlayEffect(ImmutableList.of<TextureOverlay>(overlay)),
+                    ),
+                ),
+            )
+            .build()
+        val sequences = listOfNotNull(EditedMediaItemSequence.Builder(video).build(), sound)
+        val composition = Composition.Builder(sequences)
+            .setEffects(
+                Effects(ImmutableList.of<AudioProcessor>(FadeAudioProcessor(duration)), ImmutableList.of()),
+            )
+            .build()
+        withContext(Dispatchers.Main) { run(context, composition, output, onProgress) }
+    }
+
+    private suspend fun run(context: Context, composition: Composition, output: File, onProgress: (Float) -> Unit) {
         lateinit var transformer: Transformer
         kotlinx.coroutines.coroutineScope {
             val progress = launch {
@@ -212,22 +254,10 @@ class FilmExporter(
 
     /** The input frame Transformer draws on; the overlay paints the whole film over it. */
     private fun blackFrame(file: File) {
-        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(FilmExporter.WIDTH, FilmExporter.HEIGHT, Bitmap.Config.ARGB_8888)
         bitmap.eraseColor(android.graphics.Color.BLACK)
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 0, it) }
         bitmap.recycle()
-    }
-
-    companion object {
-        const val WIDTH = 1920
-        const val HEIGHT = 1080
-        const val FRAME_RATE = 30
-        private const val MICROS = 1_000_000.0
-        private const val MILLIS = 1_000.0
-        private const val PERCENT = 100f
-        private const val PROGRESS_MS = 250L
-        private const val MIN_SOUND = 0.05
-        private const val TAG = "FilmExporter"
     }
 }
 
