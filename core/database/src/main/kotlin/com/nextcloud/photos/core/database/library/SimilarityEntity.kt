@@ -127,6 +127,10 @@ interface SimilarityDao {
         upsert(rows.filter { it.fileId in existing })
     }
 
+    /** Everything compared ("Find similar photos" turned off, as iOS deletes the stored prints). */
+    @Query("DELETE FROM media_similarity")
+    suspend fun deleteAll()
+
     /** Keeps what the best-shot analysis found for the version [etag] of a photo (null: it failed). */
     @Query(
         "UPDATE media_similarity SET signals = :signals, signals_tried = 1 WHERE file_id = :fileId AND etag = :etag",

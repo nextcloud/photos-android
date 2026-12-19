@@ -8,12 +8,15 @@ package com.nextcloud.photos.feature.discover.cleanup
 
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
+import com.nextcloud.photos.core.backup.DeviceSpace
+import com.nextcloud.photos.core.backup.DeviceSpaceSource
 import com.nextcloud.photos.core.data.accounts.NewAccount
 import com.nextcloud.photos.core.data.accounts.OwnCredentials
 import com.nextcloud.photos.core.data.albums.AlbumRepository
 import com.nextcloud.photos.core.data.cleanup.CleanupRepository
 import com.nextcloud.photos.core.data.cleanup.DuplicateSet
 import com.nextcloud.photos.core.data.cleanup.LosingAlbum
+import com.nextcloud.photos.core.data.cleanup.SimilarComparison
 import com.nextcloud.photos.core.data.cleanup.SimilarCounts
 import com.nextcloud.photos.core.data.cleanup.SimilarProgress
 import com.nextcloud.photos.core.data.cleanup.SimilarScheduler
@@ -25,6 +28,7 @@ import com.nextcloud.photos.core.domain.cleanup.Duplicates
 import com.nextcloud.photos.core.domain.cleanup.SimilarShots
 import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.AlbumAddResult
+import com.nextcloud.photos.core.model.FreeUpEstimate
 import com.nextcloud.photos.core.testing.FakeAccountRepository
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -102,7 +106,17 @@ class CleanUpViewModelTest {
         }
 
         override fun running(account: AccountId): Flow<SimilarProgress?> = progress
+
+        override fun cancel(account: AccountId) = Unit
     }
+
+    private val findSimilar = MutableStateFlow(true)
+    private val comparison = mockk<SimilarComparison>()
+    private val space = MutableStateFlow(DeviceSpace(availableBytes = 5_000_000_000L))
+    private val deviceSpaces = mockk<DeviceSpaceSource>()
+
+    private fun viewModel() =
+        CleanUpViewModel(accounts, repository, outbox, scheduler, albums, comparison, deviceSpaces)
 
     @Before
     fun setUp() = runTest {
@@ -113,6 +127,9 @@ class CleanUpViewModelTest {
         every { repository.candidates(any()) } returns found
         every { repository.similarShots(any()) } returns series
         every { repository.similarCounts(any()) } returns counts
+        every { comparison.enabled } returns findSimilar
+        coEvery { comparison.setEnabled(any()) } answers { findSimilar.value = firstArg() }
+        every { deviceSpaces.space(any()) } returns space
         coEvery { repository.albumsLosing(any(), any(), any()) } returns listOf(LosingAlbum(TRIP, "Trip"))
         coEvery { albums.add(any(), any(), any()) } returns AlbumAddResult(added = 1, notOwn = 0)
         coEvery { outbox.delete(any(), any()) } returns PendingDelete(account.id, listOf(PENDING))
@@ -135,7 +152,7 @@ class CleanUpViewModelTest {
 
     @Test
     fun totalsCountEachFileOnce() = runTest {
-        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler, albums)
+        val viewModel = viewModel()
         viewModel.state.test {
             val state = awaitUntil { it.loaded }
             // The copy (300) is a duplicate and in no category here; the screenshot and the video once each.
@@ -150,7 +167,7 @@ class CleanUpViewModelTest {
 
     @Test
     fun keepingAnotherCopyDeletesTheSuggestedOneAfterConfirmation() = runTest {
-        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler, albums)
+        val viewModel = viewModel()
         viewModel.state.test {
             awaitUntil { it.loaded }
             viewModel.keep("k", 1)
@@ -174,7 +191,7 @@ class CleanUpViewModelTest {
 
     @Test
     fun keepInAlbumsAddsTheKeptCopyBeforeTheDelete() = runTest {
-        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler, albums)
+        val viewModel = viewModel()
         viewModel.state.test {
             awaitUntil { it.loaded }
             viewModel.askDeleteCopies("k")
@@ -197,7 +214,7 @@ class CleanUpViewModelTest {
                 Duplicates.Keeper(2, Duplicates.KeepReason.OLDEST),
             ),
         )
-        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler, albums)
+        val viewModel = viewModel()
         viewModel.state.test {
             awaitUntil { it.loaded }
             viewModel.askDeleteCopies("k")
@@ -210,7 +227,7 @@ class CleanUpViewModelTest {
 
     @Test
     fun selectAllAndDeleteASection() = runTest {
-        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler, albums)
+        val viewModel = viewModel()
         viewModel.state.test {
             awaitUntil { it.loaded }
             viewModel.toggleAll(CleanUpSection.SCREENSHOTS)
@@ -236,7 +253,7 @@ class CleanUpViewModelTest {
     /** The best shot is kept; keeping another shot deletes the best one with all its files, after confirmation. */
     @Test
     fun keepingAnotherShotDeletesTheBestShotWithItsCopies() = runTest {
-        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler, albums)
+        val viewModel = viewModel()
         viewModel.state.test {
             val state = awaitUntil { it.loaded }
             val review = state.similar!!.single()
@@ -261,7 +278,7 @@ class CleanUpViewModelTest {
 
     @Test
     fun compareNowAndItsProgress() = runTest {
-        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler, albums)
+        val viewModel = viewModel()
         viewModel.state.test {
             awaitUntil { it.loaded }
             viewModel.compareNow()
@@ -274,10 +291,45 @@ class CleanUpViewModelTest {
         }
     }
 
+    /**
+     * "Find similar photos" off (as iOS): nothing is compared or asked for, the row and the screen say so, and "Turn
+     * on" turns the setting on, after which the comparison is asked for.
+     */
+    @Test
+    fun similarShotsWhileFindingThemIsOff() = runTest {
+        findSimilar.value = false
+        val viewModel = viewModel()
+        viewModel.state.test {
+            val off = awaitUntil { it.loaded }
+            assertTrue(off.similarStatus.off)
+            assertEquals(emptyList<SimilarReview>(), off.similar)
+            assertTrue(scheduler.scheduled.isEmpty())
+            viewModel.turnOnSimilar()
+            val on = awaitUntil { !it.similarStatus.off && it.similar.orEmpty().isNotEmpty() }
+            assertEquals(1, on.similar.orEmpty().size)
+            assertEquals(1, scheduler.scheduled.size)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    /** "On this phone" (as iOS §19.3): the storage left, and the free-up estimate where free-up can run. */
+    @Test
+    fun deviceSpace() = runTest {
+        val viewModel = viewModel()
+        viewModel.state.test {
+            val unavailable = awaitUntil { it.deviceSpace != null }.deviceSpace!!
+            assertEquals(5_000_000_000L, unavailable.availableBytes)
+            assertFalse(unavailable.canFreeUp)
+            space.value = DeviceSpace(5_000_000_000L, FreeUpEstimate(count = 12, bytes = 3_100_000_000L))
+            assertTrue(awaitUntil { it.deviceSpace?.canFreeUp == true }.deviceSpace!!.canFreeUp)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     /** A file that is gone from the index (deleted elsewhere) leaves the selection. */
     @Test
     fun selectionFollowsTheIndex() = runTest {
-        val viewModel = CleanUpViewModel(accounts, repository, outbox, scheduler, albums)
+        val viewModel = viewModel()
         viewModel.state.test {
             awaitUntil { it.loaded }
             viewModel.toggle(3)

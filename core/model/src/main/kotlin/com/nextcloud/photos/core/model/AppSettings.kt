@@ -46,6 +46,11 @@ data class AppSettings(
     val recognizeContent: Boolean = false,
     /** After a rating or flag key the next photo is selected or shown (SPEC §7.8 ratings, as iOS). */
     val cullingAutoAdvance: Boolean = true,
+    /**
+     * "Find similar photos" (SPEC §7.15, as iOS Settings › Search): photos are compared on this device for Clean up's
+     * similar shots. On by default; off deletes what was compared.
+     */
+    val findSimilar: Boolean = true,
 ) {
     companion object {
         /** Decimal, as Android shows sizes ("2 GB"). */

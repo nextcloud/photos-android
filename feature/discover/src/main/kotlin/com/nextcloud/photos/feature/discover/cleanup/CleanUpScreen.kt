@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.BurstMode
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.FileCopy
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Screenshot
 import androidx.compose.material.icons.outlined.VideoFile
 import androidx.compose.material3.AlertDialog
@@ -57,6 +58,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nextcloud.photos.core.backup.DeviceSpace
 import com.nextcloud.photos.core.model.FolderPreview
 import com.nextcloud.photos.feature.discover.R
 import com.nextcloud.photos.feature.discover.folders.FolderImages
@@ -72,6 +74,7 @@ fun CleanUpRoute(
     onOpenSection: (CleanUpSection) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenFreeUp: (canFreeUp: Boolean) -> Unit = {},
     viewModel: CleanUpViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -82,6 +85,8 @@ fun CleanUpRoute(
         onKeepShot = viewModel::keepShot,
         onDeleteShots = viewModel::askDeleteShots,
         onCompareNow = viewModel::compareNow,
+        onTurnOnSimilar = viewModel::turnOnSimilar,
+        onOpenFreeUp = onOpenFreeUp,
         onToggle = viewModel::toggle,
         onToggleAll = viewModel::toggleAll,
         onClearSelection = viewModel::clearSelection,
@@ -144,6 +149,17 @@ fun CleanUpScreen(
                     SectionRow(section, state, previews, onClick = { actions.onOpenSection(section) })
                 }
             }
+            state.deviceSpace?.let { space ->
+                item(key = "device-header") {
+                    Text(
+                        stringResource(R.string.cleanup_on_this_phone),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
+                    )
+                }
+                item(key = "device") { DeviceSpaceRow(space, onClick = { actions.onOpenFreeUp(space.canFreeUp) }) }
+            }
             item(key = "footer") {
                 Text(
                     stringResource(R.string.cleanup_footer),
@@ -203,6 +219,42 @@ private fun SectionRow(section: CleanUpSection, state: CleanUpUiState, previews:
     }
 }
 
+/**
+ * "Free up space on this phone" (as iOS §19.3 row 5): the storage left on the device, and what free-up would make
+ * room for when it can run here; opens free-up, else the backup screen.
+ */
+@Composable
+private fun DeviceSpaceRow(space: DeviceSpace, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val title = stringResource(R.string.cleanup_free_up_device)
+    val summary = stringResource(
+        R.string.cleanup_device_available,
+        Formatter.formatShortFileSize(context, space.availableBytes),
+    )
+    val freeable = space.estimate?.takeIf { it.count > 0 }?.let { Formatter.formatShortFileSize(context, it.bytes) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .clearAndSetSemantics {
+                contentDescription = listOfNotNull(title, summary, freeable).joinToString(", ")
+                role = Role.Button
+            }
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Icon(Icons.Outlined.PhoneAndroid, contentDescription = null, tint = colors.primary)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(summary, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        }
+        freeable?.let { Text(it, style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant) }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = colors.onSurfaceVariant)
+    }
+}
+
 /** What a section's row says it found. */
 @Composable
 private fun summary(section: CleanUpSection, state: CleanUpUiState, size: String): String = when {
@@ -215,6 +267,9 @@ private fun summary(section: CleanUpSection, state: CleanUpUiState, size: String
             pluralStringResource(R.plurals.cleanup_duplicates_summary, sets, sets, size)
         }
     }
+
+    // "Find similar photos" is off: the row says so (as iOS), its screen offers to turn it on.
+    section == CleanUpSection.SIMILAR_SHOTS && state.similarStatus.off -> stringResource(R.string.cleanup_similar_off)
 
     section == CleanUpSection.SIMILAR_SHOTS -> state.similar.orEmpty().size.let { series ->
         if (series == 0) {

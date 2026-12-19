@@ -10,6 +10,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nextcloud.photos.core.data.accounts.AccountRepository
 import com.nextcloud.photos.core.data.applock.AppLock
+import com.nextcloud.photos.core.data.cleanup.SimilarComparison
 import com.nextcloud.photos.core.data.diagnostics.DiagnosticsExporter
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.labels.ContentLabeling
@@ -49,19 +50,26 @@ data class SettingsUiState(
     val export: File? = null,
     /** "Recognize what's in photos" (SR-7); null where the build cannot recognise (F-Droid). */
     val labeling: LabelingUiState? = null,
+    /** "Find similar photos" (SPEC §7.15), in every build. */
+    val similar: SimilarUiState = SimilarUiState(),
 )
+
+/** The switch of the similar-photo comparison and, while it is on, how many photos of the account were compared. */
+data class SimilarUiState(val enabled: Boolean = true, val compared: Int = 0, val total: Int = 0)
 
 /** The switch of the on-device recognition and, while it is on, how far it got in the current account. */
 data class LabelingUiState(val enabled: Boolean, val labeled: Int = 0, val total: Int = 0)
 
 /** Settings, accounts, server information and diagnostics (SPEC §7.25, §4.5). */
 @HiltViewModel
+@Suppress("TooManyFunctions") // one function per setting of the page
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val accounts: AccountRepository,
     private val features: ServerFeaturesRepository,
     private val diagnostics: DiagnosticsExporter,
     private val contentLabeling: ContentLabeling,
+    private val similarComparison: SimilarComparison,
     /** App lock (SPEC §7.25): its prompt tells it while it runs. */
     val appLock: AppLock,
 ) : ViewModel() {
@@ -85,6 +93,16 @@ class SettingsViewModel @Inject constructor(
             }
     }
 
+    private val similar: Flow<SimilarUiState> =
+        combine(similarComparison.enabled, accounts.currentAccount) { enabled, account -> enabled to account }
+            .flatMapLatest { (enabled, account) ->
+                if (!enabled || account == null) {
+                    flowOf(SimilarUiState(enabled))
+                } else {
+                    similarComparison.progress(account.id).map { SimilarUiState(true, it.compared, it.total) }
+                }
+            }
+
     val state: StateFlow<SettingsUiState> = combine(
         combine(
             local,
@@ -96,8 +114,9 @@ class SettingsViewModel @Inject constructor(
             local.copy(settings = settings, accounts = all, current = current, features = serverFeatures)
         },
         labeling,
-    ) { state, labeling ->
-        state.copy(labeling = labeling)
+        similar,
+    ) { state, labeling, similar ->
+        state.copy(labeling = labeling, similar = similar)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), SettingsUiState())
 
     fun setTheme(theme: ThemeMode) {
@@ -116,6 +135,11 @@ class SettingsViewModel @Inject constructor(
     /** "Recognize what's in photos" (SR-7); off deletes what was recognised. */
     fun setRecognizeContent(enabled: Boolean) {
         viewModelScope.launch { contentLabeling.setEnabled(enabled) }
+    }
+
+    /** "Find similar photos" (SPEC §7.15); off deletes what was compared. */
+    fun setFindSimilar(enabled: Boolean) {
+        viewModelScope.launch { similarComparison.setEnabled(enabled) }
     }
 
     fun setStackSimilar(enabled: Boolean) {
