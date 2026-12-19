@@ -7,7 +7,6 @@
 package com.nextcloud.photos.feature.viewer.film
 
 import android.content.Context
-import android.content.Intent
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -160,24 +159,7 @@ fun MemoryFilmRoute(
         exportOnOpen = exportOnOpen,
         motion = motion,
     )
-    val context = LocalContext.current
-    val share = stringResource(R.string.film_export_share)
-    FilmExportDialog(
-        state = exportState,
-        details = exportDetails(state),
-        onShare = {
-            (exportState as? FilmExportState.Done)?.let { done ->
-                val send = Intent(Intent.ACTION_SEND)
-                    .setType(VIDEO_MP4)
-                    .putExtra(Intent.EXTRA_STREAM, exportViewModel.shareUri(done.file))
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                context.startActivity(Intent.createChooser(send, share))
-            }
-        },
-        onSave = exportViewModel::save,
-        onClose = exportViewModel::close,
-        onSaveToNextcloud = exportViewModel::saveToNextcloud,
-    )
+    FilmExport(exportViewModel, exportState, exportDetails(state))
 }
 
 /** "1080p · Super 8 · Super 8 music": what the video is made of (as iOS, the export says which style and music). */
@@ -546,7 +528,6 @@ internal fun touchExploration(context: Context): Boolean =
         true
 
 private const val NANOS = 1e9
-private const val VIDEO_MP4 = "video/mp4"
 private const val MUSIC_FADE_IN = 2.0
 private const val LOAD_AHEAD = 8.0
 

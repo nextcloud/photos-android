@@ -76,19 +76,37 @@ class FilmExportViewModel @Inject constructor(
 
     fun start(film: FilmUiState, pictures: FilmPictures, texts: FilmTexts) {
         val plan = film.plan ?: return
+        launch(fileName(texts.title)) { target, output, onProgress ->
+            val account = accounts.currentAccount.first()
+            // The clips' own frames and sound come from their originals (as iOS).
+            val clips = FilmClips { item -> account?.let { clipFile(it, item, target) } }
+            FilmExporter(context, pictures, clips).export(plan, film.items, texts, film.music, output, onProgress)
+        }
+    }
+
+    /**
+     * "Export video" of a person's "Through the years" film (as iOS FS-1): the faces lined up again for the landscape
+     * frame, the words of [texts] drawn in, the calm music; named "Anna – Through the years.mp4".
+     */
+    fun startYears(film: YearsUiState, pictures: FilmPictures, texts: YearsExportTexts, title: String) {
+        val plan = film.plan ?: return
+        launch(fileName("${film.person} – $title")) { _, output, onProgress ->
+            YearsExporter(context, pictures).export(film.frames, plan, texts, film.music, output, onProgress)
+        }
+    }
+
+    /** Renders into [name] in a folder of its own with [render], which reports its progress 0…1. */
+    private fun launch(name: String, render: suspend (File, File, (Float) -> Unit) -> Unit) {
         job?.cancel()
         mutableState.value = FilmExportState.Running(0f)
         job = viewModelScope.launch {
             val root = File(context.cacheDir, FOLDER)
             withContext(Dispatchers.IO) { removeLeftovers(root) }
             val target = File(root, UUID.randomUUID().toString()).also { folder = it }
-            val output = File(target, fileName(texts.title))
+            val output = File(target, name)
             try {
                 withContext(Dispatchers.IO) { target.mkdirs() }
-                val account = accounts.currentAccount.first()
-                // The clips' own frames and sound come from their originals (as iOS).
-                val clips = FilmClips { item -> account?.let { clipFile(it, item, target) } }
-                FilmExporter(context, pictures, clips).export(plan, film.items, texts, film.music, output) { progress ->
+                render(target, output) { progress ->
                     if (mutableState.value is FilmExportState.Running) {
                         mutableState.value = FilmExportState.Running(progress)
                     }
@@ -211,19 +229,19 @@ class FilmExportViewModel @Inject constructor(
         root.listFiles()?.filter { it.lastModified() < old }?.forEach { it.deleteRecursively() }
     }
 
-    private companion object {
-        const val TAG = "FilmExport"
-        const val FOLDER = "films"
-        const val PROVIDER_SUFFIX = ".files"
-        const val MP4 = "video/mp4"
-        const val MILLIS = 1_000L
-        const val LEFTOVER_MS = 3_600_000L
-        const val BUFFER = 64 * 1024
-        const val NAME_LIMIT = 80
+    internal companion object {
+        private const val TAG = "FilmExport"
+        private const val FOLDER = "films"
+        private const val PROVIDER_SUFFIX = ".files"
+        private const val MP4 = "video/mp4"
+        private const val MILLIS = 1_000L
+        private const val LEFTOVER_MS = 3_600_000L
+        private const val BUFFER = 64 * 1024
+        private const val NAME_LIMIT = 80
         private val UNSAFE = Regex("[\\\\/:*?\"<>|\\p{Cntrl}]")
 
         /** The memory's title as a file name ("Lisbon & Porto.mp4"). */
-        fun fileName(title: String): String =
+        internal fun fileName(title: String): String =
             (title.replace(UNSAFE, " ").trim().take(NAME_LIMIT).ifBlank { "Memory" }) + ".mp4"
     }
 }
