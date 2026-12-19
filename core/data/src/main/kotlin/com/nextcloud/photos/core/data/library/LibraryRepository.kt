@@ -12,10 +12,12 @@ import com.nextcloud.photos.core.data.folders.toMediaItem
 import com.nextcloud.photos.core.data.people.toMediaItem
 import com.nextcloud.photos.core.data.tags.toMediaItem
 import com.nextcloud.photos.core.database.library.ARCHIVE_ROOT
+import com.nextcloud.photos.core.database.library.AlbumOnlyRow
 import com.nextcloud.photos.core.database.library.TimelineRow
 import com.nextcloud.photos.core.domain.albums.AlbumSorting
 import com.nextcloud.photos.core.domain.insights.InsightsFilter
 import com.nextcloud.photos.core.domain.insights.PhotoInsights
+import com.nextcloud.photos.core.domain.search.AlbumOnlySearch
 import com.nextcloud.photos.core.domain.search.SearchVocabulary
 import com.nextcloud.photos.core.domain.stacks.Stacks
 import com.nextcloud.photos.core.domain.timeline.Capture
@@ -277,10 +279,30 @@ class LibraryRepository @Inject constructor(private val databases: LibraryDataba
     ): Flow<List<TimelineEntry>> {
         val query = filters.takeIf { it.isNotEmpty() }?.let { SearchSql.timeline(it, zone) }
             ?: return flowOf(emptyList())
-        return databases.get(account).searchDao().observeTimeline(query)
-            .distinctUntilChanged()
-            .map { rows -> CaptureTime.inTimelineOrder(rows.map { it.toEntry(zone) }, zone) }
+        val db = databases.get(account)
+        val indexed = db.searchDao().observeTimeline(query).distinctUntilChanged()
+        // Others' photos in shared albums (and own ones outside the timeline folders), as iOS (SR-3).
+        val albumOnly = if (AlbumOnlySearch.applies(filters)) {
+            db.albumItemDao().observeAlbumOnly().distinctUntilChanged().map { rows ->
+                rows.filter { AlbumOnlySearch.matches(it.toPhoto(), filters, zone) }.map { it.timeline }
+            }
+        } else {
+            flowOf(emptyList())
+        }
+        return combine(indexed, albumOnly) { rows, members ->
+            CaptureTime.inTimelineOrder((rows + members).map { it.toEntry(zone) }, zone)
+        }
     }
+
+    private fun AlbumOnlyRow.toPhoto() = AlbumOnlySearch.Photo(
+        name = name,
+        place = place,
+        albumTitles = titles.split(AlbumOnlyRow.SEPARATOR),
+        albumIds = albumIds.split(',').mapNotNull(String::toLongOrNull).toSet(),
+        captureTime = timeline.captureTime,
+        video = timeline.kind == MediaKind.VIDEO.name,
+        favorite = timeline.favorite,
+    )
 
     /** A smart album's photos (SR-5) in its order and up to its limit; follows changes of the index. */
     fun smartAlbumTimeline(

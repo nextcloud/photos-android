@@ -7,6 +7,7 @@
 package com.nextcloud.photos.core.database.library
 
 import androidx.room.ColumnInfo
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -135,3 +136,20 @@ data class AlbumRow(
     /** [AlbumEntity.filters]. */
     val filters: String = "",
 )
+
+/**
+ * A photo only known as an album member (SR-3): not in the index, in one or more own or shared albums, with the titles
+ * and ids of its albums (separated by [AlbumOnlyRow.SEPARATOR] and ",").
+ */
+data class AlbumOnlyRow(
+    @Embedded val timeline: TimelineRow,
+    val name: String,
+    val place: String?,
+    val titles: String,
+    @ColumnInfo(name = "album_ids") val albumIds: String,
+) {
+    companion object {
+        /** Between album titles (the unit separator, never in a title). */
+        const val SEPARATOR = "\u001F"
+    }
+}
