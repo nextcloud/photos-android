@@ -14,6 +14,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.cash.turbine.ReceiveTurbine
 import app.cash.turbine.test
+import com.nextcloud.photos.core.data.library.LaunchSyncGate
+import com.nextcloud.photos.core.data.library.LibrarySync
+import com.nextcloud.photos.core.data.library.SyncReason
 import com.nextcloud.photos.core.domain.editing.Adjustment
 import com.nextcloud.photos.core.domain.editing.BuiltInPreset
 import com.nextcloud.photos.core.domain.editing.EditRecipe
@@ -43,6 +46,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -55,6 +59,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.Clock
 import java.time.Instant
 
 /** The Library's loading, empty, offline and error states (SPEC §6.3) over the real index and sync engine. */
@@ -108,6 +113,7 @@ class LibraryViewModelTest {
                     env.culling,
                     env.lookBatch,
                     env.partners,
+                    env.launchGate,
                 )
             }
         },
@@ -117,6 +123,9 @@ class LibraryViewModelTest {
         const val T = 1_780_000_000L
         const val UNDO_WAIT_MILLIS = 5_000L
         const val POLL_MILLIS = 10L
+
+        /** Long enough for a sync of a few photos to have started on Room's threads. */
+        const val SETTLE_MILLIS = 300L
     }
 
     private suspend fun ReceiveTurbine<LibraryUiState>.awaitUntil(
@@ -242,6 +251,52 @@ class LibraryViewModelTest {
             assertEquals(setOf(3L, 1L), viewModel.selectedFileIds().toSet())
             cancelAndIgnoreRemainingEvents()
         }
+    }
+
+    /**
+     * App start with photos in the index (SPEC §4.2): the launch sync, which writes the whole index again when the
+     * folder changed on the server, waits until the Library shows the index. Before, its writes held up the first
+     * read of the index and the Library stayed blank for seconds with large libraries.
+     */
+    @Test
+    fun launchSyncWaitsUntilTheIndexShows() = runTest {
+        env.server.put(remotePhoto(1), remotePhoto(2))
+        LibrarySync(env.databases, env.features, env.credentials, env.server, env.health, Clock.systemUTC())
+            .sync(account, SyncReason.LAUNCH)
+        // Since the last start the folder changed on the server.
+        env.server.put(remotePhoto(3))
+        env.server.requests.clear()
+
+        val viewModel = viewModel()
+        // Nothing shows the Library yet: no sync. Real time, as the sync would write on Room's threads.
+        Thread.sleep(SETTLE_MILLIS)
+        assertTrue(env.server.requests.isEmpty())
+        assertFalse(env.sync.status(account.id).first().running)
+        assertFalse(env.launchGate.isOpen)
+
+        viewModel.state.test {
+            // The index first, as it was; then what the sync found.
+            val first = awaitUntil { it.loaded }
+            assertEquals(listOf(2L, 1L), first.photoIds())
+            assertTrue(env.launchGate.isOpen)
+            assertEquals(listOf(3L, 2L, 1L), awaitUntil { it.photoCount == 3 && !it.sync.running }.photoIds())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    /** Where nothing shows the Library (a periodic sync in the background), the sync starts after a short wait. */
+    @Test
+    fun launchSyncStartsAfterAWaitWithoutTheLibrary() = runTest {
+        env.server.put(remotePhoto(1))
+        viewModel()
+        advanceTimeBy(LaunchSyncGate.MAX_WAIT_MILLIS / 2)
+        assertTrue(env.server.requests.isEmpty())
+
+        advanceTimeBy(LaunchSyncGate.MAX_WAIT_MILLIS)
+        val end = System.currentTimeMillis() + UNDO_WAIT_MILLIS
+        while (env.server.requests.isEmpty() && System.currentTimeMillis() < end) Thread.sleep(POLL_MILLIS)
+        assertTrue(env.launchGate.isOpen)
+        assertTrue(env.server.requests.isNotEmpty())
     }
 
     @Test

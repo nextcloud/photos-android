@@ -14,7 +14,12 @@ import com.nextcloud.photos.core.model.AccountId
 import com.nextcloud.photos.core.model.AccountKind
 import com.nextcloud.photos.core.testing.FakeCurrentAccountStore
 import com.nextcloud.photos.core.testing.FakeSecretCipher
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -78,6 +83,33 @@ class DefaultAccountRepositoryTest {
         assertEquals(listOf(first.id, second.id), repository.accounts.first().map { it.id })
     }
 
+    /**
+     * At app start the accounts table answers before the stored choice (DataStore reads a file): the first account
+     * must not show for a moment before the chosen one (the Library would read its index first, then the other's).
+     */
+    @Test
+    fun appStartGivesTheChosenAccountFirst() = runTest {
+        repository.add(own("https://a.example.com", "alice", "1"))
+        val second = repository.add(own("https://b.example.com", "bob", "2"))
+        val slowStore = object : CurrentAccountStore {
+            override val currentId: Flow<String?> = flow {
+                delay(STORE_READ_MILLIS)
+                emit(second.id.value)
+            }
+
+            override suspend fun setCurrentId(id: String?) = Unit
+        }
+        val started = DefaultAccountRepository(
+            dao = database.accountDao(),
+            cipher = cipher,
+            currentStore = slowStore,
+            cleanups = emptySet(),
+            clock = Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
+        )
+
+        assertEquals(listOf(second.id), started.currentAccount.take(1).toList().map { it?.id })
+    }
+
     @Test
     fun signingInAgainKeepsTheAccountId() = runTest {
         val first = repository.add(own("https://cloud.example.com", "alice", "old"))
@@ -130,4 +162,8 @@ class DefaultAccountRepositoryTest {
         displayName = login.replaceFirstChar { it.uppercase() },
         credentials = OwnCredentials(login, password),
     )
+
+    private companion object {
+        const val STORE_READ_MILLIS = 50L
+    }
 }

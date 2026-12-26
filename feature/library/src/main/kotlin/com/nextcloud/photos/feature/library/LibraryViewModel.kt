@@ -19,6 +19,7 @@ import com.nextcloud.photos.core.data.editing.EditLooks
 import com.nextcloud.photos.core.data.editing.PastedEdits
 import com.nextcloud.photos.core.data.folders.FolderRepository
 import com.nextcloud.photos.core.data.library.ArchiveRepository
+import com.nextcloud.photos.core.data.library.LaunchSyncGate
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.library.LibrarySync
 import com.nextcloud.photos.core.data.library.SyncReason
@@ -310,6 +311,7 @@ class LibraryViewModel @Inject constructor(
     private val culling: CullingRepository,
     private val lookBatch: LookBatch,
     private val partners: PartnerSharing,
+    private val launchGate: LaunchSyncGate,
 ) : ViewModel() {
 
     private val online = network.online
@@ -565,6 +567,8 @@ class LibraryViewModel @Inject constructor(
         ->
         // Right after switching accounts the previous account's timeline may still be the latest one.
         val timeline = timeline?.takeIf { it.account == account?.id }
+        // The index is on screen: the syncs of app start may write to it now (they held back the first read).
+        if (timeline != null) launchGate.open()
         LibraryUiState(
             account = account,
             filter = filter,
@@ -620,7 +624,7 @@ class LibraryViewModel @Inject constructor(
     init {
         // Once stored, the choice is the stored level; later changes from another screen then show here too.
         viewModelScope.launch { storedZoom.collect { if (it == chosenZoom.value) chosenZoom.value = null } }
-        // Sync at launch and when the account changes (iOS §5.4.4).
+        // Sync at launch and when the account changes (iOS §5.4.4); at app start once the index shows (LaunchSyncGate).
         viewModelScope.launch {
             account.filterNotNull().distinctUntilChangedBy { it.id }.collect { sync.sync(it, SyncReason.LAUNCH) }
         }
