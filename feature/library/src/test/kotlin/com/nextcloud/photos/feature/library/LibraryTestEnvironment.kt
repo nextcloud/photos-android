@@ -24,6 +24,7 @@ import com.nextcloud.photos.core.data.editing.EditPresetLibrary
 import com.nextcloud.photos.core.data.features.ServerFeaturesRepository
 import com.nextcloud.photos.core.data.folders.FolderRepository
 import com.nextcloud.photos.core.data.library.ArchiveRepository
+import com.nextcloud.photos.core.data.library.LaunchSyncGate
 import com.nextcloud.photos.core.data.library.LibraryDatabases
 import com.nextcloud.photos.core.data.library.LibraryRepository
 import com.nextcloud.photos.core.data.library.LibrarySync
@@ -77,21 +78,32 @@ class LibraryTestEnvironment {
     val accounts = FakeAccountRepository()
     private val context = ApplicationProvider.getApplicationContext<Context>()
     val databases = LibraryDatabases(context, AccountStorage(context))
-    private val features = object : ServerFeaturesRepository {
+    val features = object : ServerFeaturesRepository {
         override fun observe(id: AccountId): Flow<ServerFeatures?> =
             flowOf(ServerFeatures("33.0.0", systemTags = true, photos = PhotosConfig()))
 
         override suspend fun refresh(account: Account, force: Boolean): Result<ServerFeatures> =
             Result.success(ServerFeatures("33.0.0", systemTags = true, photos = PhotosConfig()))
     }
-    private val credentials = AccountCredentialsProvider(accounts)
+    val credentials = AccountCredentialsProvider(accounts)
 
     // MockK: RemoteWipeService wraps android-library operations; these tests never get a 401.
-    private val health = AccountHealth(accounts, credentials, mockk(relaxed = true))
+    val health = AccountHealth(accounts, credentials, mockk(relaxed = true))
     val repository = LibraryRepository(databases)
     val partnerFolders = PartnerFolders(context)
-    val sync =
-        LibrarySync(databases, features, credentials, server, health, Clock.systemUTC(), partners = partnerFolders)
+
+    /** As in the app: the syncs of app start wait until the Library shows the index. */
+    val launchGate = LaunchSyncGate()
+    val sync = LibrarySync(
+        databases,
+        features,
+        credentials,
+        server,
+        health,
+        Clock.systemUTC(),
+        partners = partnerFolders,
+        launchGate = launchGate,
+    )
     val albumService = FakeAlbumService()
     val tagService = FakeTagService()
     val files = FakeFileOperations()

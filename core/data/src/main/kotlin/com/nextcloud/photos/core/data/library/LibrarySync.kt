@@ -103,6 +103,8 @@ class LibrarySync @Inject constructor(
     private val birthdays: ContactBirthdays? = null,
     /** Folders others shared with the user that the user added to the Library (SH-8); null in tests. */
     private val partners: PartnerFolders? = null,
+    /** Holds back the syncs of app start until the Library shows the index ([LaunchSyncGate]); null in tests. */
+    private val launchGate: LaunchSyncGate? = null,
 ) {
     private val statuses = MutableStateFlow<Map<AccountId, SyncStatus>>(emptyMap())
     private val locks = ConcurrentHashMap<AccountId, Mutex>()
@@ -117,6 +119,8 @@ class LibrarySync @Inject constructor(
         // The benchmarks' synthetic library has no server (SPEC §13).
         Result.success(Unit)
     } else {
+        // At app start the cached photos show first; a sync the user asked for starts at once.
+        if (reason == SyncReason.LAUNCH || reason == SyncReason.PERIODIC) launchGate?.await()
         syncIndex(account, reason).also { result ->
             if (result.isSuccess) {
                 captureOffsets?.start(account)

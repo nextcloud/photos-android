@@ -24,6 +24,10 @@ class StacksTest {
         assertEquals("holiday", Stacks.shotName("holiday-edited.png"))
         assertEquals("holiday", Stacks.shotName("holiday_bearbeitet~2.jpg"))
         assertEquals("dsc_0001", Stacks.shotName("DSC_0001.NEF"))
+        // Decomposed accents (as macOS names files) are composed first.
+        assertEquals("vacances", Stacks.shotName("Vacances-modifie\u0301.jpg"))
+        assertEquals("été", Stacks.shotName("E\u0301te\u0301 (edited)~3.jpg"))
+        assertEquals("img_7 copy", Stacks.shotName("IMG_7 copy.jpg"))
     }
 
     @Test

@@ -20,12 +20,20 @@ object Stacks {
 
     /** Shot name: base name without extension and edit suffixes, IMG_E1234 → IMG_1234, lower case, NFC. */
     fun shotName(name: String): String {
-        var base = Normalizer.normalize(name.substringBeforeLast('.'), Normalizer.Form.NFC).lowercase()
+        val stem = name.substringBeforeLast('.')
+        // Most names are ASCII, which NFC leaves as it is.
+        var base = (if (stem.all { it.code < ASCII_LIMIT }) stem else Normalizer.normalize(stem, Normalizer.Form.NFC))
+            .lowercase()
         do {
             val before = base
-            base = base.replace(EDITED_PARENTHESES, "").replace(EDITED_WORD, "").replace(TILDE_COPY, "").trim()
+            // Each pattern is only tried where it can match: the regular expressions cost more than the timeline's
+            // other work together (5000 names at app start).
+            if (base.endsWith(')')) base = base.replace(EDITED_PARENTHESES, "")
+            if (EDIT_WORDS.any(base::endsWith)) base = base.replace(EDITED_WORD, "")
+            if ('~' in base) base = base.replace(TILDE_COPY, "")
+            base = base.trim()
         } while (base != before)
-        return APPLE_EDIT.replace(base) { "img_" + it.groupValues[1] }
+        return if (base.startsWith(APPLE_EDIT_PREFIX)) APPLE_EDIT.replace(base) { "img_" + it.groupValues[1] } else base
     }
 
     /** Burst group key of camera-marked bursts ("IMG_20240101_120000_BURST001_COVER.jpg"), or null. */
@@ -40,19 +48,23 @@ object Stacks {
      * Single entries come back unchanged. The order of leaders follows the input.
      */
     fun build(entries: List<TimelineEntry>): List<TimelineEntry> {
-        val groups = LinkedHashMap<String, MutableList<TimelineEntry>>()
-        entries.forEach { entry ->
+        // Positions in [entries], in input order per group.
+        val groups = LinkedHashMap<String, MutableList<Int>>(entries.size * 2)
+        entries.forEachIndexed { index, entry ->
             val name = entry.path.substringAfterLast('/')
             val folder = entry.path.substringBeforeLast('/', "")
             val key = burstKey(name)?.let { "$folder/burst:$it" } ?: "$folder/${shotName(name)}"
-            groups.getOrPut(key) { mutableListOf() } += entry
+            groups.getOrPut(key) { ArrayList(1) } += index
         }
         val leaders = HashMap<Long, TimelineEntry>()
         groups.values.forEach { group ->
             if (group.size == 1) return@forEach
-            val leader = group.minWith(compareBy<TimelineEntry> { rank(it) }.thenBy { entries.indexOf(it) })
-            leaders[leader.fileId] = leader.copy(stackMembers = (group - leader).map { it.fileId })
-            group.filter { it !== leader }.forEach { leaders[it.fileId] = HIDDEN }
+            // Ties go to the first in the input (the newest).
+            val leaderIndex = group.minWith(compareBy<Int> { rank(entries[it]) }.thenBy { it })
+            val leader = entries[leaderIndex]
+            val members = group.filter { it != leaderIndex }.map { entries[it] }
+            leaders[leader.fileId] = leader.copy(stackMembers = members.map { it.fileId })
+            members.forEach { leaders[it.fileId] = HIDDEN }
         }
         return entries.mapNotNull { entry ->
             when (val leader = leaders[entry.fileId]) {
@@ -84,6 +96,9 @@ object Stacks {
     private val EDITED_WORD = Regex("""[-_ ](edited|bearbeitet|modifié|editado|modificato|bewerkt)$""")
     private val TILDE_COPY = Regex("""~\d+$""")
     private val APPLE_EDIT = Regex("""^img_e(\d+)""")
+    private const val APPLE_EDIT_PREFIX = "img_e"
+    private val EDIT_WORDS = listOf("edited", "bearbeitet", "modifié", "editado", "modificato", "bewerkt")
+    private const val ASCII_LIMIT = 0x80
     private const val BURST = "_burst"
     private const val COVER = "cover"
     private const val VIDEO_PENALTY = 4
