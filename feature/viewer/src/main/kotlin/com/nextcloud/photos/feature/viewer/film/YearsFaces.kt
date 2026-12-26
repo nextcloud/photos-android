@@ -128,16 +128,17 @@ object YearsFaces {
     }
 
     /**
-     * One frame of [side] × [side] pixels: [bitmap] turned and scaled so [eyes] (pixels of a picture [eyesWidth]
-     * wide, the same photo at another size) sit on the eye line, over a blurred, darkened copy that fills the rest.
+     * One frame of [width] × [height] pixels (square for the player, 1920 × 1080 for the video): [bitmap] turned and
+     * scaled so [eyes] (pixels of a picture [eyesWidth] wide, the same photo at another size) sit on the eye line, over
+     * a blurred, darkened copy that fills the rest.
      */
-    fun frame(bitmap: Bitmap, eyes: ThroughTheYears.Eyes, eyesWidth: Int, side: Int): Bitmap {
+    fun frame(bitmap: Bitmap, eyes: ThroughTheYears.Eyes, eyesWidth: Int, width: Int, height: Int = width): Bitmap {
         val factor = bitmap.width.toDouble() / eyesWidth
         val scaled = ThroughTheYears.Eyes(
             ThroughTheYears.Point(eyes.left.x * factor, eyes.left.y * factor),
             ThroughTheYears.Point(eyes.right.x * factor, eyes.right.y * factor),
         )
-        val transform = ThroughTheYears.alignment(scaled, side.toDouble(), side.toDouble())
+        val transform = ThroughTheYears.alignment(scaled, width.toDouble(), height.toDouble())
         val matrix = Matrix().apply {
             setValues(
                 floatArrayOf(
@@ -147,7 +148,7 @@ object YearsFaces {
                 ),
             )
         }
-        val result = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+        val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(result)
         canvas.drawColor(Color.BLACK)
         val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
@@ -166,7 +167,7 @@ object YearsFaces {
         }
         // Larger than the frame, so its blurred edges are outside.
         canvas.save()
-        canvas.scale(FILL_GROW, FILL_GROW, side / 2f, side / 2f)
+        canvas.scale(FILL_GROW, FILL_GROW, width / 2f, height / 2f)
         canvas.drawBitmap(tiny, fill, paint)
         canvas.restore()
         canvas.drawColor(Color.argb((FILL_DIM * OPAQUE).roundToInt(), 0, 0, 0))

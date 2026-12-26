@@ -6,6 +6,7 @@
  */
 package com.nextcloud.photos.feature.viewer.film
 
+import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,9 +17,33 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nextcloud.photos.feature.viewer.R
+
+/** [FilmExportDialog] for [viewModel]'s export in [state]: Share… opens the share sheet with the video. */
+@Composable
+internal fun FilmExport(viewModel: FilmExportViewModel, state: FilmExportState, details: String) {
+    val context = LocalContext.current
+    val share = stringResource(R.string.film_export_share)
+    FilmExportDialog(
+        state = state,
+        details = details,
+        onShare = {
+            (state as? FilmExportState.Done)?.let { done ->
+                val send = Intent(Intent.ACTION_SEND)
+                    .setType(VIDEO_MP4)
+                    .putExtra(Intent.EXTRA_STREAM, viewModel.shareUri(done.file))
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                context.startActivity(Intent.createChooser(send, share))
+            }
+        },
+        onSave = viewModel::save,
+        onClose = viewModel::close,
+        onSaveToNextcloud = viewModel::saveToNextcloud,
+    )
+}
 
 /**
  * The video export of a film (as iOS's export sheet): what it is made of (1080p, the style and the music), progress
@@ -91,3 +116,5 @@ private fun DoneButtons(
     }
     TextButton(onClick = onClose) { Text(stringResource(R.string.film_export_close)) }
 }
+
+private const val VIDEO_MP4 = "video/mp4"

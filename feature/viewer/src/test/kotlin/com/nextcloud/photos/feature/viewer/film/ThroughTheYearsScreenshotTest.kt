@@ -12,12 +12,15 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.nextcloud.photos.core.data.films.ThroughTheYearsBirthday
 import com.nextcloud.photos.core.designsystem.PhotosTheme
+import com.nextcloud.photos.core.domain.films.FilmContent
 import com.nextcloud.photos.core.domain.films.FilmCrop
 import com.nextcloud.photos.core.domain.films.ThroughTheYears
 import com.nextcloud.photos.core.model.MediaItem
@@ -36,7 +39,10 @@ import java.io.File
 import java.time.LocalDate
 import java.util.Locale
 
-/** Through the years (SPEC §8, as iOS §16.6): the title, a face with date and age, the loading and the explanations. */
+/**
+ * Through the years (SPEC §8, as iOS §16.6): the title, a face with date and age, the loading and the explanations,
+ * and the video export (FS-1): its button, the landscape frames with the words drawn in.
+ */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
@@ -92,7 +98,7 @@ class ThroughTheYearsScreenshotTest {
         music = File("calm.wav"),
     )
 
-    private fun show(state: YearsUiState, time: Double = 0.0) {
+    private fun show(state: YearsUiState, time: Double = 0.0, onExport: (() -> Unit)? = null) {
         compose.setContent {
             PhotosTheme(darkTheme = true) {
                 ThroughTheYearsFilm(
@@ -104,6 +110,7 @@ class ThroughTheYearsScreenshotTest {
                     initialTime = time,
                     initialPlaying = false,
                     preparing = Dispatchers.Unconfined,
+                    onExport = onExport,
                 )
             }
         }
@@ -177,7 +184,86 @@ class ThroughTheYearsScreenshotTest {
         assertTrue(!YearsFaces.isFrontal(50.0))
     }
 
+    /** Export video (as iOS FS-1): in the film's top bar once the faces are lined up. */
+    @Test
+    fun exportButton() {
+        var exports = 0
+        show(ready, middleOf(0), onExport = { exports++ })
+        compose.onNodeWithContentDescription("Export video").performClick()
+        assertEquals(1, exports)
+    }
+
+    /** The video's frame is landscape: the eyes on the same line, 17 % of its height apart. */
+    @Test
+    fun theLandscapeFrameLinesUpTheEyes() {
+        val frame = YearsFaces.frame(face(0), frames[0].eyes, PHOTO, WIDE, HIGH)
+        assertEquals(WIDE, frame.width)
+        assertEquals(HIGH, frame.height)
+        val y = (ThroughTheYears.EYE_LINE.y * HIGH).toInt()
+        val half = (ThroughTheYears.EYE_DISTANCE * HIGH / 2).toInt()
+        val middle = WIDE / 2
+        assertTrue(Color.red(frame.getPixel(middle - half, y)) < DARK)
+        assertTrue(Color.red(frame.getPixel(middle + half, y)) < DARK)
+        assertTrue(Color.red(frame.getPixel(middle, y)) > DARK)
+    }
+
+    /** The title card uses the first face, each other card its own; only the faces around the time are drawn. */
+    @Test
+    fun theExportDrawsOnlyTheFacesAroundTheTime() {
+        val plan = requireNotNull(ready.plan)
+        assertEquals(0, yearsCardFace(0))
+        assertEquals(0, yearsCardFace(1))
+        assertEquals(2, yearsCardFace(3))
+        assertEquals(setOf(0), yearsFacesAround(plan, middleOf(0), 0.0, 0.0))
+        val last = plan.segments.indexOfLast { it.content is FilmContent.Card }
+        assertEquals(setOf(frames.size - 1), yearsFacesAround(plan, plan.duration, 0.0, 0.0))
+        assertEquals(frames.indices.toSet(), yearsFacesAround(plan, 0.0, 0.0, plan.segments[last].end))
+    }
+
+    @Test
+    fun theVideoIsNamedAfterThePerson() {
+        assertEquals("Anna – Through the years.mp4", FilmExportViewModel.fileName("Anna – Through the years"))
+    }
+
+    private val exportTexts = YearsExportTexts(
+        name = "Anna",
+        label = "THROUGH THE YEARS",
+        span = "2019 – 2024",
+        captions = listOf(
+            YearsCaptionText("Spring 2019", "10 months old"),
+            YearsCaptionText("Summer 2021", "3 years old"),
+            YearsCaptionText("Autumn 2024", null),
+        ),
+    )
+
+    /** A frame of the video at [time], 1920 × 1080 scaled to a third. */
+    private fun exportFrame(time: Double): Bitmap {
+        val plan = requireNotNull(ready.plan)
+        val faces = frames.indices.associateWith { YearsFaces.frame(face(it), frames[it].eyes, PHOTO, WIDE, HIGH) }
+        val bitmap = Bitmap.createBitmap(WIDE, HIGH, Bitmap.Config.ARGB_8888)
+        YearsRenderer(WIDE, HIGH).draw(Canvas(bitmap), plan, time, faces, exportTexts)
+        return bitmap
+    }
+
+    /** The video's title card: name, "THROUGH THE YEARS" and the years over the dimmed first face. */
+    @Test
+    fun exportTitleFrame() = exportFrame(middleOf(0)).captureRoboImage()
+
+    /** A face of the video with its date and age drawn in. */
+    @Test
+    fun exportFaceFrame() = exportFrame(nearEndOf(2)).captureRoboImage()
+
+    /** The video fades in from black. */
+    @Test
+    fun theExportFadesInFromBlack() {
+        val frame = exportFrame(0.0)
+        assertEquals(Color.BLACK, frame.getPixel(WIDE / 2, HIGH / 2))
+    }
+
     private companion object {
+        /** The video's 1920 × 1080 at a third. */
+        const val WIDE = 640
+        const val HIGH = 360
         const val PHOTO = 800
         const val EYE_X = 350
         const val EYE_Y = 260

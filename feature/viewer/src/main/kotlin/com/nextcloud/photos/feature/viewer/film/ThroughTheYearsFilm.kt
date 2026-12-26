@@ -92,6 +92,7 @@ import com.nextcloud.photos.core.domain.films.FilmPlan
 import com.nextcloud.photos.core.domain.films.ThroughTheYears
 import com.nextcloud.photos.core.domain.memories.MemorySlideshow
 import com.nextcloud.photos.core.model.FilmChoice
+import com.nextcloud.photos.core.model.FilmStyle
 import com.nextcloud.photos.feature.viewer.R
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -111,9 +112,13 @@ fun ThroughTheYearsRoute(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: ThroughTheYearsViewModel = hiltViewModel(key = "years-$person"),
+    exportViewModel: FilmExportViewModel = hiltViewModel(key = "years-export-$person"),
 ) {
     LaunchedEffect(person) { viewModel.load(person, pictures) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val exportState by exportViewModel.state.collectAsStateWithLifecycle()
+    val texts = yearsExportTexts(state)
+    val title = stringResource(R.string.years_title)
     ThroughTheYearsFilm(
         state = state,
         pictures = pictures,
@@ -122,15 +127,50 @@ fun ThroughTheYearsRoute(
         onBirthday = viewModel::setBirthday,
         modifier = modifier,
         musicPlayer = FilmMusicPlayer { file, playing, time, volume -> FilmMusicPlayback(file, playing, time, volume) },
+        onExport = { exportViewModel.startYears(state, pictures, texts, title) },
+        exporting = exportState != FilmExportState.Idle,
     )
+    FilmExport(exportViewModel, exportState, yearsExportDetails())
+}
+
+/** "1080p · Calm · Calm music": the film is in the calm style, with its music (as iOS's export sheet says). */
+@Composable
+private fun yearsExportDetails(): String {
+    val style = styleTitle(FilmStyle.CALM)
+    return stringResource(R.string.film_export_details, style, stringResource(R.string.film_style_music, style))
+}
+
+/** The words the video draws in: the name, "THROUGH THE YEARS", the span and each face's date and age. */
+@Composable
+internal fun yearsExportTexts(state: YearsUiState): YearsExportTexts {
+    val locale = LocalConfiguration.current.locales[0]
+    val resources = LocalResources.current
+    val label = stringResource(R.string.years_title).uppercase(locale)
+    return remember(state.person, state.frames, state.period, state.birthday, locale, label) {
+        val first = state.first
+        val last = state.last
+        YearsExportTexts(
+            name = state.person,
+            label = label,
+            span = if (first != null && last != null) YearsTexts.span(first, last) else "",
+            captions = state.frames.map { frame ->
+                val date = frame.pick.sample.date
+                YearsCaptionText(
+                    YearsTexts.date(date, state.period, locale),
+                    state.birthday?.let { YearsTexts.age(resources, date, it.date) },
+                )
+            },
+        )
+    }
 }
 
 /**
  * A person's face through the years (as iOS `ThroughTheYearsPlayer`): one photo per month (or season, or year), the
  * eyes level and in the same place in every frame, dissolving into each other, with the date and (with a birthday)
  * the age, to the calm style's music. The frames are square, so they fill a landscape or a portrait screen alike. A
- * tap shows or hides the controls: close, mute, the menu (speed, birthday), the scrubber and transport; at the end
- * "Play again". Keys ← → Space M Escape. Without Recognize or without enough photos across time it says why.
+ * tap shows or hides the controls: close, mute, Export video, the menu (speed, birthday), the scrubber and transport;
+ * at the end "Play again" and Export video. Keys ← → Space M Escape. Without Recognize or without enough photos
+ * across time it says why.
  */
 @Composable
 @Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod") // the film's state lives here
@@ -146,6 +186,10 @@ fun ThroughTheYearsFilm(
     initialPlaying: Boolean? = null,
     /** Where the frames are drawn; the main thread in tests, so they are ready when idle. */
     preparing: CoroutineDispatcher = Dispatchers.Default,
+    /** Export video (as iOS); null where the film cannot be exported (previews). */
+    onExport: (() -> Unit)? = null,
+    /** The export is running or open: the film pauses. */
+    exporting: Boolean = false,
 ) {
     val plan = remember(state.phase, state.frames.size, state.speed) { state.plan }
     val context = LocalContext.current
@@ -167,6 +211,7 @@ fun ThroughTheYearsFilm(
     FilmClock(plan, playing, { time }, onTick = { time = minOf(duration, time + it) }, onEnd = { playing = false })
     KeepScreenOn()
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { playing = false }
+    LaunchedEffect(exporting) { if (exporting) playing = false }
     LaunchedEffect(controls, playing) {
         if (controls && playing && !screenReader) {
             kotlinx.coroutines.delay(MemorySlideshow.CONTROLS_HIDE_MS)
@@ -188,7 +233,7 @@ fun ThroughTheYearsFilm(
             playing = true
         },
         onChoose = {},
-        onExport = null,
+        onExport = onExport,
     )
     FilmKeys(actions)
     val music = state.music
